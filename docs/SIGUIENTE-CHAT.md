@@ -29,7 +29,13 @@ sigamos».
 - **Mac:** `~/Desktop/Tamio-mac/Tamio.pkg` · 1.0.0 (2026092401), **sin `fe54076`**: rehacerlo antes
   de subirlo. **Se sube solo cuando Iván
   quiera que la ficha declare macOS**: desde ese momento el revisor revisa también el Mac.
-- **DMG 2026092601 · HECHO el 26-sep, SIN PUBLICAR:** `~/Desktop/Tamio-mac/Tamio.dmg`, de `e0f465b`
+- **DMG 2026092701 · HECHO el 27-sep, SIN PUBLICAR:** `~/Desktop/Tamio-mac/Tamio.dmg`, de `6b9c31e`
+  (todo lo de abajo más el modo solo lectura). Notarizado, sellado, universal; SHA-256
+  `b6c0f285…8815`. Abierto con la firma de Developer ID: entró directo a la iglesia de prueba con la
+  sesión que guardó un build de desarrollo, sin aviso del Llavero. El 2026092601 quedó en
+  `anterior-2026092601/`. **`pago-webhook` v11 desplegado el 27-sep** (`0dc2268` en `main` de
+  Tamio-app): cancelada = activa hasta `ends_at`.
+- ~~DMG 2026092601 · HECHO el 26-sep, SIN PUBLICAR:~~ sustituido por el 2026092701. `~/Desktop/Tamio-mac/Tamio.dmg`, de `e0f465b`
   (Llavero nuevo, botones legibles, Por revisar, Intro en recuperar). Notarizado y sellado,
   universal, Gatekeeper lo acepta. SHA-256 `482dc8a2…925b`. El 2026092502 está en
   `anterior-2026092502/`. **Quien actualice entra otra vez, una vez** (la sesión pasa al Llavero
