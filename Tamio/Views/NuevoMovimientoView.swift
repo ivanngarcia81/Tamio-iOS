@@ -614,6 +614,9 @@ struct NuevoMovimientoView: View {
     /// —que es justo lo que pasaba antes con el nombre suelto.
     @MainActor
     private func adjuntar(_ url: URL) async {
+        // En solo lectura el movimiento no se va a guardar: no se sube un
+        // comprobante que se quedaría huérfano en el almacén.
+        if SoloLectura.activo { SoloLectura.avisar(); return }
         subiendoComprobante = true
         errorComprobante = nil
         do {

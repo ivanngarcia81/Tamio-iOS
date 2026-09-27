@@ -149,6 +149,22 @@ struct OperacionPendiente: Codable, FetchableRecord, MutablePersistableRecord {
     var creadoEn: Double
     var intentos: Int
     var ultimoError: String?
+    /// **La excepción al candado de solo lectura.** No es columna. La pone
+    /// solo el motor, para lo que sube por su cuenta —el recibo de un depósito
+    /// anotado ANTES de vencer—: negarlo dejaba el archivo subido y la fila
+    /// sin marcar, y se volvía a subir en cada sincronización.
+    var permitidaEnSoloLectura = false
+
+    enum CodingKeys: String, CodingKey {
+        case id, entidad, registroId, operacion, creadoEn, intentos, ultimoError
+    }
+
+    /// **La barrera de solo lectura** (`SoloLectura`). Todo lo que la app va a
+    /// subir entra por aquí, en la misma transacción que su fila local: lanzar
+    /// deshace las dos. La bajada del servidor no inserta en esta tabla.
+    mutating func willInsert(_ db: Database) throws {
+        if !permitidaEnSoloLectura { try SoloLectura.comprobar() }
+    }
 
     mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID

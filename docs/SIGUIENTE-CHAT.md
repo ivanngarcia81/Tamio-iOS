@@ -175,6 +175,17 @@ sigamos».
    (al botón le falta `.keyboardShortcut(.defaultAction)`); «To review» vacío deja una franja
    blanca a cada lado del fondo gris.
 
+9. **Suscripción vencida → solo lectura · HECHO el 26-sep** (decidido por Iván). Normal hasta la
+   fecha; 10 días de gracia con franja naranja; después franja roja y nada se anota, cambia ni
+   borra (se ve y se exporta todo). Regla en `ConfiguracionIglesia.vigencia`; barrera en
+   `OperacionPendiente.willInsert` (la cola de salida) más `SoloLectura.comprobar()` en restaurar,
+   borrar todo, permisos, logo e invitar. En iPhone/iPad la franja no dice dónde renovar (3.1.3(f));
+   en el Mac, sí. Visto en el Mac con `-vigenciaForzada soloLectura|gracia` (solo DEBUG); iPhone e
+   iPad, solo compilados. **Falta:** la barrera en el servidor (RLS), y desplegar `pago-webhook`
+   con «cancelada ≠ vencida» (escrito, sin desplegar: el modo automático no deja desplegar).
+   **Y la cancelación de `+cliente1` no llegó a la función**: mirar en Lemon Squeezy si
+   `subscription_cancelled` está marcado en el webhook.
+
 ## Cuando se corra la suite en los aparatos
 
 - **Que el aparato NO tenga abierta la iglesia del revisor.** `aparato.sh` ya se niega.

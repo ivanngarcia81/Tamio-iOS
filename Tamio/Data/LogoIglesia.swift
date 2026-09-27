@@ -89,6 +89,8 @@ final class LogoIglesia {
     /// la iglesia se queda con su logo puesto en este aparato y el error se
     /// enseña; al revés se vería un hueco sin explicación.
     func poner(_ original: ImagenPlataforma, reemplazando anterior: String = "") async throws -> String {
+        // Solo lectura: ver `SoloLectura`. Esto no pasa por la cola de salida.
+        try SoloLectura.comprobar()
         trabajando = true
         defer { trabajando = false }
 

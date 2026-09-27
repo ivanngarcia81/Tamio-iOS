@@ -31,6 +31,8 @@ struct OfflineConfiguracionIglesiaRepository: ConfiguracionIglesiaRepository {
     }
 
     func fijarPermisos(vePadron: Bool, puedeEliminar: Bool) async throws {
+        // Solo lectura: ver `SoloLectura`. Esto no pasa por la cola de salida.
+        try SoloLectura.comprobar()
         struct Args: Encodable {
             let pVePadron: Bool
             let pPuedeEliminar: Bool

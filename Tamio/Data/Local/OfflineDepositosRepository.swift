@@ -98,6 +98,9 @@ struct OfflineDepositosRepository: DepositosRepository {
 
     /// El recibo ya está en el bucket: se guarda la ruta y se suelta la copia
     /// local, que era solo el seguro contra quedarse sin señal.
+    ///
+    /// Lo llama el motor, que sube el recibo por su cuenta: por eso pasa aunque
+    /// la app esté en solo lectura (`permitidaEnSoloLectura`).
     func reciboSubido(depositoId: String, comprobantePath: String) async throws {
         let local: String? = try await cola.write { db in
             guard var fila = try DepositoFila.fetchOne(db, key: depositoId) else { return nil }
@@ -105,7 +108,8 @@ struct OfflineDepositosRepository: DepositosRepository {
             fila.comprobantePath = comprobantePath
             fila.archivoLocal = nil
             try fila.update(db)
-            try Self.encolar(db, entidad: "deposito", id: depositoId, operacion: .actualizar)
+            try Self.encolar(db, entidad: "deposito", id: depositoId, operacion: .actualizar,
+                             permitidaEnSoloLectura: true)
             return previo
         }
         if let local { RecibosLocales.borrar(local) }
@@ -367,7 +371,8 @@ struct OfflineDepositosRepository: DepositosRepository {
     /// Igual que en movimientos: un alta que todavía no ha salido sigue siendo
     /// un alta aunque se edite después.
     private static func encolar(_ db: Database, entidad: String, id: String,
-                                operacion: OperacionPendiente.Operacion) throws {
+                                operacion: OperacionPendiente.Operacion,
+                                permitidaEnSoloLectura: Bool = false) throws {
         let previa = try OperacionPendiente
             .filter(Column("entidad") == entidad && Column("registroId") == id)
             .fetchOne(db)
@@ -387,7 +392,8 @@ struct OfflineDepositosRepository: DepositosRepository {
         var nueva = OperacionPendiente(id: nil, entidad: entidad, registroId: id,
                                        operacion: efectiva.rawValue,
                                        creadoEn: previa?.creadoEn ?? Date().timeIntervalSince1970,
-                                       intentos: 0, ultimoError: nil)
+                                       intentos: 0, ultimoError: nil,
+                                       permitidaEnSoloLectura: permitidaEnSoloLectura)
         try nueva.insert(db)
     }
 }

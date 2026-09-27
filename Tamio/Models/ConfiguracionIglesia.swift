@@ -168,6 +168,61 @@ struct ConfiguracionIglesia: Equatable {
         return salida.string(from: fecha)
     }
 
+    // MARK: - Vigencia
+
+    /// **Qué puede hacer la iglesia con su suscripción de hoy** (26-sep-2026,
+    /// decidido por Iván). Es la regla del web viejo (`evaluarVigencia`, con
+    /// sus 10 días de gracia), con una diferencia a propósito: al acabarse la
+    /// gracia la app no se cierra, se queda en **solo lectura**. Son los libros
+    /// de la iglesia; tienen que poder verse y exportarse aunque nadie pague.
+    ///
+    /// - **Normal**: cortesía, sin estado todavía («» — no ha bajado, y no
+    ///   saber no puede cerrar nada), sin fecha, o antes de la fecha.
+    /// - **Gracia**: pasada la fecha, durante `diasDeGracia` días. Todo sigue
+    ///   funcionando, con un aviso.
+    /// - **Solo lectura**: después. O «vencida» sin fecha (una pausa).
+    ///
+    /// «Vencida» con una fecha FUTURA cuenta como normal hasta esa fecha: es la
+    /// cancelación del webhook viejo, que marcaba vencida en el acto aunque el
+    /// mes estuviera pagado. Así la app es justa con el webhook que haya.
+    enum Vigencia: Equatable {
+        case normal
+        case gracia(fin: Date, dias: Int)
+        case soloLectura
+    }
+
+    static let diasDeGracia = 10
+
+    func vigencia(hoy: Date = Date()) -> Vigencia {
+        #if DEBUG
+        // `-vigenciaForzada soloLectura|gracia`: para ver las dos franjas con
+        // una sesión de verdad sin tocar la suscripción en el servidor.
+        switch UserDefaults.standard.string(forKey: "vigenciaForzada") {
+        case "soloLectura": return .soloLectura
+        case "gracia":      return .gracia(fin: hoy.addingTimeInterval(3 * 86_400), dias: 3)
+        default:            break
+        }
+        #endif
+        let estado = subEstado.trimmingCharacters(in: .whitespaces).lowercased()
+        if estado.isEmpty || estado == "cortesia" { return .normal }
+
+        let iso = DateFormatter()
+        iso.dateFormat = "yyyy-MM-dd"
+        iso.locale = Locale(identifier: "en_US_POSIX")
+        guard let vence = iso.date(from: String(subVence.prefix(10))) else {
+            return estado == "vencida" ? .soloLectura : .normal
+        }
+
+        let cal = Calendar.current
+        let hoyDia = cal.startOfDay(for: hoy)
+        // El día del vencimiento todavía es suyo.
+        guard hoyDia > cal.startOfDay(for: vence) else { return .normal }
+        guard let fin = cal.date(byAdding: .day, value: Self.diasDeGracia, to: cal.startOfDay(for: vence)),
+              hoyDia <= fin else { return .soloLectura }
+        let dias = cal.dateComponents([.day], from: hoyDia, to: fin).day ?? 0
+        return .gracia(fin: fin, dias: max(dias, 0))
+    }
+
     // MARK: - Derivados para los documentos
 
     /// Segunda línea del membrete: "Monterrey, Nuevo León, México".

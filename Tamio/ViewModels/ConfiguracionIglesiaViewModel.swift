@@ -19,7 +19,11 @@ final class ConfiguracionIglesiaViewModel {
         // el contador de "sin subir" de Ajustes decía 1 desde el primer
         // segundo, y el motor mandaba al servidor lo que el servidor le acababa
         // de dar.
-        didSet { if !cargando, config != oldValue { programarGuardado() } }
+        didSet {
+            // El candado sigue a la ficha: al leerla, al bajarla y al olvidarla.
+            SoloLectura.fijar(config)
+            if !cargando, config != oldValue { programarGuardado() }
+        }
     }
     private(set) var cargada = false
     private var cargando = false
@@ -96,6 +100,14 @@ final class ConfiguracionIglesiaViewModel {
         tareaGuardado = Task { [repo] in
             try? await Task.sleep(nanoseconds: 800_000_000)
             guard !Task.isCancelled, iglesia == churchIdActivo else { return }
+            // En solo lectura no se guardaría (la cola lo niega), pero el campo
+            // se quedaba con lo tecleado como si sí. Se avisa y se vuelve a lo
+            // que hay guardado.
+            if SoloLectura.activo {
+                SoloLectura.avisar()
+                await self.recargar()
+                return
+            }
             try? await repo.guardar(aGuardar)
         }
     }

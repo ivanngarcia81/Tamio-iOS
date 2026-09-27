@@ -136,10 +136,22 @@ struct TamioApp: App {
                     // para quien desarrolla, esta es la que le cuesta el día a
                     // la tesorera.
                     RootView.avisoBaseCaida
+                    RootView.FranjaSuscripcion()
                     RootView.avisoRevision
                     RootView()
                         // Importar, desde donde se pida: ver `ImportarDatosIOS`.
                         .modifier(ImportarDatosIOS())
+                }
+                // **Lo que no se guardó por estar en solo lectura**, dicho una
+                // vez y para toda la app: casi todos los guardados se tragan
+                // el error con `try?`. Ver `SoloLectura`.
+                .alert(L.t("Tamio está en solo lectura", "Tamio is read-only"),
+                       isPresented: Binding(get: { AvisoSoloLectura.compartido.mostrando },
+                                            set: { AvisoSoloLectura.compartido.mostrando = $0 })) {
+                    Button(L.t("Entendido", "OK"), role: .cancel) {}
+                } message: {
+                    Text(L.t("El plan de esta iglesia no está activo, así que no se guardó. Puedes ver y exportar todo; tus datos están a salvo.",
+                             "This church’s plan isn’t active, so nothing was saved. You can still view and export everything; your data is safe."))
                 }
                 // **La invitación, en su propia vista de fondo.** En iOS dos
                 // presentaciones sobre la misma vista no conviven, y esta ya

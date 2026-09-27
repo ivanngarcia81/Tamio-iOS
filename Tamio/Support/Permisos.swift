@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import os
 import Supabase
 
 /// **Quién puede qué, en un solo sitio.**
@@ -23,7 +25,15 @@ struct Permisos {
     /// Puede borrar movimientos. Solo se le retira al TESORERO, y solo si la
     /// iglesia lo apagó: es literalmente la condición del disparador.
     var puedeEliminarMovimientos: Bool {
-        !(rol == .tesorero && !iglesia.tesoreroPuedeEliminar)
+        escribe && !(rol == .tesorero && !iglesia.tesoreroPuedeEliminar)
+    }
+
+    /// **Puede anotar, cambiar o borrar algo.** `false` solo en solo lectura,
+    /// cuando la suscripción venció y pasó la gracia (`SoloLectura`). Lo
+    /// preguntan los botones de alta de cada pantalla; la barrera de verdad
+    /// está en la cola de salida.
+    var escribe: Bool {
+        ModoRevision.sinLogin || iglesia.vigencia() != .soloLectura
     }
 
     /// Entra a Membresía, el padrón de Secretaría. Al tesorero solo si la
@@ -59,7 +69,7 @@ struct Permisos {
     /// barrera es `frenar_baja_tesorero`, en `supabase/sync-p2-padron.sql`
     /// del repo del web, escrito y sin aplicar.
     var administraPadron: Bool {
-        rol != .tesorero || iglesia.plan.trimmingCharacters(in: .whitespaces) == "tesoreria"
+        escribe && (rol != .tesorero || iglesia.plan.trimmingCharacters(in: .whitespaces) == "tesoreria")
     }
 
     // MARK: - Qué áreas ve cada rol
@@ -221,6 +231,8 @@ enum Invitaciones {
 
     static func invitar(correo: String, nombre: String,
                         rol: SesionSupabase.Perfil.Rol) async throws -> Resultado {
+        // Solo lectura: ver `SoloLectura`. Esto no pasa por la cola de salida.
+        try SoloLectura.comprobar()
         let limpio = correo.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard limpio.contains("@"), limpio.contains(".") else {
             throw Fallo(texto: L.t("Ese correo no parece válido.", "That email doesn't look valid."))
@@ -336,5 +348,79 @@ enum EquipoIglesia {
         case .tesorero:      return 1
         case .secretaria:    return 2
         }
+    }
+}
+
+
+// MARK: - Solo lectura
+
+/// **El candado de escritura de la suscripción** (26-sep-2026).
+///
+/// Cuando la suscripción de la iglesia venció y se acabaron los días de gracia
+/// (`ConfiguracionIglesia.vigencia`), la app se queda en solo lectura: se ve y
+/// se exporta todo, no se anota ni se cambia nada.
+///
+/// **La barrera está en la cola de salida** (`OperacionPendiente`, su
+/// `willInsert`): todo lo que la app va a subir pasa por ahí, en la misma
+/// transacción que la fila local, así que negarla deshace la escritura entera.
+/// La bajada del servidor no encola nada y sigue libre. Lo que no encola
+/// —restaurar un respaldo, borrar todos los registros, permisos, logo,
+/// invitar— llama a `comprobar()` antes de empezar.
+///
+/// El estado vive en un candado y no en el `@Observable` porque lo lee la cola
+/// de GRDB, fuera del hilo principal. Lo fija `ConfiguracionIglesiaViewModel`
+/// cada vez que cambia la configuración.
+///
+/// **No es la barrera del servidor**: las reglas de Supabase no miran la
+/// suscripción. Esto frena a la app, no a quien la modifique.
+enum SoloLectura {
+    private static let estado = OSAllocatedUnfairLock(initialState: false)
+
+    static var activo: Bool { estado.withLock { $0 } }
+
+    static func fijar(_ config: ConfiguracionIglesia) {
+        let bloquear = !ModoRevision.sinLogin && config.vigencia() == .soloLectura
+        estado.withLock { $0 = bloquear }
+    }
+
+    struct Rechazo: LocalizedError {
+        var errorDescription: String? {
+            L.t("Tamio está en solo lectura: el plan de esta iglesia no está activo.",
+                "Tamio is read-only: this church’s plan isn’t active.")
+        }
+    }
+
+    /// Lanza `Rechazo`, y avisa, si está en solo lectura.
+    static func comprobar() throws {
+        guard activo else { return }
+        avisar()
+        throw Rechazo()
+    }
+
+    /// Enseña el aviso aunque quien llamó se trague el error con `try?`, que
+    /// es lo que hacen casi todos los guardados de la app.
+    static func avisar() {
+        Task { @MainActor in AvisoSoloLectura.compartido.rechazado() }
+    }
+}
+
+/// El aviso de «no se guardó», uno para toda la app. Lo pintan la raíz del
+/// iPhone y del iPad y la ventana del Mac.
+@MainActor
+@Observable
+final class AvisoSoloLectura {
+    static let compartido = AvisoSoloLectura()
+    var mostrando = false
+    /// Un intento de guardar puede tocar la cola varias veces seguidas —el
+    /// apunte del registro, la ficha—; un solo aviso por intento.
+    private var ultimo = Date.distantPast
+
+    private init() {}
+
+    func rechazado() {
+        let ahora = Date()
+        guard !mostrando, ahora.timeIntervalSince(ultimo) > 3 else { return }
+        ultimo = ahora
+        mostrando = true
     }
 }

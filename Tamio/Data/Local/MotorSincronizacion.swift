@@ -2064,10 +2064,10 @@ final class MotorSincronizacion {
 
     private func bajarIglesia() async throws {
         // No se pisa si hay cambios locales sin subir: los suyos van primero.
+        // Salvo lo que solo cambia el servidor, aquí abajo.
         let pendiente = try await cola.read { db in
             try OperacionPendiente.filter(Column("entidad") == "iglesia").fetchCount(db) > 0
         }
-        if pendiente { return }
 
         struct FilaIglesia: Decodable {
             let nombre: String?
@@ -2122,6 +2122,26 @@ final class MotorSincronizacion {
             .execute()
             .value
         guard let r = filas.first else { return }
+
+        // **El plan, la suscripción y los permisos del tesorero bajan SIEMPRE**
+        // (26-sep). Nunca suben —el disparador los congela—, así que no hay
+        // cambio local que proteger. Antes esperaban a que se vaciara la cola,
+        // y un cambio de la ficha atascado dejaba la suscripción congelada
+        // para siempre: una iglesia que renovaba seguía en solo lectura.
+        if pendiente {
+            let campos: [DatabaseValueConvertible] = [
+                r.plan ?? "", r.subEstado ?? "", r.subVence ?? "",
+                r.tesoreroVePadron ?? false, r.tesoreroPuedeEliminar ?? true, churchIdActivo,
+            ]
+            try await cola.write { db in
+                try db.execute(sql: """
+                    update iglesia set plan = ?, subEstado = ?, subVence = ?,
+                        tesoreroVePadron = ?, tesoreroPuedeEliminar = ?
+                    where id = ?
+                    """, arguments: StatementArguments(campos))
+            }
+            return
+        }
 
         var c = ConfiguracionIglesia()
         c.nombre = r.nombre ?? ""

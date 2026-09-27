@@ -210,6 +210,10 @@ enum Respaldo {
     /// conoce, se rechaza. Restaurar quitando columnas es perder datos sin
     /// decirlo.
     static func restaurar(_ paquete: URL, contrasena: String? = nil) async throws -> Manifiesto {
+        // Solo lectura: ver `SoloLectura`. Antes que nada, porque la copia va
+        // sin transacción: la cola negaría el `reencolar` con la base ya
+        // sustituida.
+        try SoloLectura.comprobar()
         let base = BaseLocal.compartida
         guard !base.enMemoria else { throw Fallo.sinBase }
 

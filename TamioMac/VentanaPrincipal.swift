@@ -55,6 +55,7 @@ struct VentanaPrincipal: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 252, max: 320)
         } detail: {
             VStack(spacing: 0) {
+                FranjaSuscripcionMac()
                 contenido
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     // **El inspector flotando**, a media pantalla (handoff 8):
@@ -127,6 +128,16 @@ struct VentanaPrincipal: View {
         // dibuja un "Search Tamio ⌘K": quien lo lee ahí espera que funcione
         // desde cualquier pantalla.
         .background(AtajoBuscar())
+        // **Lo que no se guardó por estar en solo lectura**, una vez y para
+        // toda la app. Ver `SoloLectura`.
+        .alert(L.t("Tamio está en solo lectura", "Tamio is read-only"),
+               isPresented: Binding(get: { AvisoSoloLectura.compartido.mostrando },
+                                    set: { AvisoSoloLectura.compartido.mostrando = $0 })) {
+            Button(L.t("Entendido", "OK"), role: .cancel) {}
+        } message: {
+            Text(L.t("El plan de esta iglesia no está activo, así que no se guardó. Puedes ver y exportar todo; tus datos están a salvo.",
+                     "This church’s plan isn’t active, so nothing was saved. You can still view and export everything; your data is safe."))
+        }
         .task { await cargarTodo() }
         // Importar personas cuelga de la ventana: lo piden el menú, la
         // invitación, Membresía vacía y Configuración, estén donde estén.
@@ -429,6 +440,8 @@ struct VentanaPrincipal: View {
             // ponerlo en los dos sitios deja a SwiftUI con dos destinos para
             // el mismo ⌥⌘N.
             .help(L.t("\(rotuloDelBotonNuevo) (⌥⌘N)", "\(rotuloDelBotonNuevo) (⌥⌘N)"))
+            // Solo lectura: ver `SoloLectura`.
+            .disabled(!Permisos.vigentes(sesion).escribe)
         }
 
         ToolbarItem(placement: .primaryAction) {
@@ -644,5 +657,54 @@ private struct AtajoBuscar: View {
         .opacity(0)
         .frame(width: 0, height: 0)
         .accessibilityHidden(true)
+    }
+}
+
+/// **La suscripción, en una franja sobre el contenido** (26-sep-2026). Naranja
+/// durante los días de gracia, rojo en solo lectura. Ver
+/// `ConfiguracionIglesia.Vigencia`.
+///
+/// **En el Mac sí dice dónde se renueva**: se baja de tamio.church, no de la
+/// App Store, y la 3.1.3(f) que calla a la franja del iPhone no le aplica. El
+/// día que el Mac entre en la Mac App Store, el enlace se va.
+private struct FranjaSuscripcionMac: View {
+    private var cfg = ConfiguracionIglesiaViewModel.compartido
+
+    var body: some View {
+        if !ModoRevision.sinLogin {
+            switch cfg.config.vigencia() {
+            case .normal:
+                EmptyView()
+            case .gracia(_, let dias):
+                franja(dias == 0
+                       ? L.t("El plan de esta iglesia venció. Mañana Tamio pasa a solo lectura.",
+                             "This church’s plan has expired. Tamio becomes read-only tomorrow.")
+                       : L.t("El plan de esta iglesia venció. En \(dias + 1) días Tamio pasa a solo lectura.",
+                             "This church’s plan has expired. Tamio becomes read-only in \(dias + 1) days."),
+                       fondo: Paleta.aviso, tinta: .black)
+            case .soloLectura:
+                franja(L.t("Solo lectura: el plan de esta iglesia no está activo. Puedes ver y exportar todo.",
+                           "Read-only: this church’s plan isn’t active. You can still view and export everything."),
+                       fondo: Paleta.negativo, tinta: Paleta.sobreRelleno)
+            }
+        }
+    }
+
+    private func franja(_ texto: String, fondo: Color, tinta: Color) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.circle.fill")
+            Text(texto)
+            Spacer(minLength: 0)
+            Link(L.t("Renovar en tamio.church", "Renew at tamio.church"),
+                 destination: URL(string: "https://tamio.church/#pricing")!)
+                .underline()
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(tinta)
+        .tint(tinta)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity)
+        .background(fondo)
     }
 }

@@ -79,6 +79,8 @@ enum BorradoMasivo {
     /// Devuelve cuántas filas se dieron de baja.
     @discardableResult
     static func borrarRegistros() async throws -> Int {
+        // Solo lectura: ver `SoloLectura`. Esto no pasa por la cola de salida.
+        try SoloLectura.comprobar()
         let base = BaseLocal.compartida
         guard !base.enMemoria else { throw Respaldo.Fallo.sinBase }
 

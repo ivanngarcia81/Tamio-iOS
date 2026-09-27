@@ -259,6 +259,48 @@ struct RootView: View {
             .background(fondo)
     }
 
+    /// **La suscripción, en la franja** (26-sep-2026). Naranja durante los
+    /// días de gracia, rojo en solo lectura. Ver `ConfiguracionIglesia.Vigencia`.
+    ///
+    /// **No dice dónde se renueva, a propósito.** En el iPhone y el iPad la app
+    /// no puede mandar a pagar fuera de ella (3.1.3(f), `docs/APP-STORE.md`):
+    /// dice qué pasa y qué se puede seguir haciendo, nada más.
+    struct FranjaSuscripcion: View {
+        private var cfg = ConfiguracionIglesiaViewModel.compartido
+
+        var body: some View {
+            if !ModoRevision.sinLogin {
+                switch cfg.config.vigencia() {
+                case .normal:
+                    EmptyView()
+                case .gracia(_, let dias):
+                    RootView.franjaAviso(Self.textoGracia(dias), fondo: Paleta.aviso, texto: .black)
+                case .soloLectura:
+                    RootView.franjaAviso(
+                        L.t("SOLO LECTURA · el plan de esta iglesia no está activo · puedes ver y exportar todo",
+                            "READ-ONLY · this church’s plan isn’t active · you can still view and export everything"),
+                        // `sobreRelleno` y no el blanco de la franja roja: en
+                        // oscuro el rojo es claro y el blanco se hunde (§4).
+                        fondo: Paleta.negativo, texto: Paleta.sobreRelleno)
+                }
+            }
+        }
+
+        static func textoGracia(_ dias: Int) -> String {
+            switch dias {
+            case 0:
+                return L.t("EL PLAN DE ESTA IGLESIA VENCIÓ · mañana Tamio pasa a solo lectura",
+                           "THIS CHURCH’S PLAN HAS EXPIRED · Tamio becomes read-only tomorrow")
+            case 1:
+                return L.t("EL PLAN DE ESTA IGLESIA VENCIÓ · en 2 días Tamio pasa a solo lectura",
+                           "THIS CHURCH’S PLAN HAS EXPIRED · Tamio becomes read-only in 2 days")
+            default:
+                return L.t("EL PLAN DE ESTA IGLESIA VENCIÓ · en \(dias + 1) días Tamio pasa a solo lectura",
+                           "THIS CHURCH’S PLAN HAS EXPIRED · Tamio becomes read-only in \(dias + 1) days")
+            }
+        }
+    }
+
     /// Nombre legible de una sección aún no construida, para el placeholder.
     private func etiquetaSeccion(_ id: String) -> String {
         switch id {

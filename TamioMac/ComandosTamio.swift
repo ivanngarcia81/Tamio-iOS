@@ -45,6 +45,8 @@ struct ComandosTamio: Commands {
         CommandGroup(replacing: .newItem) {
             Button(estado.seccion.altaTituloOMovimiento) { nuevoDeLaSeccion() }
                 .keyboardShortcut("n", modifiers: [.command, .option])
+                // Solo lectura: ver `SoloLectura`.
+                .disabled(!Permisos.vigentes(sesion).escribe)
 
             // **Las dos que el handoff pone como globales**, para poder
             // levantar un acta o una carta sin salir de donde estás.
@@ -53,6 +55,7 @@ struct ComandosTamio: Commands {
                 estado.pidiendoAlta = true
             }
             .keyboardShortcut("m", modifiers: [.command, .shift])
+            .disabled(!Permisos.vigentes(sesion).escribe)
 
             // **⇧⌘T y no el ⇧⌘L del handoff.** Allá ⇧⌘L está en dos sitios a la
             // vez —"New letter…" en Archivo y "Switch appearance" en Ver— y su
@@ -63,6 +66,7 @@ struct ComandosTamio: Commands {
                 estado.pidiendoAlta = true
             }
             .keyboardShortcut("t", modifiers: [.command, .shift])
+            .disabled(!Permisos.vigentes(sesion).escribe)
 
             Divider()
             // En Archivo, como lo dibuja el handoff «Trae tus datos» (M6). Ya

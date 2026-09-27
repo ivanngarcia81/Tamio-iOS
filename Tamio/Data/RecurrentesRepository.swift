@@ -167,6 +167,10 @@ enum MaterializadorRecurrentes {
                       repo: RecurrentesRepository = repositorioRecurrentes(),
                       movimientos: MovimientosRepository = repositorioMovimientos()) async -> Resultado {
         var resultado = Resultado()
+        // En solo lectura la cola negaría cada renta, y el aviso saltaría en
+        // cada arranque. Los meses que se salten se generan al renovar: la
+        // marca no se movió.
+        if SoloLectura.activo { return resultado }
         let mesHoy = MesesRecurrentes.mes(de: hoy)
 
         guard let definiciones = try? await repo.lista() else { return resultado }
@@ -195,9 +199,12 @@ enum MaterializadorRecurrentes {
                 }
             }
 
-            // La marca solo llega hasta donde de verdad se escribió.
-            let hasta = generadosDeEsta == meses.count ? marca : meses[generadosDeEsta - 1]
+            // La marca solo llega hasta donde de verdad se escribió. Dentro del
+            // `if`, y no antes: con el PRIMER mes fallido se leía
+            // `meses[-1]` y la app se caía al arrancar (visto en el código el
+            // 26-sep, al poner la barrera de solo lectura).
             if generadosDeEsta > 0 {
+                let hasta = generadosDeEsta == meses.count ? marca : meses[generadosDeEsta - 1]
                 try? await repo.marcarGenerado(id: def.id, hasta: hasta)
                 resultado.generados += generadosDeEsta
                 resultado.series += 1
