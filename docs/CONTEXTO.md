@@ -5,7 +5,7 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **27 de septiembre de 2026** (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
@@ -14,6 +14,106 @@ ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 QA del iPhone, del 12 al 14 (§0.-11).
 
 ---
+
+## 0.-27 Los detalles del Mac, el Llavero nuevo, el contraste, y qué pasa cuando alguien deja de pagar · 26 y 27 de septiembre
+
+Un chat que empezó por los puntos pendientes del mapa y acabó en la suscripción: cómo se cancela,
+qué hace la app cuando vence y el webhook que lo decide. Commits de `9bb8653` a `39b1537` en
+`mac-target` (empujada); `0dc2268` en `main` y `0e23f9c` en `pages` de `Tamio-app` (empujadas).
+
+### Lo que se hizo
+
+- **Punto 8, dos detalles del Mac** (`9bb8653`). Intro no enviaba la hoja «Recuperar la contraseña»
+  (le faltaba `.keyboardShortcut(.defaultAction)`). Y «Por revisar» dejaba dos franjas blancas a los
+  lados en una ventana ancha, **con tarjetas o sin ellas**: el `ScrollView` medía lo que la columna
+  de 980. Ahora llena el panel y la columna sigue en 980; el vacío, centrado.
+- **Punto 7, la sesión del Mac en el Llavero de protección de datos** (`f792c28`, `LlaveroMac` en
+  `Supabase.swift`, solo macOS). El de la librería caía en el llavero antiguo, atado a la FIRMA que
+  lo creó: cada cambio de firma pedía la contraseña del Mac. **Sin mudanza del antiguo, a
+  propósito:** se probó leerlo con `kSecUseAuthenticationUIFail` y **el aviso salió igual**. Quien
+  venga de un DMG anterior entra otra vez, una vez (la base del Mac no se borra). Verificado: build
+  de desarrollo sin aviso → entrar → ⌘Q → entra directo; y el 27-sep, el DMG firmado con Developer
+  ID leyó la sesión que había guardado el de desarrollo, sin aviso.
+- **Punto 1, verde en el iPhone físico:** `TextoBruto`, `DobleToque` y `FichaAlDia` (5 pruebas,
+  220 s). Base y preferencias del iPhone idénticas byte a byte antes y después.
+- **Punto 2, visto en pantalla** (Mac y simulador, claro y oscuro): el padrón vacío y el «Hecho» sin
+  conexión, bien. Y dos hallazgos arreglados:
+  - **La vista previa de los PDF salía en oscuro** (hoja negra, letra blanca) y el PDF es papel
+    blanco (`61646bd`, `HojaCartaEscalada`: tema claro y fondo blanco solo en la previa). «BORRADOR»
+    casi no se veía en oscuro y se partía en «BORRADO / R».
+  - **El botón verde principal llevaba texto blanco en oscuro: 2,38:1** (`e0f465b`).
+    `.etiquetaSobreRelleno()` en los 18 `borderedProminent`: 5,88–7,15:1 en oscuro, 6,28–6,63:1 en
+    claro, medidos. **En el Mac tiene que ir DENTRO de la etiqueta**: sobre el `Button` lo dibuja
+    AppKit y el texto seguía blanco (medido). Apagado no se toca.
+- **Cómo se cancela una suscripción.** No lo decía nada: el web solo «Cancel anytime»; reembolsos
+  decía «desde la app» (no se puede) y términos y reembolsos nombraban a Paddle. Ahora
+  `tamio.church/suscripcion.html` (español e inglés): el portal de Lemon Squeezy
+  (`tamio1.lemonsqueezy.com/billing`, entra con el correo), qué pasa después, y que **borrar la
+  cuenta no cancela la suscripción**. Enlazada desde precios, pie y soporte. La app no lleva enlace:
+  3.1.3(f) (`APP-STORE.md`).
+- **El webhook trataba «cancelada» como «vencida» en el acto** (`0dc2268`, desplegado como **v11**
+  el 27-sep). En Lemon Squeezy `cancelled` sigue válida hasta `ends_at` y al final llega
+  `subscription_expired`. Visto con `+cliente1`, cancelada el 27-sep a las 10:58 UTC: la v10 la dejó
+  «vencida» con fecha 25-oct. **Esa fila sigue así** hasta que llegue otro aviso (Iván: Resend).
+- **Qué hace la app cuando vence: NADA hasta hoy.** Ni la app nativa ni las reglas de Supabase
+  miraban `sub_estado` (solo lo enseñaba Ajustes). El web viejo sí: 10 días de gracia y bloqueo
+  total. **Decidido por Iván, con la recomendación** (`6b9c31e`): normal hasta la fecha, 10 días de
+  gracia con franja naranja, después **solo lectura** con franja roja (se ve y se exporta todo; no se
+  anota, cambia ni borra). «Vencida» con fecha futura cuenta como normal hasta esa fecha.
+- **El DMG 2026092701** (`~/Desktop/Tamio-mac/Tamio.dmg`, de `6b9c31e`), notarizado. **Sin
+  publicar.** Los 2026092601 y 2502 quedaron en `anterior-*`.
+- **El iPhone de Iván tiene la versión de desarrollo de `39b1537`**, con sesión en la iglesia de
+  prueba.
+
+### Cómo está hecho el solo lectura (y por qué así)
+
+- **La regla**, `ConfiguracionIglesia.vigencia()`: cortesía o sin estado («» — todavía no bajó) →
+  normal; sin fecha → normal, salvo «vencida» (una pausa) → solo lectura. Probada en 15 casos con
+  fechas fijas.
+- **La barrera, `OperacionPendiente.willInsert`** (la cola de salida). No hay una puerta única de
+  escritura —cada repositorio escribe en `cola` por su cuenta, y el motor usa la misma cola para
+  bajar—, pero **todo lo que la app va a subir inserta en `outbox` en la misma transacción que su
+  fila**: negar esa inserción deshace la escritura entera, y la bajada no inserta ahí. La única
+  excepción, `reciboSubido` del motor, va con `permitidaEnSoloLectura`.
+- **Lo que no encola lleva `SoloLectura.comprobar()`:** restaurar (va sin transacción: sin la
+  comprobación, la base quedaba sustituida y la cola negada), borrar todo, permisos, logo, invitar,
+  y subir un comprobante.
+- **El aviso sale aunque el guardado use `try?`** (casi todos): lo lanza la barrera, no quien llama
+  (`AvisoSoloLectura`, en la raíz del iPhone/iPad y en la ventana del Mac).
+- **`Permisos.escribe`** apaga lo que ya preguntaba a `Permisos`: borrar movimientos, el padrón,
+  Ajustes › Datos; en el Mac, ⌥⌘N, ⇧⌘M, ⇧⌘T y el «+».
+- **Visto en el Mac** con `-vigenciaForzada soloLectura|gracia` (solo DEBUG): «Duplicar» → «Guardar»
+  dio el aviso y la cola siguió en 0. **iPhone e iPad, solo compilados.**
+- **No hay barrera en el servidor.** Las reglas de Supabase no miran la suscripción.
+
+### Dos fallos que salieron por el camino
+
+- **La app se caía al arrancar** si fallaba el PRIMER movimiento recurrente: `meses[-1]` en
+  `MaterializadorRecurrentes.alDia`. Pasaba ya antes; con la barrera habría pasado en cada arranque
+  de una iglesia vencida.
+- **La suscripción no se refrescaba mientras hubiera un cambio de la ficha de la iglesia sin
+  subir** (`bajarIglesia` se saltaba todo). Una iglesia que renovara se habría quedado bloqueada.
+  Ahora plan, suscripción y permisos del tesorero bajan siempre.
+
+### Lo que el modo automático no deja hacer a Claude
+
+- Mover `main` y `liquid-glass` de Tamio-iOS («Git Destructive»): lo hace Iván con `!`.
+- Leer el Llavero con un programa suelto («Credential Exploration»). No reintentar.
+- Cambiar filas de la base en vivo, ni siquiera de la iglesia de prueba («Modify Shared
+  Resources»); de ahí el interruptor `-vigenciaForzada`.
+- El despliegue de `pago-webhook` se bloqueó el 26-sep y pasó el 27-sep, con la orden explícita de
+  Iván («Despliégalo»).
+
+### Lo que queda
+
+- **Publicar el DMG 2026092701** en la release `mac-1.0.0` (Iván) y comprobar el hash.
+- **Resend del aviso de `+cliente1`** en Lemon Squeezy, para que la v11 lo deje «activa» hasta el
+  25-oct y quede probada.
+- **iOS 1.0.1** cuando Apple apruebe la 1.0.0 (en revisión desde el 25-sep; no retirarla). Antes,
+  ver el solo lectura en el iPhone con `-vigenciaForzada`.
+- **La barrera en el servidor** (RLS), más adelante.
+- `suscripcion.html` ya está publicada y promete la gracia y el solo lectura, que solo existen en
+  los builds sin publicar: salen juntas con el DMG y la 1.0.1.
 
 ## 0.-26 La iglesia del revisor en inglés, la app lista para la tienda y el Mac a media pantalla · 24 de septiembre, tarde y noche
 

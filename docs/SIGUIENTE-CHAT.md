@@ -1,15 +1,20 @@
-# Para el siguiente chat · desde la noche del 24 de septiembre de 2026
+# Para el siguiente chat · desde el 27 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: §0.-26 (la tarde y la noche del 24-sep) y
-§0.-25 (el 23 y la mañana del 24). Aquí solo va lo que hace falta para seguir.
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-27 (26 y 27-sep: el Llavero nuevo del
+Mac, el contraste, la vista previa en papel, y la suscripción — cómo se cancela, el webhook v11 y el
+modo solo lectura)**, §0.-26 (la tarde y la noche del 24-sep) y §0.-25 (el 23 y la mañana del 24).
+Aquí solo va lo que hace falta para seguir.
 
 **Cómo entrar:** «revisa el repo de Tamio-iOS, rama mac-target, lee `docs/SIGUIENTE-CHAT.md` y
 sigamos».
 
 ## Dónde está todo
 
-- **Rama de trabajo:** `mac-target`, empujada a GitHub.
-- **`main` y `liquid-glass`** están en `449d684`, por detrás, y avanzan en avance rápido hasta
+- **Rama de trabajo:** `mac-target`, empujada a GitHub (`39b1537` al cerrar el 27-sep).
+- **Tamio-app:** `main` en `0dc2268` (`pago-webhook` v11, desplegado) y `pages` en `0e23f9c`
+  (`suscripcion.html`), las dos empujadas.
+- **El iPhone de Iván** tiene la versión de desarrollo de `39b1537`, con la iglesia de prueba.
+- **`main` y `liquid-glass`** están en `b7cc208`, por detrás, y avanzan en avance rápido hasta
   `mac-target`. **El push a `main` lo hace Iván** desde su terminal: a Claude se lo bloquea el
   clasificador del modo automático («Git Destructive»). El comando:
   `! git -C ~/Desktop/Tamio-iOS fetch . mac-target:main mac-target:liquid-glass && git -C ~/Desktop/Tamio-iOS push origin main liquid-glass`
@@ -17,7 +22,9 @@ sigamos».
   de `Tamio-iOS`; abierto en `~`, no. Iván decide si se queda (§0.-26).
 - **Hay otra sesión, «ivangarcia-c3»**, que también commitea. Antes de commitear, `git status`.
 - **Interruptores de DEBUG:** `-mostrarTraerDatos YES`, `-mostrarAcceso YES`, `-modoRevision YES`
-  (la maqueta; en inglés es «New Life Church», como la iglesia del revisor).
+  (la maqueta; en inglés es «New Life Church», como la iglesia del revisor), y
+  `-vigenciaForzada soloLectura|gracia` (la suscripción vencida, sin tocar el servidor; con la
+  maqueta no hace nada: hace falta sesión).
 
 ## Lo listo para la tienda (nada subido)
 
