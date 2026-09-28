@@ -273,6 +273,10 @@ enum Invitaciones {
         case "sin-sesion":
             return L.t("Tu sesión ha caducado. Vuelve a entrar.",
                        "Your session expired. Please sign in again.")
+        case "solo-lectura":
+            // La app ya se frena antes (`SoloLectura.comprobar()`); esto es
+            // para cuando el servidor sabe del vencimiento antes que ella.
+            return SoloLectura.Rechazo().errorDescription ?? ""
         default:
             return L.t("No se pudo enviar la invitación.", "The invitation couldn't be sent.")
         }

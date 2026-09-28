@@ -747,3 +747,38 @@ verdad se use para saltárselos.
 ninguna política, así que un intento contesta **cero filas en silencio**. No se
 tocó a propósito: volverlo ruidoso podría destapar como error algún flujo que
 hoy falla callado, y eso se mira con calma.
+
+## La suscripción vencida · APLICADO · 28-sep-2026
+
+`supabase/migrations/20260928_la_suscripcion_vencida_tampoco_escribe_en_el_servidor.sql`
+y `supabase/pruebas/solo_lectura.sql`. **Aplicada por Iván desde el panel**, sin
+quedar anotada en `schema_migrations`, como las del 19-sep.
+
+Es la regla de `ConfiguracionIglesia.vigencia` (iOS, 26-sep) dicha en el
+servidor: pasados los diez días de gracia, o «vencida» sin fecha, quien tenga
+sesión no inserta, cambia ni borra nada de su iglesia. Leer sigue libre.
+**Un disparador y no las políticas**, por lo mismo que el §5: la política
+descarta callada y el disparador contesta `42501` con el motivo.
+
+- **Mira el rol del JWT, no `current_user`.** `siguiente_folio` y
+  `fijar_permisos_tesoreria` son `security definer` y corren como `postgres`:
+  con `current_user` se saltaban la barrera. Así quedan fuera solo
+  `service_role` y lo que no trae JWT (GoTrue, el editor SQL).
+- **Las tablas se buscan**: todas las de `church_id` menos `perfiles`, más
+  `iglesias`. Si no salen 23, se para.
+- **La excepción del recibo**: en `depositos_bancarios`, `comprobante_path`
+  puede pasar de vacío a lleno si nada de lo que cuenta en los libros cambia.
+  Es el `permitidaEnSoloLectura` de la app. Como la app sube con `upsert`, el
+  BEFORE INSERT deja pasar la fila que ya existe y la juzga el BEFORE UPDATE.
+- **«Hoy» es UTC−12**: el servidor nunca cierra antes que el aparato.
+
+Medido: el guion antes de aplicar enseñó el agujero (una iglesia vencida
+escribía en todo); ensayado con la migración en una transacción que se
+deshace, 29 de 29; y **29 de 29 contra la base ya aplicada**, sin filas
+`probe-%` después. Ninguna iglesia quedó en solo lectura al aplicarlo.
+
+**`invitar-usuario`, v3 · desplegada el 28-sep.** Corre con `service_role`,
+así que el disparador no la ve: pregunta `iglesia_en_solo_lectura` (concedida
+solo a `service_role`) antes de invitar y contesta `solo-lectura` (403). Si la
+pregunta falla, no invita. **Storage —logo y recibos— queda fuera a
+propósito**: los recibos tienen que poder subir, y el logo no toca los libros.

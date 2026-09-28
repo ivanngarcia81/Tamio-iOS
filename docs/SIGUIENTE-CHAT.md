@@ -211,10 +211,22 @@ sigamos».
    borrar todo, permisos, logo e invitar. En iPhone/iPad la franja no dice dónde renovar (3.1.3(f));
    en el Mac, sí. Visto en el Mac con `-vigenciaForzada soloLectura|gracia` (solo DEBUG), y el
    27-sep por la noche en el iPhone y el iPad físicos (§0.-28), donde salió y se arregló el aviso
-   que se callaba. **Falta:** la barrera en el servidor (RLS). `pago-webhook` con «cancelada ≠ vencida» ya está
-   desplegado (v11, 27-sep).
-   **Y la cancelación de `+cliente1` no llegó a la función**: mirar en Lemon Squeezy si
-   `subscription_cancelled` está marcado en el webhook.
+   que se callaba. `pago-webhook` con «cancelada ≠ vencida» ya está desplegado (v11, 27-sep).
+   **La barrera en el servidor · APLICADA el 28-sep** por Iván desde el panel (sin quedar anotada en
+   `schema_migrations`, como las del 19-sep): `supabase/migrations/20260928_la_suscripcion_vencida_…sql`.
+   Un disparador `a0_solo_lectura_por_suscripcion` en las 23 tablas (las de `church_id` menos
+   `perfiles`, más `iglesias`) que contesta `42501` a quien tenga sesión; mira el rol del JWT, así
+   que también frena lo que pasa por `siguiente_folio` y `fijar_permisos_tesoreria`. Exentos
+   `service_role` y lo que no trae JWT. Deja subir el recibo de un depósito anotado antes de vencer.
+   «Hoy» es UTC−12: nunca cierra antes que el aparato. `supabase/pruebas/solo_lectura.sql`: antes de
+   aplicar enseñó el agujero; ensayada 29/29 y **29/29 contra la base ya aplicada**, sin rastro.
+   Ninguna iglesia queda en solo lectura hoy. **Y `invitar-usuario` v3** (desplegada por Iván desde el
+   panel, 28-sep): corre con `service_role`, que el disparador no frena, así que pregunta
+   `iglesia_en_solo_lectura` antes de invitar y contesta `codigo: "solo-lectura"` (403). Textos en la
+   app y en el web. Vista arrancando (401 sin sesión); la rama nueva no se probó en vivo. Código en `main` de
+   Tamio-app. Storage (logo, recibos) queda fuera a propósito.
+   **La cancelación de `+cliente1` sí llegó** (Iván, 28-sep): Lemon Squeezy la enseña cancelada y la
+   iglesia está «vencida» con fecha 25-oct, que la app y el servidor cuentan como normal hasta entonces.
 
 ## Cuando se corra la suite en los aparatos
 
