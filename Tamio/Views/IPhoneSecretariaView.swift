@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Hub de Secretaría para iPhone, fiel al handoff: KPI de padrón activo,
-/// secciones PADRÓN, REGISTRO, EQUIPO y PRÓXIMOS COMPROMISOS.
+/// Hub de Secretaría para iPhone, fiel al handoff del 27-sep (opción 1a, al
+/// estilo de Salud): la tarjeta del padrón activo, la de los próximos
+/// compromisos y los seis mosaicos, con el Registro a lo ancho.
 struct IPhoneSecretariaView: View {
     /// **Las dos cifras del hub se CARGAN, ya no se copian de la maqueta.**
     ///
@@ -17,12 +18,11 @@ struct IPhoneSecretariaView: View {
     /// `nil` mientras cargan: un guion se entiende, un cero inventado no.
     @State private var padron: MembresiaResumen?
     @State private var agenda: ResumenAgenda?
-    /// **Actas y cartas, contadas de verdad.** El hub enseñaba "Acta 2026-08 en
-    /// borrador" con un badge de 1, y "3 documentos abiertos", los dos escritos
-    /// a mano en la maqueta y nunca enchufados. Lo cazó Iván: el badge decía 1 y
-    /// la pantalla de Actas estaba vacía.
+    /// **Las actas, contadas de verdad.** El hub enseñaba "Acta 2026-08 en
+    /// borrador" con un badge de 1, escrito a mano en la maqueta y nunca
+    /// enchufado. Lo cazó Iván: el badge decía 1 y la pantalla de Actas estaba
+    /// vacía. Las cartas ya no se cuentan: su mosaico no lleva subtítulo.
     @State private var actas: [Acta] = []
-    @State private var cartas: [CartaEmitida] = []
 
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     @State private var cfg = ConfiguracionIglesiaViewModel.compartido
@@ -31,124 +31,80 @@ struct IPhoneSecretariaView: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                kpiPadron
-            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                TarjetaHub { kpiPadron }
 
-            // **Lo que hay que hacer va antes que lo que hay dónde mirar.**
-            // Estaba al final, debajo de las siete filas de navegación, así
-            // que había que bajar hasta el fondo para ver si algo vencía hoy
-            // —y en el teléfono ni siquiera cabía sin desplazar—. Lo pidió
-            // Iván señalando la pantalla.
-            //
-            // Va debajo del KPI y no encima: el número del padrón es el que
-            // encabeza la sección y da el contexto; los compromisos son la
-            // primera acción.
-            Section(L.t("PRÓXIMOS COMPROMISOS", "UPCOMING")) {
-                proximosCompromisos
-            }
+                // **Lo que hay que hacer va antes que lo que hay dónde mirar.**
+                // Estaba al final, debajo de las siete filas de navegación, así
+                // que había que bajar hasta el fondo para ver si algo vencía hoy
+                // —y en el teléfono ni siquiera cabía sin desplazar—. Lo pidió
+                // Iván señalando la pantalla.
+                //
+                // Va debajo del KPI y no encima: el número del padrón es el que
+                // encabeza la sección y da el contexto; los compromisos son la
+                // primera acción.
+                if agenda != nil {
+                    TarjetaHub { proximosCompromisos }
+                }
 
-            // **Las seis tienen su botón de volver.** Todas colgaban del hub
-            // con `sinBotonVolver()`, cuya razón escrita era que el chevron
-            // gasta una cápsula y que la pestaña de Secretaría lleva al mismo
-            // sitio. Las dos salidas existen y funcionan —comprobado en las
-            // seis: tocar la pestaña vuelve, y el gesto de borde también— pero
-            // ninguna se VE. Una secretaria que entra a Actas no tiene por qué
-            // deducir cómo se sale.
-            //
-            // Y el argumento de la cápsula solo valía para UNA. Contadas en el
-            // teléfono con la app corriendo: Informes, Agenda, Servicios,
-            // Actas y Cartas usan **una** cápsula cada una, con el lado
-            // izquierdo vacío, y recuperaron el chevron el 5 de septiembre.
-            // Membresía usaba cinco —lupa, selector de vista, filtros y `+`— y
-            // el sistema **tiraba el `+` sin avisar**: se quedaba sin dar de
-            // alta. Se resolvió bajando el alta a la lista, no acortando el
-            // conteo del selector, que es lo único que dice cuántas personas
-            // se ven y que la lista está filtrada. Ver `MembresiaView.barra`.
-            Section(L.t("PADRÓN", "ROSTER")) {
-                // Membresía solo si esta persona ve el padrón. Ver `Permisos`.
-                if permisos.vePadron {
-                    NavigationLink { MembresiaView() } label: {
-                        HubRow(icono: "person.text.rectangle.fill", color: Paleta.brand,
-                               titulo: L.t("Membresía", "Membership"),
-                               subtitulo: padron.map {
-                                   L.t("\($0.total) personas · \($0.activos) activos",
-                                       "\($0.total) people · \($0.activos) active")
-                               } ?? L.t("Fichas, parentescos y traslados",
-                                        "Records, relatives & transfers"))
-                    }
-                }
-                NavigationLink { InformesMembresiaView() } label: {
-                    HubRow(icono: "chart.pie.fill", color: Paleta.enlace,
-                           titulo: L.t("Informes de membresía", "Membership reports"),
-                           subtitulo: L.t("Panorama, padrón y seguimiento",
-                                          "Overview, roster & tracking"))
-                }
-            }
+                Text(L.t("Categorías de Secretaría", "Secretary Categories"))
+                    .font(.system(size: 22, weight: .bold))
+                    .tracking(-0.3)
+                    .padding(.horizontal, 4)
+                    .padding(.top, 8)
+                    .accessibilityAddTraits(.isHeader)
 
-            Section(L.t("REGISTRO", "RECORDS")) {
-                NavigationLink { AgendaView() } label: {
-                    HubRow(icono: "calendar", color: Paleta.placaTeal,
-                           titulo: L.t("Agenda", "Calendar"),
-                           subtitulo: agenda.map {
-                               L.t("\(L.mesEnCurso) · \($0.pendientes) compromisos",
-                                   "\(L.mesEnCurso) · \($0.pendientes) events")
-                           } ?? L.mesEnCurso)
-                }
-                NavigationLink { ServiciosView() } label: {
-                    HubRow(icono: "checklist", color: Paleta.aviso,
-                           titulo: L.t("Registro de servicios", "Service log"),
-                           subtitulo: L.t("Roster y asistencia por culto",
-                                          "Roster & attendance per service"))
-                }
-                NavigationLink { ActasView() } label: {
-                    HubRow(icono: "doc.text.fill", color: Paleta.placaMorado,
-                           titulo: L.t("Actas", "Minutes"),
-                           subtitulo: subtituloActas,
-                           // El badge solo cuando hay borradores: un "0" ocupa
-                           // lo mismo que un aviso y esta fila avisa o calla.
-                           badge: borradores > 0 ? borradores : nil)
-                }
-                NavigationLink { CartasView() } label: {
-                    HubRow(icono: "envelope.fill", color: Paleta.placaCian,
-                           titulo: L.t("Cartas y traslados", "Letters & transfers"),
-                           subtitulo: subtituloCartas)
-                }
+                // **Las seis tienen su botón de volver.** Todas colgaban del hub
+                // con `sinBotonVolver()`, cuya razón escrita era que el chevron
+                // gasta una cápsula y que la pestaña de Secretaría lleva al mismo
+                // sitio. Las dos salidas existen y funcionan —comprobado en las
+                // seis: tocar la pestaña vuelve, y el gesto de borde también— pero
+                // ninguna se VE. Una secretaria que entra a Actas no tiene por qué
+                // deducir cómo se sale.
+                //
+                // Y el argumento de la cápsula solo valía para UNA. Contadas en el
+                // teléfono con la app corriendo: Informes, Agenda, Servicios,
+                // Actas y Cartas usan **una** cápsula cada una, con el lado
+                // izquierdo vacío, y recuperaron el chevron el 5 de septiembre.
+                // Membresía usaba cinco —lupa, selector de vista, filtros y `+`— y
+                // el sistema **tiraba el `+` sin avisar**: se quedaba sin dar de
+                // alta. Se resolvió bajando el alta a la lista, no acortando el
+                // conteo del selector, que es lo único que dice cuántas personas
+                // se ven y que la lista está filtrada. Ver `MembresiaView.barra`.
+                // **Aquí estaba Mensajes, y la sección EQUIPO con ella.** La fila
+                // no llevaba a ninguna parte —no había pantalla— y anunciaba dos
+                // sin leer con un badge escrito a mano.
+                //
+                // No estaba pendiente: estaba retirada. El web la sustituyó por
+                // `registro` y cerró el reemplazo el 26 de agosto de 2026
+                // (`supabase/retiro-msg1-mensajes.sql`, "cerrar el reemplazo de
+                // Mensajes y borrar"). Comprobado contra la base, no contra el
+                // archivo: `public.mensajes` tiene siete filas y las siete están
+                // marcadas como borradas. La tabla remota sigue existiendo vacía
+                // a propósito, para que un iPad con la 1.2.11 no rompa su
+                // sincronización, y se suelta cuando todos actualicen.
+                //
+                // Lo dijo Iván: "Mensaje no es necesario lo puedes eliminar".
+                //
+                // En su sitio va el Registro, que es lo que hace su trabajo. Y
+                // hacía falta una puerta: la pantalla existe desde hace tiempo,
+                // con su permiso propio, pero al único sitio desde el que se
+                // llegaba era la barra lateral del iPad. En el teléfono no había
+                // forma de abrirla.
+                CuadriculaMosaicos(entradas: mosaicos, ancha: permisos.ve(.registro)
+                    ? EntradaMosaico(MosaicoHub(icono: "list.bullet.rectangle",
+                                                titulo: L.t("Registro", "Log"),
+                                                degradado: .pizarra, ancho: true)) {
+                          RegistroView()
+                      }
+                    : nil)
             }
-
-            // **Aquí estaba Mensajes, y la sección EQUIPO con ella.** La fila
-            // no llevaba a ninguna parte —no había pantalla— y anunciaba dos
-            // sin leer con un badge escrito a mano.
-            //
-            // No estaba pendiente: estaba retirada. El web la sustituyó por
-            // `registro` y cerró el reemplazo el 26 de agosto de 2026
-            // (`supabase/retiro-msg1-mensajes.sql`, "cerrar el reemplazo de
-            // Mensajes y borrar"). Comprobado contra la base, no contra el
-            // archivo: `public.mensajes` tiene siete filas y las siete están
-            // marcadas como borradas. La tabla remota sigue existiendo vacía
-            // a propósito, para que un iPad con la 1.2.11 no rompa su
-            // sincronización, y se suelta cuando todos actualicen.
-            //
-            // Lo dijo Iván: "Mensaje no es necesario lo puedes eliminar".
-            //
-            // En su sitio va el Registro, que es lo que hace su trabajo. Y
-            // hacía falta una puerta: la pantalla existe desde hace tiempo,
-            // con su permiso propio, pero al único sitio desde el que se
-            // llegaba era la barra lateral del iPad. En el teléfono no había
-            // forma de abrirla.
-            if permisos.ve(.registro) {
-                Section(L.t("EQUIPO", "TEAM")) {
-                    NavigationLink { RegistroView() } label: {
-                        HubRow(icono: "list.bullet.rectangle", color: Paleta.placaPizarra,
-                               titulo: L.t("Registro", "Log"),
-                               subtitulo: L.t("Lo que ha pasado en la iglesia",
-                                              "What has happened at the church"))
-                    }
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
-        .listStyle(.insetGrouped)
+        .background(Color(.systemGroupedBackground))
         .encabezadoNav(L.t("Secretaría", "Secretary"),
                        L.t("Padrón, servicios y documentos", "Roster, services & documents"))
         .navigationBarTitleDisplayMode(.inline)
@@ -159,43 +115,71 @@ struct IPhoneSecretariaView: View {
         .sincronizable { await cargarCifras() }
     }
 
+    /// Los seis mosaicos, en el orden del handoff. Membresía solo si esta
+    /// persona ve el padrón (ver `Permisos`); los demás, siempre.
+    private var mosaicos: [EntradaMosaico] {
+        var lista: [EntradaMosaico] = []
+        if permisos.vePadron {
+            lista.append(EntradaMosaico(MosaicoHub(icono: "person.text.rectangle",
+                                                   titulo: L.t("Membresía", "Membership"),
+                                                   degradado: .verde)) {
+                MembresiaView()
+            })
+        }
+        lista += [
+            EntradaMosaico(MosaicoHub(icono: "chart.pie",
+                                      titulo: L.t("Informes de membresía", "Membership reports"),
+                                      degradado: .azul)) {
+                InformesMembresiaView()
+            },
+            EntradaMosaico(MosaicoHub(icono: "calendar",
+                                      titulo: L.t("Agenda", "Calendar"),
+                                      degradado: .teal)) {
+                AgendaView()
+            },
+            EntradaMosaico(MosaicoHub(icono: "checklist",
+                                      titulo: L.t("Registro de servicios", "Service log"),
+                                      degradado: .naranja)) {
+                ServiciosView()
+            },
+            // La insignia solo cuando hay borradores: un "0" ocupa lo mismo
+            // que un aviso y este mosaico avisa o calla.
+            EntradaMosaico(MosaicoHub(icono: "doc.text",
+                                      titulo: L.t("Actas", "Minutes"),
+                                      degradado: .morado,
+                                      badge: borradores > 0 ? borradores : nil)) {
+                ActasView()
+            },
+            EntradaMosaico(MosaicoHub(icono: "envelope",
+                                      titulo: L.t("Cartas y traslados", "Letters & transfers"),
+                                      degradado: .cian)) {
+                CartasView()
+            },
+        ]
+        return lista
+    }
+
     private func cargarCifras() async {
         padron = await repositorioMembresia().resumen()
         agenda = await repositorioAgenda().resumen()
         actas  = (try? await repositorioActas().lista()) ?? []
-        cartas = (try? await repositorioCartas().emitidas()) ?? []
     }
 
     /// Lo que de verdad hay en Actas. **Un borrador es trabajo a medias**, así
     /// que se cuenta aparte: es lo que justifica el badge.
     private var borradores: Int { actas.filter { $0.estado == .borrador }.count }
 
-    private var subtituloActas: String {
-        if borradores > 0 {
-            return borradores == 1 ? L.t("1 acta en borrador", "1 draft minutes")
-                                   : L.t("\(borradores) actas en borrador", "\(borradores) draft minutes")
-        }
-        if actas.isEmpty { return L.t("Todavía no hay actas", "No minutes yet") }
-        return actas.count == 1 ? L.t("1 acta", "1 minutes")
-                                : L.t("\(actas.count) actas", "\(actas.count) minutes")
-    }
-
-    private var subtituloCartas: String {
-        if cartas.isEmpty { return L.t("Sin cartas emitidas", "No issued letters") }
-        return cartas.count == 1 ? L.t("1 carta emitida", "1 issued letter")
-                                 : L.t("\(cartas.count) cartas emitidas", "\(cartas.count) issued letters")
-    }
-
     // MARK: - KPI Padrón
 
     private var kpiPadron: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(L.t("PADRÓN ACTIVO", "ACTIVE ROSTER"))
-                .font(.caption.weight(.semibold))
+                .font(.system(size: 13, weight: .semibold))
+                .tracking(0.3)
                 .foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(padron.map { "\($0.activos)" } ?? "—")
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Paleta.brand)
                 Text(L.t("de alta", "enrolled"))
@@ -208,11 +192,10 @@ struct IPhoneSecretariaView: View {
             if let padron {
                 Text(L.t("\(padron.total) en el directorio · \(padron.total - padron.activos) de baja o inactivos",
                          "\(padron.total) in directory · \(padron.total - padron.activos) removed or inactive"))
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.vertical, 6)
     }
 
     // MARK: - Próximos compromisos
@@ -227,9 +210,10 @@ struct IPhoneSecretariaView: View {
     /// septiembre. La "Escuela bíblica" del sábado 22 ni siquiera existía en la
     /// agenda: solo vivía aquí.
     ///
-    /// Las dos filas que se enseñan son las dos primeras del resumen, no una
-    /// selección propia: si la Agenda y el hub eligieran por su cuenta cuál es
-    /// el próximo compromiso, tarde o temprano dirían cosas distintas.
+    /// El titular es el primero del resumen, no una selección propia: si la
+    /// Agenda y el hub eligieran por su cuenta cuál es el próximo compromiso,
+    /// tarde o temprano dirían cosas distintas. La 1a del handoff ya no lista
+    /// los dos siguientes debajo: para eso está el mosaico de Agenda.
     @ViewBuilder
     private var proximosCompromisos: some View {
         if let agenda {
@@ -240,10 +224,10 @@ struct IPhoneSecretariaView: View {
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(Paleta.aviso)
                         Text(proximo.evento.titulo)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.headline)
                         if !proximo.evento.descripcion.isEmpty {
                             Text(proximo.evento.descripcion)
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -260,29 +244,14 @@ struct IPhoneSecretariaView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
                     .background(Color(.tertiarySystemFill),
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-                    // **Los que vienen DESPUÉS del titular.** La maqueta repetía
-                    // el primero: encabezaba con el consejo de ancianos y lo
-                    // volvía a listar como primera fila. Con solo dos filas,
-                    // gastar una en repetir deja ver un único compromiso.
-                    VStack(spacing: 0) {
-                        ForEach(Array(agenda.proximos.dropFirst().prefix(2).enumerated()),
-                                id: \.element.id) { i, c in
-                            if i > 0 { Divider().padding(.leading, 52) }
-                            eventoRow(c.diaSemana, c.numDia,
-                                      c.evento.titulo, c.evento.descripcion, c.cuando)
-                        }
-                    }
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                .padding(.vertical, 4)
             } else {
                 // Un mes sin nada pendiente es una respuesta, no un hueco.
                 Text(L.t("Sin compromisos próximos este mes",
                          "Nothing scheduled for the rest of the month"))
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .padding(.vertical, 6)
             }
         }
     }
@@ -298,23 +267,5 @@ struct IPhoneSecretariaView: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private func eventoRow(_ dia: String, _ num: String,
-                           _ titulo: String, _ lugar: String, _ hora: String) -> some View {
-        HStack(spacing: 12) {
-            VStack(spacing: 1) {
-                Text(dia).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                Text(num).font(.system(size: 17, weight: .bold, design: .rounded))
-            }
-            .frame(width: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(titulo).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(lugar).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            Text(hora).font(.caption).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 8)
     }
 }

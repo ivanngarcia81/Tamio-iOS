@@ -101,57 +101,176 @@ struct TituloSeccion: View {
     }
 }
 
-/// Fila de hub de iPhone: círculo de color con símbolo, título + subtítulo,
-/// badge rojo opcional. Diseño fiel al handoff de Tamio iPhone.
-struct HubRow: View {
-    /// SF Symbol. Antes eran iniciales en castellano ("Mo", "Ap", "Ag") que
-    /// quedaban junto a títulos en inglés; un símbolo no tiene idioma.
-    let icono: String
-    let color: Color
-    let titulo: String
-    let subtitulo: String
-    var badge: Int? = nil
+// MARK: - Mosaicos de hub
 
-    /// **El símbolo no es blanco: es el que se lea sobre SU placa.**
-    ///
-    /// Blanco fijo era 2.43:1 sobre el cian de Cartas y 2.54:1 sobre el verde
-    /// de Movimientos, contra un mínimo de 4.5:1. Con las placas de `Paleta`
-    /// —que ahora cambian con el tema— `sobre(_:_:)` devuelve blanco en claro y
-    /// el casi negro en oscuro, igual para las nueve filas, así que la columna
-    /// de símbolos sigue siendo de un solo color dentro de cada apariencia.
-    ///
-    /// Hace falta el `colorScheme` del entorno: resolver por
-    /// `UITraitCollection.current` dentro de un `body` devuelve a veces el tema
-    /// contrario.
+/// **Los hubs del iPhone, como la pestaña Explorar de Salud** (handoff
+/// «Diseño de página Tesorería», 27-sep, opción 1a de Tesorería y de
+/// Secretaría, elegida por Iván). La lista agrupada con placas redondas se
+/// parecía a Ajustes; los mosaicos dicen «aquí se entra a trabajar».
+///
+/// El degradado va de izquierda a derecha, del tono de la placa en claro a uno
+/// más luminoso. En oscuro el primer tono es el mismo y el segundo es la placa
+/// de oscuro de `Paleta`: es la regla de las dos maquetas oscuras más
+/// completas del handoff (Secretaría 2a y Tesorería 1d). La 2a de Tesorería
+/// repetía los de claro y además no traía el mosaico del Registro.
+struct DegradadoMosaico {
+    let claro: (UInt32, UInt32)
+    let oscuro: (UInt32, UInt32)
+
+    /// **La primera mitad es lisa, del tono oscuro, y el degradado empieza en
+    /// el centro.** Con el degradado de borde a borde del handoff, el final de
+    /// "Transactions" y "Contributors" quedaba sobre 2.75:1 en claro, y el
+    /// mínimo para un rótulo de 19 semibold es 3:1. Con la meseta, el peor
+    /// punto bajo un rótulo es 3.50:1 (Aportantes en claro) y todos los
+    /// demás pasan de ahí. Se dejó margen porque la pantalla P3 del iPhone
+    /// devuelve algo menos que lo pedido (ver `Paleta.placa`). Decidido por
+    /// Iván el 27-sep.
+    func paradas(_ esquema: ColorScheme) -> [Gradient.Stop] {
+        let (a, b) = esquema == .dark ? oscuro : claro
+        return [.init(color: Color(hex: a), location: 0),
+                .init(color: Color(hex: a), location: 0.5),
+                .init(color: Color(hex: b), location: 1)]
+    }
+
+    static let esmeralda = DegradadoMosaico(claro: (0x0B7F59, 0x3CC594), oscuro: (0x0B7F59, 0x10B981))
+    static let teal      = DegradadoMosaico(claro: (0x0B7D73, 0x3FC2B5), oscuro: (0x0B7D73, 0x0E9C8F))
+    static let naranja   = DegradadoMosaico(claro: (0xB8430C, 0xF08A45), oscuro: (0xA63F0B, 0xD9661F))
+    static let cielo     = DegradadoMosaico(claro: (0x0A76A7, 0x45B4E8), oscuro: (0x0A76A7, 0x0EA5E9))
+    static let pizarra   = DegradadoMosaico(claro: (0x617087, 0x8F9BB0), oscuro: (0x617087, 0x798DA8))
+    static let verde     = DegradadoMosaico(claro: (0x136E44, 0x3FB57A), oscuro: (0x136E44, 0x2FBF71))
+    static let azul      = DegradadoMosaico(claro: (0x2563EB, 0x5B8DF5), oscuro: (0x2563EB, 0x4C8DFF))
+    static let morado    = DegradadoMosaico(claro: (0x7C3AED, 0xA77BF5), oscuro: (0x7C3AED, 0xA26EFD))
+    static let cian      = DegradadoMosaico(claro: (0x047A8F, 0x2DB8CF), oscuro: (0x047A8F, 0x06B6D4))
+}
+
+/// Un mosaico: símbolo arriba, nombre abajo, en blanco sobre su degradado. El
+/// ancho ocupa las dos columnas y pone el símbolo a la izquierda del nombre.
+struct MosaicoHub: View {
+    let icono: String
+    let titulo: String
+    let degradado: DegradadoMosaico
+    var badge: Int? = nil
+    var ancho = false
+
     @Environment(\.colorScheme) private var esquema
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: icono)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Paleta.sobre(color, esquema))
-                .frame(width: 36, height: 36)
-                .background(color, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(titulo).font(.subheadline.weight(.semibold))
-                Text(subtitulo)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            if let badge {
-                // El rojo de badge es #FF6B6B en oscuro, donde el blanco
-                // encima daba 2.30:1. `sobreRelleno` es el color que la paleta
-                // ya tiene medido para sus propios rellenos: 6.48:1 y 6.14:1.
-                Text("\(badge)")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(Paleta.sobreRelleno)
-                    .frame(minWidth: 20, minHeight: 20)
-                    .background(Paleta.badge, in: Circle())
+        Group {
+            if ancho {
+                HStack(spacing: 14) {
+                    simbolo(32)
+                    rotulo
+                    Spacer(minLength: 0)
+                    insignia
+                }
+                .padding(.horizontal, 18)
+                .frame(maxWidth: .infinity, minHeight: 96)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    simbolo(30)
+                    Spacer(minLength: 0)
+                    rotulo
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .frame(minHeight: 132)
+                .overlay(alignment: .topTrailing) { insignia.padding(14) }
             }
         }
-        .padding(.vertical, 4)
+        .foregroundStyle(.white)
+        .background(LinearGradient(stops: degradado.paradas(esquema),
+                                   startPoint: .leading, endPoint: .trailing),
+                    in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private func simbolo(_ lado: CGFloat) -> some View {
+        Image(systemName: icono)
+            .font(.system(size: lado * 0.85, weight: .medium))
+            .frame(width: lado, height: lado, alignment: .leading)
+            .accessibilityHidden(true)
+    }
+
+    private var rotulo: some View {
+        Text(titulo)
+            .font(.system(size: 19, weight: .semibold))
+            .tracking(-0.3)
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+            .multilineTextAlignment(.leading)
+    }
+
+    /// Blanca con el número en rojo, como en el handoff: el rojo de `badge`
+    /// sobre un degradado naranja o morado se perdía, y el blanco no.
+    /// `#C62828` sobre blanco da 5.62:1.
+    @ViewBuilder
+    private var insignia: some View {
+        if let badge {
+            Text("\(badge)")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Color(hex: 0xC62828))
+                .padding(.horizontal, 7)
+                .frame(minWidth: 26, minHeight: 26)
+                .background(.white, in: Capsule())
+        }
+    }
+}
+
+/// Una entrada de la cuadrícula: el mosaico y adónde lleva.
+struct EntradaMosaico: Identifiable {
+    let id: String
+    let mosaico: MosaicoHub
+    let destino: AnyView
+
+    init<D: View>(_ mosaico: MosaicoHub, @ViewBuilder destino: () -> D) {
+        id = mosaico.titulo
+        self.mosaico = mosaico
+        self.destino = AnyView(destino())
+    }
+}
+
+/// La cuadrícula de dos columnas y, debajo, el mosaico ancho. Las entradas
+/// llegan ya filtradas por permisos, así que una fila puede quedar con un
+/// solo mosaico: se queda en su media columna, no se estira.
+struct CuadriculaMosaicos: View {
+    let entradas: [EntradaMosaico]
+    var ancha: EntradaMosaico? = nil
+
+    var body: some View {
+        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+            ForEach(Array(stride(from: 0, to: entradas.count, by: 2)), id: \.self) { i in
+                GridRow {
+                    enlace(entradas[i])
+                    if i + 1 < entradas.count {
+                        enlace(entradas[i + 1])
+                    } else {
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                    }
+                }
+            }
+            if let ancha {
+                GridRow { enlace(ancha).gridCellColumns(2) }
+            }
+        }
+    }
+
+    private func enlace(_ e: EntradaMosaico) -> some View {
+        NavigationLink { e.destino } label: { e.mosaico }
+            .buttonStyle(.plain)
+    }
+}
+
+/// La tarjeta blanca de los hubs: el saldo, el padrón, los compromisos.
+struct TarjetaHub<Contenido: View>: View {
+    @ViewBuilder let contenido: Contenido
+
+    var body: some View {
+        contenido
+            .padding(.horizontal, 20)
+            .padding(.vertical, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
 
