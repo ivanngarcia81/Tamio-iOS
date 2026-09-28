@@ -412,33 +412,30 @@ private struct SeccionCuenta: View {
                             Text(AjustesRol.legible(p.rol))
                                 .font(.escalada(14, relativeTo: .subheadline))
                                 .foregroundStyle(.secondary)
+                            // **El estado de la sincronización, en un renglón
+                            // del perfil, como en el teléfono.** Era una tarjeta
+                            // suelta del tamaño de las filas que llevan a algún
+                            // sitio, así que parecía el lugar de la
+                            // sincronización y al tocarla no pasaba nada. Lo que
+                            // se toca —«Sincronizar ahora», lo que falta por
+                            // subir— vive en Zona de riesgo, en los dos
+                            // (decidido por Iván el 27-sep).
+                            HStack(spacing: 5) {
+                                // Decía "Sincronizado" siempre, aunque no se
+                                // hubiera sincronizado nunca. Ver
+                                // `MotorSincronizacion`.
+                                Circle()
+                                    .fill(motor.haFallado ? Paleta.negativo : Paleta.brand)
+                                    .frame(width: 8, height: 8)
+                                Text(motor.estadoLegible)
+                                    .font(.escalada(13, relativeTo: .caption1))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.top, 2)
                         }
                         Spacer()
                     }
                     .padding(Esp.tarjeta)
-                }
-
-                // Sync
-                GrupoConf {
-                    HStack(spacing: 10) {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.escalada(17, relativeTo: .body))
-                            .foregroundStyle(motor.haFallado ? Paleta.negativo : Paleta.brand)
-                        // Decía "Sincronizado" siempre, aunque no se hubiera
-                        // sincronizado nunca. Ver `MotorSincronizacion`.
-                        Text(motor.estadoLegible)
-                            .font(.escalada(14.5, relativeTo: .subheadline))
-                            .foregroundStyle(.secondary)
-                        // **El `Spacer` no es de adorno: sin él la tarjeta se
-                        // encoge al texto.** `GrupoConf` no impone ancho, lo
-                        // toma de su contenido, y las demás filas lo llevan;
-                        // esta no, así que "Sin sesión" salía en una tarjeta de
-                        // un tercio de ancho entre seis que ocupan los 640 pt
-                        // del panel.
-                        Spacer(minLength: 0)
-                    }
-                    .frame(minHeight: Esp.altoFila)
-                    .padding(.horizontal, Esp.pantalla)
                 }
 
                 // Aplicación
