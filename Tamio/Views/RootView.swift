@@ -190,12 +190,8 @@ struct RootView: View {
             Text(L.t("MODO REVISIÓN · sin sesión · datos de ejemplo",
                  "REVIEW MODE · no session · sample data"))
             .font(.caption2.weight(.bold))
-            // Texto OSCURO, no blanco. Sobre el naranja de aviso el blanco
-            // da 3.6:1 en claro y 2.0:1 en oscuro —el modo oscuro aclaró el
-            // fondo sin oscurecer el texto—, las dos por debajo del 4.5:1
-            // que pide un texto pequeño. El negro da 5.9:1 y 10.3:1, así
-            // que sirve para las dos apariencias sin un color nuevo.
-            .foregroundStyle(.black)
+            // `sobreRelleno`, no negro fijo: ver `franjaAviso`.
+            .foregroundStyle(Paleta.sobreRelleno)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 3)
             .background(Paleta.aviso)
@@ -238,22 +234,24 @@ struct RootView: View {
             // siguiente arranque, que es cuando ya no hay nada que contar.
             franjaAviso(L.t("LA BASE DE ESTE APARATO ESTABA DAÑADA · se empezó de cero; lo sincronizado vuelve solo",
                             "THIS DEVICE'S DATABASE WAS DAMAGED · started fresh; synced data comes back on its own"),
-                        fondo: Paleta.aviso, texto: .black)
+                        fondo: Paleta.aviso)
         case nil:
             EmptyView()
         }
     }
 
-    /// La franja de aviso de la app entera. El texto en negro sobre el naranja y
-    /// en blanco sobre el rojo: son las dos combinaciones de la paleta que pasan
-    /// 4.5:1 en claro y en oscuro a este tamaño (el blanco sobre naranja da 3.6
-    /// y 2.0, medido — ver `avisoRevision`).
+    /// La franja de aviso de la app entera. **Sobre el naranja, `sobreRelleno`**:
+    /// blanco en claro (6.34:1 sobre #A63E09) y casi negro en oscuro (8.36:1
+    /// sobre #FF9F45). Iba en negro fijo, medido a 5.9:1 cuando el naranja era
+    /// más claro; el 16-sep se oscureció para leerse como texto sobre blanco
+    /// (`b811ca3`) y el negro encima bajó a 3.31:1, visto en el iPhone el
+    /// 27-sep. Sobre el rojo, lo mismo: 6.48:1 en claro y 6.14:1 en oscuro,
+    /// donde el blanco que llevaba por defecto daba 2.78:1.
     @ViewBuilder
-    private static func franjaAviso(_ texto: String, fondo: Color,
-                                    texto color: Color = .white) -> some View {
+    private static func franjaAviso(_ texto: String, fondo: Color) -> some View {
         Text(texto)
             .font(.caption2.weight(.bold))
-            .foregroundStyle(color)
+            .foregroundStyle(Paleta.sobreRelleno)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 4)
             .background(fondo)
@@ -274,14 +272,12 @@ struct RootView: View {
                 case .normal:
                     EmptyView()
                 case .gracia(_, let dias):
-                    RootView.franjaAviso(Self.textoGracia(dias), fondo: Paleta.aviso, texto: .black)
+                    RootView.franjaAviso(Self.textoGracia(dias), fondo: Paleta.aviso)
                 case .soloLectura:
                     RootView.franjaAviso(
                         L.t("SOLO LECTURA · el plan de esta iglesia no está activo · puedes ver y exportar todo",
                             "READ-ONLY · this church’s plan isn’t active · you can still view and export everything"),
-                        // `sobreRelleno` y no el blanco de la franja roja: en
-                        // oscuro el rojo es claro y el blanco se hunde (§4).
-                        fondo: Paleta.negativo, texto: Paleta.sobreRelleno)
+                        fondo: Paleta.negativo)
                 }
             }
         }

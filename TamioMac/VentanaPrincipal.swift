@@ -681,7 +681,9 @@ private struct FranjaSuscripcionMac: View {
                              "This church’s plan has expired. Tamio becomes read-only tomorrow.")
                        : L.t("El plan de esta iglesia venció. En \(dias + 1) días Tamio pasa a solo lectura.",
                              "This church’s plan has expired. Tamio becomes read-only in \(dias + 1) days."),
-                       fondo: Paleta.aviso, tinta: .black)
+                       // `sobreRelleno` y no negro: sobre el naranja de claro
+                       // el negro da 3.31:1 (ver `RootView.franjaAviso`).
+                       fondo: Paleta.aviso, tinta: Paleta.sobreRelleno)
             case .soloLectura:
                 franja(L.t("Solo lectura: el plan de esta iglesia no está activo. Puedes ver y exportar todo.",
                            "Read-only: this church’s plan isn’t active. You can still view and export everything."),
