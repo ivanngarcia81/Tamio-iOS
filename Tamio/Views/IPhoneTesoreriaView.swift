@@ -77,8 +77,11 @@ struct IPhoneTesoreriaView: View {
             }
         }
         .listStyle(.insetGrouped)
+        // La cuenta, solo si la dice `cuentaResumen`, como la fila de
+        // Depósitos: decía "Banorte ••4821" escrito a mano, y en la iglesia de
+        // prueba la fila de debajo decía "Chase" (visto el 27-sep).
         .encabezadoNav(L.t("Tesorería", "Treasury"),
-                       "\(L.mesEnCurso) · Banorte ••4821")
+                       depositos.cuentaResumen.map { "\(L.mesEnCurso) · \($0)" } ?? L.mesEnCurso)
         .navigationBarTitleDisplayMode(.inline)
         .task { await vm.cargar() }
         .sincronizable { await vm.cargar() }
