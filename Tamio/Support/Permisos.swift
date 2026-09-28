@@ -417,10 +417,22 @@ final class AvisoSoloLectura {
 
     private init() {}
 
+    /// **Si `mostrando` ya está en `true`, el aviso NO está en pantalla**: con
+    /// una alerta encima no se puede pulsar nada que guarde. Es que SwiftUI no
+    /// lo pudo presentar —había otra alerta, o una hoja cerrándose— y dejó el
+    /// valor en `true`. Antes eso lo callaba para toda la sesión: visto en el
+    /// iPhone el 27-sep, tras el «No se pudo guardar» de Inicio un alta de la
+    /// Agenda no se guardó y nada lo dijo. Se baja y se vuelve a subir en la
+    /// vuelta siguiente, que es lo que SwiftUI ve como un aviso nuevo.
     func rechazado() {
         let ahora = Date()
-        guard !mostrando, ahora.timeIntervalSince(ultimo) > 3 else { return }
+        guard ahora.timeIntervalSince(ultimo) > 3 else { return }
         ultimo = ahora
-        mostrando = true
+        guard mostrando else { mostrando = true; return }
+        mostrando = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            mostrando = true
+        }
     }
 }
