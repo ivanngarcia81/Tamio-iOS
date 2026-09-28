@@ -54,14 +54,21 @@ PREFS_APARATO="${TMPDIR:-/tmp}/tamio-aparato-prefs.plist"
 rm -f "$PREFS_APARATO"
 if xcrun simctl list devices | /usr/bin/grep -q "$UDID"; then
   CONT=$(xcrun simctl get_app_container "$UDID" church.tamio.native data 2>/dev/null)
-  [[ -n "$CONT" ]] && cp "$CONT/Library/Preferences/church.tamio.native.plist" "$PREFS_APARATO" 2>/dev/null
+  # `|| true`: un simulador sin preferencias todavía (app recién instalada) no
+  # tiene el plist, y con `set -e` el `cp` fallido cortaba el guion en seco,
+  # sin una línea de salida y con exit 1.
+  [[ -n "$CONT" ]] && cp "$CONT/Library/Preferences/church.tamio.native.plist" "$PREFS_APARATO" 2>/dev/null || true
 else
   xcrun devicectl device copy from --device "$UDID" --domain-type appDataContainer \
     --domain-identifier church.tamio.native \
     --source Library/Preferences/church.tamio.native.plist \
     --destination "$PREFS_APARATO" >/dev/null 2>&1
 fi
-IGLESIA_APARATO=$(/usr/libexec/PlistBuddy -c "Print :sesion.perfil.churchId" "$PREFS_APARATO" 2>/dev/null)
+# Sin plist no hay sesión que mirar. Y PlistBuddy, ante un archivo que no
+# existe, escribe «File Doesn't Exist» en la SALIDA y sale con error: con
+# `set -e` eso cortaba el guion, y sin el `-f` ese texto pasaba por iglesia.
+IGLESIA_APARATO=""
+[[ -f "$PREFS_APARATO" ]] && IGLESIA_APARATO=$(/usr/libexec/PlistBuddy -c "Print :sesion.perfil.churchId" "$PREFS_APARATO" 2>/dev/null || true)
 if [[ "$IGLESIA_APARATO" == "$IGLESIA_REVISOR" ]]; then
   echo "!! el aparato tiene abierta la iglesia del REVISOR DE APPLE ($IGLESIA_REVISOR)." >&2
   echo "   Las pruebas escribirían en ella. Cierra esa sesión y entra con la iglesia de prueba." >&2
