@@ -1,6 +1,8 @@
-# Para el siguiente chat · desde el 27 de septiembre de 2026, noche
+# Para el siguiente chat · desde el 28 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-28 (27-sep, noche: el solo lectura en
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-29 (28-sep: los mosaicos del iPhone,
+el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
+**§0.-28 (27-sep, noche: el solo lectura en
 los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
 **§0.-27 (26 y 27-sep: el Llavero nuevo del
 Mac, el contraste, la vista previa en papel, y la suscripción — cómo se cancela, el webhook v11 y el
@@ -12,9 +14,9 @@ sigamos».
 
 ## Dónde está todo
 
-- **Rama de trabajo:** `mac-target`, empujada a GitHub junto con `main` y `liquid-glass` (las tres
-  en el commit del resumen del 27-sep por la noche).
-- **Tamio-app:** `main` en `0dc2268` (`pago-webhook` v11, desplegado) y `pages` en `0e23f9c`
+- **Rama de trabajo:** `mac-target`. Las tres ramas están en `c987864` en GitHub (28-sep). Después
+  va lo de cerrar sesión y los documentos del 28-sep; mirar `git status` y `git log`.
+- **Tamio-app:** `main` en `526211a` (`invitar-usuario` v3, desplegada) y `pages` en `0e23f9c`
   (`suscripcion.html`), las dos empujadas.
 - **El iPhone y el iPad de Iván** tienen la versión de desarrollo de `745653e` o posterior, con
   sesión de administrador en la iglesia de prueba.
@@ -104,6 +106,10 @@ sigamos».
 
 ## Lo que queda
 
+**Del 28-sep (§0.-29):** decidir si las firmas van por iglesia (una carpeta por `church_id`: hoy, otra
+cuenta de otra iglesia en el mismo aparato hereda las firmas), y probar en vivo que cerrar sesión ya
+es solo de este aparato (`.local`: hace falta la misma cuenta abierta en dos sitios).
+
 0. **Cómo llega un cliente nuevo · montado y PROBADO el 25-sep** con `ivanngarcia82+cliente1@gmail.com`
    (descuento `PRUEBA100` del 100 %): cuenta, invitación, iglesia «Mi Iglesia», plan completo activo
    hasta el 25-oct, y la app lo enseña. La contraseña de esa cuenta se puso por SQL. Quedan por
@@ -115,9 +121,12 @@ sigamos».
    `pages` de `Tamio-app`. **Ojo al probar:** Link (el «Save my information» del cobro) cambia el
    correo del enlace por el guardado; hacerlo en ventana privada. La primera compra entró como
    `ig07644@gmail.com` y la función, bien, no tocó su iglesia de cortesía.
-   **Y la portada sigue hablando de la app vieja:** el botón de App Store va a `id6794741319` (la
-   de Tauri) y dice que los datos viven en el aparato. Cambiarla cuando Apple apruebe Tamio Church
-   (`apps.apple.com/app/id6815859389`), y antes de pulsar «Release».
+   **La portada nueva está LISTA, sin publicar** (28-sep): rama `portada-tamio-church` de Tamio-app
+   (`48a5352`, un commit encima de `pages`, solo en local). El botón va a
+   `apps.apple.com/app/id6815859389` y «Private and secure» ya no dice que los datos viven en el
+   aparato. **Se publica cuando Apple apruebe, antes de pulsar «Release»**, en la Terminal:
+   `git -C ~/Desktop/Tamio-app push origin portada-tamio-church:pages`. Si `pages` se movió
+   entretanto, el push se niega: primero `git -C ~/Desktop/Tamio-app rebase origin/pages portada-tamio-church`.
 
 1. **HECHO el 26-sep: verdes en el iPhone físico** (`f792c28`, 5 pruebas en 220 s) `TextoBruto`,
    `DobleToque` y `FichaAlDia`, ya con la maqueta. La base y las preferencias del iPhone quedaron

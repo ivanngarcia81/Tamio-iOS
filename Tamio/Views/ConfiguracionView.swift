@@ -385,6 +385,19 @@ private struct SeccionCuenta: View {
                    "If \(BloqueoBiometrico.nombreBiometria) doesn't recognize you, the device passcode also opens it: nobody gets locked out of their own books.")
     }
 
+    /// Abre el diálogo de cerrar sesión, que cuenta los cambios que aún no
+    /// han subido (`SesionSupabase.Aviso`). **Primero se cuenta y después se
+    /// abre**: el aviso del Mac fija su texto al aparecer, y abierto antes de
+    /// contar decía «todo ya subió» con un cambio atascado detrás (28-sep).
+    /// Después intenta subir lo que falte, por si hay señal.
+    private func pedirCierre() {
+        Task {
+            await motor.recontarPendientes()
+            confirmarCierre = true
+            await motor.sincronizar()
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -470,7 +483,7 @@ private struct SeccionCuenta: View {
 
                 // Cerrar sesión
                 VStack(alignment: .leading, spacing: 8) {
-                    Button { confirmarCierre = true } label: {
+                    Button { pedirCierre() } label: {
                         Text(L.t("Cerrar sesión", "Sign out"))
                             .font(.escalada(16.5, relativeTo: .body))
                             .foregroundStyle(Paleta.negativo)
@@ -490,9 +503,10 @@ private struct SeccionCuenta: View {
                             Task { await sesion?.cerrarSesion() }
                         }
                         Button(L.t("Cancelar", "Cancel"), role: .cancel) { }
+                    } message: {
+                        Text(SesionSupabase.Aviso.mensaje(pendientes: motor.pendientes))
                     }
-                    Text(L.t("Cerrar sesión no borra nada del aparato: al volver a entrar, todo sigue donde estaba.",
-                             "Signing out doesn't delete anything from the device."))
+                    Text(SesionSupabase.Aviso.nota)
                         .font(.escalada(12.5, relativeTo: .caption1))
                         .foregroundStyle(.tertiary)
                         .padding(.horizontal, Esp.hueco)
