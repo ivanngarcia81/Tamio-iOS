@@ -5,13 +5,76 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **27 de septiembre de 2026** (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-28 El solo lectura en los aparatos, el aviso que se callaba y el DMG en su sitio · 27 de septiembre, noche
+
+Un chat que empezó por ver el solo lectura en el iPhone y el iPad, que en §0.-27 solo estaban
+compilados. Salieron dos fallos y, de paso, tres detalles de pantalla. Commits `d8fe935` a `1cc7b86`
+en `mac-target`; `main`, `liquid-glass` y `mac-target` empujadas a `1cc7b86`.
+
+### Lo que se hizo
+
+- **El solo lectura, visto con sesión de verdad en el iPhone y el iPad físicos** (iglesia de prueba,
+  administrador). `devicectl device process launch … -- -vigenciaForzada soloLectura` abre la app
+  con el interruptor sin tocar el servidor, y **`devicectl device capture screenshot` fotografía el
+  aparato**: ya no hace falta pedir la captura. Las dos franjas, en claro y en oscuro, bien.
+- **El aviso de solo lectura se callaba para toda la sesión** (`d8fe935`, `Permisos.swift`,
+  compartido con el Mac). Tras el «Couldn't save» de Inicio, un alta de la Agenda no se guardaba y
+  nada lo decía. SwiftUI no pudo presentar el aviso de la raíz —había otra alerta— y dejó
+  `mostrando` en true; el `guard !mostrando` descartaba desde entonces todos los rechazos, y casi
+  todos los guardados usan `try?`. Arreglo: con una alerta encima no se puede pulsar nada que
+  guarde, así que un rechazo con `mostrando` en true es un aviso que nunca salió; se baja y se
+  vuelve a subir. `pruebas/SoloLecturaUITests.swift` (clase `SoloLecturaEnAparato`, iPhone e iPad):
+  la de la Agenda tras Inicio dio roja antes y verde después; la base igual antes y después
+  (7 movimientos, 15 actividades, cola sin filas nuevas).
+- **Las franjas de aviso se leen en claro y en oscuro** (`965e88e`). El naranja se oscureció el
+  16-sep (`b811ca3`) y el negro fijo de encima bajó a **3,31:1**; el comentario seguía diciendo
+  5,9:1. La roja de base caída, al revés: blanco fijo, 2,78:1 en oscuro. Todas con
+  `Paleta.sobreRelleno`: medido 6,48:1 (iPhone) y 6,34:1 (Mac) en claro. También la de gracia del Mac.
+- **En el iPad, el estado de la sincronización va dentro del perfil** (`745653e`). En Ajustes ›
+  Cuenta era una tarjeta suelta que parecía tocable y no llevaba a nada. Decidido por Iván: la
+  sincronización se queda en Zona de riesgo en los dos, y en Cuenta solo el estado, en un renglón.
+- **El tesorero llega al Registro en el iPhone** (`c277275`). La única puerta era el hub de
+  Secretaría, y el tesorero no tiene esa pestaña aunque `Permisos` le da el Registro. Ahora también
+  en Tesorería, sección EQUIPO (decidido por Iván).
+- **La cabecera de Tesorería del iPhone decía «Banorte ••4821» escrito a mano** (`1cc7b86`) con
+  «Chase» en la fila de debajo. Ahora usa `cuentaResumen`, como la fila de Depósitos.
+- **DMG 2026092702 publicado** (de `1cc7b86`). Lo publicado cambió de sitio: ver abajo.
+
+### Lo que se aprendió
+
+- **El `!` del comando de empujar solo sirve en el chat de Claude.** Pegado en la Terminal, zsh lo
+  lee como negación: el `fetch` sale bien, el `!` lo vuelve fallo y el `&&` se salta el `push` sin
+  decir nada. Pasó dos veces: ramas movidas en local, GitHub igual. En la Terminal, sin `!`.
+- **La descarga del Mac ya no está en `mac-1.0.0`.** Esa release se borró (queda la etiqueta). El
+  DMG vive en la release **`v1.0.0`**, la Latest, como **`Tamio_universal.dmg`**: el botón del web
+  pide `releases/latest/download/Tamio_universal.dmg`. Durante unos minutos dio 404 porque el
+  archivo se llamaba `Tamio.dmg`. **Comprobar siempre bajándolo del enlace del web**, por hash.
+- **Los apuntes repetidos del Registro del 23-sep** (folios 69 y 70, dos veces en el mismo segundo)
+  no son un fallo de la app: la suite corrió en el iPhone y el iPad a la vez, y la limpieza de
+  `ActualizarLlegaAlServidor` y `CorreccionLlegaAlServidor` da de baja TODO lo marcado
+  `prueba-aparato`, de las dos. En un mismo aparato no puede pasar (`!fila.borrado`). Si molesta:
+  que la limpieza sincronice antes de borrar.
+- **`sips --cropOffset` no recorta donde se le dice** (sale centrado): mirar la captura entera o
+  medir con `pruebas/contraste.py`, que sí respeta el rectángulo.
+
+### Lo que queda
+
+- Lo de §0.-27 que sigue abierto: el Resend del aviso de `+cliente1`, la barrera en el servidor
+  (RLS) e iOS 1.0.1 cuando Apple apruebe la 1.0.0.
+- **La barra de estado sobre la franja, en oscuro**: la hora y la batería salen blancas sobre el
+  naranja o el rojo claros. Detalle menor, sin tocar.
+- **El renglón de sincronización dice solo la fecha** («9/27/26, 8:26 PM»), sin «Sincronizado».
+  Mismo texto en iPhone e iPad (`motor.estadoLegible`).
 
 ---
 

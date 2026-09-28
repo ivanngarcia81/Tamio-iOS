@@ -1,6 +1,8 @@
-# Para el siguiente chat · desde el 27 de septiembre de 2026
+# Para el siguiente chat · desde el 27 de septiembre de 2026, noche
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-27 (26 y 27-sep: el Llavero nuevo del
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-28 (27-sep, noche: el solo lectura en
+los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
+**§0.-27 (26 y 27-sep: el Llavero nuevo del
 Mac, el contraste, la vista previa en papel, y la suscripción — cómo se cancela, el webhook v11 y el
 modo solo lectura)**, §0.-26 (la tarde y la noche del 24-sep) y §0.-25 (el 23 y la mañana del 24).
 Aquí solo va lo que hace falta para seguir.
@@ -10,14 +12,18 @@ sigamos».
 
 ## Dónde está todo
 
-- **Rama de trabajo:** `mac-target`, empujada a GitHub (`39b1537` al cerrar el 27-sep).
+- **Rama de trabajo:** `mac-target`, empujada a GitHub junto con `main` y `liquid-glass` (las tres
+  en el commit del resumen del 27-sep por la noche).
 - **Tamio-app:** `main` en `0dc2268` (`pago-webhook` v11, desplegado) y `pages` en `0e23f9c`
   (`suscripcion.html`), las dos empujadas.
-- **El iPhone de Iván** tiene la versión de desarrollo de `39b1537`, con la iglesia de prueba.
-- **`main` y `liquid-glass`** están en `b7cc208`, por detrás, y avanzan en avance rápido hasta
-  `mac-target`. **El push a `main` lo hace Iván** desde su terminal: a Claude se lo bloquea el
-  clasificador del modo automático («Git Destructive»). El comando:
-  `! git -C ~/Desktop/Tamio-iOS fetch . mac-target:main mac-target:liquid-glass && git -C ~/Desktop/Tamio-iOS push origin main liquid-glass`
+- **El iPhone y el iPad de Iván** tienen la versión de desarrollo de `745653e` o posterior, con
+  sesión de administrador en la iglesia de prueba.
+- **`main` y `liquid-glass`** avanzan en avance rápido hasta `mac-target`. **El push a `main` lo hace Iván** desde su terminal: a Claude se lo bloquea el
+  clasificador del modo automático («Git Destructive»). El comando, **en la Terminal y SIN `!`**:
+  `git -C ~/Desktop/Tamio-iOS fetch . mac-target:main mac-target:liquid-glass && git -C ~/Desktop/Tamio-iOS push origin mac-target main liquid-glass`
+  Con `!` delante solo sirve pegado en el chat de Claude. En zsh el `!` niega el resultado del
+  `fetch`, y el `&&` se salta el `push` sin decir nada: pasó dos veces el 27-sep, con las ramas
+  movidas en local y GitHub sin cambios.
 - **El repo tiene `deny: git push`** en `.claude/settings.json`. Solo aplica si Claude se abre DENTRO
   de `Tamio-iOS`; abierto en `~`, no. Iván decide si se queda (§0.-26).
 - **Hay otra sesión, «ivangarcia-c3»**, que también commitea. Antes de commitear, `git status`.
@@ -36,6 +42,16 @@ sigamos».
 - **Mac:** `~/Desktop/Tamio-mac/Tamio.pkg` · 1.0.0 (2026092401), **sin `fe54076`**: rehacerlo antes
   de subirlo. **Se sube solo cuando Iván
   quiera que la ficha declare macOS**: desde ese momento el revisor revisa también el Mac.
+- **DMG 2026092702 · PUBLICADO el 27-sep por la noche** (verificado por hash desde el enlace del web): `~/Desktop/Tamio-mac/Tamio.dmg`,
+  de `1cc7b86` (el aviso de solo lectura que ya no se calla y las franjas legibles). Notarizado y
+  sellado, universal, Gatekeeper lo acepta; SHA-256 `a1f85a2b…bd44`. Abierto desde el DMG: entró
+  directo en la iglesia de prueba. El 2026092701 quedó en `anterior-2026092701/`. Se publica
+  reemplazando el archivo de la release `v1.0.0` con el nombre `Tamio_universal.dmg`, y así se hizo.
+- **DMG 2026092701 · PUBLICADO el 27-sep por la noche**, pero en otro sitio: la release `mac-1.0.0`
+  ya no existe (queda su etiqueta) y el DMG vive en la release `v1.0.0` («Tamio 1.0.0», la de julio),
+  que es la Latest, como `Tamio_universal.dmg`. El botón del web (`releases/latest/download/…`) lo
+  sirve: hash comprobado desde el enlace, Gatekeeper «Notarized Developer ID», build 2026092701.
+  **Reemplazar en `v1.0.0`, con ese nombre exacto.** Lo de abajo es la historia:
 - **DMG 2026092701 · HECHO el 27-sep, SIN PUBLICAR:** `~/Desktop/Tamio-mac/Tamio.dmg`, de `6b9c31e`
   (todo lo de abajo más el modo solo lectura). Notarizado, sellado, universal; SHA-256
   `b6c0f285…8815`. Abierto con la firma de Developer ID: entró directo a la iglesia de prueba con la
@@ -193,9 +209,10 @@ sigamos».
    borra (se ve y se exporta todo). Regla en `ConfiguracionIglesia.vigencia`; barrera en
    `OperacionPendiente.willInsert` (la cola de salida) más `SoloLectura.comprobar()` en restaurar,
    borrar todo, permisos, logo e invitar. En iPhone/iPad la franja no dice dónde renovar (3.1.3(f));
-   en el Mac, sí. Visto en el Mac con `-vigenciaForzada soloLectura|gracia` (solo DEBUG); iPhone e
-   iPad, solo compilados. **Falta:** la barrera en el servidor (RLS), y desplegar `pago-webhook`
-   con «cancelada ≠ vencida» (escrito, sin desplegar: el modo automático no deja desplegar).
+   en el Mac, sí. Visto en el Mac con `-vigenciaForzada soloLectura|gracia` (solo DEBUG), y el
+   27-sep por la noche en el iPhone y el iPad físicos (§0.-28), donde salió y se arregló el aviso
+   que se callaba. **Falta:** la barrera en el servidor (RLS). `pago-webhook` con «cancelada ≠ vencida» ya está
+   desplegado (v11, 27-sep).
    **Y la cancelación de `+cliente1` no llegó a la función**: mirar en Lemon Squeezy si
    `subscription_cancelled` está marcado en el webhook.
 
