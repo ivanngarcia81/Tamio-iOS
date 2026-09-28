@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Hub de Tesorería para iPhone, fiel al handoff: KPI de saldo en caja,
-/// sección REGISTRO (Movimientos, Aportantes, Depósitos) y ANÁLISIS (Reportes).
+/// sección REGISTRO (Movimientos, Aportantes, Depósitos) y ANÁLISIS (Reportes),
+/// más EQUIPO (el Registro de la iglesia), que el handoff no traía.
 struct IPhoneTesoreriaView: View {
     @State private var vm = DashboardViewModel()
     /// Solo para el conteo de cortes pendientes de la fila "Depósitos": decía
@@ -57,6 +58,21 @@ struct IPhoneTesoreriaView: View {
                            titulo: L.t("Reportes", "Reports"),
                            subtitulo: L.t("Documentos del mes · PDF y hoja",
                                           "Monthly docs · PDF & spreadsheet"))
+                }
+            }
+
+            // **El Registro, también aquí** (27-sep, decidido por Iván). Solo
+            // tenía puerta en el hub de Secretaría, y el tesorero no tiene esa
+            // pestaña: `Permisos` le da el Registro y el teléfono no le dejaba
+            // llegar a él, justo a lo suyo —un descuadre, un movimiento dado de
+            // baja—. Sin `permisos.ve(.registro)`: los dos roles que abren
+            // este hub, administrador y tesorero, lo ven siempre.
+            Section(L.t("EQUIPO", "TEAM")) {
+                NavigationLink { RegistroView() } label: {
+                    HubRow(icono: "list.bullet.rectangle", color: Paleta.placaPizarra,
+                           titulo: L.t("Registro", "Log"),
+                           subtitulo: L.t("Lo que ha pasado en la iglesia",
+                                          "What has happened at the church"))
                 }
             }
         }
