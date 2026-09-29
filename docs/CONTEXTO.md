@@ -5,13 +5,54 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-30 Cerrar sesión solo cierra ese aparato, y el Mac mira cada tres minutos · 28 y 29 de septiembre, noche
+
+Iván pidió la app del Mac instalada para probar con el Mac y el iPad lo que quedó abierto en
+§0.-29: que cerrar sesión (`signOut(scope: .local)` de `c77f2d6`) ya no deje fuera a los demás
+aparatos.
+
+### Lo que se hizo
+
+- **El Mac reinstalado desde `mac-target`** (Debug, identidad de desarrollo, `ditto` a
+  `/Applications`). Entró directo, sin aviso del Llavero.
+- **La prueba de cerrar sesión, PASADA.** El Mac cerró sesión a las 21:03 del 28-sep. El iPad, que
+  no cerró nada, subió los $80 (Misiones, folio 22) a las 21:05 y los $50 (folio 23) a las 3:24
+  del 29-sep. La segunda es la que cuenta: la llave de acceso dura una hora y el servidor no mira
+  si la sesión sigue viva, así que la de las 21:05 habría subido también con el `.global` de
+  antes. Seis horas después el iPad tuvo que renovar la llave, y pudo.
+- **El Mac sincroniza cada tres minutos mientras su ventana se ve** (`856c01f`, empujado a las tres
+  ramas). Salió de la prueba: el Mac entró a las 21:04 y no enseñó los $80 que el iPad subió un
+  minuto después, porque solo sincronizaba al arrancar y al volver al frente. Ahora hay una vuelta
+  cada 180 s, que se salta si la ventana está tapada o escondida o si el candado está cerrado, y
+  recarga las pantallas solo si algún cursor de `syncEstado` se movió. **Visto:** los $50 del iPad
+  (subidos a las 3:24:17) llegaron a la base del Mac a las 3:26:33 y salieron en Income.
+
+### Lo que se aprendió
+
+- **El «P-» de un folio dice que no ha subido.** El iPad enseñaba «Folio P-20» antes de sincronizar,
+  y después «22», el del servidor. Es la forma más rápida de saberlo en pantalla.
+- **La base del iPad se lee con `devicectl device copy from`** (receta en §0.-18) y resolvió la
+  duda en un minuto: la fila traía el folio 22 y la hora del servidor.
+- **El modo automático bloquea leer `transactions` y `auth.sessions` por `execute_sql`**
+  («PII Data Handling»). Para comprobar qué subió, mejor la base local de un aparato recién
+  sincronizado.
+
+### Lo que queda
+
+- Las firmas por iglesia y la portada de tamio.church, como en §0.-29. **La portada ya está
+  publicada** (`origin/pages` en `48a5352`): el botón lleva a `id6815859389`, que da 404 hasta que
+  Iván pulse «Release».
+- iOS 1.0.1 y el DMG llevarán `c77f2d6` y `856c01f`.
 
 ---
 
