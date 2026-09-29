@@ -126,7 +126,9 @@ enum BorradoMasivo {
 
         // Las carpetas de archivos, que no viven en la base.
         let fm = FileManager.default
-        for carpeta in [FirmasLocales.carpeta, RecibosLocales.carpeta] {
+        // Las firmas de TODAS las iglesias que pasaron por aquí, no solo
+        // la abierta: quien reinicia quiere el aparato limpio.
+        for carpeta in [FirmasLocales.carpetaRaiz, RecibosLocales.carpeta] {
             guard let carpeta,
                   let archivos = try? fm.contentsOfDirectory(at: carpeta,
                                                              includingPropertiesForKeys: nil)

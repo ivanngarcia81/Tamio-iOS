@@ -27,6 +27,11 @@ final class EstadoVentana {
     /// bandera del aparato, que es la misma del iPhone.
     var viendoBienvenida = !PreferenciasApp.bienvenidaVista
 
+    /// **El menú Tamio › Cerrar sesión…** El diálogo vive en Configuración ›
+    /// Cuenta, que es quien sabe contar lo que falta por subir; el menú solo
+    /// levanta esto y Configuración lo recoge y lo baja.
+    var pidiendoCierreSesion = false
+
     /// **El testigo del ⌘N: "la pantalla de delante, abre tu alta".**
     ///
     /// Vive aquí por el mismo motivo que `seccion`, y esta vez el motivo es un

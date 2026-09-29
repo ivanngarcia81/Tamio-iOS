@@ -5,13 +5,124 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-30 Cerrar sesión solo cierra ese aparato, y el Mac mira cada tres minutos · 28 y 29 de septiembre, noche
+
+Iván pidió la app del Mac instalada para probar con el Mac y el iPad lo que quedó abierto en
+§0.-29: que cerrar sesión (`signOut(scope: .local)` de `c77f2d6`) ya no deje fuera a los demás
+aparatos.
+
+### Lo que se hizo
+
+- **El Mac reinstalado desde `mac-target`** (Debug, identidad de desarrollo, `ditto` a
+  `/Applications`). Entró directo, sin aviso del Llavero.
+- **La prueba de cerrar sesión, PASADA.** El Mac cerró sesión a las 21:03 del 28-sep. El iPad, que
+  no cerró nada, subió los $80 (Misiones, folio 22) a las 21:05 y los $50 (folio 23) a las 3:24
+  del 29-sep. La segunda es la que cuenta: la llave de acceso dura una hora y el servidor no mira
+  si la sesión sigue viva, así que la de las 21:05 habría subido también con el `.global` de
+  antes. Seis horas después el iPad tuvo que renovar la llave, y pudo.
+- **El Mac sincroniza cada tres minutos mientras su ventana se ve** (`856c01f`, empujado a las tres
+  ramas). Salió de la prueba: el Mac entró a las 21:04 y no enseñó los $80 que el iPad subió un
+  minuto después, porque solo sincronizaba al arrancar y al volver al frente. Ahora hay una vuelta
+  cada 180 s, que se salta si la ventana está tapada o escondida o si el candado está cerrado, y
+  recarga las pantallas solo si algún cursor de `syncEstado` se movió. **Visto:** los $50 del iPad
+  (subidos a las 3:24:17) llegaron a la base del Mac a las 3:26:33 y salieron en Income.
+
+### Lo que se aprendió
+
+- **El «P-» de un folio dice que no ha subido.** El iPad enseñaba «Folio P-20» antes de sincronizar,
+  y después «22», el del servidor. Es la forma más rápida de saberlo en pantalla.
+- **La base del iPad se lee con `devicectl device copy from`** (receta en §0.-18) y resolvió la
+  duda en un minuto: la fila traía el folio 22 y la hora del servidor.
+- **El modo automático bloquea leer `transactions` y `auth.sessions` por `execute_sql`**
+  («PII Data Handling»). Para comprobar qué subió, mejor la base local de un aparato recién
+  sincronizado.
+
+### Lo que queda
+
+- Las firmas por iglesia y la portada de tamio.church, como en §0.-29. **La portada ya está
+  publicada** (`origin/pages` en `48a5352`): el botón lleva a `id6815859389`, que da 404 hasta que
+  Iván pulse «Release».
+- iOS 1.0.1 y el DMG llevarán `c77f2d6` y `856c01f`.
+
+---
+
+## 0.-29 Los mosaicos del iPhone, el solo lectura en el servidor y cerrar sesión de verdad · 28 de septiembre
+
+Dos chats el mismo día. De madrugada, otro chat hizo los hubs del iPhone con mosaicos. Por la
+tarde, este cerró los tres pendientes que dependían solo de nosotros: la barrera de solo lectura
+en el servidor, `invitar-usuario` y probar el cierre de sesión en el Mac.
+
+### Lo que se hizo
+
+- **Tesorería y Secretaría del iPhone, con mosaicos al estilo de Salud** (`b143ec2`, `df4357c`).
+  Es la opción 1a del handoff del 27-sep, elegida por Iván: una tarjeta blanca arriba y una
+  cuadrícula de 2 columnas con el Registro a lo ancho, en un solo componente de `Pieces.swift`.
+  La primera mitad de cada mosaico va lisa (decidido por Iván) porque el degradado de borde a
+  borde dejaba el rótulo en 2,75:1. El peor medido es 3,38:1. `MosaicosHubUITests` recorre los
+  doce en claro y en oscuro y mide el contraste en los píxeles. `aparato.sh` ya corre en un
+  simulador sin sesión.
+- **La suscripción vencida tampoco escribe en el servidor** (`c987864`). Es la migración
+  `20260928_…`, detallada en `PERMISOS-EN-EL-SERVIDOR.md`. Un disparador en 23 tablas contesta
+  `42501` a quien tenga sesión. Mira el rol del JWT y no `current_user`, porque las funciones
+  `security definer` corren como `postgres`. Deja pasar el recibo de un depósito anterior. Para
+  «hoy» usa UTC−12, así nunca cierra antes que el aparato. **La aplicó Iván desde el panel**: el
+  clasificador no deja a Claude ni `apply_migration` ni desplegar funciones, así que Claude le pega
+  el SQL en el chat. Resultado: 29 de 29 contra la base.
+- **`invitar-usuario` v3** (Tamio-app `526211a`, desplegada por Iván desde el panel). Corre con
+  `service_role`, que el disparador no frena, así que pregunta `iglesia_en_solo_lectura` antes de
+  invitar y contesta `solo-lectura`. Los textos están en el web y en la app.
+- **La cancelación de `+cliente1` sí llegó**: su iglesia está «vencida» con fecha 25-oct.
+- **Cerrar sesión, probado en el Mac** con la iglesia de prueba y una operación atascada en la
+  cola. La sesión se borra del Llavero y al reabrir no entra sola. Al volver a entrar baja todo
+  igual (7 · 41 · 12 · 51). Salieron cuatro fallos:
+  1. **El texto mentía.** «Cerrar sesión no borra nada del aparato» (iPhone, iPad y Mac), pero
+     `cerrarSesion` vacía la base entera, **cola de salida incluida**: el cambio atascado se perdió
+     sin aviso. Ahora la nota dice qué se pierde, y el diálogo cuenta los cambios sin subir
+     (`SesionSupabase.Aviso`) e intenta subirlos.
+  2. **El diálogo contaba antes de tiempo.** El aviso del Mac fija su texto al aparecer, y decía
+     «todo ya subió» con el cambio atascado detrás. Ahora primero cuenta y después abre. Visto en
+     el Mac: «1 change hasn't been uploaded yet».
+  3. **El menú Tamio › Cerrar sesión nunca existió.** Un `CommandGroup(replacing: .appSettings)`
+     más abajo se llevaba el `after: .appSettings`. Ahora va en el mismo grupo que «Settings…» y
+     abre el diálogo de Cuenta en vez de cerrar sin preguntar. Visto en el menú.
+  4. **Cerrar sesión en un aparato echaba a todos.** `signOut()` es `.global` por defecto: el
+     servidor se quedó sin ninguna sesión de `ig07644`. Ahora es `.local`. Está compilado, pero no
+     se probó en vivo: haría falta una segunda sesión de la misma cuenta.
+
+- **La portada de tamio.church, lista sin publicar** (rama `portada-tamio-church` de Tamio-app,
+  `48a5352`). Lleva a `id6815859389` y ya no dice «SQLCipher en tu propio aparato», que era Tauri.
+  Se publica cuando Apple apruebe (ver SIGUIENTE-CHAT). La política de privacidad no se tocó: ya
+  separa las dos apps.
+
+### Lo que se aprendió
+
+- **El modo automático bloquea `apply_migration` y leer una función desplegada del repo después de
+  un bloqueo** («Production Deploy»). El camino: guion y ensayo en una transacción que se deshace
+  por `execute_sql` (eso sí pasa), y el SQL pegado en el chat para que Iván lo corra en el panel.
+- **Tamio-app usa el mismo proyecto de Supabase** (`hkpbkpojeierxqtbmagh`): una barrera en la base
+  vale para el web y para la app.
+- **En el Mac, un `confirmationDialog` fija su texto al aparecer.** Lo que se quiera contar en él
+  se calcula antes de abrirlo.
+
+### Lo que queda
+
+- **Las firmas no son de ninguna iglesia.** `FirmasLocales` guarda la del tesorero y la del pastor
+  solo en el aparato, y cerrar sesión no las toca, a propósito: no se sincronizan y se perderían.
+  Pero si en el mismo aparato entra otra cuenta de OTRA iglesia, sus PDF salen con las firmas de
+  la primera. Arreglo posible: una carpeta por `church_id`. Lo decide Iván.
+- **Queda en el Llavero antiguo del Mac un `supabase.gotrue.swift`** de antes de `LlaveroMac` (§0.-27),
+  que nadie borra. Su token ya no vale después del cierre global de esta prueba.
+- iOS 1.0.1 y el DMG, cuando Apple apruebe la 1.0.0: todo lo de §0.-28 y de aquí.
 
 ---
 

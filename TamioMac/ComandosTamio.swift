@@ -132,19 +132,6 @@ struct ComandosTamio: Commands {
             }
         }
 
-        // MARK: Cerrar sesión
-        //
-        // Va en el menú de la app, junto a Configuración, que es donde lo
-        // busca cualquiera en un Mac. **Sin atajo a propósito**: cerrar sesión
-        // por un resbalón del teclado, a media captura de un domingo, no se
-        // puede deshacer con ⌘Z.
-        CommandGroup(after: .appSettings) {
-            Divider()
-            Button(L.t("Cerrar sesión", "Sign out")) {
-                Task { await sesion.cerrarSesion() }
-            }
-        }
-
         // MARK: Ir
         //
         // La maqueta no dibuja este menú —enseña los ⌘1…⌘9 escritos al lado de
@@ -161,11 +148,26 @@ struct ComandosTamio: Commands {
             }
         }
 
+        // **Cerrar sesión va AQUÍ, dentro del mismo grupo que Configuración.**
+        // Estaba en un `CommandGroup(after: .appSettings)` aparte, y este
+        // `replacing: .appSettings` se lo llevaba por delante: el menú nunca lo
+        // enseñó (visto el 28-sep). Va junto a Configuración, que es donde lo
+        // busca cualquiera en un Mac, y **sin atajo a propósito**: cerrar
+        // sesión por un resbalón del teclado no se deshace con ⌘Z.
+        //
+        // Y no cierra en seco: lleva a Cuenta y abre el mismo diálogo que el
+        // botón, que cuenta los cambios que aún no han subido. Cerrar sesión
+        // vacía la base local, y lo que no subió se pierde.
         CommandGroup(replacing: .appSettings) {
             Button(L.t("Configuración…", "Settings…")) {
                 estado.seccion = .config
             }
             .keyboardShortcut(",", modifiers: .command)
+            Divider()
+            Button(L.t("Cerrar sesión…", "Sign Out…")) {
+                estado.seccion = .config
+                estado.pidiendoCierreSesion = true
+            }
         }
     }
 }

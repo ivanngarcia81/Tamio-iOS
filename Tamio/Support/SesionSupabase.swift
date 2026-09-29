@@ -329,9 +329,47 @@ final class SesionSupabase {
         }
     }
 
+    /// **Lo que se dice al cerrar sesión.** Decía «no borra nada del aparato:
+    /// al volver a entrar, todo sigue donde estaba», y no era verdad del todo:
+    /// `cerrarSesion` vacía la base local ENTERA, cola de salida incluida. Lo
+    /// que ya subió vuelve al entrar; lo que no, se pierde sin aviso. Visto el
+    /// 28-sep en el Mac con un cambio atascado en la cola: desapareció. Ahora
+    /// la nota lo dice, y el diálogo cuenta lo que falta por subir.
+    enum Aviso {
+        static var nota: String {
+            #if os(macOS)
+            L.t("Cerrar sesión quita de este Mac la copia de la iglesia. Lo que ya subió vuelve al entrar otra vez; lo que no haya subido se pierde.",
+                "Signing out removes the church’s copy from this Mac. What’s already synced comes back when you sign in again; anything not yet uploaded is lost.")
+            #else
+            L.t("Cerrar sesión quita del aparato la copia de la iglesia. Lo que ya subió vuelve al entrar otra vez; lo que no haya subido se pierde.",
+                "Signing out removes the church’s copy from this device. What’s already synced comes back when you sign in again; anything not yet uploaded is lost.")
+            #endif
+        }
+
+        /// El mensaje del diálogo, con `MotorSincronizacion.pendientes` recién
+        /// contado. Ver `pedirCierre` en las tres pantallas de Ajustes.
+        static func mensaje(pendientes: Int) -> String {
+            switch pendientes {
+            case 0:
+                return L.t("Todo lo de aquí ya subió: al volver a entrar, estará donde lo dejaste.",
+                           "Everything here is synced: when you sign back in, it’ll all be there.")
+            case 1:
+                return L.t("1 cambio todavía no ha subido. Si cierras sesión ahora, se pierde. Espera a tener conexión y a que suba.",
+                           "1 change hasn’t been uploaded yet. If you sign out now, it’ll be lost. Wait until you’re online and it has synced.")
+            default:
+                return L.t("\(pendientes) cambios todavía no han subido. Si cierras sesión ahora, se pierden. Espera a tener conexión y a que suban.",
+                           "\(pendientes) changes haven’t been uploaded yet. If you sign out now, they’ll be lost. Wait until you’re online and they’ve synced.")
+            }
+        }
+    }
+
+    /// **Solo este aparato** (`.local`). El alcance por defecto de la librería
+    /// es `.global`, y visto el 28-sep: cerrar sesión en el Mac borró en el
+    /// servidor TODAS las sesiones de la cuenta, así que el iPhone y el iPad
+    /// se quedaban fuera en cuanto caducara su token, sin haber tocado nada.
     @MainActor
     func cerrarSesion() async {
-        try? await supabase.auth.signOut()
+        try? await supabase.auth.signOut(scope: .local)
         // Los datos de una iglesia no pueden quedarse en el aparato para el
         // siguiente que entre.
         try? BaseLocal.compartida.limpiar()
@@ -366,6 +404,7 @@ final class SesionSupabase {
                 guardado.perfil.id = uid
                 if guardado.churchId != churchIdActivo { ConfiguracionIglesiaViewModel.compartido.olvidar() }
                 churchIdActivo = guardado.churchId
+                FirmasLocales.compartidas.alCambiarDeIglesia()
                 perfil = guardado.perfil
                 autorActual = guardado.perfil.firma
                 modoSinConexion = true
@@ -384,7 +423,7 @@ final class SesionSupabase {
             // dejar pantallas vacías.
             error = L.t("Tu usuario no tiene perfil asignado a ninguna iglesia.",
                         "Your user has no profile assigned to a church.")
-            try? await supabase.auth.signOut()
+            try? await supabase.auth.signOut(scope: .local)   // ver `cerrarSesion`
             Self.olvidarCache()
             estado = .sinSesion
             return
@@ -392,6 +431,7 @@ final class SesionSupabase {
         // Otra iglesia que la de la ficha en memoria: se olvida antes de nada.
         if leido.churchId != churchIdActivo { ConfiguracionIglesiaViewModel.compartido.olvidar() }
         churchIdActivo = leido.churchId
+        FirmasLocales.compartidas.alCambiarDeIglesia()
         perfil = leido.perfil
         perfil.correo = correo
         perfil.id = uid

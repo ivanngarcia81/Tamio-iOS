@@ -1,3 +1,4 @@
+import GRDB
 import SwiftUI
 
 /// **El arranque de la app de Mac.**
@@ -222,6 +223,42 @@ struct TamioMacApp: App {
                         estado.recargar()
                     }
                 }
+                // **Y cada tres minutos mientras la ventana se vea.**
+                //
+                // Volver al frente no basta cuando la ventana ya está al
+                // frente: el 28-sep el iPad subió una ofrenda de $80 un minuto
+                // después de que el Mac entrara, y el Mac no la enseñó hasta
+                // que alguien cambió de app y volvió. Un tesorero con el Mac
+                // abierto y la secretaria anotando en el iPad es el domingo
+                // normal. Tapada o escondida no se sincroniza: nadie la mira,
+                // y al volver al frente ya corre la vuelta de arriba.
+                .task {
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(180))
+                        guard !Task.isCancelled,
+                              NSApp.occlusionState.contains(.visible),
+                              !bloqueo.cerrado else { continue }
+                        let antes = await huellaDeLaBajada()
+                        await MotorSincronizacion.compartido.sincronizar()
+                        // Releer solo si bajó algo: `recargar()` vuelve a
+                        // cargar las catorce pantallas, y hacerlo cada tres
+                        // minutos sin motivo es trabajo tirado.
+                        guard await huellaDeLaBajada() != antes else { continue }
+                        await ConfiguracionIglesiaViewModel.compartido.recargar()
+                        estado.recargar()
+                    }
+                }
+        }
+    }
+
+    /// Los cursores de la bajada, juntos. Solo se mueven cuando baja algo del
+    /// servidor, así que si no cambian, no hay nada nuevo que enseñar.
+    private func huellaDeLaBajada() async -> String? {
+        try? await BaseLocal.compartida.cola.read { db in
+            try String.fetchOne(db, sql: """
+                select group_concat(entidad || '=' || cursor, ';')
+                from (select entidad, cursor from syncEstado order by entidad)
+                """)
         }
     }
 

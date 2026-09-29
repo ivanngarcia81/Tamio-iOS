@@ -251,6 +251,19 @@ private struct AjustesCuentaView: View {
                    "If \(BloqueoBiometrico.nombreBiometria) doesn't recognize you, the device passcode also opens it: nobody gets locked out of their own books.")
     }
 
+    /// Abre el diálogo de cerrar sesión, que cuenta los cambios que aún no
+    /// han subido (`SesionSupabase.Aviso`). **Primero se cuenta y después se
+    /// abre**: el aviso del Mac fija su texto al aparecer, y abierto antes de
+    /// contar decía «todo ya subió» con un cambio atascado detrás (28-sep).
+    /// Después intenta subir lo que falte, por si hay señal.
+    private func pedirCierre() {
+        Task {
+            await motor.recontarPendientes()
+            confirmarCierre = true
+            await motor.sincronizar()
+        }
+    }
+
     var body: some View {
         List {
             // Cabecera de perfil completa (fiel al handoff)
@@ -314,7 +327,7 @@ private struct AjustesCuentaView: View {
             .listRowBackground(Color(.secondarySystemGroupedBackground))
 
             Section {
-                Button(role: .destructive) { confirmarCierre = true } label: {
+                Button(role: .destructive) { pedirCierre() } label: {
                     Text(L.t("Cerrar sesión", "Sign out")).foregroundStyle(Paleta.negativo)
                         .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -327,10 +340,11 @@ private struct AjustesCuentaView: View {
                         Task { await sesion?.cerrarSesion() }
                     }
                     Button(L.t("Cancelar", "Cancel"), role: .cancel) { }
+                } message: {
+                    Text(SesionSupabase.Aviso.mensaje(pendientes: motor.pendientes))
                 }
             } footer: {
-                Text(L.t("Cerrar sesión no borra nada del aparato: al volver a entrar, todo sigue donde estaba.",
-                         "Signing out doesn't erase anything: when you sign back in, everything will be there."))
+                Text(SesionSupabase.Aviso.nota)
             }
             .listRowBackground(Color(.secondarySystemGroupedBackground))
 
