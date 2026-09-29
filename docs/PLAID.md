@@ -10,18 +10,23 @@
 >   `banco`). Ninguna de las dos está empujada. `mac-target` no se tocó.
 > - **Hecho:** fases 0–3. Migraciones `20260928b` y `20260929` aplicadas; función `banco` v4
 >   desplegada y probada en sandbox, con los avisos de Plaid verificados.
-> - **Pendiente de desplegar:** el cambio 502→401 para un `kid` falso (ya en el código).
+> - **`banco` v5 desplegada por Iván desde el panel el 29-sep** (emparejamiento + el 401 del `kid`
+>   falso, comprobado: 401). Es la versión sin los comentarios largos; el código es el del repo.
 > - **Decidido por Iván:** solo el administrador conecta; cuentas de cheques, ahorro y tarjeta;
 >   sin «corte / pago mínimo / vence» en la tarjeta.
-> - **Siguiente, fase 4 (emparejamiento):** antes, que Iván decida **qué es el saldo de los libros
->   de cada cuenta de banco** (lo pide Reportes). Además: tercer tipo de pareja (línea ↔ línea, el
->   pago de la tarjeta), normalizar `metodo_pago`, tarjeta asignada a un método de pago.
+> - **Fase 4 (29-sep):** migración `20260930` **APLICADA** (Claude, `apply_migration`, con permiso
+>   de Iván) y `pruebas/emparejamiento.sql` **45/45** contra ella. La función `banco` v5 (llama a
+>   `banco_emparejar` al sincronizar; `conectar-prueba` acepta `config_prueba`) está en el código
+>   desplegada por Iván (el clasificador bloqueó `deploy_edge_function`). **Prueba de punta a
+>   punta hecha el 29-sep: todo como se esperaba** (ver «Fase 4 · de punta a punta»). Ver «Fase 4».
+> - **Decidido por Iván el 29-sep:** el «Según Tamio» de cada cuenta es la **conciliación
+>   clásica** (saldo del banco ± lo que está en la bandeja).
 > - **Para probar:** sesión de `ig07644+prueba@gmail.com` (administrador de la Iglesia de prueba).
 >   Su contraseña la puso Iván por SQL el 28-sep y NO está en el repo. Conexión de sandbox
 >   `24c0a272-f1aa-4606-9bf6-3c8ac6514ac9` activa a propósito para la fase 4.
-> - **Desplegar:** Iván no puede pegar en el SQL Editor desde Safari; `apply_migration` y
->   `deploy_edge_function` del MCP pasaron cuando él lo pidió. Al desplegar la función, `verify_jwt`
->   va en `false`.
+> - **Desplegar:** Iván no puede pegar en el SQL Editor desde Safari; `apply_migration` pasa por
+>   el MCP cuando él lo pide. `deploy_edge_function` pasó el 28-sep pero **el 29-sep el
+>   clasificador lo bloqueó** aun con su «sí». Al desplegar la función, `verify_jwt` va en `false`.
 > - **Diseño:** el zip bueno es `~/Downloads/ipad plaid-handoff.zip`. iPad completo; al Mac y al
 >   iPhone les faltan pantallas (lista en «El handoff de diseño»).
 
@@ -218,7 +223,7 @@ antes de diseñar la pantalla del Mac.
 | 1 | Migración de las cuatro tablas + prueba SQL (roles, solo lectura, que `access_token` no se lea) | Claude escribe, Iván pega | **Escrita y ensayada: 37/37.** Falta que Iván la aplique |
 | 2 | Función `banco`: enlace, conectar, sincronizar, desconectar | **Desplegada y probada (28-sep)** | ver «Fase 2, probada» abajo |
 | 3 | El webhook dentro de `banco`, con verificación de firma; migración `20260929` (`historial`, `saldo_limite`) | **Desplegada y probada (28-sep)** | ver «Fase 3, probada» abajo |
-| 4 | Emparejamiento automático | Claude | un usuario de sandbox **a medida** con depósitos que coinciden con los cortes de la iglesia de prueba: tienen que emparejarse solos y los dudosos ir a la bandeja |
+| 4 | Emparejamiento automático | **Hecha (29-sep):** 45/45 en SQL y de punta a punta con un banco a medida | un usuario de sandbox **a medida** con depósitos que coinciden con los cortes de la iglesia de prueba: tienen que emparejarse solos y los dudosos ir a la bandeja |
 | 5 | Pantallas en iPhone, iPad y Mac | Claude | capturas en los tres, como siempre |
 | 6 | `borrar-cuenta` y `desconectar` limpian en Plaid | Claude escribe, Iván despliega | la conexión desaparece del panel de Plaid |
 | 7 | **Con la aprobación de producción:** llaves de producción y un banco real | Iván y Claude | una iglesia real (o la cuenta de Iván) empareja un mes completo |
@@ -263,6 +268,97 @@ Safari no se podía pegar en el SQL Editor) y función `banco` v4 desplegada por
 
 **La conexión de prueba se dejó activa** (`24c0a272…`) para probar el emparejamiento de la fase 4.
 
+## Fase 4 · el emparejamiento (29-sep)
+
+`supabase/migrations/20260930_el_banco_se_empareja_solo.sql` y su prueba
+`supabase/pruebas/emparejamiento.sql`. **Ensayadas juntas: 45 de 45**, dentro de una transacción
+que acaba en error a propósito; después se comprobó que no quedó ni la función ni una fila.
+
+**Lo que se encontró en la base** y cambió el plan:
+
+- **`transactions` no dice de qué cuenta sale el dinero**: solo `metodo_pago`. Los depósitos sí
+  (`cuenta_banco`, texto libre como «Chase ··4821»).
+- **`metodo_pago` está más limpio de lo que decía el plan.** Hoy solo hay `Cash`, `Transfer`,
+  `Check`, `Card` y vacío. La app ya lo normaliza (`Catalogos.clave(deMetodo:)`), y
+  `banco_metodo_clave` copia sus raíces y su orden. **No se reescribe ningún dato.**
+- **Los datos de sandbox no sirven para probar lo automático**: sus pagos de tarjeta no cuadran
+  en monto (Saving −$25 frente a Credit Card −$2,078.50). Para eso está el usuario a medida.
+
+**Las tres pasadas de `banco_emparejar`**, en este orden (primero lo que está en los libros):
+
+1. **Depósitos**: monto exacto, de 0 a 5 días después, en la cuenta cuyo `cuenta_banco_tamio` es
+   la `cuenta_banco` del depósito (sin mayúsculas ni acentos). **Si nadie asignó cuentas y la
+   iglesia tiene una sola de cheques o ahorro, vale esa.**
+2. **Movimientos que no son efectivo**: monto exacto y mismo sentido, ±7 días (cheque ±30). La
+   tarjeta solo con líneas de la tarjeta; lo demás, con cheques o ahorro; sin método, con
+   cualquiera. Entre varios, desempata el nombre (una palabra de 4 letras o más de
+   `beneficiario`/`aportante_nombre` dentro de lo que dice el banco). Un «por revisar» sí se
+   empareja; un rechazado no.
+3. **El pago de la tarjeta** (tercer tipo de pareja, `linea`): sale de cheques o ahorro y entra en
+   la tarjeta, mismo monto, ±3 días. Las dos líneas se apuntan una a la otra. **Un traspaso entre
+   cheques y ahorro NO se empareja solo**: un depósito y un gasto sin apuntar del mismo monto se
+   esconderían como «no es de los libros». Ese va a la bandeja y se empareja a mano.
+
+En las tres, **solo lo que no tiene duda en los dos sentidos**: la línea tiene un solo candidato
+y ese candidato no tiene otra línea igual de buena. Lo que hizo el tesorero a mano no se toca.
+Corre en la base (`security definer`, solo `service_role`), no en la función, para que la regla
+viva en un sitio y la prueba SQL la mida. Si falla, la sincronización no falla.
+
+**El «Según Tamio» (`banco_conciliacion()`)**, para Reportes. La lee cualquiera de los tres roles
+con su sesión (`security invoker`: solo ve su iglesia):
+
+    según Tamio = saldo del banco
+                + depósitos, ingresos y gastos apuntados que no llegaron
+                − líneas del banco sin apuntar (ni ignoradas ni pendientes)
+                + lo que difieren las parejas (un depósito de $500 que llegó como $499.65)
+
+- Un depósito cuenta en su cuenta asignada (misma regla que al emparejar).
+- Un ingreso o gasto que no es efectivo cuenta en la cuenta **principal**: la tarjeta si se pagó
+  con tarjeta y, si no, la de cheques (antes que ahorro; entre varias, la que más parejas tiene).
+- Solo desde la primera línea del banco en esa cuenta: lo anterior ya está en su saldo.
+- En la tarjeta, el saldo va en negativo: es lo que se debe.
+
+**La tarjeta asignada a un método de pago** queda para la pantalla: el catálogo solo tiene
+«Tarjeta»/«Card», así que el emparejamiento usa la clave `tarjeta` y no necesita la asignación.
+Con dos tarjetas, un gasto que pueda ser de las dos va a la bandeja.
+
+### Fase 4 · de punta a punta (29-sep)
+
+Con la sesión de `ig07644+prueba@gmail.com` y la función desplegada, sin tocar la base a mano más
+que para apuntar lo de Tamio (prefijo `e2e-f4-`, notas «Prueba fase 4 (Plaid)»):
+
+- `conectar-prueba` con `config_prueba` (usuario `user_custom` de Plaid): conexión
+  `daef66fd-0a3b-462a-bbf5-983ba9937297`, «Iglesia Checking» e «Iglesia Visa» (límite $5,000).
+- **Plaid avisó solo** y, sin llamar a nada, se emparejaron: la luz (transferencia), Comcast (el
+  nombre desempató frente a Home Depot, mismo monto y día), Amazon con la línea de la **Visa**, y
+  el pago de la tarjeta (las dos líneas, apuntándose una a la otra).
+- El depósito de $1,234.57 **no** se emparejó hasta asignar la cuenta: la iglesia tiene más de una
+  de cheques. Asignada con la sesión (PATCH a `cuenta_banco_tamio`, como lo hará la app) y
+  «Actualizar» → se emparejó. La segunda corrida no hizo nada.
+- **A la bandeja:** el depósito de $777.13 (dos depósitos iguales en Tamio), la comisión de $35.07,
+  Home Depot y el cheque 1042.
+- Nada de lo que la iglesia ya tenía se emparejó con las 170 líneas de la conexión `24c0a272`.
+- La sesión del administrador llamando a `banco_emparejar` → **403**.
+- **El «Según Tamio» de Iglesia Checking:** 8,000.00 − 313.29 (Home Depot) − 742.06 (sin apuntar:
+  777.13 − 35.07) = **6,944.65**.
+
+**Un límite que se vio:** los dos depósitos de $777.13 (16-sep) y el cheque (10-sep) no cuentan
+como «sin llegar» porque son anteriores a la primera línea de esa cuenta (17-sep), y la regla
+dice que lo anterior ya está en el saldo. Con los 365 días que se traen al conectar no pasa en la
+práctica; con un banco a medida de 10 días, sí. Si molesta, el ancla debería ser el día que se
+pidió la historia, no la primera línea.
+
+**Quedó en la Iglesia de prueba**, a propósito, para las pantallas de la fase 5: la conexión
+`daef66fd…` con sus 8 líneas y lo apuntado `e2e-f4-*`. Las cuentas de `24c0a272` (sandbox normal)
+dan un «Según Tamio» sin sentido, porque en sandbox el saldo no cuadra con las líneas.
+
+**Falta:**
+
+1. ~~Aplicar la migración~~ **Aplicada el 29-sep**; la prueba dio 45/45 contra ella. ~~Desplegar
+   `banco` v5~~ **Desplegada por Iván desde el panel el 29-sep** (el clasificador bloqueó
+   `deploy_edge_function`); el aviso con `kid` falso ya da 401.
+2. ~~La prueba de punta a punta~~ **Hecha el 29-sep**, arriba.
+
 ## El handoff de diseño (28-sep)
 
 `~/Downloads/ipad plaid-handoff.zip` (20:17) es el bueno: mandan los archivos `Banco iPhone`,
@@ -285,8 +381,7 @@ y qué abre ⌘N; al iPhone, la tarjeta y trayendo movimientos.
   se emparejan ENTRE SÍ como «no es de los libros». Hoy `emparejado_tipo` solo admite `deposito` y
   `movimiento`: **hace falta un tercer tipo** que apunte a otra línea del banco.
 - **Reportes pide el saldo de los LIBROS por cuenta de banco** («Según Tamio» para Cuenta general).
-  Tamio lleva un saldo de toda la iglesia, efectivo incluido. **Por decidir en la fase 4:** qué
-  cuenta en los libros de cada cuenta (depósitos asignados a ella, menos lo pagado desde ella…).
+  **Decidido por Iván el 29-sep: la conciliación clásica.** Ver «Fase 4».
 
 ## Lo que queda por decidir
 
