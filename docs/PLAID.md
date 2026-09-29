@@ -1,5 +1,30 @@
 # Plaid · comprobar los libros contra el banco
 
+> ## Para seguir en un chat nuevo (28-sep-2026, noche)
+>
+> Entrar con: «revisa el repo de Tamio-iOS, rama `plaid` (worktree `~/Desktop/Tamio-plaid`), lee
+> `docs/PLAID.md` y sigamos con la fase 4».
+>
+> - **Dónde está todo:** Tamio-iOS rama `plaid` en `~/Desktop/Tamio-plaid` (plan, migraciones,
+>   pruebas, encargo de diseño). Tamio-app rama `plaid` en `~/Desktop/Tamio-app-plaid` (la función
+>   `banco`). Ninguna de las dos está empujada. `mac-target` no se tocó.
+> - **Hecho:** fases 0–3. Migraciones `20260928b` y `20260929` aplicadas; función `banco` v4
+>   desplegada y probada en sandbox, con los avisos de Plaid verificados.
+> - **Pendiente de desplegar:** el cambio 502→401 para un `kid` falso (ya en el código).
+> - **Decidido por Iván:** solo el administrador conecta; cuentas de cheques, ahorro y tarjeta;
+>   sin «corte / pago mínimo / vence» en la tarjeta.
+> - **Siguiente, fase 4 (emparejamiento):** antes, que Iván decida **qué es el saldo de los libros
+>   de cada cuenta de banco** (lo pide Reportes). Además: tercer tipo de pareja (línea ↔ línea, el
+>   pago de la tarjeta), normalizar `metodo_pago`, tarjeta asignada a un método de pago.
+> - **Para probar:** sesión de `ig07644+prueba@gmail.com` (administrador de la Iglesia de prueba).
+>   Su contraseña la puso Iván por SQL el 28-sep y NO está en el repo. Conexión de sandbox
+>   `24c0a272-f1aa-4606-9bf6-3c8ac6514ac9` activa a propósito para la fase 4.
+> - **Desplegar:** Iván no puede pegar en el SQL Editor desde Safari; `apply_migration` y
+>   `deploy_edge_function` del MCP pasaron cuando él lo pidió. Al desplegar la función, `verify_jwt`
+>   va en `false`.
+> - **Diseño:** el zip bueno es `~/Downloads/ipad plaid-handoff.zip`. iPad completo; al Mac y al
+>   iPhone les faltan pantallas (lista en «El handoff de diseño»).
+
 Escrito el **28 de septiembre de 2026**, en la rama `plaid` (sacada de `main` en `c987864`,
 worktree en `~/Desktop/Tamio-plaid`). Es el plan para revisarlo **antes** de escribir código.
 
@@ -192,7 +217,7 @@ antes de diseñar la pantalla del Mac.
 | 0 | Cuenta de Plaid, llaves de sandbox, **solicitud de producción** | Iván | llaves en los secretos de Supabase |
 | 1 | Migración de las cuatro tablas + prueba SQL (roles, solo lectura, que `access_token` no se lea) | Claude escribe, Iván pega | **Escrita y ensayada: 37/37.** Falta que Iván la aplique |
 | 2 | Función `banco`: enlace, conectar, sincronizar, desconectar | **Desplegada y probada (28-sep)** | ver «Fase 2, probada» abajo |
-| 3 | El webhook dentro de `banco`, con verificación de firma | ídem | `/sandbox/item/fire_webhook` trae transacciones nuevas solas |
+| 3 | El webhook dentro de `banco`, con verificación de firma; migración `20260929` (`historial`, `saldo_limite`) | **Desplegada y probada (28-sep)** | ver «Fase 3, probada» abajo |
 | 4 | Emparejamiento automático | Claude | un usuario de sandbox **a medida** con depósitos que coinciden con los cortes de la iglesia de prueba: tienen que emparejarse solos y los dudosos ir a la bandeja |
 | 5 | Pantallas en iPhone, iPad y Mac | Claude | capturas en los tres, como siempre |
 | 6 | `borrar-cuenta` y `desconectar` limpian en Plaid | Claude escribe, Iván despliega | la conexión desaparece del panel de Plaid |
@@ -217,9 +242,51 @@ Iglesia de prueba):
 
 **Quedó en la Iglesia de prueba:** una conexión desconectada, 14 cuentas y 194 líneas de sandbox.
 
-**Hallazgo: Plaid trae TODAS las cuentas del banco**, también préstamos, hipotecas, 401k e IRA. A
-una iglesia le sirven cheques y ahorro, y quizá la tarjeta de crédito para los gastos. Se puede
-filtrar en la ventana de Plaid (`account_filters` en `/link/token/create`). **A decidir.**
+**Hallazgo: Plaid trae TODAS las cuentas del banco**, también préstamos, hipotecas, 401k e IRA.
+**Decidido por Iván el 28-sep: cheques, ahorro y tarjeta de crédito.** La función lo filtra dos
+veces: en la ventana de Plaid (`account_filters`) y al guardar (`CUENTAS_PERMITIDAS`), y salta las
+líneas de las cuentas que no se guardan.
+
+## Fase 3, probada (28-sep, sandbox)
+
+Migración `20260929` aplicada (esta vez por Claude con `apply_migration`, a pedido de Iván: en
+Safari no se podía pegar en el SQL Editor) y función `banco` v4 desplegada por Claude con
+`deploy_edge_function` (`verify_jwt: false`).
+
+- **Avisos falsos:** sin firma → 401; `alg` distinto de ES256 → 401; ES256 con un `kid` que Plaid
+  no conoce → 502 (rechazado igual). Corregido en el código a 401; **va en el próximo despliegue.**
+- **El camino real:** `conectar-prueba` → **4 cuentas** (el filtro deja cheques, ahorro y las dos
+  tarjetas de las 14) y 0 líneas. **Sin llamar a nada más**, en menos de 10 s Plaid avisó, la firma
+  se verificó y llegaron **170 líneas**; `historial` = `completo`. Ninguna de cuentas descartadas.
+- **Límite de tarjeta:** Credit Card `saldo_limite` 200000 ($2,000), Business 1000000.
+- `probar-aviso` → el aviso llegó y sincronizó en 1 s. Registros de la función sin errores.
+
+**La conexión de prueba se dejó activa** (`24c0a272…`) para probar el emparejamiento de la fase 4.
+
+## El handoff de diseño (28-sep)
+
+`~/Downloads/ipad plaid-handoff.zip` (20:17) es el bueno: mandan los archivos `Banco iPhone`,
+`Banco iPad`, `Banco Mac` y `Banco`. Los `Tesoreria Plaid …` de los zips anteriores se descartaron.
+**El iPad está completo** (A–H). **El Mac y el iPhone, no**: al Mac le faltan «todo cuadra», «sin
+banco», deshacer, sin conexión, trayendo movimientos, la tarjeta, lo que ven tesorero y secretaria,
+y qué abre ⌘N; al iPhone, la tarjeta y trayendo movimientos.
+
+**Lo que el diseño pide al servidor**, decidido o por decidir:
+
+- **Tarjeta: «Corte», «Pago mínimo» y «vence» NO se implementan** (decidido por Iván el 28-sep).
+  Vienen del producto Liabilities de Plaid, que no se contrató. Se quitan del diseño al construirlo;
+  no hace falta pedírselo al diseñador.
+- **Tarjeta: «Crédito libre»** sí, con Transactions: `balances.limit − balances.current`. Hace
+  falta guardar el límite (`banco_cuentas.saldo_limite`, céntimos): **una columna nueva**.
+- **Tarjeta: se asigna a un MÉTODO DE PAGO** («Tarjeta de la iglesia»), no a una cuenta de
+  depósitos. `cuenta_banco_tamio` guarda uno u otro según `tipo`. Depende de normalizar
+  `metodo_pago` (fase 4).
+- **Pago de la tarjeta:** dos líneas del banco que se anulan (sale de Checking, entra en la Visa) y
+  se emparejan ENTRE SÍ como «no es de los libros». Hoy `emparejado_tipo` solo admite `deposito` y
+  `movimiento`: **hace falta un tercer tipo** que apunte a otra línea del banco.
+- **Reportes pide el saldo de los LIBROS por cuenta de banco** («Según Tamio» para Cuenta general).
+  Tamio lleva un saldo de toda la iglesia, efectivo incluido. **Por decidir en la fase 4:** qué
+  cuenta en los libros de cada cuenta (depósitos asignados a ella, menos lo pagado desde ella…).
 
 ## Lo que queda por decidir
 
@@ -227,7 +294,8 @@ filtrar en la ventana de Plaid (`account_filters` en `/link/token/create`). **A 
 - **Iglesias vencidas:** si se deja de sincronizarlas (ver «Lo que hay que tocar»).
 - **Cuántos meses hacia atrás** se traen al conectar. Plaid trae hasta 24; para emparejar bastan
   los que tenga Tamio.
-- **Quién conecta:** propongo solo el **administrador**; el tesorero empareja pero no conecta ni
-  desconecta el banco.
+- ~~Quién conecta~~ **Decidido (28-sep): solo el administrador.** El tesorero empareja y actualiza,
+  pero no conecta ni desconecta.
+- ~~Qué cuentas~~ **Decidido (28-sep): cheques, ahorro y tarjeta de crédito.**
 - **Privacidad:** la etiqueta de App Store y `privacidad.html` tienen que declarar los datos
   financieros del banco **antes** de la versión que lo lleve.

@@ -32,8 +32,17 @@ pastor antes de conectar el banco de la iglesia.
 - **Administrador y tesorero:** lo ven y lo usan.
 - **Secretaria:** lo ve, pero no puede emparejar ni conectar nada, igual que en
   el resto de Tesorería.
-- **Quién conecta y desconecta el banco:** propuesta, solo el administrador.
-  Está por confirmar.
+- **Quién conecta y desconecta el banco: solo el administrador** (decidido el
+  28-sep). El tesorero empareja y pulsa «Actualizar», pero no ve «Conectar» ni
+  «Desconectar».
+
+## Qué cuentas se conectan
+
+**Cheques, ahorro y tarjeta de crédito** (decidido el 28-sep). La ventana de
+Plaid solo ofrece esas; préstamos, hipotecas o cuentas de retiro ni aparecen.
+La tarjeta de crédito cambia el diseño en una cosa: su saldo es **lo que se
+debe**, no lo que hay, y sus líneas son casi todas gastos. Conviene que se vea
+distinta de una cuenta de cheques.
 
 ## Qué NO se diseña
 
