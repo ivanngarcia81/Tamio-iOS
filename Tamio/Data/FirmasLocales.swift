@@ -51,8 +51,30 @@ final class FirmasLocales {
 
     // MARK: - Carpeta
 
-    /// Pública porque el respaldo la copia entera.
+    /// **Una carpeta por iglesia**, dentro de `firmas/`.
+    ///
+    /// Hasta el 29-sep era una sola carpeta para todo el aparato, y cerrar
+    /// sesión no la toca —a propósito: no se sincroniza y se perdería—. Así
+    /// que si en el mismo iPad entraba otra cuenta de OTRA iglesia, sus actas y
+    /// constancias salían con la rúbrica del tesorero y del pastor de la
+    /// primera: el sello de una iglesia estampado en los papeles de otra.
+    ///
+    /// Pública porque el respaldo la copia entera, y es la de la iglesia
+    /// abierta: el respaldo es de una iglesia, y restaurarlo escribe en la
+    /// suya.
     static var carpeta: URL? {
+        guard let raiz = carpetaRaiz else { return nil }
+        let dir = raiz.appendingPathComponent(churchIdActivo, isDirectory: true)
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: dir.path) {
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        return dir
+    }
+
+    /// La de todas las iglesias. Solo la usa el reinicio de fábrica, que deja
+    /// el aparato limpio de verdad.
+    static var carpetaRaiz: URL? {
         let fm = FileManager.default
         guard let base = try? fm.url(for: .applicationSupportDirectory,
                                      in: .userDomainMask,
@@ -62,6 +84,26 @@ final class FirmasLocales {
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         }
         return dir
+    }
+
+    /// **Las firmas de antes de las carpetas, a la iglesia que entre primero.**
+    ///
+    /// Las de antes del 29-sep están sueltas en `firmas/`. Casi siempre son de
+    /// la iglesia con la que el aparato ya estaba, que es la primera que entra
+    /// después de actualizar. No se mudan en el arranque, porque ahí
+    /// `churchIdActivo` todavía es el de fábrica y no el de la sesión.
+    ///
+    /// Si esa iglesia ya tiene una firma propia, no se pisa: la suelta se queda
+    /// donde está y ya no la lee nadie.
+    private static func mudarLasSueltas() {
+        guard let raiz = carpetaRaiz, let destino = carpeta else { return }
+        let fm = FileManager.default
+        for f in Firmante.allCases {
+            let suelta = raiz.appendingPathComponent(f.archivo)
+            let nueva = destino.appendingPathComponent(f.archivo)
+            guard fm.fileExists(atPath: suelta.path), !fm.fileExists(atPath: nueva.path) else { continue }
+            try? fm.moveItem(at: suelta, to: nueva)
+        }
     }
 
     private static func url(_ f: Firmante) -> URL? {
@@ -80,6 +122,13 @@ final class FirmasLocales {
     /// aparecerían hasta el siguiente arranque de la app.
     func releer() {
         for f in Firmante.allCases { imagenes[f] = Self.leer(f) }
+    }
+
+    /// La llama la sesión cada vez que fija `churchIdActivo`: al entrar con
+    /// otra cuenta, las firmas en memoria son las de la iglesia anterior.
+    func alCambiarDeIglesia() {
+        Self.mudarLasSueltas()
+        releer()
     }
 
     func imagen(_ f: Firmante) -> ImagenPlataforma? { imagenes[f] }

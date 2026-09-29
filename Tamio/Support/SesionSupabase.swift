@@ -404,6 +404,7 @@ final class SesionSupabase {
                 guardado.perfil.id = uid
                 if guardado.churchId != churchIdActivo { ConfiguracionIglesiaViewModel.compartido.olvidar() }
                 churchIdActivo = guardado.churchId
+                FirmasLocales.compartidas.alCambiarDeIglesia()
                 perfil = guardado.perfil
                 autorActual = guardado.perfil.firma
                 modoSinConexion = true
@@ -430,6 +431,7 @@ final class SesionSupabase {
         // Otra iglesia que la de la ficha en memoria: se olvida antes de nada.
         if leido.churchId != churchIdActivo { ConfiguracionIglesiaViewModel.compartido.olvidar() }
         churchIdActivo = leido.churchId
+        FirmasLocales.compartidas.alCambiarDeIglesia()
         perfil = leido.perfil
         perfil.correo = correo
         perfil.id = uid
