@@ -206,6 +206,9 @@ final class MotorSincronizacion {
         await paso(L.t("Cortes", "Counts")) { try await self.bajarCortes() }
         await paso(L.t("Movimientos del corte", "Count transactions")) { try await self.bajarCorteMovimientos() }
         await paso(L.t("Depósitos", "Deposits")) { try await self.bajarDepositos() }
+        // El banco DESPUÉS de depósitos y movimientos: sus líneas apuntan a
+        // ellos por uid («Visto en el banco»).
+        await paso(L.t("Banco", "Bank")) { try await self.bajarBanco() }
         await paso(L.t("Categorías", "Categories")) { try await self.bajarCategorias() }
         // Las definiciones recurrentes, ANTES de que la app las
         // materialice: si otro aparato creó la renta, este tiene que
@@ -232,6 +235,16 @@ final class MotorSincronizacion {
         if atascadas > 0, estado == .reposo {
             estado = .fallo(atascadasLegible)
         }
+    }
+
+    /// **Solo el banco**, sin la vuelta entera: lo llaman «Actualizar»,
+    /// conectar y desconectar, que acaban de cambiar esas tres tablas en el
+    /// servidor y quieren verlo ya. Un fallo aquí no es un fallo de la
+    /// sincronización: se queda lo que había y la próxima vuelta lo trae.
+    @MainActor
+    func sincronizarBanco() async {
+        guard !ModoRevision.sinLogin else { return }
+        try? await bajarBanco()
     }
 
     /// Un paso de la vuelta que lanzó, con el nombre de lo que traía.
@@ -2622,6 +2635,170 @@ final class MotorSincronizacion {
                     insert into syncEstado (entidad, cursor) values ('deposito', ?)
                     on conflict(entidad) do update set cursor = excluded.cursor
                     """, arguments: [ultimo])
+            }
+        }
+    }
+
+    // MARK: - El banco (Plaid)
+
+    /// **Solo de bajada**, y por eso más simple que las demás: no hay cola de
+    /// salida que respetar (emparejar va directo al servidor), así que no hay
+    /// filas que saltar ni huecos en el cursor.
+    ///
+    /// **Pagina hasta vaciar**, a diferencia del resto (500 por vuelta): al
+    /// conectar llegan cientos de líneas de golpe, y la bandeja a medias
+    /// enseñaría un «Sin apuntar» que no es.
+    private func bajarBanco() async throws {
+        struct ConexionRemota: Decodable {
+            let uid: String
+            let institucion: String?
+            let estado: String?
+            let error: String?
+            let conectadaPor: String?
+            let sincronizadaEn: String?
+            let historial: String?
+            let historiaDesde: String?
+            let createdAt: String?
+            let updatedAt: String?
+            enum CodingKeys: String, CodingKey {
+                case uid, institucion, estado, error, historial
+                case conectadaPor   = "conectada_por"
+                case sincronizadaEn = "sincronizada_en"
+                case historiaDesde  = "historia_desde"
+                case createdAt      = "created_at"
+                case updatedAt      = "updated_at"
+            }
+        }
+        struct CuentaRemota: Decodable {
+            let uid: String
+            let conexionUid: String?
+            let nombre: String?
+            let mascara: String?
+            let tipo: String?
+            let subtipo: String?
+            let saldoActual: Int?
+            let saldoDisponible: Int?
+            let saldoLimite: Int?
+            let saldoEn: String?
+            let cuentaBancoTamio: String?
+            let updatedAt: String?
+            let deleted: Bool?
+            enum CodingKeys: String, CodingKey {
+                case uid, nombre, mascara, tipo, subtipo, deleted
+                case conexionUid      = "conexion_uid"
+                case saldoActual      = "saldo_actual"
+                case saldoDisponible  = "saldo_disponible"
+                case saldoLimite      = "saldo_limite"
+                case saldoEn          = "saldo_en"
+                case cuentaBancoTamio = "cuenta_banco_tamio"
+                case updatedAt        = "updated_at"
+            }
+        }
+        struct LineaRemota: Decodable {
+            let uid: String
+            let cuentaUid: String?
+            let fecha: String?
+            let monto: Int?
+            let nombre: String?
+            let comercio: String?
+            let pendiente: Bool?
+            let emparejadoTipo: String?
+            let emparejadoUid: String?
+            let emparejadoPor: String?
+            let emparejadoEn: String?
+            let comisionUid: String?
+            let ignorado: Bool?
+            let updatedAt: String?
+            let deleted: Bool?
+            enum CodingKeys: String, CodingKey {
+                case uid, fecha, monto, nombre, comercio, pendiente, ignorado, deleted
+                case cuentaUid      = "cuenta_uid"
+                case emparejadoTipo = "emparejado_tipo"
+                case emparejadoUid  = "emparejado_uid"
+                case emparejadoPor  = "emparejado_por"
+                case emparejadoEn   = "emparejado_en"
+                case comisionUid    = "comision_uid"
+                case updatedAt      = "updated_at"
+            }
+        }
+
+        /// Trae una tabla desde su cursor, de 500 en 500, y aplica cada página.
+        ///
+        /// **El cursor es la pareja (`updated_at`, `uid`), no solo la fecha.**
+        /// El servidor escribe las líneas en lotes (hasta 500 por sentencia) y
+        /// el emparejamiento toca decenas de una vez: todas las filas de una
+        /// sentencia llevan el MISMO `updated_at`. Con `updated_at > cursor` a
+        /// secas, una página que cortara un lote por la mitad dejaría la otra
+        /// mitad fuera para siempre. Con la pareja, la página siguiente sigue
+        /// justo donde se quedó, aunque la fecha se repita.
+        func bajar<T: Decodable>(_ tabla: String, entidad: String,
+                                 marca: @escaping (T) -> (String, String)?,
+                                 aplicar: @escaping (Database, [T]) throws -> Void) async throws {
+            while true {
+                let cursor = try await cola.read { db in
+                    try String.fetchOne(db, sql: "select cursor from syncEstado where entidad = ?",
+                                        arguments: [entidad])
+                }
+                var consulta = supabase.from(tabla).select().eq("church_id", value: churchIdActivo)
+                if let cursor, let corte = cursor.firstIndex(of: "|") {
+                    let fecha = String(cursor[..<corte])
+                    let uid = String(cursor[cursor.index(after: corte)...])
+                    consulta = consulta.or(
+                        "updated_at.gt.\"\(fecha)\",and(updated_at.eq.\"\(fecha)\",uid.gt.\"\(uid)\")")
+                }
+                let filas: [T] = try await consulta
+                    .order("updated_at", ascending: true).order("uid", ascending: true)
+                    .limit(500).execute().value
+                guard !filas.isEmpty else { return }
+                // La última de la página ES la mayor: van ordenadas por la pareja.
+                let ultimo = filas.last.flatMap(marca).map { "\($0.0)|\($0.1)" }
+                try await cola.write { db in
+                    try aplicar(db, filas)
+                    if let ultimo {
+                        try db.execute(sql: """
+                            insert into syncEstado (entidad, cursor) values (?, ?)
+                            on conflict(entidad) do update set cursor = excluded.cursor
+                            """, arguments: [entidad, ultimo])
+                    }
+                }
+                if filas.count < 500 { return }
+            }
+        }
+
+        try await bajar("banco_conexiones", entidad: "bancoConexion",
+                        marca: { (r: ConexionRemota) in r.updatedAt.map { ($0, r.uid) } }) { db, filas in
+            for r in filas {
+                try BancoConexionFila(
+                    id: r.uid, institucion: r.institucion ?? "", estado: r.estado ?? "activa",
+                    error: r.error, conectadaPor: r.conectadaPor ?? "",
+                    sincronizadaEn: r.sincronizadaEn, historial: r.historial ?? "trayendo",
+                    historiaDesde: r.historiaDesde, creadaEn: r.createdAt,
+                    actualizadoEn: r.updatedAt).save(db)
+            }
+        }
+        try await bajar("banco_cuentas", entidad: "bancoCuenta",
+                        marca: { (r: CuentaRemota) in r.updatedAt.map { ($0, r.uid) } }) { db, filas in
+            for r in filas {
+                if r.deleted == true { try BancoCuentaFila.deleteOne(db, key: r.uid); continue }
+                try BancoCuentaFila(
+                    id: r.uid, conexionId: r.conexionUid ?? "", nombre: r.nombre ?? "",
+                    mascara: r.mascara ?? "", tipo: r.tipo ?? "", subtipo: r.subtipo ?? "",
+                    saldoActual: r.saldoActual, saldoDisponible: r.saldoDisponible,
+                    saldoLimite: r.saldoLimite, saldoEn: r.saldoEn,
+                    cuentaTamio: r.cuentaBancoTamio, actualizadoEn: r.updatedAt).save(db)
+            }
+        }
+        try await bajar("banco_movimientos", entidad: "bancoLinea",
+                        marca: { (r: LineaRemota) in r.updatedAt.map { ($0, r.uid) } }) { db, filas in
+            for r in filas {
+                if r.deleted == true { try BancoLineaFila.deleteOne(db, key: r.uid); continue }
+                try BancoLineaFila(
+                    id: r.uid, cuentaId: r.cuentaUid ?? "", fecha: r.fecha ?? "",
+                    monto: r.monto ?? 0, nombre: r.nombre ?? "", comercio: r.comercio ?? "",
+                    pendiente: r.pendiente ?? false, emparejadoTipo: r.emparejadoTipo,
+                    emparejadoId: r.emparejadoUid, emparejadoPor: r.emparejadoPor,
+                    emparejadoEn: r.emparejadoEn, comisionId: r.comisionUid,
+                    ignorado: r.ignorado ?? false, actualizadoEn: r.updatedAt).save(db)
             }
         }
     }

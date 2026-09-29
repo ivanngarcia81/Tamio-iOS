@@ -310,6 +310,90 @@ struct DepositoFila: Codable, FetchableRecord, PersistableRecord {
     }
 }
 
+// MARK: - El banco (Plaid)
+
+/// **Solo de bajada.** Las tres tablas del banco las escribe el servidor (la
+/// función `banco` y el emparejamiento automático); desde el aparato solo se
+/// empareja, y eso va directo al servidor porque sin conexión no se puede
+/// (lo apaga el diseño). Aquí se guardan para que la bandeja se vea sin red:
+/// «Sin internet. Ves la bandeja de hace 2 h». Ver `docs/PLAID.md`.
+
+/// Un banco conectado. Espejo de `banco_conexiones`.
+struct BancoConexionFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "bancoConexion"
+
+    var id: String
+    var institucion: String
+    /// `activa`, `pide_login` o `desconectada`.
+    var estado: String
+    var error: String?
+    var conectadaPor: String
+    /// Cuándo se habló con el banco por última vez con éxito. Es el «hace 2 h».
+    var sincronizadaEn: String?
+    /// `trayendo`, `inicial` o `completo`: la pantalla «Trayendo movimientos…».
+    var historial: String
+    /// «YYYY-MM-DD». Desde qué día trae el banco; lo anterior ya está en el saldo.
+    var historiaDesde: String?
+    var creadaEn: String?
+    var actualizadoEn: String?
+}
+
+/// Una cuenta de ese banco. Espejo de `banco_cuentas`. Dinero en céntimos.
+struct BancoCuentaFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "bancoCuenta"
+
+    var id: String
+    var conexionId: String
+    var nombre: String
+    /// Los últimos dígitos: «1234».
+    var mascara: String
+    /// `depository` o `credit`, como Plaid.
+    var tipo: String
+    /// `checking`, `savings`, `credit card`.
+    var subtipo: String
+    var saldoActual: Int?
+    var saldoDisponible: Int?
+    /// El límite de una tarjeta; con `saldoActual` da el crédito libre.
+    var saldoLimite: Int?
+    var saldoEn: String?
+    /// A qué cuenta de Tamio va (cheques y ahorro) o a qué método de pago
+    /// (tarjeta). Vacío o nulo: sin asignar, no se compara.
+    var cuentaTamio: String?
+    var actualizadoEn: String?
+
+    var esTarjeta: Bool { tipo == "credit" }
+}
+
+/// Lo que dice el banco. Espejo de `banco_movimientos`. **`monto` en céntimos
+/// y con el signo de Tamio: positivo = entra.**
+struct BancoLineaFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "bancoLinea"
+
+    var id: String
+    var cuentaId: String
+    /// «YYYY-MM-DD».
+    var fecha: String
+    var monto: Int
+    /// Como lo escribe el banco: «ACH DEP 0923 CHASE».
+    var nombre: String
+    /// El comercio, si Plaid lo reconoce: «Home Depot».
+    var comercio: String
+    var pendiente: Bool
+    /// `deposito`, `movimiento`, `linea` o nulo.
+    var emparejadoTipo: String?
+    var emparejadoId: String?
+    /// `auto` o el nombre de quien lo emparejó a mano.
+    var emparejadoPor: String?
+    var emparejadoEn: String?
+    /// El gasto de la comisión que explica la diferencia de la pareja.
+    var comisionId: String?
+    /// «No es de los libros».
+    var ignorado: Bool
+    var actualizadoEn: String?
+
+    var emparejada: Bool { emparejadoId != nil }
+}
+
 // MARK: - Movimientos recurrentes
 
 /// Una definición recurrente en SQLite. Espejo de `movimientos_recurrentes`.

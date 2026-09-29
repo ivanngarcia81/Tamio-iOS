@@ -1,0 +1,538 @@
+import Foundation
+import GRDB
+import Supabase
+
+/// **El banco de la iglesia (Plaid), para las pantallas.** Ver `docs/PLAID.md`.
+///
+/// Dos mitades que no se mezclan:
+///
+/// - **Leer** es local: la bandeja, los candidatos, «Visto en el banco» y el
+///   contador salen de la base del aparato (`bancoLinea`, `deposito`,
+///   `movimiento`), así que se ven sin red — «Ves la bandeja de hace 2 h».
+/// - **Emparejar, deshacer, «no es de los libros», asignar, conectar** van
+///   DIRECTO al servidor y no por la cola de salida. Sin red se apagan (lo
+///   pide el diseño): una pareja hecha sin conexión no la podría comprobar el
+///   disparador `banco_pareja_valida` hasta más tarde, y mientras tanto la
+///   pantalla diría que el dinero llegó. Al contestar el servidor se aplica
+///   también aquí, para no esperar a la próxima sincronización.
+///
+/// El dinero en céntimos y **con el signo de Tamio: positivo = entra**, igual
+/// que `banco_movimientos.monto`.
+enum BancoRepository {
+
+    private static var cola: DatabaseQueue { BaseLocal.compartida.cola }
+
+    /// **Algo del banco cambió en este aparato** (una pareja, una asignación,
+    /// lo que trajo «Actualizar»). Lo escucha la barra lateral para su
+    /// contador: sin esto se quedaba con el número de antes de emparejar
+    /// hasta cambiar de sección.
+    static let cambio = Notification.Name("BancoRepository.cambio")
+
+    private static func avisar() {
+        Task { @MainActor in NotificationCenter.default.post(name: cambio, object: nil) }
+    }
+
+    // MARK: - Lo que hay conectado
+
+    struct Estado {
+        var conexiones: [BancoConexionFila]
+        var cuentas: [BancoCuentaFila]
+
+        /// Las que se ven: las desconectadas se quedan en la base (sus líneas
+        /// son historia de los libros) pero no se administran.
+        var activas: [BancoConexionFila] { conexiones.filter { $0.estado != "desconectada" } }
+        var hayBanco: Bool { !activas.isEmpty }
+        var cuentasActivas: [BancoCuentaFila] {
+            let ids = Set(activas.map(\.id))
+            return cuentas.filter { ids.contains($0.conexionId) }
+        }
+        func conexion(de cuenta: BancoCuentaFila) -> BancoConexionFila? {
+            conexiones.first { $0.id == cuenta.conexionId }
+        }
+        /// La que pide volver a entrar, si alguna: el «!» naranja.
+        var pideLogin: BancoConexionFila? { activas.first { $0.estado == "pide_login" } }
+        /// Plaid todavía está mandando el historial: «Trayendo movimientos…».
+        var trayendo: Bool { activas.contains { $0.historial == "trayendo" } }
+    }
+
+    static func estado() -> Estado {
+        (try? cola.read { db in
+            Estado(conexiones: try BancoConexionFila.order(Column("creadaEn")).fetchAll(db),
+                   cuentas: try BancoCuentaFila.order(Column("tipo"), Column("nombre")).fetchAll(db))
+        }) ?? Estado(conexiones: [], cuentas: [])
+    }
+
+    // MARK: - Los filtros de la bandeja
+
+    /// La cuenta (nil = todas) y el mes («2026-09»; nil = todos).
+    struct Filtro: Equatable {
+        var cuentaId: String?
+        var mes: String?
+
+        func deja(_ l: BancoLineaFila) -> Bool {
+            (cuentaId == nil || l.cuentaId == cuentaId) && (mes == nil || l.fecha.hasPrefix(mes!))
+        }
+    }
+
+    // MARK: - Un apunte de Tamio, como lo enseña el banco
+
+    /// Un depósito o un movimiento de Tamio, con lo que la bandeja necesita
+    /// para ponerlo al lado de una línea del banco.
+    struct Apunte: Identifiable, Equatable {
+        enum Tipo: String { case deposito, movimiento }
+        let tipo: Tipo
+        let id: String
+        /// «Depósito · Corte 21 sep», «Ofrenda · Misiones».
+        let titulo: String
+        /// «Registrado 22 sep · Cuenta general», «I-0877 · 16 sep».
+        let detalle: String
+        /// Con el signo del banco: un gasto, negativo.
+        let monto: Centavos
+        let dia: Date
+        /// Solo movimientos: para saber si es efectivo, cheque, tarjeta…
+        let metodo: String
+        /// Solo movimientos: `ingreso` o `gasto`.
+        let esGasto: Bool
+        /// A quién: beneficiario o aportante. Para buscar y desempatar.
+        let quien: String
+        /// «G-0231»; vacío en un depósito o si el servidor aún no lo asignó.
+        var folio: String = ""
+    }
+
+    /// Todos los apuntes de Tamio que una línea del banco podría ser: los
+    /// depósitos y los movimientos vivos y no rechazados.
+    private static func apuntes(_ db: Database) throws -> [Apunte] {
+        let cortes = try CorteFila.filter(Column("borrado") == false).fetchAll(db)
+        let cortePorDeposito = Dictionary(cortes.compactMap { c in c.depositoId.map { ($0, c) } },
+                                          uniquingKeysWith: { a, _ in a })
+
+        var todos: [Apunte] = try DepositoFila.filter(Column("borrado") == false).fetchAll(db).map { d in
+            let dia = Fechas.diaDeCalendario(d.fecha) ?? .distantPast
+            let corte = cortePorDeposito[d.id]
+            let titulo = corte.map { L.t("Depósito · Corte \(Fechas.diaLegibleCorto($0.fecha))",
+                                        "Deposit · Count \(Fechas.diaLegibleCorto($0.fecha))") }
+                ?? L.t("Depósito", "Deposit")
+            let detalle = [L.t("Registrado \(Fechas.diaLegibleCorto(d.fecha))",
+                               "Recorded \(Fechas.diaLegibleCorto(d.fecha))"), d.cuenta]
+                .filter { !$0.isEmpty }.joined(separator: " · ")
+            return Apunte(tipo: .deposito, id: d.id, titulo: titulo, detalle: detalle,
+                          monto: d.monto, dia: dia, metodo: "", esGasto: false, quien: "")
+        }
+        todos += try MovimientoFila
+            .filter(Column("borrado") == false && Column("estadoRevision") != "rechazado")
+            .fetchAll(db).map { m in
+                let dia = Date(timeIntervalSince1970: m.fecha)
+                let gasto = m.tipo == "gasto"
+                let quien = (gasto ? m.pagadoA : (m.aportanteNombre ?? m.persona)) ?? ""
+                // Un folio vacío o «0» es que el servidor aún no lo asignó.
+                let folio = (m.folio.isEmpty || m.folio == "0") ? "" : (gasto ? "G-" : "I-") + m.folio
+                let titulo = [m.categoria, quien].filter { !$0.isEmpty }.joined(separator: " · ")
+                let detalle = [folio, Fechas.diaLegibleCorto(Fechas.claveDia(dia))]
+                    .filter { !$0.isEmpty }.joined(separator: " · ")
+                return Apunte(tipo: .movimiento, id: m.id, titulo: titulo, detalle: detalle,
+                              monto: gasto ? -m.monto : m.monto, dia: dia, metodo: m.metodo,
+                              esGasto: gasto, quien: quien, folio: folio)
+            }
+        return todos
+    }
+
+    /// Lo que ya tiene pareja en el banco, o es la comisión de una: no se
+    /// ofrece otra vez.
+    private static func ocupados(_ db: Database) throws -> Set<String> {
+        let lineas = try BancoLineaFila.fetchAll(db)
+        return Set(lineas.compactMap(\.emparejadoId) + lineas.compactMap(\.comisionId))
+    }
+
+    // MARK: - Las tres listas
+
+    /// **Solo las cuentas de bancos que siguen conectados.** Las de una
+    /// conexión desconectada se quedan en la base (son historia de los libros
+    /// y sus parejas siguen valiendo), pero no son trabajo pendiente: sin esto
+    /// el contador de la barra lateral sumaba las 194 líneas de un banco de
+    /// prueba ya quitado.
+    private static func cuentasVivas(_ db: Database) throws -> Set<String> {
+        let activas = Set(try BancoConexionFila.filter(Column("estado") != "desconectada").fetchAll(db).map(\.id))
+        return Set(try BancoCuentaFila.fetchAll(db).filter { activas.contains($0.conexionId) }.map(\.id))
+    }
+
+    /// Sin apuntar en Tamio: las asentadas sin pareja, y aparte las pendientes
+    /// del banco (se ven apagadas y no se emparejan).
+    static func sinApuntar(_ f: Filtro) -> (asentadas: [BancoLineaFila], pendientes: [BancoLineaFila]) {
+        let todas = (try? cola.read { db -> [BancoLineaFila] in
+            let vivas = try cuentasVivas(db)
+            return try BancoLineaFila
+                .filter(Column("emparejadoId") == nil && Column("ignorado") == false)
+                .order(Column("fecha").desc).fetchAll(db)
+                .filter { vivas.contains($0.cuentaId) }
+        }) ?? []
+        let visibles = todas.filter(f.deja)
+        return (visibles.filter { !$0.pendiente }, visibles.filter(\.pendiente))
+    }
+
+    /// Emparejados: con pareja o marcadas «no es de los libros».
+    static func emparejados(_ f: Filtro) -> [BancoLineaFila] {
+        ((try? cola.read { db -> [BancoLineaFila] in
+            let vivas = try cuentasVivas(db)
+            return try BancoLineaFila
+                .filter(Column("emparejadoId") != nil || Column("ignorado") == true)
+                .order(Column("fecha").desc).fetchAll(db)
+                .filter { vivas.contains($0.cuentaId) }
+        }) ?? []).filter(f.deja)
+    }
+
+    /// **Sin llegar al banco**: apuntado en Tamio hace más de 7 días y el
+    /// banco todavía no lo muestra. Depósitos y movimientos que no son
+    /// efectivo (el efectivo llega dentro del depósito de su corte), sin
+    /// pareja, sin ser la comisión de una pareja, y desde que el banco trae
+    /// historia: lo anterior ya está en su saldo.
+    static let diasDeEspera = 7
+
+    static func sinLlegar(_ f: Filtro, hoy: Date = Date()) -> [Apunte] {
+        (try? cola.read { db -> [Apunte] in
+            let est = Estado(conexiones: try BancoConexionFila.fetchAll(db),
+                             cuentas: try BancoCuentaFila.fetchAll(db))
+            guard est.hayBanco else { return [] }
+            let lineas = try BancoLineaFila.fetchAll(db)
+            let desdeTexto = est.activas.compactMap(\.historiaDesde).min()
+                ?? lineas.map(\.fecha).min() ?? Fechas.claveDia(hoy)
+            guard let desde = Fechas.diaDeCalendario(desdeTexto),
+                  let limite = Calendar.current.date(byAdding: .day, value: -diasDeEspera, to: hoy)
+            else { return [] }
+            let usados = try ocupados(db)
+            return try apuntes(db)
+                .filter { a in
+                    !usados.contains(a.id) && a.dia >= desde && a.dia <= limite
+                        && (a.tipo == .deposito || Catalogos.clave(deMetodo: a.metodo) != .efectivo)
+                        && (f.mes == nil || Fechas.claveDia(a.dia).hasPrefix(f.mes!))
+                }
+                .sorted { $0.dia > $1.dia }
+        }) ?? []
+    }
+
+    /// El número de la fila Banco en la barra lateral: lo que pide a alguien.
+    static func contador() -> Int {
+        guard estado().hayBanco else { return 0 }
+        return sinApuntar(Filtro()).asentadas.count + sinLlegar(Filtro()).count
+    }
+
+    // MARK: - Qué podría ser una línea
+
+    struct Candidato: Identifiable, Equatable {
+        let apunte: Apunte
+        /// Tamio − banco. Cero = «Mismo monto».
+        let diferencia: Centavos
+        var id: String { apunte.id }
+    }
+
+    /// Los sugeridos para una línea: mismo sentido del dinero, monto igual o
+    /// cercano (hasta un 10 %), a menos de 30 días. Primero el monto, después
+    /// la fecha. **En una tarjeta, solo gastos pagados con tarjeta**: lo pagado
+    /// en efectivo o cheque no compite (F del iPad).
+    static func candidatos(para l: BancoLineaFila, maximo: Int = 4) -> [Candidato] {
+        (try? cola.read { db -> [Candidato] in
+            let cuenta = try BancoCuentaFila.fetchOne(db, key: l.cuentaId)
+            let usados = try ocupados(db)
+            let diaLinea = Fechas.diaDeCalendario(l.fecha) ?? Date()
+            let tolerancia = max(abs(l.monto) / 10, 100)
+            return try apuntes(db)
+                .filter { a in
+                    guard !usados.contains(a.id), (a.monto > 0) == (l.monto > 0) else { return false }
+                    guard abs(abs(a.monto) - abs(l.monto)) <= tolerancia else { return false }
+                    guard abs(a.dia.timeIntervalSince(diaLinea)) <= 30 * 86_400 else { return false }
+                    if a.tipo == .deposito { return cuenta?.esTarjeta != true }
+                    if cuenta?.esTarjeta == true { return pagadoCon(tarjeta: cuenta, metodo: a.metodo) }
+                    return true
+                }
+                .map { Candidato(apunte: $0, diferencia: abs($0.monto) - abs(l.monto)) }
+                .sorted {
+                    (abs($0.diferencia), abs($0.apunte.dia.timeIntervalSince(diaLinea)))
+                        < (abs($1.diferencia), abs($1.apunte.dia.timeIntervalSince(diaLinea)))
+                }
+                .prefix(maximo).map { $0 }
+        }) ?? []
+    }
+
+    /// «Buscar otro en Tamio»: cualquier apunte libre del mismo sentido cuyo
+    /// título, folio o monto contenga el texto.
+    static func buscar(_ texto: String, para l: BancoLineaFila) -> [Candidato] {
+        let q = Catalogos.normalizar(texto)
+        guard !q.isEmpty else { return [] }
+        return (try? cola.read { db -> [Candidato] in
+            let usados = try ocupados(db)
+            return try apuntes(db)
+                .filter { a in
+                    !usados.contains(a.id) && (a.monto > 0) == (l.monto > 0)
+                        && (Catalogos.normalizar(a.titulo + " " + a.detalle + " " + a.quien).contains(q)
+                            || Money.fmt(abs(a.monto)).contains(texto))
+                }
+                .sorted { $0.dia > $1.dia }.prefix(30)
+                .map { Candidato(apunte: $0, diferencia: abs($0.monto) - abs(l.monto)) }
+        }) ?? []
+    }
+
+    /// El gasto se pagó con esta tarjeta: su método es el asignado a ella o,
+    /// si no tiene asignado, cualquier «tarjeta».
+    static func pagadoCon(tarjeta: BancoCuentaFila?, metodo: String) -> Bool {
+        let asignado = Catalogos.normalizar(tarjeta?.cuentaTamio ?? "")
+        if !asignado.isEmpty { return Catalogos.normalizar(metodo) == asignado }
+        return Catalogos.clave(deMetodo: metodo) == .tarjeta
+    }
+
+    // MARK: - Lo que dice una pareja
+
+    /// El apunte de Tamio con el que está emparejada una línea, si es un
+    /// depósito o un movimiento (y sigue en la base).
+    static func pareja(de l: BancoLineaFila) -> Apunte? {
+        guard let id = l.emparejadoId, l.emparejadoTipo != "linea" else { return nil }
+        return try? cola.read { db in try apuntes(db).first { $0.id == id } }
+    }
+
+    /// Un apunte de Tamio por su id (la comisión de una pareja, por ejemplo).
+    static func apunte(_ id: String) -> Apunte? {
+        try? cola.read { db in try apuntes(db).first { $0.id == id } }
+    }
+
+    /// La otra línea de un par (el pago de la tarjeta).
+    static func otraLinea(de l: BancoLineaFila) -> BancoLineaFila? {
+        guard l.emparejadoTipo == "linea", let id = l.emparejadoId else { return nil }
+        return try? cola.read { db in try BancoLineaFila.fetchOne(db, key: id) }
+    }
+
+    /// **«Visto en el banco»**: la línea con la que está emparejado un
+    /// depósito o un movimiento. Nil si el banco no lo ha mostrado.
+    static func vistoEnBanco(_ id: String) -> BancoLineaFila? {
+        try? cola.read { db in
+            try BancoLineaFila.filter(Column("emparejadoId") == id).fetchOne(db)
+        }
+    }
+
+    static func cuenta(_ id: String) -> BancoCuentaFila? {
+        try? cola.read { db in try BancoCuentaFila.fetchOne(db, key: id) }
+    }
+
+    // MARK: - Emparejar (directo al servidor)
+
+    enum Fallo: LocalizedError {
+        case sinConexion
+        case soloLectura
+        case sinPermiso
+        case yaEmparejada
+        case servidor(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .sinConexion:
+                return L.t("Sin internet. Emparejar vuelve cuando haya conexión.",
+                           "No internet. Matching comes back when you’re online.")
+            case .soloLectura:
+                return L.t("El plan venció: Tamio sigue leyendo el banco, pero no se puede emparejar hasta renovar.",
+                           "The plan expired: Tamio keeps reading the bank, but matching needs a renewal.")
+            case .sinPermiso:
+                return L.t("Emparejar lo hace el tesorero o el administrador.",
+                           "Matching is done by the treasurer or the administrator.")
+            case .yaEmparejada:
+                return L.t("Otra persona la emparejó mientras tanto.",
+                           "Someone else matched it in the meantime.")
+            case .servidor(let texto):
+                return texto
+            }
+        }
+    }
+
+    private static func traducir(_ error: Error) -> Error {
+        if let e = error as? URLError,
+           [.notConnectedToInternet, .networkConnectionLost, .timedOut,
+            .cannotFindHost, .cannotConnectToHost, .dataNotAllowed].contains(e.code) {
+            return Fallo.sinConexion
+        }
+        if let e = error as? PostgrestError {
+            switch e.code {
+            case "42501": return SoloLectura.activo ? Fallo.soloLectura : Fallo.sinPermiso
+            case "23505": return Fallo.yaEmparejada
+            default: return Fallo.servidor(e.message)
+            }
+        }
+        return error
+    }
+
+    private struct Pareja: Encodable {
+        let emparejadoTipo: String?
+        let emparejadoUid: String?
+        let emparejadoPor: String?
+        let ignorado: Bool
+        let comisionUid: String?
+        enum CodingKeys: String, CodingKey {
+            case ignorado
+            case emparejadoTipo = "emparejado_tipo"
+            case emparejadoUid  = "emparejado_uid"
+            case emparejadoPor  = "emparejado_por"
+            case comisionUid    = "comision_uid"
+        }
+        /// Se manda `null` explícito: deshacer tiene que borrar la pareja.
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(emparejadoTipo, forKey: .emparejadoTipo)
+            try c.encode(emparejadoUid, forKey: .emparejadoUid)
+            try c.encode(emparejadoPor, forKey: .emparejadoPor)
+            try c.encode(ignorado, forKey: .ignorado)
+            try c.encode(comisionUid, forKey: .comisionUid)
+        }
+    }
+
+    /// Escribe la pareja en el servidor y, si la acepta, aquí.
+    private static func escribir(_ linea: BancoLineaFila, _ p: Pareja) async throws {
+        try SoloLectura.comprobar()
+        do {
+            try await supabase.from("banco_movimientos").update(p)
+                .eq("uid", value: linea.id).execute()
+        } catch {
+            throw traducir(error)
+        }
+        var fila = linea
+        fila.emparejadoTipo = p.emparejadoTipo
+        fila.emparejadoId = p.emparejadoUid
+        fila.emparejadoPor = p.emparejadoPor
+        fila.ignorado = p.ignorado
+        fila.comisionId = p.comisionUid
+        fila.emparejadoEn = (p.emparejadoUid != nil || p.ignorado) ? Fechas.iso() : nil
+        let guardada = fila
+        try? await cola.write { db in try guardada.save(db) }
+        avisar()
+    }
+
+    /// Empareja una línea con un depósito o un movimiento. `comision`: el gasto
+    /// que se creó para la diferencia («Comisión del banco»).
+    static func emparejar(_ linea: BancoLineaFila, con a: Apunte, comision: String? = nil) async throws {
+        try await escribir(linea, Pareja(emparejadoTipo: a.tipo.rawValue, emparejadoUid: a.id,
+                                         emparejadoPor: autorActual, ignorado: false,
+                                         comisionUid: comision))
+    }
+
+    /// «No es de los libros»: un traspaso entre cuentas de la iglesia.
+    static func noEsDeLosLibros(_ linea: BancoLineaFila) async throws {
+        try await escribir(linea, Pareja(emparejadoTipo: nil, emparejadoUid: nil,
+                                         emparejadoPor: autorActual, ignorado: true, comisionUid: nil))
+    }
+
+    /// Deshace la pareja o el «no es de los libros». Si es un par de líneas
+    /// (el pago de la tarjeta), deshace las dos: una sola dejaría a la otra
+    /// apuntando a una que ya no la reconoce.
+    static func deshacer(_ linea: BancoLineaFila) async throws {
+        let otra = otraLinea(de: linea)
+        let vacia = Pareja(emparejadoTipo: nil, emparejadoUid: nil, emparejadoPor: nil,
+                           ignorado: false, comisionUid: nil)
+        try await escribir(linea, vacia)
+        if let otra, otra.emparejadoId == linea.id { try await escribir(otra, vacia) }
+    }
+
+    /// Asigna una cuenta del banco a una cuenta de Tamio (cheques, ahorro) o a
+    /// un método de pago (tarjeta). Vacío = sin asignar. Solo el administrador.
+    static func asignar(_ cuenta: BancoCuentaFila, a valor: String?) async throws {
+        struct Cambio: Encodable {
+            let cuentaBancoTamio: String?
+            enum CodingKeys: String, CodingKey { case cuentaBancoTamio = "cuenta_banco_tamio" }
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(cuentaBancoTamio, forKey: .cuentaBancoTamio)
+            }
+        }
+        try SoloLectura.comprobar()
+        let limpio = valor?.trimmingCharacters(in: .whitespaces)
+        let v = (limpio?.isEmpty ?? true) ? nil : limpio
+        do {
+            try await supabase.from("banco_cuentas").update(Cambio(cuentaBancoTamio: v))
+                .eq("uid", value: cuenta.id).execute()
+        } catch {
+            throw traducir(error)
+        }
+        var fila = cuenta
+        fila.cuentaTamio = v
+        let guardada = fila
+        try? await cola.write { db in try guardada.save(db) }
+        avisar()
+    }
+
+    // MARK: - La función `banco` (conectar, actualizar, desconectar)
+
+    private struct Respuesta: Decodable {
+        let ok: Bool?
+        let linkToken: String?
+        let conexionUid: String?
+        let error: String?
+        let codigo: String?
+        enum CodingKeys: String, CodingKey {
+            case ok, error, codigo
+            case linkToken   = "link_token"
+            case conexionUid = "conexion_uid"
+        }
+    }
+
+    private static func llamar(_ cuerpo: [String: String]) async throws -> Respuesta {
+        do {
+            let r: Respuesta = try await supabase.functions.invoke(
+                "banco", options: FunctionInvokeOptions(body: cuerpo))
+            if let codigo = r.codigo { throw Fallo.servidor(explicacion(codigo, r.error)) }
+            return r
+        } catch let f as Fallo {
+            throw f
+        } catch let FunctionsError.httpError(_, data) {
+            let r = try? JSONDecoder().decode(Respuesta.self, from: data)
+            throw Fallo.servidor(explicacion(r?.codigo ?? "", r?.error))
+        } catch {
+            throw traducir(error)
+        }
+    }
+
+    private static func explicacion(_ codigo: String, _ texto: String?) -> String {
+        switch codigo {
+        case "sin-permiso":
+            return L.t("Solo el administrador conecta el banco.", "Only the administrator connects the bank.")
+        case "solo-lectura":
+            return SoloLectura.Rechazo().errorDescription ?? ""
+        case "fuera-de-cobertura":
+            return L.t("El banco solo se conecta en iglesias de Estados Unidos (USD).",
+                       "The bank can only be connected for churches in the United States (USD).")
+        case "banco-apagado":
+            return L.t("La conexión con bancos no está disponible ahora.",
+                       "Bank connections aren’t available right now.")
+        case "sin-sesion":
+            return L.t("Tu sesión ha caducado. Vuelve a entrar.", "Your session expired. Please sign in again.")
+        default:
+            return texto ?? L.t("No se pudo hablar con el banco.", "Couldn’t reach the bank.")
+        }
+    }
+
+    /// El `link_token` para abrir la ventana de Plaid. Con `conexion`, el modo
+    /// «volver a entrar».
+    static func enlace(conexion: String? = nil) async throws -> String {
+        var cuerpo = ["accion": "enlace", "idioma": L.esEspanol ? "es" : "en"]
+        if let conexion { cuerpo["conexion_uid"] = conexion }
+        guard let t = try await llamar(cuerpo).linkToken else {
+            throw Fallo.servidor(L.t("Plaid no devolvió el enlace.", "Plaid didn’t return a link."))
+        }
+        return t
+    }
+
+    /// Cambia el `public_token` de la ventana de Plaid por la conexión.
+    @discardableResult
+    static func conectar(publicToken: String) async throws -> String? {
+        let r = try await llamar(["accion": "conectar", "public_token": publicToken])
+        await MotorSincronizacion.compartido.sincronizarBanco()
+        avisar()
+        return r.conexionUid
+    }
+
+    /// «Actualizar»: pide al banco lo nuevo (y el servidor empareja lo seguro),
+    /// y después lo baja aquí.
+    static func actualizar() async throws {
+        _ = try await llamar(["accion": "sincronizar"])
+        await MotorSincronizacion.compartido.sincronizarBanco()
+        avisar()
+    }
+
+    static func desconectar(_ conexion: BancoConexionFila) async throws {
+        _ = try await llamar(["accion": "desconectar", "conexion_uid": conexion.id])
+        await MotorSincronizacion.compartido.sincronizarBanco()
+        avisar()
+    }
+}
