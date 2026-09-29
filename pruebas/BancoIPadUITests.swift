@@ -91,6 +91,24 @@ final class BancoIPadUITests: XCTestCase {
         parada("E3-deshecha", segundos: 8)
     }
 
+    /// C y F: Ajustes › Banco con las conexiones de prueba, sus cuentas, la
+    /// asignación y las tarjetas. Solo mira.
+    func testAjustesBanco() {
+        let config = boton("Configuración")
+        XCTAssertTrue(config.waitForExistence(timeout: 40))
+        config.tap()
+        // Dos «Banco»: el de la barra lateral de la app y el de Ajustes. El de
+        // Ajustes es el que está más a la derecha.
+        let bancos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banco'")).allElementsBoundByIndex
+        guard let ajuste = bancos.filter({ $0.exists && $0.isHittable }).max(by: { $0.frame.minX < $1.frame.minX }) else {
+            XCTFail("no está Banco en Ajustes"); return
+        }
+        ajuste.tap()
+        parada("C-ajustes-banco")
+        app.swipeUp()
+        parada("F-ajustes-tarjetas")
+    }
+
     /// A, 2b y 2c: la bandeja con sus tres listas y la columna de detalle.
     func testBandeja() {
         let banco = boton("Banco")

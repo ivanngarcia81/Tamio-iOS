@@ -33,6 +33,7 @@
 		121524EADF7EE86181BF60F7 /* Supabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36DD99D2CAFFF4ECBAD6AC01 /* Supabase.swift */; };
 		127515E07FA461AED9B9AAA2 /* IPhoneSecretariaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4FBFB6CE7A24648A6454B21 /* IPhoneSecretariaView.swift */; };
 		13B1EBCB526576E408152CE0 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 7BDDC31CDE4323947D59D290 /* Supabase */; };
+		D9DBAFFF8B5DDB53068496C4 /* LinkKit in Frameworks */ = {isa = PBXBuildFile; productRef = FFC913CEC70AA78776436749 /* LinkKit */; };
 		148932DAA07D161A61238AC1 /* CartasViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6F6E207704664D1A578D94D /* CartasViewModel.swift */; };
 		1489D2F4B2353DEAEF05D1BD /* ImportarAportantesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68BE40E77C124FC16D9E3CE3 /* ImportarAportantesView.swift */; };
 		158BE0C2568DF05128037DD8 /* CategoriasRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18B65D57D2D2B817B8EFC946 /* CategoriasRepository.swift */; };
@@ -154,6 +155,7 @@
 		87FC0C73B993A57345E42597 /* DashboardViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E31171D90F95C88B95D2E62 /* DashboardViewModel.swift */; };
 		88E84879B8C99FB6A26BB751 /* DepositosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63DCB4FCF82352801FEAD1E3 /* DepositosView.swift */; };
 		22CE0C9A53ACB7BDEC57EC36 /* BancoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23DD36D6265FFDFD78F0C57 /* BancoView.swift */; };
+		03B239314193864793DD644D /* AjustesBancoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91092082DE6E93CAB9C172CE /* AjustesBancoView.swift */; };
 		B1C49BB4B46278235A9B1B96 /* BancoDetalle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 631145398A0E45D7A2148623 /* BancoDetalle.swift */; };
 		89722058A7F23205CC987EEE /* NuevoAportanteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 702FA938F4D3C1F9D19815D1 /* NuevoAportanteView.swift */; };
 		8981C16C303E7782C459B825 /* TablaAportantes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA24FC4711E14705FE6A981 /* TablaAportantes.swift */; };
@@ -369,6 +371,7 @@
 		630E8CADA66AF06CEC50D6D5 /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
 		63DCB4FCF82352801FEAD1E3 /* DepositosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DepositosView.swift; sourceTree = "<group>"; };
 		C23DD36D6265FFDFD78F0C57 /* BancoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BancoView.swift; sourceTree = "<group>"; };
+		91092082DE6E93CAB9C172CE /* AjustesBancoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AjustesBancoView.swift; sourceTree = "<group>"; };
 		631145398A0E45D7A2148623 /* BancoDetalle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BancoDetalle.swift; sourceTree = "<group>"; };
 		644C194CD927591102C863B4 /* IglesiaFila.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IglesiaFila.swift; sourceTree = "<group>"; };
 		64B450761BA82AFD7D0877C7 /* ImportadorAportantes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportadorAportantes.swift; sourceTree = "<group>"; };
@@ -493,6 +496,7 @@
 			files = (
 				13B1EBCB526576E408152CE0 /* Supabase in Frameworks */,
 				D1D0396FAEDB018B7190200C /* GRDB in Frameworks */,
+				D9DBAFFF8B5DDB53068496C4 /* LinkKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -736,6 +740,7 @@
 				CDD0A49E287731D2E23FC9DA /* DashboardView.swift */,
 				63DCB4FCF82352801FEAD1E3 /* DepositosView.swift */,
 				C23DD36D6265FFDFD78F0C57 /* BancoView.swift */,
+				91092082DE6E93CAB9C172CE /* AjustesBancoView.swift */,
 				631145398A0E45D7A2148623 /* BancoDetalle.swift */,
 				E6CF31235717D091A9D8F53B /* DocumentoAportanteView.swift */,
 				38C2EDA0E861A039E4FB28FC /* EditarAsuntoView.swift */,
@@ -790,6 +795,7 @@
 			packageProductDependencies = (
 				7BDDC31CDE4323947D59D290 /* Supabase */,
 				AED868B6BCE7BF227EF67649 /* GRDB */,
+				FFC913CEC70AA78776436749 /* LinkKit */,
 			);
 			productName = Tamio;
 			productReference = 679A47FAE8BD5AB800A76194 /* Tamio.app */;
@@ -848,6 +854,7 @@
 			packageReferences = (
 				462300A5552C0B3BB977A7EB /* XCRemoteSwiftPackageReference "GRDB" */,
 				E9C5ACCCD0C577AB057F33AA /* XCRemoteSwiftPackageReference "supabase-swift" */,
+				F99958AAC54DCF53F58DC2A6 /* XCRemoteSwiftPackageReference "plaid-link-ios-spm" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E3909DDDCFAAC4C7172B6790 /* Products */;
@@ -1064,6 +1071,7 @@
 				8939723F0502C617EDAA73FD /* BancoRepository.swift in Sources */,
 				88E84879B8C99FB6A26BB751 /* DepositosView.swift in Sources */,
 				22CE0C9A53ACB7BDEC57EC36 /* BancoView.swift in Sources */,
+				03B239314193864793DD644D /* AjustesBancoView.swift in Sources */,
 				B1C49BB4B46278235A9B1B96 /* BancoDetalle.swift in Sources */,
 				4164ABAF8EA999488F2AA9CA /* DepositosViewModel.swift in Sources */,
 				033D403AF31A5856C5DA369F /* DocumentoAportanteView.swift in Sources */,
@@ -1467,6 +1475,14 @@
 				minimumVersion = 2.5.1;
 			};
 		};
+		F99958AAC54DCF53F58DC2A6 /* XCRemoteSwiftPackageReference "plaid-link-ios-spm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/plaid/plaid-link-ios-spm";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.2.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1489,6 +1505,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 462300A5552C0B3BB977A7EB /* XCRemoteSwiftPackageReference "GRDB" */;
 			productName = GRDB;
+		};
+		FFC913CEC70AA78776436749 /* LinkKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F99958AAC54DCF53F58DC2A6 /* XCRemoteSwiftPackageReference "plaid-link-ios-spm" */;
+			productName = LinkKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

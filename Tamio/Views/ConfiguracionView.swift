@@ -238,7 +238,7 @@ struct ConfiguracionView: View {
                         .padding(.bottom, 20)
 
                     grupoSidebar(titulo: L.t("GENERAL", "GENERAL"),
-                                 items: visibles([.categorias, .datos, .preferencias]))
+                                 items: visibles([.categorias, .banco, .datos, .preferencias]))
                 }
                 .padding(.bottom, 12)
             }
@@ -329,6 +329,7 @@ struct ConfiguracionView: View {
         case .tesorero:     SeccionTesorero()
         case .acceso:       SeccionAcceso()
         case .categorias:   SeccionCategorias()
+        case .banco:        SeccionBanco()
         case .datos:        SeccionDatos()
         case .preferencias: SeccionPreferencias()
         case .zona:         SeccionZona()

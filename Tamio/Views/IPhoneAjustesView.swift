@@ -178,6 +178,10 @@ struct IPhoneAjustesView: View {
             AjustesAccesoView(invEmail: $invEmail, invNom: $invNom)
         case .categorias:
             AjustesCategoriasView()
+        // Provisional: la del iPad. El iPhone tiene su propio diseño (1a–1e
+        // del handoff) y llega con sus pantallas del banco.
+        case .banco:
+            SeccionBanco()
         case .datos:
             AjustesDatosView()
         case .preferencias:

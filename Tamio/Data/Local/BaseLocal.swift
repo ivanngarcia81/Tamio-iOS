@@ -1084,6 +1084,19 @@ final class BaseLocal {
                           columns: ["emparejadoId"])
         }
 
+        // La categoría de Plaid y el logo del comercio (servidor: 20260930c).
+        // **Se reinicia el cursor de las líneas**: las que ya bajaron no traen
+        // estas columnas, y sin volver a pedirlas se quedarían sin logo hasta
+        // que Plaid las cambiara.
+        m.registerMigration("v29_bancoCategoria") { db in
+            try db.alter(table: "bancoLinea") { t in
+                t.add(column: "categoria", .text)
+                t.add(column: "categoriaDetalle", .text)
+                t.add(column: "logoUrl", .text)
+            }
+            try db.execute(sql: "delete from syncEstado where entidad = 'bancoLinea'")
+        }
+
         return m
     }
 

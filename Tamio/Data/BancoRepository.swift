@@ -306,6 +306,16 @@ enum BancoRepository {
         }
     }
 
+    /// Los métodos de pago de tarjeta que ya usa la iglesia en sus gastos, para
+    /// asignar una tarjeta de crédito (F): «Tarjeta», «Card», «Tarjeta de la
+    /// iglesia»… Tal como están escritos, porque la pareja compara el texto.
+    static func metodosDeTarjeta() -> [String] {
+        let usados = (try? cola.read { db in
+            try String.fetchAll(db, sql: "select distinct metodo from movimiento where borrado = 0 and tipo = 'gasto'")
+        }) ?? []
+        return usados.filter { Catalogos.clave(deMetodo: $0) == .tarjeta }.sorted()
+    }
+
     static func cuenta(_ id: String) -> BancoCuentaFila? {
         try? cola.read { db in try BancoCuentaFila.fetchOne(db, key: id) }
     }
@@ -534,5 +544,59 @@ enum BancoRepository {
         _ = try await llamar(["accion": "desconectar", "conexion_uid": conexion.id])
         await MotorSincronizacion.compartido.sincronizarBanco()
         avisar()
+    }
+}
+
+// MARK: - La categoría de Plaid
+
+/// **Lo que Plaid dice que es una línea, en Tamio.** Plaid manda la categoría
+/// general (`personal_finance_category.primary`) y un icono suyo; la app NO usa
+/// ese icono —es un PNG de su estilo, que baja de su servidor— y pinta uno
+/// propio a partir del código, que sigue a la app, se ve en oscuro y funciona
+/// sin red (decidido por Iván el 29-sep).
+///
+/// `tamio` es la categoría de Tamio que se propone al crear un movimiento
+/// desde la línea (paso 5 de la fase 5). Nil cuando no hay una que encaje: se
+/// pide, no se adivina.
+enum BancoCategoria {
+    struct Info {
+        let simbolo: String
+        let es: String
+        let en: String
+        let tamio: CategoriaClave?
+        var nombre: String { L.t(es, en) }
+    }
+
+    /// Las categorías generales de Plaid (PFC). Una que no esté aquí —Plaid
+    /// añade alguna de vez en cuando— no rompe nada: la fila cae a la flecha.
+    static let catalogo: [String: Info] = [
+        "INCOME":                    Info(simbolo: "arrow.down.circle", es: "Ingreso", en: "Income", tamio: nil),
+        "TRANSFER_IN":               Info(simbolo: "arrow.down.left.circle", es: "Transferencia recibida", en: "Transfer in", tamio: nil),
+        "TRANSFER_OUT":              Info(simbolo: "arrow.up.right.circle", es: "Transferencia enviada", en: "Transfer out", tamio: nil),
+        "LOAN_PAYMENTS":             Info(simbolo: "creditcard", es: "Pago de préstamo o tarjeta", en: "Loan or card payment", tamio: nil),
+        "LOAN_DISBURSEMENTS":        Info(simbolo: "banknote", es: "Préstamo recibido", en: "Loan received", tamio: nil),
+        "BANK_FEES":                 Info(simbolo: "building.columns", es: "Comisión del banco", en: "Bank fee", tamio: .varios),
+        "ENTERTAINMENT":             Info(simbolo: "ticket", es: "Entretenimiento", en: "Entertainment", tamio: .eventos),
+        "FOOD_AND_DRINK":            Info(simbolo: "fork.knife", es: "Comida y bebida", en: "Food and drink", tamio: .alimentos),
+        "GENERAL_MERCHANDISE":       Info(simbolo: "bag", es: "Compras", en: "Shopping", tamio: .suministros),
+        "HOME_IMPROVEMENT":          Info(simbolo: "hammer", es: "Mantenimiento", en: "Home improvement", tamio: .mantenimiento),
+        "MEDICAL":                   Info(simbolo: "cross.case", es: "Salud", en: "Medical", tamio: .ayudas),
+        "PERSONAL_CARE":             Info(simbolo: "sparkles", es: "Cuidado personal", en: "Personal care", tamio: .varios),
+        "GENERAL_SERVICES":          Info(simbolo: "wrench.and.screwdriver", es: "Servicios", en: "Services", tamio: .varios),
+        "GOVERNMENT_AND_NON_PROFIT": Info(simbolo: "building.2", es: "Gobierno y donativos", en: "Government and non-profit", tamio: .donativo),
+        "TRANSPORTATION":            Info(simbolo: "car", es: "Transporte", en: "Transportation", tamio: .transporte),
+        "TRAVEL":                    Info(simbolo: "airplane", es: "Viajes", en: "Travel", tamio: .transporte),
+        "RENT_AND_UTILITIES":        Info(simbolo: "bolt", es: "Renta y servicios", en: "Rent and utilities", tamio: .utilidades),
+    ]
+
+    static func info(_ codigo: String?) -> Info? {
+        codigo.flatMap { catalogo[$0] }
+    }
+
+    /// El detalle que cambia la propuesta de Tamio: la renta no es luz.
+    static func tamio(de l: BancoLineaFila) -> CategoriaClave? {
+        if l.categoriaDetalle == "RENT_AND_UTILITIES_RENT" { return .renta }
+        if l.categoriaDetalle?.hasPrefix("GENERAL_SERVICES_INSURANCE") == true { return .seguros }
+        return info(l.categoria)?.tamio
     }
 }

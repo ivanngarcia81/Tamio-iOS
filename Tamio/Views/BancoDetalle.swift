@@ -82,8 +82,14 @@ struct BancoDetalleLinea: View {
                     .font(.title2.weight(.bold)).monospacedDigit()
                     .foregroundStyle(linea.monto > 0 ? Paleta.brand : Color.primary)
             }
-            if !linea.comercio.isEmpty {
-                Text(linea.comercio).font(.subheadline).foregroundStyle(.secondary)
+            // El comercio y lo que Plaid dice que es: «Home Depot · Mantenimiento».
+            let categoria = BancoCategoria.info(linea.categoria)?.nombre
+            if let texto = [linea.comercio.isEmpty ? nil : linea.comercio, categoria]
+                .compactMap({ $0 }).joined(separator: " · ").nilSiVacio {
+                HStack(spacing: 8) {
+                    BancoIcono(linea: linea, tamano: 22)
+                    Text(texto).font(.subheadline).foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -395,4 +401,8 @@ struct BancoDetalleApunte: View {
         }
         .background(Color(.systemGroupedBackground))
     }
+}
+
+private extension String {
+    var nilSiVacio: String? { isEmpty ? nil : self }
 }

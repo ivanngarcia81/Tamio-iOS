@@ -390,6 +390,12 @@ struct BancoLineaFila: Codable, FetchableRecord, PersistableRecord {
     /// «No es de los libros».
     var ignorado: Bool
     var actualizadoEn: String?
+    /// La categoría general de Plaid (`FOOD_AND_DRINK`) y la detallada. La app
+    /// pinta su propio icono a partir de ella (`BancoCategoria`).
+    var categoria: String? = nil
+    var categoriaDetalle: String? = nil
+    /// El logo del comercio (PNG de 100×100), si Plaid lo reconoce.
+    var logoUrl: String? = nil
 
     var emparejada: Bool { emparejadoId != nil }
 }

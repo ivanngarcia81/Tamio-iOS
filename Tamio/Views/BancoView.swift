@@ -536,14 +536,7 @@ struct BancoFilaLinea: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: esPagoTarjeta ? "arrow.left.arrow.right"
-                  : linea.pendiente ? "circle.dashed"
-                  : linea.monto > 0 ? "arrow.down" : "arrow.up")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(esPagoTarjeta || linea.pendiente ? Color.secondary
-                                 : linea.monto > 0 ? Paleta.brand : Color.primary)
-                .frame(width: 28, height: 28)
-                .background(Color(.tertiarySystemFill), in: Circle())
+            BancoIcono(linea: linea, esPagoTarjeta: esPagoTarjeta)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(esPagoTarjeta ? L.t("Pago a la tarjeta", "Card payment") : BancoTextos.titulo(linea))
@@ -683,5 +676,49 @@ private struct ConFranjas<F: View>: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// **El icono de una línea**: el logo del comercio si Plaid lo reconoce; si
+/// no, el icono de Tamio para su categoría; si tampoco, la flecha de entra o
+/// sale. El pago de la tarjeta lleva ⇄ y la pendiente, el círculo discontinuo.
+///
+/// El logo baja de Plaid y se guarda en la caché de URLs del sistema: sin red
+/// y sin caché, se ve el icono de la categoría, que no necesita red.
+struct BancoIcono: View {
+    let linea: BancoLineaFila
+    var esPagoTarjeta = false
+    var tamano: CGFloat = 28
+
+    var body: some View {
+        Group {
+            if !esPagoTarjeta, !linea.pendiente, let texto = linea.logoUrl, let url = URL(string: texto) {
+                AsyncImage(url: url) { fase in
+                    if let imagen = fase.image {
+                        imagen.resizable().scaledToFill()
+                    } else {
+                        simbolo
+                    }
+                }
+                .frame(width: tamano, height: tamano)
+                .clipShape(Circle())
+            } else {
+                simbolo
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var simbolo: some View {
+        let categoria = BancoCategoria.info(linea.categoria)
+        let nombre = esPagoTarjeta ? "arrow.left.arrow.right"
+            : linea.pendiente ? "circle.dashed"
+            : categoria?.simbolo ?? (linea.monto > 0 ? "arrow.down" : "arrow.up")
+        return Image(systemName: nombre)
+            .font(.system(size: tamano * 0.5, weight: .semibold))
+            .foregroundStyle(esPagoTarjeta || linea.pendiente ? Color.secondary
+                             : linea.monto > 0 ? Paleta.brand : Color.primary)
+            .frame(width: tamano, height: tamano)
+            .background(Color(.tertiarySystemFill), in: Circle())
     }
 }

@@ -78,6 +78,7 @@ s += """
 packages:
   GRDB:     { url: https://github.com/groue/GRDB.swift,        majorVersion: 6.29.0 }
   Supabase: { url: https://github.com/supabase/supabase-swift, majorVersion: 2.5.1 }
+  LinkKit:  { url: https://github.com/plaid/plaid-link-ios-spm, majorVersion: 7.2.0 }
 
 schemes:
   Tamio:

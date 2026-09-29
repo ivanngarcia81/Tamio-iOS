@@ -140,6 +140,11 @@ struct Permisos {
         // La casa fija de «Trae tus datos», en los tres aparatos: importar
         // crea fichas en masa, así que es de quien puede darlas de alta.
         case .datos:      return administraPadron
+        // **Solo iglesias en dólares**: Plaid solo cubre Estados Unidos aquí
+        // (`docs/PLAID.md`), y la moneda es lo que dice dónde está la iglesia
+        // (`iglesias.pais` suele estar vacío). Los tres roles la ven; conectar,
+        // asignar y desconectar solo el administrador (M11 del handoff).
+        case .banco:      return iglesia.moneda.trimmingCharacters(in: .whitespaces).uppercased() == "USD"
         case .cuenta, .iglesia, .institucion, .tesorero, .acceso, .preferencias:
             return true
         }

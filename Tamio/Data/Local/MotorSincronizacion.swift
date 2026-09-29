@@ -2708,10 +2708,15 @@ final class MotorSincronizacion {
             let emparejadoEn: String?
             let comisionUid: String?
             let ignorado: Bool?
+            let categoria: String?
+            let categoriaDetalle: String?
+            let logoUrl: String?
             let updatedAt: String?
             let deleted: Bool?
             enum CodingKeys: String, CodingKey {
-                case uid, fecha, monto, nombre, comercio, pendiente, ignorado, deleted
+                case uid, fecha, monto, nombre, comercio, pendiente, ignorado, deleted, categoria
+                case categoriaDetalle = "categoria_detalle"
+                case logoUrl        = "logo_url"
                 case cuentaUid      = "cuenta_uid"
                 case emparejadoTipo = "emparejado_tipo"
                 case emparejadoUid  = "emparejado_uid"
@@ -2798,7 +2803,9 @@ final class MotorSincronizacion {
                     pendiente: r.pendiente ?? false, emparejadoTipo: r.emparejadoTipo,
                     emparejadoId: r.emparejadoUid, emparejadoPor: r.emparejadoPor,
                     emparejadoEn: r.emparejadoEn, comisionId: r.comisionUid,
-                    ignorado: r.ignorado ?? false, actualizadoEn: r.updatedAt).save(db)
+                    ignorado: r.ignorado ?? false, actualizadoEn: r.updatedAt,
+                    categoria: r.categoria, categoriaDetalle: r.categoriaDetalle,
+                    logoUrl: r.logoUrl).save(db)
             }
         }
     }

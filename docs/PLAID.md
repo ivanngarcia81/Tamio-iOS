@@ -429,6 +429,25 @@ prefijo `e2e-f4b-`):
   comisión de $3.07: `emparejado_en` puesto, la diferencia de la pareja da 0 y la comisión no
   sale como gasto sin llegar.
 
+## La categoría de Plaid y el logo del comercio (29-sep) · migración `20260930c`
+
+Pedido por Iván: Plaid manda en cada línea su categoría (`personal_finance_category`: la general,
+`FOOD_AND_DRINK`, y la detallada) y el logo del comercio (`logo_url`, PNG de 100×100, puede venir
+vacío). Se tiraban; ahora se guardan en `banco_movimientos.categoria`, `categoria_detalle` y
+`logo_url` (solo el servidor las escribe; la app las lee).
+
+- **El icono de la categoría de Plaid NO se usa**: la app pinta uno propio a partir del código
+  (`BancoCategoria` en `BancoRepository.swift`), que sigue a la app, se ve en oscuro y funciona
+  sin red. El logo del comercio sí se enseña, con caché del sistema; sin él, el icono de Tamio.
+- Cada categoría de Plaid lleva la categoría de Tamio que se propondrá al crear un movimiento
+  desde la línea (paso 5): `FOOD_AND_DRINK` → Alimentos, `RENT_AND_UTILITIES` → Servicios (la
+  renta, por el detalle, → Renta)…
+- Probado: función `banco` **v7** desplegada por Claude (permiso `deploy_edge_function` añadido
+  por Iván a sus ajustes el 29-sep). **El primer intento, con el archivo entero y sus
+  comentarios largos, dio error interno de Supabase; la versión compacta entró.** Con el cursor
+  reiniciado, Plaid volvió a mandar todo: 182 líneas con categoría, 91 con logo, sin duplicados,
+  las parejas intactas y la línea de agosto de la conexión 4b fuera.
+
 ## Lo que queda por decidir
 
 - **Precio:** si es parte del plan completo o un extra. Depende de lo que cobre Plaid.

@@ -387,6 +387,11 @@ struct PantallaConfiguracion: View {
         case .tesorero:     seccionTesorero
         case .acceso:       seccionAcceso
         case .categorias:   seccionCategorias
+        // El Mac conecta por el navegador (M2) y llega en su fase; no se
+        // lista en la barra todavía, así que aquí solo se cubre el caso.
+        case .banco:
+            Text(L.t("El banco en el Mac llega en la próxima fase.", "Bank on the Mac is coming in the next phase."))
+                .foregroundStyle(.secondary)
         case .datos:        seccionDatos
         case .preferencias: seccionPreferencias
         case .zona:         seccionZona
