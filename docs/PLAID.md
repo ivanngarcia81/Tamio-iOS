@@ -27,8 +27,11 @@
 > - **Desplegar:** Iván no puede pegar en el SQL Editor desde Safari; `apply_migration` pasa por
 >   el MCP cuando él lo pide. `deploy_edge_function` pasó el 28-sep pero **el 29-sep el
 >   clasificador lo bloqueó** aun con su «sí». Al desplegar la función, `verify_jwt` va en `false`.
-> - **Diseño:** el zip bueno es `~/Downloads/ipad plaid-handoff.zip`. iPad completo; al Mac y al
->   iPhone les faltan pantallas (lista en «El handoff de diseño»).
+> - **Lo que pidió la Mac (29-sep):** migración `20260930b` aplicada y `banco` v6 desplegada y
+>   probada de punta a punta (ver «Lo que pide la Mac»). **Sigue la fase 5: las pantallas.**
+> - **Diseño (29-sep):** el zip bueno es `~/Downloads/mac plaid-handoff.zip` (trae los tres
+>   aparatos). La Mac está completa (M1–M12); el iPad solo añade «Dejar para después». Lo que pide
+>   al servidor, en «El handoff de diseño».
 
 Escrito el **28 de septiembre de 2026**, en la rama `plaid` (sacada de `main` en `c987864`,
 worktree en `~/Desktop/Tamio-plaid`). Es el plan para revisarlo **antes** de escribir código.
@@ -383,12 +386,54 @@ y qué abre ⌘N; al iPhone, la tarjeta y trayendo movimientos.
 - **Reportes pide el saldo de los LIBROS por cuenta de banco** («Según Tamio» para Cuenta general).
   **Decidido por Iván el 29-sep: la conciliación clásica.** Ver «Fase 4».
 
+## Lo que pide la Mac (29-sep) · migración `20260930b`
+
+El handoff de la Mac (`~/Downloads/mac plaid-handoff.zip`, M1–M12) está completo. Cruzado con el
+servidor, pidió cuatro cosas, que van en `20260930b_lo_que_pide_la_mac.sql`:
+
+1. **`emparejado_en`** (M7, «Iván · 12 sep 18:40»): lo pone el disparador al emparejar, al marcar
+   «no es de los libros» y al deshacer (null). La app no tiene permiso sobre la columna.
+2. **`comision_uid`** (M1, «Comisión del banco · crea gasto $3.00»): el gasto de la comisión
+   queda ligado a la pareja del depósito. No sale en «Sin llegar», no se empareja con otra línea
+   y el «Según Tamio» lo resta de la diferencia (500 − 497 − 3 = 0). Deshacer la pareja la suelta.
+3. **La tarjeta por método asignado** (M10 y M12, **decidido por Iván el 29-sep**): una tarjeta
+   de crédito se asigna a un método de pago en `cuenta_banco_tamio` («Tarjeta de la iglesia»).
+   Un gasto con ese método solo empareja con esa tarjeta; otra «tarjeta» (débito) con cualquier
+   cuenta; transferencia, cheque y domiciliado con cheques o ahorro. **En la app** (fase 5): el
+   método asignado tiene que salir en el selector de métodos de pago.
+4. **`historia_desde`** (M9, **decidido por Iván el 29-sep**): el banco trae desde el día 1 del
+   mes en que se conecta. La función lo guarda al conectar y descarta lo anterior; el «Sin
+   llegar» se mide desde ahí (arregla el límite de la prueba de punta a punta).
+
+Y lo que no se construye: «Corte», «Pago mínimo» y «vence» de M10 (decidido el 28-sep).
+
+**Ensayo:** migración + `pruebas/emparejamiento.sql` en una transacción que acaba en error:
+**54 de 55**. El que falló era de verdad: una comisión en una línea sin pareja entraba, porque con
+`emparejado_tipo` null el `check` da null y Postgres lo deja pasar. Corregido con `coalesce` y
+comprobado aparte (sin pareja → 23514; con pareja de depósito → entra).
+
+**Orden para desplegar:** primero la migración y después `banco` (v6), porque la función lee
+`historia_desde`. Al revés, `banco` falla entera.
+
+**Hecho el 29-sep:** migración aplicada (Claude, con permiso de Iván), prueba **55/55** contra la
+base, y `banco` v6 desplegada por Iván desde el panel. **De punta a punta**, con otro banco a
+medida (conexión `5ad24e88-98e5-42ff-bbdb-3b272f9b6cea`, «Cuenta 4b» y «Visa 4b»; lo apuntado con
+prefijo `e2e-f4b-`):
+
+- `historia_desde` = 2026-09-01 y la línea del 25 de agosto **no se guardó**.
+- La compra con «Tarjeta de débito» (Walgreens) se emparejó sola con la línea de cheques.
+- Office Depot con «Tarjeta de la iglesia»: había la misma línea en cheques y en la Visa. Sin
+  método asignado, las dos a la bandeja; asignada la Visa (PATCH con la sesión) y «Actualizar»,
+  se emparejó con la **Visa** y la de cheques se quedó en la bandeja.
+- El depósito de $910 que llegó como $906.93, emparejado a mano con la sesión junto con su
+  comisión de $3.07: `emparejado_en` puesto, la diferencia de la pareja da 0 y la comisión no
+  sale como gasto sin llegar.
+
 ## Lo que queda por decidir
 
 - **Precio:** si es parte del plan completo o un extra. Depende de lo que cobre Plaid.
 - **Iglesias vencidas:** si se deja de sincronizarlas (ver «Lo que hay que tocar»).
-- **Cuántos meses hacia atrás** se traen al conectar. Plaid trae hasta 24; para emparejar bastan
-  los que tenga Tamio.
+- ~~Cuántos meses hacia atrás~~ **Decidido (29-sep): desde el día 1 del mes en que se conecta.**
 - ~~Quién conecta~~ **Decidido (28-sep): solo el administrador.** El tesorero empareja y actualiza,
   pero no conecta ni desconecta.
 - ~~Qué cuentas~~ **Decidido (28-sep): cheques, ahorro y tarjeta de crédito.**

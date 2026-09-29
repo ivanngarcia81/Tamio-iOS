@@ -1,6 +1,7 @@
 -- El emparejamiento automático y el «Según Tamio», medidos. No leídos.
 --
--- Acompaña a `20260930_el_banco_se_empareja_solo.sql`. Se corre entero y acaba
+-- Acompaña a `20260930_el_banco_se_empareja_solo.sql` y a `20260930b_lo_que_pide_la_mac.sql`
+-- (la tarjeta por método asignado, la comisión y `emparejado_en`). Se corre entero y acaba
 -- en `rollback`: no queda ninguna fila `probe-em-%` ni aunque falle a mitad.
 --
 -- **No se puede correr en el editor SQL del panel**: pierde las tablas
@@ -19,15 +20,19 @@
 --     d2   dos depósitos iguales para una línea                   BANDEJA
 --     d3   el banco lo asienta 7 días después                     BANDEJA
 --     d4   otra cuenta                                            BANDEJA
---     d5   emparejado a mano con comisión: se respeta             A MANO
+--     d5   emparejado a mano con diferencia: se respeta           A MANO
+--     d6   emparejado a mano con su comisión (m14)                A MANO
 --   movimientos
 --     m1   transferencia, 2 días                                  EMPAREJA
 --     m2   cheque, 24 días                                        EMPAREJA
 --     m3   transferencia, 24 días                                 BANDEJA
 --     m4   dos gastos iguales, el nombre desempata (Comcast)      EMPAREJA
 --     m5   dos gastos iguales con el mismo nombre                 BANDEJA
---     m6   tarjeta con la línea de la tarjeta                     EMPAREJA
---     m7   tarjeta con una línea de cheques                       BANDEJA
+--     m6   «Tarjeta» (sin asignar): la línea de la Visa           EMPAREJA
+--     m7   «Card» (débito) con una línea de cheques               EMPAREJA
+--     m13  «Tarjeta de la iglesia» (asignada a la Visa): hay la
+--          misma línea en cheques y en la Visa; solo vale la Visa  EMPAREJA (Visa)
+--     m14  la comisión de d6 no se empareja con otra línea         BANDEJA
 --     m8   ingreso en efectivo                                    BANDEJA
 --     m9   ingreso rechazado                                      BANDEJA
 --     m10  sin método: se intenta                                 EMPAREJA
@@ -41,6 +46,12 @@
 --   el «Según Tamio» de las tres cuentas                          cifras a mano, abajo
 --   pareja a mano de dos líneas en sentido contrario (tesorero)   SI
 --   pareja a mano de dos líneas que salen las dos                 NO 23514
+--   emparejado_en: lo pone el servidor al emparejar, a mano y en auto
+--   deshacer lo vuelve null y suelta la comisión
+--   «no es de los libros» también lleva fecha
+--   la app no puede escribir emparejado_en                         NO 42501
+--   una comisión que es un ingreso                                  NO 23514
+--   una comisión en una línea sin pareja                            NO 23514
 --   `banco_metodo_clave` con lo que hay escrito en la base        como la app
 
 begin;
@@ -88,7 +99,7 @@ select v.uid, (select ch from _ch), 'probe-em-con', 'acc-'||v.uid, v.nombre, v.t
 from (values
   ('probe-em-chk', 'Checking', 'depository', 'checking',    1000000, 'Chase ··4821'),
   ('probe-em-sav', 'Saving',   'depository', 'savings',       20000, null),
-  ('probe-em-tdc', 'Visa',     'credit',     'credit card',   50000, null)
+  ('probe-em-tdc', 'Visa',     'credit',     'credit card',   50000, 'Tarjeta de la iglesia')
 ) as v(uid, nombre, tipo, subtipo, saldo, asig);
 
 insert into public.depositos_bancarios (uid, church_id, fecha, monto, moneda, cuenta_banco, deleted)
@@ -99,7 +110,8 @@ from (values
   ('probe-em-d2b', '2031-03-03',  77700, 'Chase ··4821'),
   ('probe-em-d3',  '2031-03-06',  55500, 'Chase ··4821'),
   ('probe-em-d4',  '2031-03-07',  66600, 'Otra cuenta'),
-  ('probe-em-d5',  '2031-03-05', 100000, 'Chase ··4821')
+  ('probe-em-d5',  '2031-03-05', 100000, 'Chase ··4821'),
+  ('probe-em-d6',  '2031-03-08',  60000, 'Chase ··4821')
 ) as v(uid, fecha, monto, cuenta);
 
 insert into public.transactions (uid, church_id, tipo, estado, monto, fecha, metodo_pago,
@@ -120,7 +132,9 @@ from (values
   ('probe-em-m9',  'ingreso', 'rechazado', 60600, '2031-03-10', 'Transfer',      null,         'Luis'),
   ('probe-em-m10', 'gasto',   'aprobado',  70700, '2031-03-10', '',              'Agua',       null),
   ('probe-em-m11', 'gasto',   'aprobado',  12300, '2031-03-10', 'Transfer',      'Gas',        null),
-  ('probe-em-m12', 'ingreso', 'pendiente', 40400, '2031-03-10', 'Transfer',      null,         'Juan')
+  ('probe-em-m12', 'ingreso', 'pendiente', 40400, '2031-03-10', 'Transfer',      null,         'Juan'),
+  ('probe-em-m13', 'gasto',   'aprobado',  23300, '2031-03-12', 'Tarjeta de la iglesia', 'Office Depot', null),
+  ('probe-em-m14', 'gasto',   'aprobado',    300, '2031-03-09', 'Transfer',      'Chase',      null)
 ) as v(uid, tipo, estado, monto, fecha, metodo, benef, aport);
 
 insert into public.banco_movimientos (uid, church_id, cuenta_uid, plaid_transaction_id,
@@ -149,13 +163,22 @@ from (values
   ('probe-em-c-l1',  'probe-em-chk', '2031-03-20',-250000, 'PAYMENT TO CARD',    false, false),
   ('probe-em-t-l1',  'probe-em-tdc', '2031-03-21', 250000, 'PAYMENT THANK YOU',  false, false),
   ('probe-em-c-l2',  'probe-em-chk', '2031-03-22',  -3300, 'TRANSFER TO SAV',    false, false),
-  ('probe-em-s-l2',  'probe-em-sav', '2031-03-22',   3300, 'TRANSFER FROM CHK',  false, false)
+  ('probe-em-s-l2',  'probe-em-sav', '2031-03-22',   3300, 'TRANSFER FROM CHK',  false, false),
+  ('probe-em-c-d6',  'probe-em-chk', '2031-03-09',  59700, 'DEPOSIT',            false, false),
+  ('probe-em-c-x',   'probe-em-chk', '2031-03-09',   -300, 'SERVICE FEE',        false, false),
+  ('probe-em-t-m13', 'probe-em-tdc', '2031-03-13', -23300, 'OFFICE DEPOT #22',   false, false),
+  ('probe-em-c-m13', 'probe-em-chk', '2031-03-13', -23300, 'OFFICE DEPOT #22',   false, false)
 ) as v(uid, cuenta, fecha, monto, nombre, pend, ign);
 
 -- d5: el tesorero lo emparejó a mano antes, aunque el banco quitó 35 céntimos.
 update public.banco_movimientos
    set emparejado_tipo = 'deposito', emparejado_uid = 'probe-em-d5', emparejado_por = 'Ana'
  where uid = 'probe-em-c-d5';
+-- d6: igual, pero con la comisión de $3 apuntada como gasto (m14).
+update public.banco_movimientos
+   set emparejado_tipo = 'deposito', emparejado_uid = 'probe-em-d6', emparejado_por = 'Ana',
+       comision_uid = 'probe-em-m14'
+ where uid = 'probe-em-c-d6';
 
 -- ── Las dos corridas, como el servidor ──
 
@@ -172,7 +195,7 @@ begin
   perform set_config('request.jwt.claims', null, true);
 
   insert into _res values
-    (1, 'primera corrida', r1::text, '{"lineas": 1, "depositos": 1, "movimientos": 6}'),
+    (1, 'primera corrida', r1::text, '{"lineas": 1, "depositos": 1, "movimientos": 8}'),
     (2, 'segunda corrida', r2::text, '{"lineas": 0, "depositos": 0, "movimientos": 0}');
 end $$;
 
@@ -193,7 +216,7 @@ from (values
   ('probe-em-c-m4',  'movimiento:probe-em-m4a auto'),
   ('probe-em-c-m5',  'bandeja'),
   ('probe-em-t-m6',  'movimiento:probe-em-m6 auto'),
-  ('probe-em-c-m7',  'bandeja'),
+  ('probe-em-c-m7',  'movimiento:probe-em-m7 auto'),
   ('probe-em-c-m8',  'bandeja'),
   ('probe-em-c-m9',  'bandeja'),
   ('probe-em-c-m10', 'movimiento:probe-em-m10 auto'),
@@ -202,7 +225,11 @@ from (values
   ('probe-em-c-l1',  'linea:probe-em-t-l1 auto'),
   ('probe-em-t-l1',  'linea:probe-em-c-l1 auto'),
   ('probe-em-c-l2',  'bandeja'),
-  ('probe-em-s-l2',  'bandeja')
+  ('probe-em-s-l2',  'bandeja'),
+  ('probe-em-c-d6',  'deposito:probe-em-d6 Ana'),
+  ('probe-em-c-x',   'bandeja'),
+  ('probe-em-t-m13', 'movimiento:probe-em-m13 auto'),
+  ('probe-em-c-m13', 'bandeja')
 ) as e(linea, esperado)
 left join public.banco_movimientos m on m.uid = e.linea;
 
@@ -228,19 +255,21 @@ end $$;
 -- Cheques (asignada a «Chase ··4821», principal de cheques):
 --   saldo del banco                                        1,000,000
 --   + depósitos sin llegar   d2a + d2b + d3 = 77,700·2 + 55,500   210,900
---     (d4 es de otra cuenta; d1 y d5 están emparejados)
+--     (d4 es de otra cuenta; d1, d5 y d6 están emparejados)
 --   + ingresos sin llegar    m8 efectivo, m9 rechazado, m12 emparejado      0
 --   + gastos sin llegar      m3 + m4b + m5a + m5b + m11
 --                            = 88,801 + 31,400 + 27,100·2 + 12,300  −186,701
---     (m7 es de tarjeta: va a la Visa)
+--     (m7 y m13 están emparejados; m14 es la comisión de d6)
 --   − sin apuntar            c-d2 77,700 + c-d3 55,500 + c-d4 66,600
---                            − c-m3 88,801 − c-m5 27,100 − c-m7 19,901
---                            + c-m8 50,500 + c-m9 60,600 − c-l2 3,300
---                            = 171,798  (c-old ignorada, c-m11 pendiente)
+--                            − c-m3 88,801 − c-m5 27,100 + c-m8 50,500
+--                            + c-m9 60,600 − c-l2 3,300 − c-m13 23,300
+--                            − c-x 300
+--                            = 168,099  (c-old ignorada, c-m11 pendiente)
 --   + diferencia parejas     d5: 100,000 − 99,965 = 35
---   = 1,000,000 + 210,900 − 186,701 − 171,798 + 35         = 852,436
+--                            d6: 60,000 − 59,700 − 300 (comisión) = 0
+--   = 1,000,000 + 210,900 − 186,701 − 168,099 + 35         = 856,135
 --
--- Visa: −50,000 (lo que se debe) − m7 19,901 = −69,901.
+-- Visa: −50,000 (lo que se debe); m6 y m13 emparejados: −50,000.
 -- Ahorro: sin asignar y no es la única cuenta: 20,000 − s-l2 3,300 = 16,700.
 
 do $$
@@ -256,9 +285,9 @@ begin
          e.esperado
   from public.banco_conciliacion() c
   join (values
-    ('Checking', '1000000 210900 0 -186701 171798 35 = 852436'),
+    ('Checking', '1000000 210900 0 -186701 168099 35 = 856135'),
     ('Saving',   '20000 0 0 0 3300 0 = 16700'),
-    ('Visa',     '-50000 0 0 -19901 0 0 = -69901')
+    ('Visa',     '-50000 0 0 0 0 0 = -50000')
   ) as e(nombre, esperado) on e.nombre = c.nombre;
 
   -- La secretaria no ve otra iglesia: solo las tres de la prueba.
@@ -302,6 +331,59 @@ begin
 
   reset role;
   perform set_config('request.jwt.claims', null, true);
+end $$;
+
+-- ── Cuándo, y la comisión (20260930b) ──
+
+insert into _res
+select 62, 'emparejado_en puesto (auto, a mano y con comisión)',
+       count(*) filter (where emparejado_en is not null)::text, count(*)::text
+from public.banco_movimientos
+where uid in ('probe-em-c-d1', 'probe-em-c-m4', 'probe-em-c-d5', 'probe-em-c-d6', 'probe-em-c-l1');
+
+do $$
+declare
+  r record;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub',
+    (select uid from _quien where rol = 'tesorero'), 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- Deshacer d6: la fecha vuelve a null y la comisión se suelta.
+  update public.banco_movimientos set emparejado_tipo = null, emparejado_uid = null, emparejado_por = null
+   where uid = 'probe-em-c-d6';
+  -- «No es de los libros»: lleva fecha.
+  update public.banco_movimientos set ignorado = true, emparejado_por = 'Tesorero'
+   where uid = 'probe-em-c-x';
+
+  begin
+    update public.banco_movimientos set emparejado_en = now() - interval '1 year' where uid = 'probe-em-c-d1';
+    insert into _res values (66, 'la app escribe emparejado_en', 'SI', 'NO (42501)');
+  exception when others then
+    insert into _res values (66, 'la app escribe emparejado_en', 'NO ('||SQLSTATE||')', 'NO (42501)');
+  end;
+  begin
+    update public.banco_movimientos set comision_uid = 'probe-em-m12' where uid = 'probe-em-c-d1';
+    insert into _res values (67, 'comisión que es un ingreso', 'SI', 'NO (23514)');
+  exception when others then
+    insert into _res values (67, 'comisión que es un ingreso', 'NO ('||SQLSTATE||')', 'NO (23514)');
+  end;
+  begin
+    update public.banco_movimientos set comision_uid = 'probe-em-m14' where uid = 'probe-em-c-d2';
+    insert into _res values (68, 'comisión en una línea sin pareja', 'SI', 'NO (23514)');
+  exception when others then
+    insert into _res values (68, 'comisión en una línea sin pareja', 'NO ('||SQLSTATE||')', 'NO (23514)');
+  end;
+
+  reset role;
+  perform set_config('request.jwt.claims', null, true);
+
+  select * into r from public.banco_movimientos where uid = 'probe-em-c-d6';
+  insert into _res values (63, 'deshacer: fecha y comisión',
+    coalesce(r.emparejado_en::text, 'null')||' '||coalesce(r.comision_uid, 'null'), 'null null');
+  select * into r from public.banco_movimientos where uid = 'probe-em-c-x';
+  insert into _res values (64, '«no es de los libros» lleva fecha',
+    case when r.emparejado_en is not null then 'SI' else 'NO' end, 'SI');
 end $$;
 
 -- ── El método, como la app ──
