@@ -1,6 +1,6 @@
 # Para el siguiente chat · desde el 29 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
 el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
 **§0.-28 (27-sep, noche: el solo lectura en
 los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
@@ -14,8 +14,13 @@ sigamos».
 
 ## Dónde está todo
 
-- **Rama de trabajo:** `mac-target`. Las tres ramas están en `856c01f` en GitHub (28-sep, noche).
-  Después van solo los documentos de §0.-30; mirar `git status` y `git log`.
+> **Al 29-sep por la tarde:** **Tamio Church 1.0 está PUBLICADA** en la App Store (id6815859389,
+> desde las 15:08) y la **1.0.1 (2026092901, de `dde2f94`) está EN REVISIÓN**. Lo que sigue es el
+> Mac (paquete para la ficha y DMG nuevo) y contestar a Apple si pregunta. Los apartados de abajo
+> sobre la 1.0.0 son historia.
+
+- **Rama de trabajo:** `mac-target`. Las tres ramas están en `dde2f94` en GitHub (29-sep, tarde).
+  Después van solo los documentos de §0.-31; mirar `git status` y `git log`.
 - **Tamio-app:** `main` en `526211a` (`invitar-usuario` v3, desplegada) y `pages` en `0e23f9c`
   (`suscripcion.html`), las dos empujadas.
 - **El iPhone y el iPad de Iván** tienen la versión de desarrollo de `745653e` o posterior, con
@@ -106,9 +111,9 @@ sigamos».
 
 ## Lo que queda
 
-**Del 28-sep (§0.-29):** decidir si las firmas van por iglesia (una carpeta por `church_id`: hoy, otra
-cuenta de otra iglesia en el mismo aparato hereda las firmas). **Cerrar sesión solo de este aparato: PROBADO
-el 29-sep** con el Mac y el iPad (§0.-30).
+**Del 28 y 29-sep:** las firmas por iglesia, HECHAS y PROBADAS (`438e405`, §0.-31); cerrar sesión solo
+de este aparato, PROBADO (§0.-30). Para probar con otra iglesia en el mismo aparato está `+cliente1`
+(«Mi Iglesia»); su contraseña no va en el repo.
 
 0. **Cómo llega un cliente nuevo · montado y PROBADO el 25-sep** con `ivanngarcia82+cliente1@gmail.com`
    (descuento `PRUEBA100` del 100 %): cuenta, invitación, iglesia «Mi Iglesia», plan completo activo
@@ -121,8 +126,8 @@ el 29-sep** con el Mac y el iPad (§0.-30).
    `pages` de `Tamio-app`. **Ojo al probar:** Link (el «Save my information» del cobro) cambia el
    correo del enlace por el guardado; hacerlo en ventana privada. La primera compra entró como
    `ig07644@gmail.com` y la función, bien, no tocó su iglesia de cortesía.
-   **La portada nueva YA ESTÁ PUBLICADA** (visto el 28-sep por la noche: `origin/pages` en `48a5352`),
-   y su botón da 404 hasta que Iván pulse «Release» en App Store Connect. Si Apple tarda, se puede
+   **La portada nueva YA ESTÁ PUBLICADA** (`origin/pages` en `48a5352`) y su botón FUNCIONA desde
+   el 29-sep a las 15:08, cuando la tienda enseñó Tamio Church. Si Apple tarda, se puede
    volver a la de `0e23f9c`. Era la rama `portada-tamio-church` de Tamio-app
    (`48a5352`, un commit encima de `pages`). El botón va a
    `apps.apple.com/app/id6815859389` y «Private and secure» ya no dice que los datos viven en el

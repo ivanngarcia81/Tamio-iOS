@@ -5,13 +5,60 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-31 Tamio Church en la App Store, las firmas de cada iglesia y la 1.0.1 · 29 de septiembre, tarde
+
+### Lo que se hizo
+
+- **Tamio Church 1.0 APROBADA y PUBLICADA.** En revisión a las 12:09, aprobada a las 14:16 (build
+  2026092501), Iván pulsó «Release» y la tienda la enseñó a las 15:08: `apps.apple.com/app/id6815859389`
+  responde en EE. UU. y México (España tardaba más). El botón de tamio.church, publicado desde el
+  28-sep, dejó de dar 404. Antes se comprobó que la iglesia del revisor seguía en `cortesia` y fuera del
+  solo lectura (`iglesia_en_solo_lectura` = false).
+- **Las firmas son de cada iglesia** (`438e405`): `firmas/<church_id>/`, relectura al fijar
+  `churchIdActivo`, las sueltas de antes se mudan a la primera iglesia que entra, y el reinicio de
+  fábrica borra las de todas. **PROBADO en el Mac:** firmas del tesorero y del pastor con la iglesia de
+  prueba; cerrar sesión; entrar como `+cliente1` («Mi Iglesia», `97bb045b…`) con «Forgot your
+  password?»: las dos en «Sign» y su carpeta vacía; volver a la cuenta de Iván: las dos idénticas
+  por `shasum`.
+- **La 1.0.1 ENVIADA A REVISIÓN** (`dde2f94`): `~/Desktop/Tamio-ipa/Tamio.ipa`, 1.0.1 (2026092901), con
+  cerrar sesión solo en este aparato, las firmas por iglesia, los mosaicos del iPhone y los arreglos
+  del solo lectura. El IPA de la 1.0.0 quedó en `anterior-2026092501/`. `MARKETING_VERSION` es de
+  proyecto: el Mac también dice 1.0.1. Instalada (Debug) en el iPhone y el iPad.
+- **La app de Tauri con cuentas, ABANDONADA** (decisión de Iván; `64769cd` en `main` de Tamio-app,
+  arriba de `PROJECT_STATUS.md`, sin empujar). La app gratis «Tamio» (`com.tesoreria.app`,
+  id6794741319) sigue siendo la 1.0.8 de `281cce0`, local y sin cuenta; se decidió que su «Promotional Text» (no pasa
+  por revisión, lo cambia Iván) lleve a Tamio Church, sin decir nunca «prueba» ni «lite»: la nota al revisor de Tamio
+  Church dice que no es una gama de la otra (4.3). Una 1.0.9 o Windows saldría de `281cce0`, nunca de
+  `main`, y en Windows `keyring` necesita `windows-native` o la base pierde su clave al cerrar.
+
+### Lo que se aprendió
+
+- **El iPad salió de su sesión, y no fue por la 1.0.1.** Los registros de auth (`query_logs`, que el
+  modo automático sí deja) dicen que su renovación falló a las 17:52:45, tres minutos antes de
+  instalar. Ese día hubo varios `/logout` de `ig07644@gmail.com` (3:23, 3:26 y 11:07, hora del Este) y
+  el registro no dice el alcance. Todavía cierran en global los builds anteriores a `c77f2d6` y la
+  Tauri 1.3.5, que seguía instalada en el iPad (supabase-js es global por defecto).
+- **Después de «Release», la tienda tarda.** Aquí fueron minutos en EE. UU. y México; `itunes.apple.com/lookup?id=…`
+  pasa de `resultCount: 0` a 1 cuando ya está.
+- **La contraseña de `+cliente1` NO va al repo.** Iván pidió guardarla y está solo en la memoria local
+  de Claude, como la del revisor.
+
+### Lo que queda
+
+- Esperar a Apple con la 1.0.1.
+- El Mac: el paquete para la ficha (cuando Iván quiera que declare macOS) y un DMG nuevo con todo lo
+  de §0.-29 a §0.-31.
+- Empujar `64769cd` de Tamio-app y, más adelante, Tauri para Windows desde `281cce0`.
 
 ---
 
