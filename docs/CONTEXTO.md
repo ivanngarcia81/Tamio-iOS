@@ -15,7 +15,12 @@ QA del iPhone, del 12 al 14 (§0.-11).
 
 ---
 
-## 0.-31 Tamio Church en la App Store, las firmas de cada iglesia y la 1.0.1 · 29 de septiembre, tarde
+## 0.-31 Tamio Church en la App Store, las firmas de cada iglesia y la 1.0.1 · 29 de septiembre, tarde y noche
+
+**El chat en una línea**, del 28-sep por la noche al 29-sep por la noche (§0.-30 y este): se probó que
+cerrar sesión solo cierra ese aparato, el Mac pasó a sincronizar cada tres minutos, las firmas se
+hicieron de cada iglesia, Apple aprobó y se publicó Tamio Church 1.0, se envió la 1.0.1, se publicó
+el DMG 1.0.1 y se abandonó la app de Tauri con cuentas.
 
 ### Lo que se hizo
 
@@ -34,6 +39,13 @@ QA del iPhone, del 12 al 14 (§0.-11).
   cerrar sesión solo en este aparato, las firmas por iglesia, los mosaicos del iPhone y los arreglos
   del solo lectura. El IPA de la 1.0.0 quedó en `anterior-2026092501/`. `MARKETING_VERSION` es de
   proyecto: el Mac también dice 1.0.1. Instalada (Debug) en el iPhone y el iPad.
+- **DMG 2026092901 PUBLICADO** (29-sep, 19:53): 1.0.1, de `138f8a1`, universal, notarizado
+  (`-exportNotarizedApp`; el DMG en sí va sin firmar, como los anteriores), SHA-256
+  `aafb16d1b1315626812b16d287c41020d119ebfaffef2314ae6de20cdc84b9b3`. Abierto desde el DMG entró directo
+  a la iglesia de prueba. Claude lo subió con `gh release upload v1.0.0 …/Tamio_universal.dmg --clobber`
+  (**ojo:** `archivo#nombre` en `gh` solo pone la etiqueta, no el nombre del archivo: hay que copiarlo
+  con el nombre `Tamio_universal.dmg`), y el hash bajado desde el enlace del web coincide. El 2702
+  quedó en `~/Desktop/Tamio-mac/anterior-2026092702/`.
 - **La app de Tauri con cuentas, ABANDONADA** (decisión de Iván; `64769cd` en `main` de Tamio-app,
   arriba de `PROJECT_STATUS.md`, sin empujar). La app gratis «Tamio» (`com.tesoreria.app`,
   id6794741319) sigue siendo la 1.0.8 de `281cce0`, local y sin cuenta; se decidió que su «Promotional Text» (no pasa
@@ -55,10 +67,15 @@ QA del iPhone, del 12 al 14 (§0.-11).
 
 ### Lo que queda
 
-- Esperar a Apple con la 1.0.1.
-- El Mac: el paquete para la ficha (cuando Iván quiera que declare macOS) y un DMG nuevo con todo lo
-  de §0.-29 a §0.-31.
-- Empujar `64769cd` de Tamio-app y, más adelante, Tauri para Windows desde `281cce0`.
+- **Esperar a Apple con la 1.0.1** (enviada el 29-sep por la tarde) y contestar si pregunta.
+- **El Mac en la App Store:** el paquete (`~/Desktop/Tamio-mac/Tamio.pkg` es el viejo 2026092401) y
+  las capturas, cuando Iván quiera que la ficha declare macOS. Desde entonces el revisor revisa el Mac.
+- **El «Promotional Text» de la app vieja** lo pone Iván en App Store Connect (textos en el chat del
+  29-sep: «Several people keeping the books? Tamio Church syncs…»).
+- **Tauri para Windows**, cuando Tamio Church esté cerrada: desde `281cce0`, con `windows-native` en
+  `keyring`, compilado en GitHub Actions. Pendiente de Iván: si tiene un PC con Windows para probar, y
+  Microsoft Store o descarga desde tamio.church.
+- `64769cd` de Tamio-app ya está empujado.
 
 ---
 

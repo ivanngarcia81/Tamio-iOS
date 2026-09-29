@@ -14,13 +14,22 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 29-sep por la tarde:** **Tamio Church 1.0 está PUBLICADA** en la App Store (id6815859389,
-> desde las 15:08) y la **1.0.1 (2026092901, de `dde2f94`) está EN REVISIÓN**. Lo que sigue es el
-> Mac (paquete para la ficha y DMG nuevo) y contestar a Apple si pregunta. Los apartados de abajo
-> sobre la 1.0.0 son historia.
+> **Al 29-sep por la noche:**
+> - **Tamio Church 1.0 está PUBLICADA** en la App Store (id6815859389, desde las 15:08).
+> - **La 1.0.1 (2026092901, de `dde2f94`) está EN REVISIÓN.** IPA en `~/Desktop/Tamio-ipa/Tamio.ipa`.
+> - **El DMG 1.0.1 (2026092901, de `138f8a1`) está PUBLICADO** en la release `v1.0.0` de Tamio-app
+>   como `Tamio_universal.dmg`, SHA-256 `aafb16d1…b9b3`, verificado desde el enlace del web.
+> - **iPhone, iPad y Mac** de Iván llevan la 1.0.1 de desarrollo (el iPad pidió entrar otra vez: §0.-31).
+> - **Lo que sigue:** contestar a Apple si pregunta por la 1.0.1; el Mac en la App Store cuando Iván
+>   quiera; el «Promotional Text» de la app vieja (lo pone Iván); y después Tauri para Windows desde
+>   `281cce0` de Tamio-app (la Tauri con cuentas de `main` está abandonada: `64769cd`).
+> - **Para probar con otra iglesia en el mismo aparato:** `ivanngarcia82+cliente1@gmail.com`
+>   («Mi Iglesia»). Su contraseña está en la memoria de Claude, no aquí.
+>
+> Los apartados de abajo sobre la 1.0.0 y los DMG anteriores son historia.
 
-- **Rama de trabajo:** `mac-target`. Las tres ramas están en `dde2f94` en GitHub (29-sep, tarde).
-  Después van solo los documentos de §0.-31; mirar `git status` y `git log`.
+- **Rama de trabajo:** `mac-target`. Las tres ramas están en `138f8a1` en GitHub (29-sep, tarde).
+  Después va solo el resumen de la noche del 29-sep; mirar `git status` y `git log`.
 - **Tamio-app:** `main` en `526211a` (`invitar-usuario` v3, desplegada) y `pages` en `0e23f9c`
   (`suscripcion.html`), las dos empujadas.
 - **El iPhone y el iPad de Iván** tienen la versión de desarrollo de `745653e` o posterior, con
