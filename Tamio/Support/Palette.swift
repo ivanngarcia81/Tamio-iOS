@@ -293,6 +293,10 @@ enum Paleta {
     /// siguiente. El gris queda para lo que no tiene nombre.
     static func categoria(_ clave: CategoriaClave?, nombre: String? = nil) -> Color {
         if clave == nil || clave == .otro, let nombre, !nombre.isEmpty {
+            // «Otras» es el cajón donde las donas juntan lo que no cabe, no
+            // una categoría: por el nombre le tocaba el mismo verde que al
+            // diezmo en español y naranja en inglés.
+            if nombre == L.t("Otras", "Other") { return pizarra }
             return propia(nombre)
         }
         switch clave {

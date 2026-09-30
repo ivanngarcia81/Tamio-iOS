@@ -86,8 +86,12 @@ struct PantallaCartas: View {
                     lista
                         .frame(width: 268)
                     Divider()
+                    // El suelo DESPUÉS del `frame`: el `ScrollView` de la hoja
+                    // se queda al ancho del papel y el gris solo cubría eso,
+                    // con una franja blanca a cada lado.
                     hoja
                         .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.suelo)
                 }
             case .plantillas:
                 HStack(spacing: 0) {
@@ -96,6 +100,7 @@ struct PantallaCartas: View {
                     Divider()
                     panelDePlantilla
                         .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.suelo)
                 }
             case .traslados:
                 tablaDeTraslados

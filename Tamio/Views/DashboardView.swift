@@ -714,9 +714,12 @@ struct DashboardView: View {
         f.dateFormat = L.esEspanol ? "EEEE d 'de' MMMM" : "EEEE, MMMM d"
         let s = f.string(from: Date())
         let fecha = s.prefix(1).uppercased() + s.dropFirst()
-        let corte = dias == 0
-            ? L.t("el corte de mes es hoy", "month closes today")
-            : L.t("el corte de mes cierra en \(dias) días", "month closes in \(dias) days")
+        // Con un día, «en 1 días» salía el penúltimo día de cada mes.
+        let corte = switch dias {
+        case 0: L.t("el corte de mes es hoy", "month closes today")
+        case 1: L.t("el corte de mes es mañana", "month closes tomorrow")
+        default: L.t("el corte de mes cierra en \(dias) días", "month closes in \(dias) days")
+        }
         return "\(fecha) · \(corte)"
     }
 

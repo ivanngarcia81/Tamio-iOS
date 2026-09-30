@@ -69,6 +69,8 @@ struct PantallaInicio: View {
     private var subtituloDelDia: String {
         let hoy = Date().formatted(.dateTime.weekday(.wide).day().month(.wide))
         guard let dias = d?.corteDias, dias > 0 else { return hoy }
+        // Con un día, «en 1 días» salía el penúltimo día de cada mes.
+        if dias == 1 { return L.t("\(hoy) · el mes cierra mañana", "\(hoy) · month closes tomorrow") }
         return L.t("\(hoy) · el mes cierra en \(dias) días",
                    "\(hoy) · month closes in \(dias) days")
     }

@@ -343,7 +343,11 @@ struct PantallaReportes: View {
 
     @ViewBuilder
     private var filaDeCifras: some View {
-        HStack(spacing: 12) {
+        // **Las cuatro a la misma altura.** «including previous balance» hace
+        // más alta la última; centradas, las otras tres quedaban desalineadas.
+        // El `fixedSize` da a la fila la altura de la más alta y el `maxHeight`
+        // de cada tarjeta la llena.
+        HStack(alignment: .top, spacing: 12) {
             if vm.esAnual, let a = vm.anual {
                 cifra(L.t("Ingresos del año", "Income for the year"),
                       Money.fmt(a.totalIngresos), Paleta.brand, nil, nil)
@@ -373,6 +377,7 @@ struct PantallaReportes: View {
                       L.t("incluye el saldo anterior", "including previous balance"), nil)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// "▲ 12,8 % vs agosto". Sin mes anterior no hay nota: el handoff la
@@ -433,7 +438,7 @@ struct PantallaReportes: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(14)
         .tarjetaMac(14)
     }

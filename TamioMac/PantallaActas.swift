@@ -16,7 +16,10 @@ struct PantallaActas: View {
     /// `EstadoVentana.pidiendoAlta`.
     @Environment(EstadoVentana.self) private var estado
 
-    private let columnas = [GridItem(.adaptive(minimum: 320, maximum: 560), spacing: 13)]
+    // `.top`: por omisión la rejilla centra en vertical, y un acta con el
+    // acuerdo en dos líneas dejaba a sus vecinas de fila 8 pt más abajo.
+    private let columnas = [GridItem(.adaptive(minimum: 320, maximum: 560), spacing: 13,
+                                     alignment: .top)]
 
     /// El acta a la que se le están recogiendo firmas. **`item:` y no
     /// `isPresented:`**, por lo que ya midió el iPhone: la hoja recibe el acta

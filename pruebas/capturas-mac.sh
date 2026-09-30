@@ -15,8 +15,9 @@
 #   Agenda) se clican por POSICIÓN, con los dos grupos desplegados. Por índice no: el guion
 #   de la barra lateral cuenta también los botones del contenido y llegó a pulsar
 #   «Preparar un respaldo».
-# - Cerrar antes la app de Tamio en los simuladores: System Events confunde los dos
-#   procesos que se llaman «Tamio».
+# - System Events confunde el Tamio del Mac con el de un simulador, porque los dos procesos
+#   se llaman «Tamio». Desde el 29-sep el guion habla con el del Mac por su PID, así que el
+#   simulador puede quedarse abierto (puede ser de otra sesión).
 # - Ingresos y Cartas eligen su primera fila: sin ella el inspector dice «Nothing
 #   selected» y la hoja de la carta sale vacía.
 # - 1440×900 es uno de los tamaños que acepta la Mac App Store; en una pantalla 1x sale a
@@ -28,20 +29,24 @@ if [[ $IDI == en ]]; then A=(-prefs.idioma ingles -AppleLanguages "(en-US)" -App
 else A=(-prefs.idioma espanol -AppleLanguages "(es-MX)" -AppleLocale es_MX); fi
 osascript -e 'tell application "Tamio" to quit' 2>/dev/null
 for i in {1..15}; do pgrep -f '/Applications/Tamio.app/Contents/MacOS/Tamio' >/dev/null || break; sleep 1; done
-open -a /Applications/Tamio.app --args -modoRevision YES -bloqueo.biometrico NO -prefs.bienvenidaVista YES $A
-for i in {1..40}; do osascript -e 'tell application "System Events" to tell process "Tamio" to count windows' 2>/dev/null | grep -q '^[1-9]' && break; sleep 1; done
+# En claro, como las de iOS, aunque la app de quien las saca esté en oscuro: el argumento no
+# toca la preferencia guardada.
+open -a /Applications/Tamio.app --args -modoRevision YES -bloqueo.biometrico NO -prefs.bienvenidaVista YES -prefs.tema claro $A
+for i in {1..20}; do PID=$(pgrep -f '/Applications/Tamio.app/Contents/MacOS/Tamio'); [[ -n $PID ]] && break; sleep 1; done
+PROC="(first process whose unix id is $PID)"
+for i in {1..40}; do osascript -e "tell application \"System Events\" to tell $PROC to count windows" 2>/dev/null | grep -q '^[1-9]' && break; sleep 1; done
 sleep 4
-osascript -e 'tell application "System Events" to tell process "Tamio" to set position of window 1 to {100, 60}' -e 'tell application "System Events" to tell process "Tamio" to set size of window 1 to {1440, 900}'
-tk(){ osascript -e 'tell application "Tamio" to activate' -e "tell application \"System Events\" to keystroke \"$1\" using command down" >/dev/null; }
+osascript -e "tell application \"System Events\" to tell $PROC to set position of window 1 to {100, 60}" -e "tell application \"System Events\" to tell $PROC to set size of window 1 to {1440, 900}"
+tk(){ osascript -e "tell application \"System Events\" to set frontmost of $PROC to true" -e "tell application \"System Events\" to keystroke \"$1\" using command down" >/dev/null; }
 tk 1; sleep 1
 # El inspector, abierto como columna (a 1440 cabe).
 # El menú se llama «View» o «Visualización» según el idioma.
 for menu in View Visualización; do
-  osascript -e "tell application \"System Events\" to tell process \"Tamio\" to get name of every menu item of menu \"$menu\" of menu bar 1" 2>/dev/null \
+  osascript -e "tell application \"System Events\" to tell $PROC to get name of every menu item of menu \"$menu\" of menu bar 1" 2>/dev/null \
     | grep -qE 'Show inspector|Mostrar inspector' && { tk i; sleep 1; }
 done
-foto(){ osascript -e 'tell application "System Events" to tell process "Tamio" to set size of window 1 to {1440, 900}' >/dev/null; sleep 2.5
-  n=$(osascript -e 'tell application "System Events" to tell process "Tamio" to get name of window 1'); echo "$1 · $n"
+foto(){ osascript -e "tell application \"System Events\" to tell $PROC to set size of window 1 to {1440, 900}" >/dev/null; sleep 2.5
+  n=$(osascript -e "tell application \"System Events\" to tell $PROC to get name of window 1"); echo "$1 · $n"
   screencapture -x -o -R 100,60,1440,900 $DEST/$1.png; }
 tk 1; foto 01-inicio
 tk 2; sleep 1.5; ~/.claude/herramientas/clic 1000 196 >/dev/null; sleep 1; foto 02-ingresos
