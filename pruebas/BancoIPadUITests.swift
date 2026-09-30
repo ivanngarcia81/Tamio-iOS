@@ -11,7 +11,8 @@ import XCTest
 /// `TEST_RUNNER_CLAVE_PRUEBA=… pruebas/aparato.sh <udid> -only-testing:…`, y
 /// xcodebuild se la da a la prueba como `CLAVE_PRUEBA`.
 ///
-/// Solo lee: no empareja ni conecta nada.
+/// Solo leen, salvo `testEmparejarYDeshacer` y `testConectarConPlaid`, que
+/// escriben en el servidor y lo dejan como estaba.
 final class BancoIPadUITests: XCTestCase {
 
     var app: XCUIApplication!
@@ -21,7 +22,11 @@ final class BancoIPadUITests: XCTestCase {
         continueAfterFailure = true
         XCUIDevice.shared.orientation = .landscapeLeft
         app = XCUIApplication()
+        // `iglesiaConfigurada`: la iglesia de conectar desde cero se llama
+        // «Mi Iglesia», el nombre de fábrica, y sin la bandera la app le pide
+        // configurarla encima de todo (`ConfiguracionInicialView.haceFalta`).
         app.launchArguments = ["-prefs.bienvenidaVista", "1", "-bloqueo.biometrico", "NO",
+                               "-prefs.iglesiaConfigurada", "YES", "-prefs.traerDatosOfrecido", "YES",
                                "-AppleLanguages", "(es)", "-AppleLocale", "es_US"]
         app.launch()
         try entrarSiHaceFalta()
@@ -40,7 +45,9 @@ final class BancoIPadUITests: XCTestCase {
         let clave = ProcessInfo.processInfo.environment["CLAVE_PRUEBA"] ?? ""
         try XCTSkipIf(clave.isEmpty, "falta TEST_RUNNER_CLAVE_PRUEBA para entrar")
         correo.tap()
-        correo.typeText("ig07644+prueba@gmail.com")
+        // `CORREO_PRUEBA` para entrar en otra iglesia (la de conectar desde
+        // cero, que tiene que estar sin banco).
+        correo.typeText(ProcessInfo.processInfo.environment["CORREO_PRUEBA"] ?? "ig07644+prueba@gmail.com")
         let campo = app.secureTextFields["Contraseña"]
         campo.tap()
         campo.typeText(clave)
@@ -107,6 +114,158 @@ final class BancoIPadUITests: XCTestCase {
         parada("C-ajustes-banco")
         app.swipeUp()
         parada("F-ajustes-tarjetas")
+    }
+
+    /// **1a y la ventana de Plaid, de verdad, y lo deja como estaba.** Necesita
+    /// una iglesia en USD, SIN banco y con el administrador: la Iglesia de
+    /// prueba ya tiene tres, así que se corre con otra cuenta
+    /// (`TEST_RUNNER_CORREO_PRUEBA`) y en otro simulador, para no perder la
+    /// sesión de la Iglesia de prueba. Usuario de sandbox `user_good`.
+    ///
+    /// Las pantallas de Plaid no son nuestras y cambian: en vez de un guion
+    /// fijo, en cada vuelta hace lo primero que reconozca y deja el árbol en el
+    /// log (`ARBOL`) para ver dónde se atascó. Al final desconecta.
+    func testConectarConPlaid() {
+        let config = boton("Configuración")
+        XCTAssertTrue(config.waitForExistence(timeout: 40))
+        config.tap()
+        let bancos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banco'")).allElementsBoundByIndex
+        guard let ajuste = bancos.filter({ $0.exists && $0.isHittable }).max(by: { $0.frame.minX < $1.frame.minX }) else {
+            XCTFail("no está Banco en Ajustes"); return
+        }
+        ajuste.tap()
+        let conectar = app.buttons["Conectar banco"]
+        guard conectar.waitForExistence(timeout: 10) else {
+            XCTFail("no está «Conectar banco»: ¿la iglesia ya tiene banco?"); return
+        }
+        parada("1a-sin-banco")
+        conectar.tap()
+
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout: 30), "no se abrió la ventana de Plaid")
+        var hecho = false
+        for vuelta in 1...20 {
+            Thread.sleep(forTimeInterval: 3)
+            quitarPresentacionDelTeclado()
+            // Volvió a Tamio: la ventana se cerró.
+            if !app.webViews.firstMatch.exists { hecho = true; break }
+            let paso = pasoDePlaid()
+            print("PLAID \(vuelta): \(paso)")
+            parada("plaid-\(vuelta)-\(paso)", segundos: 1)
+            if paso == "nada" {
+                print("ARBOL:\n\(app.debugDescription)")
+            }
+        }
+        XCTAssertTrue(hecho, "la ventana de Plaid no terminó")
+
+        // De vuelta en Ajustes › Banco: la conexión nueva, con sus cuentas.
+        let desconectar = app.buttons["Desconectar banco…"]
+        XCTAssertTrue(desconectar.waitForExistence(timeout: 40), "no aparece la conexión")
+        parada("C-recien-conectado", segundos: 2)
+        // El aviso de Plaid trae las líneas unos segundos después.
+        parada("C-tras-el-aviso", segundos: 20)
+        print("ARBOL:\n\(app.debugDescription)")
+
+        desconectar.tap()
+        let si = app.alerts.buttons["Desconectar"]
+        XCTAssertTrue(si.waitForExistence(timeout: 5))
+        parada("1e-desconectar", segundos: 2)
+        si.tap()
+        XCTAssertTrue(app.buttons["Conectar banco"].waitForExistence(timeout: 30), "no volvió a «sin banco»")
+        parada("1a-otra-vez-sin-banco", segundos: 2)
+    }
+
+    /// La presentación del teclado bilingüe («Type español e inglés ·
+    /// Continue») sale la primera vez que se teclea en un simulador nuevo y
+    /// tapa media pantalla. Es del sistema: XCUITest no la quita solo.
+    private func quitarPresentacionDelTeclado() {
+        let aviso = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Type '")).firstMatch
+        guard aviso.exists else { return }
+        let seguir = app.buttons.matching(NSPredicate(format: "label == 'Continue'")).allElementsBoundByIndex
+            .last(where: { $0.isHittable })
+        seguir?.tap()
+        print("PLAID: quitada la presentación del teclado")
+    }
+
+    /// Lo primero que se reconoce en la ventana de Plaid, hecho. Devuelve qué
+    /// fue, para el nombre de la captura.
+    private func pasoDePlaid() -> String {
+        let web = app.webViews.firstMatch
+        func btn(_ textos: [String]) -> XCUIElement? {
+            for t in textos {
+                let b = web.buttons.matching(NSPredicate(format: "label ==[c] %@", t)).firstMatch
+                if b.exists && b.isHittable { return b }
+            }
+            return nil
+        }
+        func campo(_ nombres: [String]) -> XCUIElement? {
+            for n in nombres {
+                for q in [web.textFields, web.secureTextFields] {
+                    let c = q.matching(NSPredicate(format: "label CONTAINS[c] %@ OR placeholderValue CONTAINS[c] %@", n, n)).firstMatch
+                    if c.exists { return c }
+                }
+            }
+            return nil
+        }
+        // Credenciales del banco de sandbox.
+        // Una sola vez: si Plaid tarda en pasar de pantalla, volver a teclear
+        // escribe «user_gooduser_good». Se envía con Intro, porque el teclado
+        // tapa «Enviar» y el botón deja de ser tocable.
+        if let usuario = campo(["Username", "usuario"]), let clave = campo(["Password", "contraseña"]) {
+            if (usuario.value as? String ?? "").contains("user_good") {
+                if let enviar = btn(["Submit", "Enviar"]) { enviar.tap() }
+                return "credenciales-esperando"
+            }
+            usuario.tap(); quitarPresentacionDelTeclado(); usuario.typeText("user_good")
+            clave.tap(); quitarPresentacionDelTeclado(); clave.typeText("pass_good\n")
+            return "credenciales"
+        }
+        // El banco en la lista (o buscarlo).
+        let platypus = web.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'First Platypus'")).firstMatch
+        if platypus.exists && platypus.isHittable { platypus.tap(); return "banco" }
+        if let buscar = campo(["Search", "Buscar"]) {
+            buscar.tap(); quitarPresentacionDelTeclado(); buscar.typeText("First Platypus")
+            return "buscar"
+        }
+        // El teléfono de «recordarme»: se salta.
+        if let sin = btn(["Continue without phone number", "Continuar sin número de teléfono",
+                          "Continue as guest", "Continuar como invitado", "Not now", "Ahora no"]) {
+            sin.tap(); return "sin-telefono"
+        }
+        if let seguir = btn(["Continue", "Continuar", "Submit", "Enviar", "Done", "Listo", "Terminar",
+                             "Allow", "Permitir", "Connect account information", "Conectar"]) {
+            seguir.tap(); return "continuar"
+        }
+        return "nada"
+    }
+
+    /// **4a y 4b: «Visto en el banco».** El corte `e2e-f5-corte` (sembrado a
+    /// mano, depositado con el depósito de $910 que llegó como $906.93 y su
+    /// comisión) en la lista y en su detalle, y un gasto emparejado solo
+    /// (Office Depot, con la Visa). Solo mira.
+    func testVistoEnBanco() {
+        let depositos = boton("Depósitos")
+        XCTAssertTrue(depositos.waitForExistence(timeout: 40))
+        depositos.tap()
+        let depositados = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Depositados'")).firstMatch
+        if depositados.waitForExistence(timeout: 5) { depositados.tap() }
+        let corte = app.buttons.matching(NSPredicate(format: "label CONTAINS 'prueba banco'")).firstMatch
+        XCTAssertTrue(corte.waitForExistence(timeout: 10), "no está el corte e2e-f5")
+        parada("4b-lista-depositos")
+        corte.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Visto en el banco'")).firstMatch
+                        .waitForExistence(timeout: 5), "el corte no dice «Visto en el banco»")
+        parada("4a-corte")
+
+        // Office Depot (con la Visa 4b). La fila no es un botón con etiqueta:
+        // se toca su texto, el de más a la izquierda (el detalle lo repite).
+        boton("Gastos").tap()
+        let textos = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Office Depot'"))
+        XCTAssertTrue(textos.firstMatch.waitForExistence(timeout: 10), "no está el gasto de Office Depot")
+        textos.allElementsBoundByIndex.filter(\.isHittable).min(by: { $0.frame.minX < $1.frame.minX })?.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Visto en el banco'")).firstMatch
+                        .waitForExistence(timeout: 5), "el gasto no dice «Visto en el banco»")
+        parada("4a-movimiento")
     }
 
     /// A, 2b y 2c: la bandeja con sus tres listas y la columna de detalle.

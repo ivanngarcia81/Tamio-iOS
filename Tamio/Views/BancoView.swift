@@ -126,8 +126,8 @@ struct BancoView: View {
         let banco = c.institucion.isEmpty ? L.t("Banco", "Bank") : c.institucion
         if estado.trayendo { return "\(banco) · " + L.t("conectado ahora", "connected now") }
         if estado.pideLogin != nil, let dia = c.sincronizadaEn {
-            return "\(banco) · " + L.t("datos del \(Fechas.diaLegibleCorto(dia))",
-                                        "data from \(Fechas.diaLegibleCorto(dia))")
+            return "\(banco) · " + L.t("datos del \(BancoTextos.dia(dia, corto: true))",
+                                        "data from \(BancoTextos.dia(dia, corto: true))")
         }
         let hace = BancoTextos.hace(c.sincronizadaEn)
         if sinRed { return "\(banco) · " + L.t("se ve lo de \(hace)", "showing \(hace)") }
@@ -213,8 +213,8 @@ struct BancoView: View {
         VStack(spacing: 0) {
             if let c = estado.pideLogin {
                 BancoFranja(estilo: .naranja,
-                            texto: L.t("\(c.institucion) pide que vuelvas a entrar. Desde el \(Fechas.diaLegibleCorto(c.sincronizadaEn ?? "")) no llegan líneas nuevas; lo que ves puede estar incompleto.",
-                                       "\(c.institucion) needs you to sign in again. No new lines since \(Fechas.diaLegibleCorto(c.sincronizadaEn ?? "")); what you see may be incomplete."),
+                            texto: L.t("\(c.institucion) pide que vuelvas a entrar. Desde el \(BancoTextos.dia(c.sincronizadaEn, corto: true)) no llegan líneas nuevas; lo que ves puede estar incompleto.",
+                                       "\(c.institucion) needs you to sign in again. No new lines since \(BancoTextos.dia(c.sincronizadaEn, corto: true)); what you see may be incomplete."),
                             boton: permisos.rol == .administrador ? L.t("Volver a entrar", "Sign in again") : nil) {
                     nav?.seccion = "config"
                 }
@@ -495,10 +495,26 @@ enum BancoTextos {
         guard let iso, let d = Fechas.desdeISO(iso) ?? Fechas.desdeTexto(iso) else {
             return L.t("hace un rato", "a while ago")
         }
+        // El reloj del servidor va unos segundos por delante del aparato: recién
+        // conectado decía «Actualizado dentro de 0 s». Lo del último minuto es
+        // «ahora mismo», y nunca en futuro.
+        let ahora = Date()
+        if d > ahora.addingTimeInterval(-60) { return L.t("ahora mismo", "just now") }
         let f = RelativeDateTimeFormatter()
         f.locale = L.locale
         f.unitsStyle = .short
-        return f.localizedString(for: d, relativeTo: Date())
+        return f.localizedString(for: d, relativeTo: ahora)
+    }
+
+    /// El día de un `timestamptz` del servidor (`sincronizada_en`,
+    /// `creada_en`), en la zona del aparato. `Fechas.diaLegible` es para
+    /// fechas de DÍA y lee en UTC a propósito: con un instante, conectar a las
+    /// 8 PM de Houston decía «el 30 sept» un 29.
+    static func dia(_ iso: String?, corto: Bool = false) -> String {
+        guard let iso, let d = Fechas.desdeISO(iso) ?? Fechas.desdeTexto(iso) else { return iso ?? "" }
+        let f = L.formateador(corto ? L.t("d MMM", "MMM d") : L.t("d MMM yyyy", "MMM d, yyyy"))
+        f.timeZone = .current
+        return f.string(from: d)
     }
 
     /// El título de una línea: el comercio si Plaid lo reconoce, si no el

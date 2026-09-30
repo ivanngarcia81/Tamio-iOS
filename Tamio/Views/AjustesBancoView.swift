@@ -208,8 +208,8 @@ struct SeccionBanco: View {
                     if actualizando {
                         Text(L.t("Actualizando…", "Updating…"))
                     } else if c.estado == "pide_login", let dia = c.sincronizadaEn {
-                        Text(L.t("Sin movimientos nuevos desde el \(Fechas.diaLegibleCorto(dia))",
-                                 "No new transactions since \(Fechas.diaLegibleCorto(dia))"))
+                        Text(L.t("Sin movimientos nuevos desde el \(BancoTextos.dia(dia, corto: true))",
+                                 "No new transactions since \(BancoTextos.dia(dia, corto: true))"))
                             .foregroundStyle(Paleta.aviso)
                     } else {
                         Text(L.t("Actualizado \(BancoTextos.hace(c.sincronizadaEn)) · solo lectura: Tamio no mueve dinero ni paga nada",
@@ -336,8 +336,8 @@ struct SeccionBanco: View {
     private func pie(_ c: BancoConexionFila) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if let creada = c.creadaEn {
-                Text(L.t("Conectado por \(c.conectadaPor) el \(Fechas.diaLegible(creada)).",
-                         "Connected by \(c.conectadaPor) on \(Fechas.diaLegible(creada))."))
+                Text(L.t("Conectado por \(c.conectadaPor) el \(BancoTextos.dia(creada)).",
+                         "Connected by \(c.conectadaPor) on \(BancoTextos.dia(creada))."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if esAdmin {

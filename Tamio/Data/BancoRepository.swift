@@ -302,8 +302,19 @@ enum BancoRepository {
     /// depósito o un movimiento. Nil si el banco no lo ha mostrado.
     static func vistoEnBanco(_ id: String) -> BancoLineaFila? {
         try? cola.read { db in
-            try BancoLineaFila.filter(Column("emparejadoId") == id).fetchOne(db)
+            try BancoLineaFila.filter(Column("emparejadoId") == id && Column("emparejadoTipo") != "linea").fetchOne(db)
         }
+    }
+
+    /// Las marcas de una lista (4b), leídas de una vez y no una consulta por
+    /// fila: qué apuntes vio el banco (y cuándo) y cuáles no llegaron.
+    static func marcasDeLista() -> (vistos: [String: BancoLineaFila], sinLlegar: Set<String>) {
+        let parejas = (try? cola.read { db in
+            try BancoLineaFila.filter(Column("emparejadoId") != nil && Column("emparejadoTipo") != "linea").fetchAll(db)
+        }) ?? []
+        let vistos = Dictionary(parejas.compactMap { l in l.emparejadoId.map { ($0, l) } },
+                                uniquingKeysWith: { a, _ in a })
+        return (vistos, Set(sinLlegar(Filtro()).map(\.id)))
     }
 
     /// Los métodos de pago de tarjeta que ya usa la iglesia en sus gastos, para

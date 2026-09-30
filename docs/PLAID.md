@@ -25,10 +25,12 @@
 > mes; se guardan la categoría de Plaid y el logo, con iconos propios de Tamio.
 >
 > **Sigue, en este orden:**
-> 1. Probar a mano **conectar** con la ventana de Plaid en el iPad (usuario de sandbox
->    `user_good` / `pass_good`). Compila, no se ha visto.
-> 2. **«Visto en el banco»** en el detalle de un corte, depósito y movimiento (4a) y en las listas
->    (4b); la tarjeta **«Banco y libros»** en Reportes (D), con `banco_conciliacion()`.
+> 1. ~~Conectar con la ventana de Plaid en el iPad~~ **Hecho y visto el 29-sep** (ver «Fase 5 ·
+>    conectar de verdad»). ~~«Visto en el banco» 4a/4b~~ **Hecho y visto** en el corte, el gasto y
+>    la lista de Depósitos.
+> 2. La tarjeta **«Banco y libros»** en Reportes (D), con `banco_conciliacion()`. Y decidir si
+>    la marca pequeña (4b) va también en las listas de Ingresos y Gastos (el diseño solo la pinta
+>    en Depósitos).
 > 3. **«Crear movimiento con estos datos»** (G) y la opción **«Comisión del banco»** (crea el gasto,
 >   lo sube y lo liga con `comision_uid`). Proponer la categoría de Tamio con `BancoCategoria`.
 > 4. Sin ver todavía en pantalla: franjas de sin internet / error / volver a entrar, «Todo
@@ -38,6 +40,11 @@
 > **Cómo se prueba (lo que no está escrito en otro sitio):**
 > - Cuenta `ig07644+prueba@gmail.com`, administrador de la Iglesia de prueba. **La contraseña no
 >   está en el repo**: pedírsela a Iván.
+> - **Conectar desde cero** no se puede en la Iglesia de prueba (ya tiene bancos y el diseño no
+>   tiene «conectar otro»): se hace en «Mi Iglesia», la de la cuenta +cliente1, en el OTRO iPad
+>   Pro 13″ (`ADB9E3BB-F172-4D20-B484-0A6738DB3712`), para no perder la sesión de la de prueba:
+>   `TEST_RUNNER_CORREO_PRUEBA='ivanngarcia82+cliente1@gmail.com' TEST_RUNNER_CLAVE_PRUEBA='…'
+>   pruebas/aparato.sh ADB9E3BB… -only-testing:…/testConectarConPlaid`. Conecta y desconecta.
 > - Pruebas de UI en el simulador iPad Pro 13″ `BEB1EA39-0F42-4F31-9C39-B2198C6CDCCD`:
 >   `TEST_RUNNER_CLAVE_PRUEBA='…' pruebas/aparato.sh <udid> -only-testing:PruebasUIAparato/BancoIPadUITests/<prueba>`,
 >   y a la vez `pruebas/capturar.sh <udid> $TMPDIR/tamio-aparato/prueba.log <carpeta> no` para las
@@ -57,7 +64,11 @@
 > - `deno` no está instalado: se baja al scratchpad para `deno check`.
 > - **Datos de prueba que quedan en la Iglesia de prueba:** dos bancos de sandbox a medida
 >   (`daef66fd…`, `5ad24e88…`) con lo apuntado `e2e-f4-*` y `e2e-f4b-*`, y el banco de sandbox
->   normal `24c0a272…` (su «Según Tamio» no tiene sentido: sandbox).
+>   normal `24c0a272…` (su «Según Tamio» no tiene sentido: sandbox). Y el corte
+>   `e2e-f5-corte` («Culto dominical · prueba banco», depositado con `e2e-f4b-dep`, pide segunda
+>   firma) con sus ingresos `e2e-f5-t1/t2` en efectivo, para ver 4a en un corte. En «Mi Iglesia»
+>   queda la conexión `fc69d223…` desconectada con 4 cuentas y 14 líneas: es lo que deja
+>   `testConectarConPlaid` en cada corrida (una conexión desconectada más).
 >
 > **Diseño:** `~/Downloads/mac plaid-handoff.zip` (los tres aparatos; la Mac, M1–M12).
 
@@ -512,6 +523,36 @@ prueba (`pruebas/BancoIPadUITests.swift`: `testBandeja`, `testEmparejarYDeshacer
 - `List(selection:)` pintaba la fila entera de verde: filas como botones con `filaDeLista`.
 - La cuenta de prueba no tiene nombre en su perfil: las parejas a mano salen firmadas con el
   correo (regla de la casa, `Perfil.firma`).
+
+## Fase 5 · conectar de verdad y «Visto en el banco» (29-sep, noche)
+
+**Conectar, visto de punta a punta** (`testConectarConPlaid`, en «Mi Iglesia»): 1a → «Conectar
+banco» → la ventana de Plaid dentro de la app, en español («Tamio Church utiliza Plaid…») →
+teléfono (se salta con «Continuar sin número de teléfono») → buscar First Platypus Bank →
+`user_good`/`pass_good` → «Sus cuentas» → vuelve sola a Ajustes › Banco con cheques, ahorro y las
+dos tarjetas (saldos, «Debe», «Crédito libre») y la fila Banco de la barra con 14. En la base:
+`historia_desde` 2026-09-01, 14 líneas desde el 6-sep. Desconectar (1e) dice «Las 14 líneas ya
+traídas…», deja la conexión `desconectada`, borra la llave y vuelve a 1a.
+
+- **Dos fallos que se vieron y se arreglaron:** «Actualizado **dentro de** 0 s» (el reloj del
+  servidor va unos segundos por delante: lo del último minuto es «ahora mismo») y «Conectado …
+  el **30** sept» un 29 a las 8 PM (un `timestamptz` pasaba por `Fechas.diaLegible`, que lee en
+  UTC a propósito porque es para días). Ahora `BancoTextos.dia` lo pone en la zona del aparato,
+  también en «datos del…» y «Desde el… no llegan líneas».
+- **Lo que se atraviesa en un simulador nuevo** (la prueba ya lo resuelve): «Configura tu
+  iglesia», porque «Mi Iglesia» es el nombre de fábrica (`-prefs.iglesiaConfigurada YES`); el
+  aviso de guardar la contraseña (lo quita XCUITest solo); y la presentación del teclado
+  bilingüe. En Plaid, teclear dos veces escribe «user_gooduser_good», y el teclado tapa «Enviar»:
+  se teclea una vez y se envía con Intro.
+
+**«Visto en el banco» (4a y 4b)**, `VistoEnBanco` y `MarcaBanco` en `BancoDetalle.swift`:
+- Corte (debajo del título, antes de las firmas) y movimiento (debajo de la cifra): la cápsula
+  verde «Visto en el banco · 22 sept» y «Llegaron **$906.93** a Cuenta 4b ••0129. Los $3.07 de
+  diferencia son una comisión.» (con el folio de la comisión si lo tiene). Un gasto dice
+  «Salieron … de …». Sin comisión y con diferencia: «Difiere $X de lo apuntado.»
+- Lista de Depósitos: el glifo y el día bajo el importe; «Sin llegar al banco» en naranja si
+  está en esa lista. Se lee de una vez (`BancoRepository.marcasDeLista`).
+- Probado con `testVistoEnBanco` en la Iglesia de prueba. Compilados el iPad y `TamioMac`.
 
 ## Lo que queda por decidir
 

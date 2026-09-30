@@ -406,3 +406,86 @@ struct BancoDetalleApunte: View {
 private extension String {
     var nilSiVacio: String? { isEmpty ? nil : self }
 }
+
+// MARK: - 4 · «Visto en el banco»
+
+/// **La marca de lo que ya cuadró** (handoff del iPhone, 4a y 4b; el iPad usa
+/// sus textos). Grande en el detalle de un corte o de un movimiento, pegada a
+/// la cifra y antes de las firmas: quien firma segundo la ve antes de firmar.
+/// Si hubo diferencia, se dice en una línea.
+///
+/// Sale solo si una línea del banco apunta a este apunte. Desconectar el
+/// banco no la quita: la pareja es historia de los libros (1e).
+struct VistoEnBanco: View {
+    let linea: BancoLineaFila
+    /// El monto de los libros, para decir la diferencia (500 frente a 497).
+    let monto: Centavos
+
+    /// Para el que llama: `nil` si el banco no lo ha visto.
+    static func para(_ id: String?) -> BancoLineaFila? {
+        id.flatMap(BancoRepository.vistoEnBanco)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text(L.t("Visto en el banco · \(Fechas.diaLegibleCorto(linea.fecha))",
+                         "Seen at the bank · \(Fechas.diaLegibleCorto(linea.fecha))"))
+            } icon: {
+                Image(systemName: "building.columns")
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Paleta.brand)
+            .padding(.horizontal, 12).frame(minHeight: 30)
+            .background(Paleta.brandFill, in: Capsule())
+            Text(frase).font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// «Llegaron **$497.00** a Checking ••1234. Los $3.00 de diferencia son
+    /// una comisión (G-0231).»
+    private var frase: AttributedString {
+        let cuenta = BancoRepository.cuenta(linea.cuentaId).map(BancoTextos.nombre) ?? L.t("la cuenta", "the account")
+        let cifra = "**\(Money.fmt(abs(linea.monto)))**"
+        var texto = linea.monto >= 0
+            ? L.t("Llegaron \(cifra) a \(cuenta).", "\(cifra) arrived in \(cuenta).")
+            : L.t("Salieron \(cifra) de \(cuenta).", "\(cifra) left \(cuenta).")
+        let dif = abs(abs(monto) - abs(linea.monto))
+        if dif != 0 {
+            let d = Money.fmt(dif)
+            if let id = linea.comisionId {
+                let folio = BancoRepository.apunte(id).map(\.folio).flatMap { $0.isEmpty ? nil : " (\($0))" } ?? ""
+                texto += L.t(" Los \(d) de diferencia son una comisión\(folio).",
+                             " The \(d) difference is a bank fee\(folio).")
+            } else {
+                texto += L.t(" Difiere \(d) de lo apuntado.", " Off by \(d) from the books.")
+            }
+        }
+        return (try? AttributedString(markdown: texto)) ?? AttributedString(texto)
+    }
+}
+
+/// **4b · en las listas**: el glifo del banco y el día en que se vio, en el
+/// sitio de la fecha. Si no llegó, lo dice en naranja. VoiceOver lee la frase
+/// entera («Visto en el banco el 23 de septiembre»).
+struct MarcaBanco: View {
+    let linea: BancoLineaFila?
+    var sinLlegar = false
+
+    var body: some View {
+        if let linea {
+            Label(Fechas.diaLegibleCorto(linea.fecha), systemImage: "building.columns")
+                .labelStyle(.titleAndIcon)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(Paleta.brand)
+                .accessibilityLabel(L.t("Visto en el banco el \(Fechas.diaLegible(linea.fecha))",
+                                        "Seen at the bank on \(Fechas.diaLegible(linea.fecha))"))
+        } else if sinLlegar {
+            Text(L.t("Sin llegar al banco", "Not at the bank yet"))
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(Paleta.aviso)
+        }
+    }
+}

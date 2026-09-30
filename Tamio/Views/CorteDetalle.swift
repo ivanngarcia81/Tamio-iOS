@@ -41,6 +41,11 @@ struct CorteDetalle: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 cabecera
+                // 4a: antes de las firmas, para que quien firma segundo vea
+                // que el banco ya lo recibió (o con cuánto de diferencia).
+                if let deposito = corte.deposito, let visto = VistoEnBanco.para(deposito.id) {
+                    VistoEnBanco(linea: visto, monto: deposito.monto)
+                }
                 chips
                 if sizeClass == .compact {
                     // En iPhone el botón vive fijo abajo (`barraDepositar`), y la

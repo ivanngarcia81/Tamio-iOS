@@ -7,6 +7,8 @@ struct DepositosView: View {
     @State private var vm = DepositosViewModel()
     @State private var abierto: Corte?
     @State private var mostrarNuevo = false
+    /// 4b: qué depósitos vio el banco y cuáles no llegaron. Vacío sin banco.
+    @State private var marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>) = ([:], [])
     @Environment(Navegacion.self) private var nav: Navegacion?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -53,8 +55,11 @@ struct DepositosView: View {
                 Task { await vm.crearCorte(titulo: titulo, cuenta: cuenta) }
             }
         }
-        .task { await vm.cargar() }
-        .sincronizable { await vm.cargar() }
+        .task { await vm.cargar(); marcas = BancoRepository.marcasDeLista() }
+        .sincronizable { await vm.cargar(); marcas = BancoRepository.marcasDeLista() }
+        .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
+            marcas = BancoRepository.marcasDeLista()
+        }
         // "Ir al corte" de la bandeja señala CUÁL: se abre ese, no la lista.
         .onChange(of: nav?.corteDestacado) { _, id in abrirDestacado(id) }
         .onAppear { abrirDestacado(nav?.corteDestacado) }
@@ -397,6 +402,9 @@ struct DepositosView: View {
                             .foregroundStyle(Paleta.aviso)
                             .padding(.horizontal, Esp.hueco).padding(.vertical, 2)
                             .background(Paleta.avisoFill, in: Capsule())
+                    } else if let d = c.deposito {
+                        // 4b: el banco lo vio (y cuándo) o todavía no llegó.
+                        MarcaBanco(linea: marcas.vistos[d.id], sinLlegar: marcas.sinLlegar.contains(d.id))
                     }
                 }
             }
