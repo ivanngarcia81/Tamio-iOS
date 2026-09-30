@@ -700,8 +700,13 @@ enum BancoRepository {
         let conexionUid: String?
         let error: String?
         let codigo: String?
+        /// Conectar en el navegador (Mac): la URL de Plaid, y al preguntar,
+        /// si ya terminó y si fue cancelada.
+        var url: String? = nil
+        var listo: Bool? = nil
+        var cancelada: Bool? = nil
         enum CodingKeys: String, CodingKey {
-            case ok, error, codigo
+            case ok, error, codigo, url, listo, cancelada
             case linkToken   = "link_token"
             case conexionUid = "conexion_uid"
         }
@@ -761,6 +766,31 @@ enum BancoRepository {
             throw Fallo.servidor(L.t("Plaid no devolvió el enlace.", "Plaid didn’t return a link."))
         }
         return t
+    }
+
+    /// **La Mac conecta en el navegador** (Hosted Link, M2): el enlace de
+    /// Plaid y su dirección web, que la Mac abre en Safari.
+    static func enlaceNavegador(conexion: String? = nil) async throws -> (linkToken: String, url: URL) {
+        var cuerpo = ["accion": "enlace", "idioma": L.esEspanol ? "es" : "en", "navegador": "1"]
+        if let conexion { cuerpo["conexion_uid"] = conexion }
+        let r = try await llamar(cuerpo)
+        guard let t = r.linkToken, let u = r.url.flatMap(URL.init(string:)) else {
+            throw Fallo.servidor(L.t("Plaid no devolvió el enlace.", "Plaid didn’t return a link."))
+        }
+        return (t, u)
+    }
+
+    /// Cómo va la sesión del navegador: `nil` si aún no termina; `true` si
+    /// conectó (o volvió a entrar); `false` si la persona la cerró sin banco.
+    static func terminoNavegador(_ linkToken: String, conexion: String? = nil) async throws -> Bool? {
+        var cuerpo = ["accion": "conectar-navegador", "link_token": linkToken]
+        if let conexion { cuerpo["conexion_uid"] = conexion }
+        let r = try await llamar(cuerpo)
+        guard r.listo == true else { return nil }
+        if r.cancelada == true { return false }
+        await MotorSincronizacion.compartido.sincronizarBanco()
+        avisar()
+        return true
     }
 
     /// Cambia el `public_token` de la ventana de Plaid por la conexión.
@@ -838,5 +868,151 @@ enum BancoCategoria {
         if l.categoriaDetalle == "RENT_AND_UTILITIES_RENT" { return .renta }
         if l.categoriaDetalle?.hasPrefix("GENERAL_SERVICES_INSURANCE") == true { return .seguros }
         return info(l.categoria)?.tamio
+    }
+}
+
+// MARK: - Textos compartidos (iPhone, iPad y Mac)
+
+enum BancoTextos {
+    /// «Checking ••1234».
+    static func nombre(_ c: BancoCuentaFila) -> String {
+        c.mascara.isEmpty ? c.nombre : "\(c.nombre) ••\(c.mascara)"
+    }
+
+    /// «VISA ••7702», para la etiqueta de las líneas de tarjeta.
+    static func etiquetaCorta(_ c: BancoCuentaFila) -> String {
+        let primera = c.nombre.split(separator: " ").first.map(String.init) ?? c.nombre
+        return c.mascara.isEmpty ? primera.uppercased() : "\(primera.uppercased()) ••\(c.mascara)"
+    }
+
+    /// «hace 2 h», desde un `timestamptz` del servidor.
+    static func hace(_ iso: String?) -> String {
+        guard let iso, let d = Fechas.desdeISO(iso) ?? Fechas.desdeTexto(iso) else {
+            return L.t("hace un rato", "a while ago")
+        }
+        // El reloj del servidor va unos segundos por delante del aparato: recién
+        // conectado decía «Actualizado dentro de 0 s». Lo del último minuto es
+        // «ahora mismo», y nunca en futuro.
+        let ahora = Date()
+        if d > ahora.addingTimeInterval(-60) { return L.t("ahora mismo", "just now") }
+        let f = RelativeDateTimeFormatter()
+        f.locale = L.locale
+        f.unitsStyle = .short
+        return f.localizedString(for: d, relativeTo: ahora)
+    }
+
+    /// El día de un `timestamptz` del servidor (`sincronizada_en`,
+    /// `creada_en`), en la zona del aparato. `Fechas.diaLegible` es para
+    /// fechas de DÍA y lee en UTC a propósito: con un instante, conectar a las
+    /// 8 PM de Houston decía «el 30 sept» un 29.
+    static func dia(_ iso: String?, corto: Bool = false) -> String {
+        guard let iso, let d = Fechas.desdeISO(iso) ?? Fechas.desdeTexto(iso) else { return iso ?? "" }
+        let f = L.formateador(corto ? L.t("d MMM", "MMM d") : L.t("d MMM yyyy", "MMM d, yyyy"))
+        f.timeZone = .current
+        return f.string(from: d)
+    }
+
+    /// El título de una línea: el comercio si Plaid lo reconoce, si no el
+    /// texto del banco. «Depósito» para una entrada sin comercio.
+    static func titulo(_ l: BancoLineaFila) -> String {
+        if !l.comercio.isEmpty { return l.comercio }
+        // El pago de la tarjeta, visto desde la tarjeta: entra, pero no es un depósito.
+        if l.emparejadoTipo == "linea" && l.monto > 0 { return L.t("Pago a la tarjeta", "Card payment") }
+        if l.monto > 0 { return L.t("Depósito", "Deposit") }
+        return l.nombre.capitalized
+    }
+
+    static func monto(_ c: Centavos) -> String {
+        (c > 0 ? "+" : c < 0 ? "−" : "") + Money.fmt(abs(c))
+    }
+
+    /// «A mano · Iván García, 12 sep 18:40» o «Tamio».
+    static func quien(_ l: BancoLineaFila) -> String {
+        guard let por = l.emparejadoPor, por != "auto" else { return "Tamio" }
+        guard let en = l.emparejadoEn, let d = Fechas.desdeISO(en) ?? Fechas.desdeTexto(en) else { return por }
+        return "\(por), \(L.formateador(L.t("d MMM HH:mm", "MMM d HH:mm")).string(from: d))"
+    }
+}
+
+// MARK: - Banco y libros: la explicación de la diferencia
+
+/// Lo comparten la tarjeta del iPad y la de la Mac: qué renglones explican la
+/// resta entre el banco y los libros y con qué signo.
+extension BancoRepository.Conciliacion {
+    struct Renglon: Identifiable {
+        let id: String
+        let monto: Centavos
+        let titulo: String
+        let nombres: String
+        /// La lista de la bandeja que lo abre: `sinApuntar`, `sinLlegar`, `emparejados`.
+        let lista: String
+    }
+
+    /// Libros + renglones = banco, así que cada renglón lleva el signo con el
+    /// que mueve los libros hacia el banco: un cargo sin apuntar resta, un
+    /// cheque sin cobrar suma (el banco aún tiene ese dinero), un depósito
+    /// sin llegar resta.
+    var renglones: [Renglon] {
+        var r: [Renglon] = []
+        func nombres(_ n: [String]) -> String {
+            let vistos = n.filter { !$0.isEmpty }
+            let tres = vistos.prefix(3).joined(separator: ", ")
+            return vistos.count > 3 ? tres + L.t(" y \(vistos.count - 3) más", " and \(vistos.count - 3) more") : tres
+        }
+        if !cargosSinApuntar.isEmpty {
+            let n = cargosSinApuntar.count
+            r.append(Renglon(id: "cargos", monto: cargosSinApuntar.reduce(0) { $0 + $1.monto },
+                             titulo: L.t("\(n) cargo\(n == 1 ? "" : "s") sin apuntar", "\(n) charge\(n == 1 ? "" : "s") not recorded"),
+                             nombres: nombres(cargosSinApuntar.map(BancoTextos.titulo)), lista: "sinApuntar"))
+        }
+        if !entradasSinApuntar.isEmpty {
+            let n = entradasSinApuntar.count
+            r.append(Renglon(id: "entradas", monto: entradasSinApuntar.reduce(0) { $0 + $1.monto },
+                             titulo: L.t("\(n) entrada\(n == 1 ? "" : "s") sin apuntar", "\(n) deposit\(n == 1 ? "" : "s") not recorded"),
+                             nombres: nombres(entradasSinApuntar.map(BancoTextos.titulo)), lista: "sinApuntar"))
+        }
+        if !gastosSinLlegar.isEmpty {
+            let n = gastosSinLlegar.count
+            let cheques = gastosSinLlegar.allSatisfy { Catalogos.clave(deMetodo: $0.metodo) == .cheque }
+            r.append(Renglon(id: "gastos", monto: -gastosSinLlegar.reduce(0) { $0 + $1.monto },
+                             titulo: cheques
+                                ? L.t("\(n) cheque\(n == 1 ? "" : "s") sin cobrar", "\(n) uncashed check\(n == 1 ? "" : "s")")
+                                : L.t("\(n) gasto\(n == 1 ? "" : "s") sin llegar al banco", "\(n) expense\(n == 1 ? "" : "s") not at the bank yet"),
+                             nombres: nombres(gastosSinLlegar.map { a in
+                                 Catalogos.clave(deMetodo: a.metodo) == .cheque
+                                     ? [a.metodo, a.quien].filter { !$0.isEmpty }.joined(separator: " · ")
+                                     : (a.quien.isEmpty ? a.titulo : a.quien)
+                             }), lista: "sinLlegar"))
+        }
+        if !depositosSinLlegar.isEmpty {
+            let n = depositosSinLlegar.count
+            r.append(Renglon(id: "depositos", monto: -depositosSinLlegar.reduce(0) { $0 + $1.monto },
+                             titulo: L.t("\(n) depósito\(n == 1 ? "" : "s") sin llegar", "\(n) deposit\(n == 1 ? "" : "s") not at the bank yet"),
+                             // «Depósito · Corte 14 sep» → «Corte 14 sep».
+                             nombres: nombres(depositosSinLlegar.map { $0.titulo.components(separatedBy: " · ").last ?? $0.titulo }),
+                             lista: "sinLlegar"))
+        }
+        if !ingresosSinLlegar.isEmpty {
+            let n = ingresosSinLlegar.count
+            r.append(Renglon(id: "ingresos", monto: -ingresosSinLlegar.reduce(0) { $0 + $1.monto },
+                             titulo: L.t("\(n) ingreso\(n == 1 ? "" : "s") sin llegar", "\(n) income entr\(n == 1 ? "y" : "ies") not at the bank yet"),
+                             nombres: nombres(ingresosSinLlegar.map { $0.quien.isEmpty ? $0.titulo : $0.quien }),
+                             lista: "sinLlegar"))
+        }
+        if diferenciaParejas != 0 {
+            r.append(Renglon(id: "parejas", monto: -diferenciaParejas,
+                             titulo: L.t("Diferencias en lo emparejado", "Differences in matches"),
+                             nombres: "", lista: "emparejados"))
+        }
+        return r
+    }
+
+    /// «Lo pendiente en el banco (Amazon, −$42.18) no cuenta hasta que se asiente.»
+    var notaPendientes: String? {
+        guard !pendientes.isEmpty else { return nil }
+        let lista = pendientes.prefix(3).map { "\(BancoTextos.titulo($0)), \(BancoTextos.monto($0.monto))" }
+            .joined(separator: "; ")
+        return L.t("Lo pendiente en el banco (\(lista)) no cuenta hasta que se asiente.",
+                   "What’s pending at the bank (\(lista)) doesn’t count until it posts.")
     }
 }

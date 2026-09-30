@@ -20,6 +20,7 @@ struct PantallaReportes: View {
     /// necesita una `NSView` de la que colgar su menú, y SwiftUI no da la del
     /// botón: se la damos nosotros con un ancla invisible en su fondo.
     @State private var anclaCompartir = AnclaCompartir()
+    @State private var conciliaciones: [BancoRepository.Conciliacion] = []
 
     /// **La lista de tipos se pliega cuando no cabe al lado** (handoff 8).
     ///
@@ -304,6 +305,15 @@ struct PantallaReportes: View {
             cifras
             if pendientes > 0 { avisoPendientes }
             if vm.esAnual { cuerpoAnual } else { cuerpoMensual }
+            // D: el saldo del banco junto al de los libros, en el Estado
+            // financiero del mes. Solo con un banco conectado.
+            if !vm.esAnual {
+                ForEach(conciliaciones) { TarjetaBancoYLibrosMac(c: $0) }
+            }
+        }
+        .task { conciliaciones = BancoRepository.conciliaciones() }
+        .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
+            conciliaciones = BancoRepository.conciliaciones()
         }
     }
 

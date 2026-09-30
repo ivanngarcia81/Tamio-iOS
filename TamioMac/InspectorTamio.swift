@@ -94,6 +94,9 @@ struct InspectorTamio: View {
                     in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.top, 14)
 
+        // M4: con qué línea del banco casa, o que todavía no llega.
+        VistoEnBancoMac(id: m.id).padding(.top, 14)
+
         if let nota = m.nota, !nota.trimmingCharacters(in: .whitespaces).isEmpty {
             Text(L.t("NOTA", "NOTE"))
                 .font(.system(size: 11, weight: .bold))
@@ -438,6 +441,9 @@ struct InspectorTamio: View {
         .background(.quaternary.opacity(0.4),
                     in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.top, 14)
+
+        // 4a: antes de lo que lleva, para ver de un vistazo si el banco ya lo recibió.
+        if let d = c.deposito { VistoEnBancoMac(id: d.id).padding(.top, 14) }
 
         // **Lo que hay dentro del corte, movimiento a movimiento.** Es lo que
         // se cuadra contra el talonario, y en el iPad hay que entrar a otra

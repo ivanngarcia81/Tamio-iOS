@@ -220,6 +220,7 @@
 		AE47E6BB26592BFAA9D7AD3F /* MembresiaViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE7D69422E5BAEDE044AC662 /* MembresiaViewModel.swift */; };
 		AE782394195C9ACF84010139 /* ConfiguracionIglesiaRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ED2D352ABF4028DA709B359 /* ConfiguracionIglesiaRepository.swift */; };
 		AEE3C6048F14D956120F458F /* TablaDepositos.swift in Sources */ = {isa = PBXBuildFile; fileRef = A764EA46D8ACF7A5CBC07C79 /* TablaDepositos.swift */; };
+		B4A1C0DE0000000000000001 /* PantallaBanco.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4A1C0DE0000000000000002 /* PantallaBanco.swift */; };
 		AF05242C7F5B28033879BCE1 /* AmountText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 420C5C5EDCD80B3F67EE7C45 /* AmountText.swift */; };
 		AF9821EBAAD0583FED10EF3C /* DepositosViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E05B2C1157251C9D853544F /* DepositosViewModel.swift */; };
 		B0DEDF6C059A18DB1168798D /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 028C35E2E55593ED60D52F4C /* InfoPlist.strings */; };
@@ -424,6 +425,7 @@
 		A3BC8FD2ED322D90607AF5ED /* Navegacion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navegacion.swift; sourceTree = "<group>"; };
 		A61F59FF898533ECBA63E8AC /* TamioMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TamioMacApp.swift; sourceTree = "<group>"; };
 		A764EA46D8ACF7A5CBC07C79 /* TablaDepositos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TablaDepositos.swift; sourceTree = "<group>"; };
+		B4A1C0DE0000000000000002 /* PantallaBanco.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantallaBanco.swift; sourceTree = "<group>"; };
 		A8DCB9347E5541C6677D9486 /* MonthlyBarChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyBarChart.swift; sourceTree = "<group>"; };
 		AA7CFADC63CC7AD008CA04F8 /* Compactacion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compactacion.swift; sourceTree = "<group>"; };
 		B49002AFC6F8C9B6BA595852 /* RevisarViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevisarViewModel.swift; sourceTree = "<group>"; };
@@ -555,6 +557,7 @@
 				1A2B3C4D5E6F470819AB2C3E /* HojasDeCulto.swift */,
 				0CA24FC4711E14705FE6A981 /* TablaAportantes.swift */,
 				A764EA46D8ACF7A5CBC07C79 /* TablaDepositos.swift */,
+				B4A1C0DE0000000000000002 /* PantallaBanco.swift */,
 				F993A49067D797DD0DF8FB5A /* TablaMovimientos.swift */,
 				1B9AEE04A26612BD5F8E8EFD /* TablaRegistro.swift */,
 				A61F59FF898533ECBA63E8AC /* TamioMacApp.swift */,
@@ -1013,6 +1016,7 @@
 				1A2B3C4D5E6F470819AB2C3D /* HojasDeCulto.swift in Sources */,
 				8981C16C303E7782C459B825 /* TablaAportantes.swift in Sources */,
 				AEE3C6048F14D956120F458F /* TablaDepositos.swift in Sources */,
+				B4A1C0DE0000000000000001 /* PantallaBanco.swift in Sources */,
 				EEBB95C5424A37685EF6ED7C /* TablaMovimientos.swift in Sources */,
 				67423A3549A03EC9BEA866C2 /* TablaRegistro.swift in Sources */,
 				B418A7F3ABB4E926D751CBA0 /* TamioMacApp.swift in Sources */,

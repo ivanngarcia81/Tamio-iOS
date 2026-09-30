@@ -611,14 +611,6 @@ struct TarjetaBancoYLibros: View {
     /// Abre la bandeja en una lista (`sinApuntar`, `sinLlegar`, `emparejados`).
     var abrir: ((String) -> Void)? = nil
 
-    private struct Renglon: Identifiable {
-        let id: String
-        let monto: Centavos
-        let titulo: String
-        let nombres: String
-        let lista: String
-    }
-
     var body: some View {
         Tarjeta {
             VStack(alignment: .leading, spacing: 14) {
@@ -724,64 +716,7 @@ struct TarjetaBancoYLibros: View {
         }
     }
 
-    /// Libros + renglones = banco, así que cada renglón lleva el signo con el
-    /// que mueve los libros hacia el banco: un cargo sin apuntar resta, un
-    /// cheque sin cobrar suma (el banco aún tiene ese dinero), un depósito
-    /// sin llegar resta.
-    private var renglones: [Renglon] {
-        var r: [Renglon] = []
-        func nombres(_ n: [String]) -> String {
-            let vistos = n.filter { !$0.isEmpty }
-            let tres = vistos.prefix(3).joined(separator: ", ")
-            return vistos.count > 3 ? tres + L.t(" y \(vistos.count - 3) más", " and \(vistos.count - 3) more") : tres
-        }
-        if !c.cargosSinApuntar.isEmpty {
-            let n = c.cargosSinApuntar.count
-            r.append(Renglon(id: "cargos", monto: c.cargosSinApuntar.reduce(0) { $0 + $1.monto },
-                             titulo: L.t("\(n) cargo\(n == 1 ? "" : "s") sin apuntar", "\(n) charge\(n == 1 ? "" : "s") not recorded"),
-                             nombres: nombres(c.cargosSinApuntar.map(BancoTextos.titulo)), lista: "sinApuntar"))
-        }
-        if !c.entradasSinApuntar.isEmpty {
-            let n = c.entradasSinApuntar.count
-            r.append(Renglon(id: "entradas", monto: c.entradasSinApuntar.reduce(0) { $0 + $1.monto },
-                             titulo: L.t("\(n) entrada\(n == 1 ? "" : "s") sin apuntar", "\(n) deposit\(n == 1 ? "" : "s") not recorded"),
-                             nombres: nombres(c.entradasSinApuntar.map(BancoTextos.titulo)), lista: "sinApuntar"))
-        }
-        if !c.gastosSinLlegar.isEmpty {
-            let n = c.gastosSinLlegar.count
-            let cheques = c.gastosSinLlegar.allSatisfy { Catalogos.clave(deMetodo: $0.metodo) == .cheque }
-            r.append(Renglon(id: "gastos", monto: -c.gastosSinLlegar.reduce(0) { $0 + $1.monto },
-                             titulo: cheques
-                                ? L.t("\(n) cheque\(n == 1 ? "" : "s") sin cobrar", "\(n) uncashed check\(n == 1 ? "" : "s")")
-                                : L.t("\(n) gasto\(n == 1 ? "" : "s") sin llegar al banco", "\(n) expense\(n == 1 ? "" : "s") not at the bank yet"),
-                             nombres: nombres(c.gastosSinLlegar.map { a in
-                                 Catalogos.clave(deMetodo: a.metodo) == .cheque
-                                     ? [a.metodo, a.quien].filter { !$0.isEmpty }.joined(separator: " · ")
-                                     : (a.quien.isEmpty ? a.titulo : a.quien)
-                             }), lista: "sinLlegar"))
-        }
-        if !c.depositosSinLlegar.isEmpty {
-            let n = c.depositosSinLlegar.count
-            r.append(Renglon(id: "depositos", monto: -c.depositosSinLlegar.reduce(0) { $0 + $1.monto },
-                             titulo: L.t("\(n) depósito\(n == 1 ? "" : "s") sin llegar", "\(n) deposit\(n == 1 ? "" : "s") not at the bank yet"),
-                             // «Depósito · Corte 14 sep» → «Corte 14 sep».
-                             nombres: nombres(c.depositosSinLlegar.map { $0.titulo.components(separatedBy: " · ").last ?? $0.titulo }),
-                             lista: "sinLlegar"))
-        }
-        if !c.ingresosSinLlegar.isEmpty {
-            let n = c.ingresosSinLlegar.count
-            r.append(Renglon(id: "ingresos", monto: -c.ingresosSinLlegar.reduce(0) { $0 + $1.monto },
-                             titulo: L.t("\(n) ingreso\(n == 1 ? "" : "s") sin llegar", "\(n) income entr\(n == 1 ? "y" : "ies") not at the bank yet"),
-                             nombres: nombres(c.ingresosSinLlegar.map { $0.quien.isEmpty ? $0.titulo : $0.quien }),
-                             lista: "sinLlegar"))
-        }
-        if c.diferenciaParejas != 0 {
-            r.append(Renglon(id: "parejas", monto: -c.diferenciaParejas,
-                             titulo: L.t("Diferencias en lo emparejado", "Differences in matches"),
-                             nombres: "", lista: "emparejados"))
-        }
-        return r
-    }
+    private var renglones: [BancoRepository.Conciliacion.Renglon] { c.renglones }
 
     private func numero(_ n: Int) -> String {
         let f = NumberFormatter()
@@ -790,14 +725,7 @@ struct TarjetaBancoYLibros: View {
         return f.string(from: NSNumber(value: n)) ?? "\(n)"
     }
 
-    /// «Lo pendiente en el banco (Amazon, −$42.18) no cuenta hasta que se asiente.»
-    private var notaPendientes: String? {
-        guard !c.pendientes.isEmpty else { return nil }
-        let lista = c.pendientes.prefix(3).map { "\(BancoTextos.titulo($0)), \(BancoTextos.monto($0.monto))" }
-            .joined(separator: "; ")
-        return L.t("Lo pendiente en el banco (\(lista)) no cuenta hasta que se asiente.",
-                   "What’s pending at the bank (\(lista)) doesn’t count until it posts.")
-    }
+    private var notaPendientes: String? { c.notaPendientes }
 }
 
 // MARK: - iPhone · la hoja de una línea (3a, 3b, 3d, 6a)

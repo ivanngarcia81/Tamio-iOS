@@ -740,66 +740,7 @@ private struct LeyendaPunto: LabelStyle {
 
 // MARK: - Textos compartidos
 
-enum BancoTextos {
-    /// «Checking ••1234».
-    static func nombre(_ c: BancoCuentaFila) -> String {
-        c.mascara.isEmpty ? c.nombre : "\(c.nombre) ••\(c.mascara)"
-    }
-
-    /// «VISA ••7702», para la etiqueta de las líneas de tarjeta.
-    static func etiquetaCorta(_ c: BancoCuentaFila) -> String {
-        let primera = c.nombre.split(separator: " ").first.map(String.init) ?? c.nombre
-        return c.mascara.isEmpty ? primera.uppercased() : "\(primera.uppercased()) ••\(c.mascara)"
-    }
-
-    /// «hace 2 h», desde un `timestamptz` del servidor.
-    static func hace(_ iso: String?) -> String {
-        guard let iso, let d = Fechas.desdeISO(iso) ?? Fechas.desdeTexto(iso) else {
-            return L.t("hace un rato", "a while ago")
-        }
-        // El reloj del servidor va unos segundos por delante del aparato: recién
-        // conectado decía «Actualizado dentro de 0 s». Lo del último minuto es
-        // «ahora mismo», y nunca en futuro.
-        let ahora = Date()
-        if d > ahora.addingTimeInterval(-60) { return L.t("ahora mismo", "just now") }
-        let f = RelativeDateTimeFormatter()
-        f.locale = L.locale
-        f.unitsStyle = .short
-        return f.localizedString(for: d, relativeTo: ahora)
-    }
-
-    /// El día de un `timestamptz` del servidor (`sincronizada_en`,
-    /// `creada_en`), en la zona del aparato. `Fechas.diaLegible` es para
-    /// fechas de DÍA y lee en UTC a propósito: con un instante, conectar a las
-    /// 8 PM de Houston decía «el 30 sept» un 29.
-    static func dia(_ iso: String?, corto: Bool = false) -> String {
-        guard let iso, let d = Fechas.desdeISO(iso) ?? Fechas.desdeTexto(iso) else { return iso ?? "" }
-        let f = L.formateador(corto ? L.t("d MMM", "MMM d") : L.t("d MMM yyyy", "MMM d, yyyy"))
-        f.timeZone = .current
-        return f.string(from: d)
-    }
-
-    /// El título de una línea: el comercio si Plaid lo reconoce, si no el
-    /// texto del banco. «Depósito» para una entrada sin comercio.
-    static func titulo(_ l: BancoLineaFila) -> String {
-        if !l.comercio.isEmpty { return l.comercio }
-        // El pago de la tarjeta, visto desde la tarjeta: entra, pero no es un depósito.
-        if l.emparejadoTipo == "linea" && l.monto > 0 { return L.t("Pago a la tarjeta", "Card payment") }
-        if l.monto > 0 { return L.t("Depósito", "Deposit") }
-        return l.nombre.capitalized
-    }
-
-    static func monto(_ c: Centavos) -> String {
-        (c > 0 ? "+" : c < 0 ? "−" : "") + Money.fmt(abs(c))
-    }
-
-    /// «A mano · Iván García, 12 sep 18:40» o «Tamio».
-    static func quien(_ l: BancoLineaFila) -> String {
-        guard let por = l.emparejadoPor, por != "auto" else { return "Tamio" }
-        guard let en = l.emparejadoEn, let d = Fechas.desdeISO(en) ?? Fechas.desdeTexto(en) else { return por }
-        return "\(por), \(L.formateador(L.t("d MMM HH:mm", "MMM d HH:mm")).string(from: d))"
-    }
-}
+// `BancoTextos` vive en `BancoRepository.swift`: lo usa también la Mac.
 
 // MARK: - Las filas
 

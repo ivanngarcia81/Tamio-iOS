@@ -677,6 +677,35 @@ catálogo no la tiene, y es la misma a la que ya lleva `BANK_FEES`.
 - **Sin ver todavía en el iPhone**: el oscuro y el inglés (6c), y 1e usa la alerta de siempre en
   vez de la hoja de acciones del diseño.
 
+## Fase 5 · la Mac (30-sep)
+
+- **Conectar sin LinkKit** (M2/M6): la Mac no tiene el SDK, así que usa **Hosted Link**. La
+  función `banco` (v9) acepta `navegador: "1"` en `enlace` —pide `hosted_link` y devuelve la
+  `url`— y tiene la acción nueva `conectar-navegador`, que mira `/link/token/get` y, si ya hay
+  `public_token`, conecta igual que el iPad (o sincroniza, en «volver a entrar»). La Mac abre la
+  URL en el navegador y pregunta cada 3 s (`HojaNavegadorBanco`). **Falta probarlo de punta a
+  punta en Safari de verdad**: en Chrome automatizado el banco OAuth de sandbox se atascaba.
+- **Configuración › Banco** (`SeccionBancoMac`, M3/M6/M10/M11): sin banco, la tarjeta de
+  conectar; con banco, la cabecera con un solo «Actualizar», el aviso naranja de volver a entrar,
+  la tabla de cuentas con «En Tamio» y «Desconectar banco…» abajo.
+- **La bandeja** (`PantallaBanco`, M1/M5/M7–M9/M12): fila **Banco** en la barra lateral solo con
+  banco (número o «!»); tabla con selección múltiple y columnas propias de cada lista, e
+  inspector propio de 300 pt. ⏎ empareja con el sugerido, **⌥⌘N** crea el movimiento (el
+  «nuevo» de la Mac; el handoff decía ⌘N), ⌘⌫ «No es de los libros», ⌫ deshace en Emparejados,
+  que además filtra «Quién» (Tamio / a mano) y tiene menú contextual. Con varias elegidas, el pie
+  ofrece «No es de los libros» y **Crear N gastos** (una fila por línea, categoría por fila o
+  para todas; nunca un movimiento que sume varias). Franjas de sin internet, error y volver a
+  entrar; esqueleto mientras trae; «Todo cuadra».
+- **Visto en el banco** (M4): columna **Banco** en Ingresos, Gastos y Depósitos (solo con banco),
+  y la tarjeta en el inspector con «Ver en Banco». **Banco y libros** en el Estado financiero
+  mensual de Reportes; cada renglón abre la bandeja en su lista. La explicación de la diferencia
+  (`Conciliacion.renglones`) pasó a `BancoRepository` para que el iPad y la Mac digan lo mismo.
+- Visto en la Mac con la Iglesia de prueba: emparejar con ⏎, crear desde el banco (G-79, luego
+  enterrado), deshacer con ⌫, ⌘⌫ y volver, el lote de 3 (cancelado), sin internet y error con
+  `-banco.simular`, la columna y el inspector en Gastos, y Banco y libros en Reportes.
+- **Sin ver en la Mac**: el rol de secretaría y el plan vencido (M11; el código sigue la misma
+  regla que el iPad) y el modo claro.
+
 ## Lo que queda por decidir
 
 - **Precio:** si es parte del plan completo o un extra. Depende de lo que cobre Plaid.
