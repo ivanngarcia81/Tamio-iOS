@@ -213,10 +213,7 @@ struct SeccionBanco: View {
     /// «C · Chase · Actualizado hace 2 h · solo lectura…», y los estados de E.
     private func cabecera(_ c: BancoConexionFila) -> some View {
         HStack(spacing: 12) {
-            Text(String(c.institucion.prefix(1)).uppercased())
-                .font(.title3.weight(.bold)).foregroundStyle(Paleta.sobreRelleno)
-                .frame(width: 44, height: 44)
-                .background(Paleta.brand, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            LogoBanco(conexion: c)
             VStack(alignment: .leading, spacing: 2) {
                 Text(c.institucion.isEmpty ? L.t("Banco", "Bank") : c.institucion).font(.headline)
                 Group {
@@ -438,10 +435,7 @@ struct SeccionBanco: View {
             Tarjeta {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 12) {
-                        Text(String(c.institucion.prefix(1)).uppercased())
-                            .font(.title3.weight(.bold)).foregroundStyle(.secondary)
-                            .frame(width: 44, height: 44)
-                            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        LogoBanco(conexion: c)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(c.institucion.isEmpty ? L.t("Banco", "Bank") : c.institucion).font(.headline)
                             if pideLogin {

@@ -532,8 +532,11 @@ final class BancoIPhoneUITests: XCTestCase {
         continueAfterFailure = true
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
+        // `-prefs.idioma espanol`: el aparato de Iván tiene la app en inglés y
+        // las pruebas buscan los rótulos en español. Solo vale para esta corrida.
         app.launchArguments = ["-prefs.bienvenidaVista", "1", "-bloqueo.biometrico", "NO",
                                "-prefs.iglesiaConfigurada", "YES", "-prefs.traerDatosOfrecido", "YES",
+                               "-prefs.idioma", "espanol",
                                "-AppleLanguages", "(es)", "-AppleLocale", "es_US"]
         app.launch()
     }
@@ -718,6 +721,33 @@ final class BancoIPhoneUITests: XCTestCase {
         }
         app.swipeUp()
         parada("1b-abajo")
+    }
+
+    /// 1e en el iPhone: «Desconectar banco» pide confirmar y desconecta.
+    /// **Escribe**: desconecta el banco de la iglesia del simulador.
+    func testDesconectarIPhone() {
+        let tab = app.tabBars.buttons["Ajustes"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 40))
+        tab.tap()
+        tab.tap()
+        var banco = boton("Banco")
+        var vueltas = 0
+        while !banco.waitForExistence(timeout: 2) && vueltas < 4 { app.swipeUp(); vueltas += 1; banco = boton("Banco") }
+        banco.tap()
+        XCTAssertTrue(app.staticTexts["CUENTAS"].waitForExistence(timeout: 10), "no está la lista de cuentas")
+        let desconectar = app.buttons["Desconectar banco"]
+        for _ in 0..<5 where !desconectar.isHittable { app.swipeUp() }
+        parada("1e-boton")
+        XCTAssertTrue(desconectar.isHittable, "no se ve «Desconectar banco»")
+        desconectar.tap()
+        let confirmar = app.alerts.buttons["Desconectar"]
+        let salio = confirmar.waitForExistence(timeout: 5)
+        parada("1e-confirmar")
+        XCTAssertTrue(salio, "no salió la confirmación")
+        confirmar.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Conectar'")).firstMatch
+                        .waitForExistence(timeout: 20), "no volvió a «Conectar»")
+        parada("1e-desconectado")
     }
 
     func testBancoEnElIPhone() {

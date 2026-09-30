@@ -1097,6 +1097,16 @@ final class BaseLocal {
             try db.execute(sql: "delete from syncEstado where entidad = 'bancoLinea'")
         }
 
+        // El logo y el color del banco (Plaid). Se reinicia el cursor de las
+        // conexiones por lo mismo que en v29: las ya bajadas no los traen.
+        m.registerMigration("v30_bancoLogo") { db in
+            try db.alter(table: "bancoConexion") { t in
+                t.add(column: "logo", .text)
+                t.add(column: "color", .text)
+            }
+            try db.execute(sql: "delete from syncEstado where entidad = 'bancoConexion'")
+        }
+
         return m
     }
 

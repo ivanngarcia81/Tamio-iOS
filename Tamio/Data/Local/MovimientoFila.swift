@@ -336,6 +336,10 @@ struct BancoConexionFila: Codable, FetchableRecord, PersistableRecord {
     var historiaDesde: String?
     var creadaEn: String?
     var actualizadoEn: String?
+    /// El logo del banco según Plaid, PNG en base64; vacío si no tiene.
+    var logo: String? = nil
+    /// Su color principal («#095aa6»), para la inicial cuando no hay logo.
+    var color: String? = nil
 }
 
 /// Una cuenta de ese banco. Espejo de `banco_cuentas`. Dinero en céntimos.
