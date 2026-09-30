@@ -1,6 +1,6 @@
-# Para el siguiente chat · desde el 29 de septiembre de 2026
+# Para el siguiente chat · desde el 30 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
 el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
 **§0.-28 (27-sep, noche: el solo lectura en
 los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
@@ -14,24 +14,32 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 29-sep por la noche:**
-> - **Tamio Church 1.0 está PUBLICADA** en la App Store (id6815859389, desde las 15:08).
-> - **La 1.0.1 (2026092901, de `dde2f94`) está EN REVISIÓN.** IPA en `~/Desktop/Tamio-ipa/Tamio.ipa`.
-> - **El DMG 1.0.1 (2026092901, de `138f8a1`) está PUBLICADO** en la release `v1.0.0` de Tamio-app
->   como `Tamio_universal.dmg`, SHA-256 `aafb16d1…b9b3`, verificado desde el enlace del web.
-> - **iPhone, iPad y Mac** de Iván llevan la 1.0.1 de desarrollo (el iPad pidió entrar otra vez: §0.-31).
-> - **Lo que sigue:** contestar a Apple si pregunta por la 1.0.1; el Mac en la App Store cuando Iván
->   quiera; el «Promotional Text» de la app vieja (lo pone Iván); y después Tauri para Windows desde
->   `281cce0` de Tamio-app (la Tauri con cuentas de `main` está abandonada: `64769cd`).
+> **Al 30-sep:**
+> - **Tamio Church 1.0.1 está PUBLICADA** (en la tienda desde el 30-sep, 16:49 UTC). Nada en revisión.
+> - **El Mac está LISTO PARA LA TIENDA, SIN SUBIR:** `~/Desktop/Tamio-mac/Tamio.pkg`, 1.0.1
+>   (**2026092903**, de `3c6e8cf`), revisado por dentro, y las veinte capturas rehechas en
+>   `docs/capturas-tienda/mac` y `mac-en`. Para subirlo (Iván): App Store Connect → Tamio Church →
+>   añadir la plataforma macOS, versión 1.0.1 → el paquete con Transporter → las capturas.
+> - **El DMG publicado es el 2026092901, de `138f8a1`**: no lleva los arreglos visuales de `3c6e8cf`.
+> - **Repo:** `mac-target`, `main` y `liquid-glass` en `3c6e8cf` (local y GitHub); después va solo
+>   este resumen. **Tamio-iOS es PRIVADO desde el 30-sep**; Tamio-app sigue público (Pages y DMG) y
+>   su regla protege `main` y `pages`.
+> - **Lo que sigue:** subir el Mac cuando Iván quiera; el «Promotional Text» de la app vieja (Iván);
+>   el precio con Plaid (recomendado: un solo plan con el banco, más caro, solo para clientes nuevos
+>   y cuando el banco esté en la tienda; antes, la cotización de Plaid — §0.-32); y Tauri para
+>   Windows desde `281cce0` de Tamio-app (¿PC con Windows?, ¿Microsoft Store o descarga?).
 > - **Para probar con otra iglesia en el mismo aparato:** `ivanngarcia82+cliente1@gmail.com`
 >   («Mi Iglesia»). Su contraseña está en la memoria de Claude, no aquí.
+> - **Capturas del Mac:** `pruebas/capturas-mac.sh es|en` (Debug instalada en `/Applications`,
+>   maqueta, tema claro por argumento). Ya no hace falta cerrar el Tamio de los simuladores.
 >
-> Los apartados de abajo sobre la 1.0.0 y los DMG anteriores son historia.
+> Los apartados de abajo sobre la 1.0.0, la 1.0.1 y los DMG anteriores son historia.
 
-- **Rama de trabajo:** `mac-target`. Las tres ramas están en `138f8a1` en GitHub (29-sep, tarde).
-  Después va solo el resumen de la noche del 29-sep; mirar `git status` y `git log`.
-- **Tamio-app:** `main` en `526211a` (`invitar-usuario` v3, desplegada) y `pages` en `0e23f9c`
-  (`suscripcion.html`), las dos empujadas.
+- **Rama de trabajo:** `mac-target`. Las tres ramas están en `3c6e8cf` en GitHub (30-sep).
+  Después va solo el resumen del 30-sep; mirar `git status` y `git log`.
+- **Tamio-app:** `main` en `64769cd` (la Tauri con cuentas abandonada) y `pages` en `48a5352`
+  (la portada que lleva a Tamio Church), las dos en GitHub. El clon local de `pages` va detrás:
+  `git -C ~/Desktop/Tamio-app pull` antes de tocar el web.
 - **El iPhone y el iPad de Iván** tienen la versión de desarrollo de `745653e` o posterior, con
   sesión de administrador en la iglesia de prueba.
 - **`main` y `liquid-glass`** avanzan en avance rápido hasta `mac-target`. **El push a `main` lo hace Iván** desde su terminal: a Claude se lo bloquea el

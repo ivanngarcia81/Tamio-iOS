@@ -5,13 +5,79 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **30 de septiembre de 2026** (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-32 La 1.0.1 publicada, el Mac listo para la tienda y el repo privado · 29 y 30 de septiembre
+
+**El chat en una línea:** se preparó el Mac para la Mac App Store (paquete 1.0.1 y las veinte
+capturas), las capturas destaparon seis fallos visuales que se arreglaron (`3c6e8cf`), Apple aprobó
+y se publicó la 1.0.1 de iOS, Tamio-iOS pasó a privado y se habló del precio con Plaid.
+
+### Lo que se hizo
+
+- **La 1.0.1 de iOS, APROBADA y PUBLICADA** el 30-sep: en la tienda desde las 16:49 UTC
+  (`itunes.apple.com/lookup` da 1.0.1 en EE. UU. y México). Ya no hay nada en revisión.
+- **El paquete del Mac para la tienda:** `~/Desktop/Tamio-mac/Tamio.pkg`, 1.0.1 (**2026092903**),
+  de `3c6e8cf` (archivado con el árbol que luego se commiteó tal cual). Revisado por dentro:
+  universal, macOS 26+, `church.tamio.native`, app con Apple Distribution, paquete con «3rd Party
+  Mac Developer Installer», perfil «Mac Team Store», sandbox, `codesign --verify --deep --strict`
+  ok. SHA-256 `a627f42f…0d05`. Archivo, registros y exportación junto a él (`TamioMac-tienda.xcarchive`,
+  `archive-tienda.log`, `export-tienda.log`, `tienda-export/`); los del DMG no se tocaron. El
+  2026092902 (antes de los arreglos) quedó en `anterior-2026092902/`. **NO SUBIDO.**
+- **Las veinte capturas del Mac rehechas** (`docs/capturas-tienda/mac` y `mac-en`, 1440×900, claro),
+  revisadas una por una. Las del 24-sep ya no existen (el guion borra la carpeta).
+- **Seis fallos que enseñaron las capturas** (estaban el 24-sep y nadie los vio), en `3c6e8cf`:
+  «el mes cierra en 1 días» (Mac e iPhone: con un día, «mañana»); la franja de Por revisar sin
+  concordar («10 aportante sin vincular · 2 miembro archivado»); «Otras» de las donas con el mismo
+  verde que el diezmo en español y naranja en inglés (ahora `pizarra`, en `Palette.categoria`: toca
+  también al iPhone); Actas con la rejilla centrada en vertical; Reportes con «Saldo al cierre» más
+  alta que las otras tres; Cartas con el gris solo al ancho del papel.
+- **`pruebas/capturas-mac.sh`:** pide `-prefs.tema claro` (Iván tiene la app en oscuro; el argumento
+  no toca la preferencia guardada) y habla con el Tamio del Mac por su PID, así que el Tamio de un
+  simulador (quizá del chat de Plaid) ya no hay que cerrarlo.
+- **Tamio-iOS es PRIVADO** (30-sep, pedido por Iván). Antes se revisó TODO el historial: el único
+  secreto es la clave `anon` de Supabase, que es pública por diseño; ni `service_role`, ni claves de
+  pago, ni contraseñas, ni certificados. Nada dependía de que fuera público (sin releases, sin Pages,
+  sin enlaces). Con cuenta gratuita, un repo privado no admite reglas de rama ni escaneo de secretos.
+- **Tamio-app sigue PÚBLICO** (lo necesitan tamio.church y la descarga del DMG). Su regla «Protect
+  Main» (no borrar, no forzar) cubre ahora `main` **y `pages`**, y tiene las alertas de Dependabot.
+  Ya tenía escaneo de secretos y bloqueo de push. Verificado después: el web da 200 y el DMG baja
+  entero. Iván ya tiene passkey en la cuenta.
+
+### Lo que se decidió o se habló
+
+- **GitHub Actions:** ya está activado en los dos repos (token de solo lectura). Tamio-iOS no lo usa;
+  en Tamio-app servirá para compilar Windows (Tauri) y, siendo público, no cuesta minutos.
+- **El precio de Tamio Church con Plaid** (no decidido; lo decide Iván): hoy $23.99/mes o
+  $239.99/año, y en la base no hay aún clientes que paguen (3 de cortesía, `+cliente1` vencida y 1
+  activa sin identificar). Como el negocio va a ser sobre todo en EE. UU., la recomendación fue **un
+  solo plan con el banco incluido y más caro** (del orden de $29.99 / $299.99) y no dos planes:
+  mantiene «One price per church», no obliga a otro `plan`, otra variante de Lemon Squeezy ni otra
+  rama en `pago-webhook`, y la conciliación es lo que distingue a Tamio. **Solo cuando el banco esté
+  en la tienda, solo para clientes nuevos**, y antes: pedir la cotización de producción de Plaid,
+  dejar de sincronizar a las vencidas y que `borrar-cuenta` desconecte en Plaid (`docs/PLAID.md` de
+  la rama `plaid`). México, si llega, con un código de descuento hasta que haya Belvo.
+
+### Lo que queda
+
+- **Subir el Mac:** en App Store Connect, en la ficha de Tamio Church, añadir la plataforma macOS
+  con la versión 1.0.1, subir `Tamio.pkg` con Transporter y poner las capturas `mac` (es-MX) y
+  `mac-en` (en-US). Desde entonces el revisor revisa el Mac. Lo hace Iván cuando quiera.
+- **El DMG publicado es de `138f8a1`**: no lleva los arreglos de `3c6e8cf` (solo visuales). Se puede
+  rehacer cuando convenga.
+- El «Promotional Text» de la app vieja (Iván) y, después, Tauri para Windows desde `281cce0`
+  (pendiente: ¿PC con Windows?, ¿Microsoft Store o descarga?).
+- Detalles de la maqueta vistos en las capturas, sin tocar: «Coordinadora…» en inglés, la carta
+  «CAR-2026-0031 … Medina Rojas» del Registro frente a «CAR-2026-0001 … Medina Cruz», «movimiento
+  «—»», y «This week» con fechas fijas del 21 al 26.
 
 ---
 
