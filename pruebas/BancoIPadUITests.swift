@@ -560,6 +560,40 @@ final class BancoIPhoneUITests: XCTestCase {
         tab.tap()
     }
 
+    /// El hub de Tesorería, para ver los mosaicos (el degradado). Entra con
+    /// `CORREO_PRUEBA`/`CLAVE_PRUEBA` si el simulador no tiene sesión.
+    func testHubTesoreria() throws {
+        let correo = app.textFields["Correo"]
+        if correo.waitForExistence(timeout: 6) {
+            let clave = ProcessInfo.processInfo.environment["CLAVE_PRUEBA"] ?? ""
+            try XCTSkipIf(clave.isEmpty, "falta TEST_RUNNER_CLAVE_PRUEBA para entrar")
+            correo.tap()
+            correo.typeText(ProcessInfo.processInfo.environment["CORREO_PRUEBA"] ?? "ig07644+prueba@gmail.com")
+            let campo = app.secureTextFields["Contraseña"]
+            campo.tap()
+            campo.typeText(clave)
+            app.buttons["Entrar"].tap()
+        }
+        tesoreria()
+        XCTAssertTrue(boton("Movimientos").waitForExistence(timeout: 20), "no se ve el hub de Tesorería")
+        parada("hub-tesoreria", segundos: 3)
+        // El mosaico Banco (solo en iglesias en dólares) y adónde lleva.
+        let banco = boton("Banco")
+        if banco.waitForExistence(timeout: 3) {
+            banco.tap()
+            parada("banco-desde-el-hub", segundos: 3)
+        }
+    }
+
+    /// El hub de Secretaría, para ver sus mosaicos. Necesita sesión.
+    func testHubSecretaria() {
+        let tab = app.tabBars.buttons["Secretaría"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 40), "no está la pestaña Secretaría")
+        tab.tap()
+        tab.tap()
+        parada("hub-secretaria", segundos: 3)
+    }
+
     func testBancoEnElIPhone() {
         // 4b y 4a en Depósitos.
         tesoreria()
