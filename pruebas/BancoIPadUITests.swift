@@ -36,6 +36,14 @@ final class BancoIPadUITests: XCTestCase {
         print("MARCA: \(nombre)")
         fflush(stdout)
         Thread.sleep(forTimeInterval: segundos)
+        #if !targetEnvironment(simulator)
+        // En un aparato de verdad no hay `simctl io` desde fuera: la captura
+        // va como adjunto del .xcresult (`xcresulttool export attachments`).
+        let captura = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        captura.name = nombre
+        captura.lifetime = .keepAlways
+        add(captura)
+        #endif
     }
 
     /// La pantalla de acceso, si sale: correo, contraseña y «Entrar».
@@ -327,5 +335,97 @@ final class BancoIPadUITests: XCTestCase {
             emparejada.tap()
             parada("3d-emparejada-con-comision")
         }
+    }
+}
+
+/// **Lo del banco que ya le llega al iPhone** (su diseño propio, 1a–6c, está
+/// por hacer): la marca en las listas, «Visto en el banco» en los detalles y
+/// «Banco y libros» en Reportes. Con la Iglesia de prueba abierta. Solo mira.
+/// En un aparato de verdad las capturas van como adjuntos del .xcresult.
+final class BancoIPhoneUITests: XCTestCase {
+
+    var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .portrait
+        app = XCUIApplication()
+        app.launchArguments = ["-prefs.bienvenidaVista", "1", "-bloqueo.biometrico", "NO",
+                               "-prefs.iglesiaConfigurada", "YES", "-prefs.traerDatosOfrecido", "YES",
+                               "-AppleLanguages", "(es)", "-AppleLocale", "es_US"]
+        app.launch()
+    }
+
+    private func parada(_ nombre: String, segundos: Double = 3) {
+        print("MARCA: \(nombre)")
+        fflush(stdout)
+        Thread.sleep(forTimeInterval: segundos)
+        let captura = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        captura.name = nombre
+        captura.lifetime = .keepAlways
+        add(captura)
+    }
+
+    private func boton(_ empieza: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", empieza)).firstMatch
+    }
+
+    private func tesoreria() {
+        let tab = app.tabBars.buttons["Tesorería"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 40), "no está la pestaña Tesorería")
+        tab.tap()
+        // Un segundo toque vuelve a la raíz del hub si se quedó dentro.
+        tab.tap()
+    }
+
+    func testBancoEnElIPhone() {
+        // 4b y 4a en Depósitos.
+        tesoreria()
+        let depositos = boton("Depósitos")
+        XCTAssertTrue(depositos.waitForExistence(timeout: 10), "no está Depósitos en el hub")
+        depositos.tap()
+        let depositados = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Depositados'")).firstMatch
+        if depositados.waitForExistence(timeout: 5) { depositados.tap() }
+        let corte = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'prueba banco'")).firstMatch
+        XCTAssertTrue(corte.waitForExistence(timeout: 10), "no está el corte e2e-f5")
+        parada("iphone-4b-depositos")
+        corte.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Visto en el banco'"))
+                        .firstMatch.waitForExistence(timeout: 5), "el corte no dice «Visto en el banco»")
+        parada("iphone-4a-corte")
+
+        // La marca en Gastos, y el detalle de Office Depot.
+        tesoreria()
+        let movimientos = boton("Movimientos")
+        XCTAssertTrue(movimientos.waitForExistence(timeout: 10), "no está Movimientos en el hub")
+        movimientos.tap()
+        let gastos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gastos'")).firstMatch
+        if gastos.waitForExistence(timeout: 5) { gastos.tap() }
+        let office = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Office Depot'")).firstMatch
+        XCTAssertTrue(office.waitForExistence(timeout: 10), "no está Office Depot en Gastos")
+        parada("iphone-4b-gastos")
+        office.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Visto en el banco'"))
+                        .firstMatch.waitForExistence(timeout: 5), "el gasto no dice «Visto en el banco»")
+        parada("iphone-4a-gasto")
+
+        // «Banco y libros» en el Estado financiero.
+        tesoreria()
+        let reportes = boton("Reportes")
+        XCTAssertTrue(reportes.waitForExistence(timeout: 10), "no está Reportes en el hub")
+        reportes.tap()
+        let estado = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Estado financiero'")).firstMatch
+        XCTAssertTrue(estado.waitForExistence(timeout: 10), "no está el Estado financiero")
+        // La tarjeta entera es un botón con «Ver reporte» y «Vista previa PDF»
+        // dentro: tocada en el centro abría el PDF. Arriba, sobre el título.
+        estado.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        let tarjeta = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'BANCO Y LIBROS'")).firstMatch
+        XCTAssertTrue(tarjeta.waitForExistence(timeout: 10), "no sale «Banco y libros»")
+        parada("iphone-D-banco-y-libros")
+        app.swipeUp(velocity: .slow)
+        parada("iphone-D-explicacion")
+        app.swipeUp(velocity: .slow)
+        parada("iphone-D-cuadra")
     }
 }
