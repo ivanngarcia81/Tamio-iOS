@@ -1110,7 +1110,51 @@ final class BaseLocal {
     /// Preguntarle al esquema qué tablas hay hace imposible olvidarse de la
     /// siguiente. Solo se salva `grdb_migrations`: borrarla haría que la
     /// próxima apertura intentara crear tablas que ya existen.
+    /// **Vacía la base si lo que tiene es de OTRA iglesia**, y dice si lo hizo.
+    ///
+    /// `limpiar()` solo corría al cerrar sesión. Pero a la pantalla de entrar
+    /// también se llega sin cerrarla —la sesión caducó, no se pudo leer del
+    /// llavero, el perfil no llegó—, y quien entraba entonces con otra cuenta
+    /// bajaba su iglesia ENCIMA de la anterior: ninguna tabla local lleva
+    /// `church_id`, así que las dos se leían como una. Visto el 30-sep en el
+    /// iPhone de Iván: sesión en «Mi Iglesia» (+cliente1), que en el servidor
+    /// tiene cero miembros, actas y cartas, enseñando los 41 aportantes, las
+    /// 12 actas y las plantillas en inglés de la Iglesia de prueba junto a las
+    /// suyas en español. El servidor no se contaminó: la cola estaba vacía.
+    ///
+    /// De quién es la base lo dicen dos cosas: la tabla `iglesia`, que solo
+    /// debería tener la fila de la iglesia de la sesión, y la iglesia que se
+    /// apuntó la última vez que se adoptó una sesión. Con la primera basta
+    /// para arreglar los aparatos que YA están mezclados, que no tienen la
+    /// segunda.
+    ///
+    /// Lo que la otra iglesia tuviera en la cola de salida se pierde, igual
+    /// que al cerrar sesión: no se puede subir sin su sesión.
+    @discardableResult
+    func vaciarSiEsDeOtra(_ churchId: String) throws -> Bool {
+        let apuntada = UserDefaults.standard.string(forKey: Self.claveDeLaIglesia)
+        let ajenas = try cola.read { db in
+            try Int.fetchOne(db, sql: "select count(*) from iglesia where id <> ?",
+                             arguments: [churchId]) ?? 0
+        }
+        defer { UserDefaults.standard.set(churchId, forKey: Self.claveDeLaIglesia) }
+        guard Self.esDeOtra(churchId, filasDeOtras: ajenas, apuntada: apuntada) else { return false }
+        try limpiar()
+        return true
+    }
+
+    /// La decisión, aparte y sin tocar nada, para poder probarla: una prueba
+    /// que llamara a `vaciarSiEsDeOtra` vaciaría la base del aparato donde
+    /// corre, y la suite también corre en los aparatos de Iván.
+    static func esDeOtra(_ churchId: String, filasDeOtras: Int, apuntada: String?) -> Bool {
+        filasDeOtras > 0 || (apuntada != nil && apuntada != churchId)
+    }
+
+    /// La iglesia de la que es la base. Ver `vaciarSiEsDeOtra`.
+    static let claveDeLaIglesia = "baseLocal.churchId"
+
     func limpiar() throws {
+        UserDefaults.standard.removeObject(forKey: Self.claveDeLaIglesia)
         try cola.write { db in
             let tablas = try String.fetchAll(db, sql: """
                 select name from sqlite_master

@@ -402,6 +402,8 @@ final class SesionSupabase {
                 // servidor: viene con la sesión.
                 guardado.perfil.correo = correo
                 guardado.perfil.id = uid
+                // La base, antes que nada: ver `BaseLocal.vaciarSiEsDeOtra`.
+                try? BaseLocal.compartida.vaciarSiEsDeOtra(guardado.churchId)
                 if guardado.churchId != churchIdActivo { ConfiguracionIglesiaViewModel.compartido.olvidar() }
                 churchIdActivo = guardado.churchId
                 FirmasLocales.compartidas.alCambiarDeIglesia()
@@ -428,6 +430,11 @@ final class SesionSupabase {
             estado = .sinSesion
             return
         }
+        // **La base local, antes que nada**: si trae datos de otra iglesia
+        // —se llegó aquí sin cerrar sesión, con otra cuenta—, se vacía antes
+        // de que la sincronización baje la nueva encima. Ver
+        // `BaseLocal.vaciarSiEsDeOtra`.
+        try? BaseLocal.compartida.vaciarSiEsDeOtra(leido.churchId)
         // Otra iglesia que la de la ficha en memoria: se olvida antes de nada.
         if leido.churchId != churchIdActivo { ConfiguracionIglesiaViewModel.compartido.olvidar() }
         churchIdActivo = leido.churchId
