@@ -58,6 +58,7 @@ final class CartasViewModel {
     func seleccionar(_ tipo: TipoPlantilla) {
         plantillaSeleccionada = tipo
         carta.tipo = tipo
+        carta.proponerDatos(ConfiguracionIglesiaViewModel.compartido.config)
     }
 
     /// **Elegir una plantilla rellena la carta con su texto.** Antes solo
@@ -69,10 +70,15 @@ final class CartasViewModel {
     func seleccionar(_ plantilla: Plantilla) {
         plantillaSeleccionada = plantilla.tipo
         carta.tipo = plantilla.tipo
-        if carta.asunto.isEmpty { carta.asunto = plantilla.asunto }
-        if carta.saludo.isEmpty { carta.saludo = plantilla.saludo }
-        if carta.cuerpoTexto.isEmpty { carta.cuerpoTexto = plantilla.cuerpoLlano }
-        if carta.cierre.isEmpty { carta.cierre = plantilla.despedida }
+        carta.proponerDatos(ConfiguracionIglesiaViewModel.compartido.config)
+        // La del salario sin texto propio trae el de la app: es una carta de
+        // texto fijo y en blanco no sirve de nada.
+        let p = plantilla.tipo == .salarioPastoral && plantilla.cuerpoLlano.isEmpty
+            ? Plantilla.salarioPastoral : plantilla
+        if carta.asunto.isEmpty { carta.asunto = p.asunto }
+        if carta.saludo.isEmpty { carta.saludo = p.saludo }
+        if carta.cuerpoTexto.isEmpty { carta.cuerpoTexto = p.cuerpoLlano }
+        if carta.cierre.isEmpty { carta.cierre = p.despedida }
     }
 
     /// Inicia un nuevo borrador a partir de los datos del formulario de creación.
@@ -181,6 +187,7 @@ final class CartasViewModel {
         carta.aportante = ""
         carta.iglesiaDestino = ""
         carta.miembroDesde = ""
+        carta.proponerDatos(ConfiguracionIglesiaViewModel.compartido.config)
     }
 
     /// **Emite un borrador que ya está guardado**, que no es `emitirCarta()`:

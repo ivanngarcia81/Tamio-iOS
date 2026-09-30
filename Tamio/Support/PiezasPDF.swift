@@ -117,6 +117,55 @@ struct FirmaEnLinea: View {
     }
 }
 
+// MARK: - El notario
+
+/// **El espacio para el notario**, al pie de la carta del salario del pastor.
+///
+/// Es la costumbre de EE. UU. para una carta que va a un arrendador, un banco
+/// o una oficina de migración: la iglesia la firma y un notario da fe con su
+/// firma y su sello. Así venía en el modelo que mandó la primera iglesia que
+/// la pidió, con el año escrito a mano ("…, 2024"); aquí sale el de la fecha
+/// de emisión.
+///
+/// Los colores van fijos y no `.secondary`: el papel es blanco también con la
+/// app en oscuro, y el Mac lo dibuja en pantalla con su propia tinta.
+struct BloqueNotarioPDF: View {
+    let anio: String
+
+    private let tinta = Color(red: 0.11, green: 0.11, blue: 0.12)
+    private let gris = Color(red: 0.41, green: 0.41, blue: 0.43)
+
+    private func raya(_ ancho: CGFloat) -> some View {
+        Rectangle().fill(gris).frame(width: ancho, height: 0.75)
+            .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 1 }
+    }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 24) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L.t("Jurado y suscrito ante mí el día", "Sworn and subscribed before me this"))
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    raya(34)
+                    Text(L.t("de", "day of"))
+                    raya(96)
+                    Text(L.t("de \(anio)", ", \(anio)"))
+                }
+                raya(200).padding(.top, 30)
+                Text(L.t("Notario público", "Notary Public")).foregroundStyle(gris)
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(tinta)
+            Spacer(minLength: 0)
+            RoundedRectangle(cornerRadius: 5)
+                .strokeBorder(gris.opacity(0.7), style: StrokeStyle(lineWidth: 0.75, dash: [3, 3]))
+                .frame(width: 96, height: 96)
+                .overlay(Text(L.t("Sello del notario", "Notary seal"))
+                    .font(.system(size: 9)).foregroundStyle(gris)
+                    .multilineTextAlignment(.center))
+        }
+    }
+}
+
 // MARK: - Las firmas de la iglesia
 
 /// Bloque de firmas al pie de un documento. Las líneas salen de Ajustes y solo

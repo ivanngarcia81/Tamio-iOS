@@ -66,10 +66,15 @@ final class PlantillaDeRespaldoTests: XCTestCase {
     /// **Y no se cuelan cuando sí hay.** Un respaldo que pisara las de la
     /// iglesia sería peor que no tenerlo: las suyas traen el texto redactado
     /// y estas traen solo el nombre del tipo.
+    ///
+    /// **Salvo la del salario**, que no es de respaldo: la trae la app entera,
+    /// con su texto, y va detrás de las de la iglesia (`Plantilla.salarioPastoral`).
     func testConLasDeLaIglesiaElRespaldoNoAparece() async {
         let c = await PlantillasConRespaldo(base: BaseConLasDeLaIglesia()).catalogo()
-        XCTAssertEqual(c.lista.count, 1)
+        XCTAssertEqual(c.lista.count, 2)
         XCTAssertEqual(c.lista.first?.nombre, "Carta de traslado")
+        XCTAssertEqual(c.lista.last?.tipo, .salarioPastoral)
+        XCTAssertFalse(c.lista.last?.cuerpoHtml.isEmpty ?? true)
         XCTAssertFalse(c.deRespaldo)
         XCTAssertNil(c.motivo)
     }
@@ -77,8 +82,12 @@ final class PlantillaDeRespaldoTests: XCTestCase {
     /// El respaldo no trae texto: por eso la pantalla tiene que avisar y no
     /// limitarse a enseñarlas. Si algún día lo trajera, el aviso sobra y esta
     /// prueba es la que lo recuerda.
+    ///
+    /// La del salario es la excepción: su texto lo trae la app.
     func testElRespaldoNoTraeTextoQueRedactar() async {
         let c = await PlantillasConRespaldo(base: BaseVaciaSinBajar()).catalogo()
-        XCTAssertTrue(c.lista.allSatisfy { $0.asunto.isEmpty && $0.cuerpoHtml.isEmpty })
+        XCTAssertTrue(c.lista.filter { $0.tipo != .salarioPastoral }
+                        .allSatisfy { $0.asunto.isEmpty && $0.cuerpoHtml.isEmpty })
+        XCTAssertFalse(c.lista.first { $0.tipo == .salarioPastoral }?.cuerpoHtml.isEmpty ?? true)
     }
 }

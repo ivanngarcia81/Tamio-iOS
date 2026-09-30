@@ -304,13 +304,16 @@ struct OfflineCartasRepository: CartasRepository {
 /// {{iglesia_nombre}}". Lo vio Iván en su iPhone, con una carta de verdad.
 enum VariablesCarta {
 
-    /// Las quince del web, en su orden. Están escritas aquí para que se vea qué
-    /// se puede poner en una plantilla; el `switch` de abajo es quien las llena.
+    /// Las quince del web, en su orden, y `salario`, que es de la carta del
+    /// sueldo del pastor y el web no tiene. Están escritas aquí para que se
+    /// vea qué se puede poner en una plantilla; el `switch` de abajo es quien
+    /// las llena.
     static let claves = [
         "iglesia_nombre", "iglesia_direccion", "iglesia_telefono", "iglesia_correo",
         "ciudad", "fecha_actual", "miembro_nombre", "fecha_membresia",
         "estado_membresia", "iglesia_destino", "iglesia_procedencia",
         "pastor_nombre", "secretaria_nombre", "numero_documento", "fecha_emision",
+        "salario",
     ]
 
     /// **Las tres que esta app no sabe llenar**, ni aquí ni en el teléfono:
@@ -415,6 +418,7 @@ enum VariablesCarta {
         case "secretaria_nombre":   return L.t("el nombre del secretario", "the secretary's name")
         case "numero_documento":    return L.t("el número de documento", "the document number")
         case "fecha_emision":       return L.t("la fecha de emisión", "the issue date")
+        case "salario":             return L.t("el salario", "the salary")
         default:                    return "{{\(clave)}}"
         }
     }
@@ -460,6 +464,22 @@ struct Plantilla: Identifiable, Hashable {
             .replacingOccurrences(of: "&lt;", with: "<")
             .replacingOccurrences(of: "&gt;", with: ">")
         return t.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+extension Plantilla {
+    /// **La carta del salario la trae la app**, no el servidor. Es de texto
+    /// fijo —solo cambian el pastor, el salario, la iglesia y el tesorero— y
+    /// el web no la conoce, así que sembrarla en `plantillas` no daría nada
+    /// que la app no tenga ya, y obligaría a esperar a que todos los aparatos
+    /// actualicen antes de aplicar la migración. Se añade a la lista de cada
+    /// iglesia que no tenga una suya (`PlantillasConRespaldo`).
+    static var salarioPastoral: Plantilla {
+        Plantilla(id: "app-salarioPastoral", nombre: TipoPlantilla.salarioPastoral.titulo,
+                  tipo: .salarioPastoral,
+                  asunto: TextoSalarioPastoral.asunto, saludo: TextoSalarioPastoral.saludo,
+                  cuerpoHtml: TextoSalarioPastoral.cuerpo,
+                  despedida: TextoSalarioPastoral.despedida)
     }
 }
 
@@ -520,7 +540,8 @@ extension PlantillasRepository {
 struct MockPlantillasRepository: PlantillasRepository {
     func catalogo() async -> CatalogoPlantillas {
         CatalogoPlantillas(lista: TipoPlantilla.allCases.map {
-            Plantilla(id: $0.rawValue, nombre: $0.titulo, tipo: $0)
+            $0 == .salarioPastoral ? .salarioPastoral
+                                   : Plantilla(id: $0.rawValue, nombre: $0.titulo, tipo: $0)
         })
     }
 }
@@ -573,8 +594,15 @@ struct PlantillasConRespaldo: PlantillasRepository {
     let base: PlantillasRepository
 
     func catalogo() async -> CatalogoPlantillas {
-        let deLaIglesia = await base.catalogo()
-        guard deLaIglesia.lista.isEmpty else { return deLaIglesia }
+        var deLaIglesia = await base.catalogo()
+        guard deLaIglesia.lista.isEmpty else {
+            // La del salario, si la iglesia no tiene una propia: ver
+            // `Plantilla.salarioPastoral`.
+            if !deLaIglesia.lista.contains(where: { $0.tipo == .salarioPastoral }) {
+                deLaIglesia.lista.append(.salarioPastoral)
+            }
+            return deLaIglesia
+        }
         let seIntento = await base.yaSeIntentoBajarlas()
         return CatalogoPlantillas(
             lista: await MockPlantillasRepository().catalogo().lista,

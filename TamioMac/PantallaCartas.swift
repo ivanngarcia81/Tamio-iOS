@@ -558,7 +558,9 @@ struct HojaCarta: View {
                 .font(.system(size: 13, weight: .bold))
                 .padding(.top, 30)
 
-            if !carta.destinatarioNombre.isEmpty {
+            // La del salario va "a quien corresponda": el nombre guardado ahí
+            // es el del pastor, que ya sale en el asunto y en el texto.
+            if !carta.destinatarioNombre.isEmpty && carta.tipo != .salarioPastoral {
                 Text(carta.destinatarioNombre)
                     .font(.system(size: 12, weight: .semibold))
                     .padding(.top, 16)
@@ -597,6 +599,10 @@ struct HojaCarta: View {
             }
 
             firmas
+            if carta.tipo == .salarioPastoral {
+                BloqueNotarioPDF(anio: String(carta.fechaEmision.prefix(4)))
+                    .padding(.top, 36)
+            }
             Spacer(minLength: 40)
         }
         .padding(.horizontal, 52)
@@ -651,6 +657,20 @@ struct HojaCarta: View {
             .joined(separator: " · ")
     }
 
+    /// **El cargo debajo del nombre**, para la carta del salario: la firma la
+    /// tesorera, y quien la recibe tiene que leer que es la tesorera. Se busca
+    /// entre los cargos de Ajustes; en la del salario la primera firma es la
+    /// del tesorero aunque su nombre se haya escrito a mano. Las demás cartas
+    /// se quedan como estaban, solo con el nombre.
+    private func cargo(de nombre: String) -> String? {
+        guard carta.tipo == .salarioPastoral else { return nil }
+        let cfg = iglesia.config
+        if nombre == carta.firmas.first {
+            return Catalogos.Cargos.cargo(cfg.tesoreroCargo, o: .tesorero)
+        }
+        return cfg.personas.first { $0.nombre == nombre }?.cargo
+    }
+
     @ViewBuilder
     private var firmas: some View {
         if !carta.firmas.isEmpty {
@@ -664,6 +684,12 @@ struct HojaCarta: View {
                             .font(.system(size: 11))
                             .foregroundStyle(Color(red: 0.41, green: 0.41, blue: 0.43))
                             .padding(.top, 6)
+                        if let cargo = cargo(de: f) {
+                            Text(cargo)
+                                .font(.system(size: 10))
+                                .foregroundStyle(Color(red: 0.55, green: 0.55, blue: 0.58))
+                                .padding(.top, 1)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

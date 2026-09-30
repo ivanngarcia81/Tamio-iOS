@@ -572,8 +572,9 @@ struct CartasView: View {
         // Cargos y reconocimientos.
         case .nombramiento, .reconocimiento:
             return Paleta.ambar
-        // Trato con personas e instituciones.
-        case .invitacion, .agradecimiento:
+        // Trato con personas e instituciones. La del salario va a un
+        // arrendador, un banco o una oficina: hacia fuera, como estas.
+        case .invitacion, .agradecimiento, .salarioPastoral:
             return Paleta.naranja
         // Trámites y sacramentos con fecha.
         case .bautismo, .autorizacion, .solicitud:
@@ -598,6 +599,7 @@ struct CartasView: View {
         case .traslado:   return L.t("Pide iglesia destino", "Needs destination church")
         case .bautismo:   return L.t("Pide fecha y oficiante", "Needs date and officiant")
         case .bienvenida: return L.t("Pide iglesia de procedencia", "Needs previous church")
+        case .salarioPastoral: return L.t("Pide pastor y salario", "Needs pastor and salary")
         default:          return L.t("Pide destinatario", "Needs a recipient")
         }
     }
@@ -838,11 +840,22 @@ struct CartasView: View {
                             .padding(.bottom, 12)
                         campoFila(labelCampo1, $vm.carta.aportante)
                         Divider()
-                        campoFila(labelCampo2, $vm.carta.iglesiaDestino)
-                        Divider()
-                        campoFila(labelCampo3, $vm.carta.miembroDesde)
-                        Divider()
-                        campoFila(L.t("Firma (pastor)", "Signature (pastor)"), $vm.carta.firma)
+                        // **La del salario pide sus cuatro**, que no son los de
+                        // las demás: ver `CartaEnEdicion.camposQueCuentan`.
+                        if vm.carta.tipo == .salarioPastoral {
+                            campoFila(L.t("Salario", "Salary"), $vm.carta.salario,
+                                      marcador: L.t("$700 semanales", "$700 per week"))
+                            Divider()
+                            campoFila(L.t("Iglesia", "Church"), $vm.carta.iglesiaPropia)
+                            Divider()
+                            campoFila(L.t("Firma (tesorero)", "Signature (treasurer)"), $vm.carta.firma)
+                        } else {
+                            campoFila(labelCampo2, $vm.carta.iglesiaDestino)
+                            Divider()
+                            campoFila(labelCampo3, $vm.carta.miembroDesde)
+                            Divider()
+                            campoFila(L.t("Firma (pastor)", "Signature (pastor)"), $vm.carta.firma)
+                        }
                     }
                 }
             }
@@ -905,12 +918,23 @@ struct CartasView: View {
         // aquí se devolvía crudo: al llenar los campos de la carta, la vista
         // previa seguía diciendo "We certify that {{miembro_nombre}} is an
         // active member of {{iglesia_nombre}}". Lo vio Iván en su iPhone.
+        // La del salario, con sus huecos a la vista mientras se llenan, como
+        // los `___` de las demás. Solo en pantalla: al emitir, `emitirCarta`
+        // resuelve con el contexto de verdad.
+        var ctx = vm.carta.contextoVariables(iglesia)
+        if vm.plantillaSeleccionada == .salarioPastoral {
+            for clave in ["miembro_nombre", "salario", "iglesia_nombre"]
+            where (ctx[clave] ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
+                ctx[clave] = "___"
+            }
+        }
         if !vm.carta.cuerpoTexto.isEmpty {
-            return VariablesCarta.aplicar(vm.carta.cuerpoTexto,
-                                          vm.carta.contextoVariables(iglesia))
+            return VariablesCarta.aplicar(vm.carta.cuerpoTexto, ctx)
         }
 
         switch vm.plantillaSeleccionada {
+        case .salarioPastoral:
+            return VariablesCarta.aplicar(TextoSalarioPastoral.cuerpo, ctx)
         case .traslado:
             return L.t(
                 "A la congregación hermana \(destino):\n\nPor medio de la presente hacemos constar que \(persona) ha sido miembro en plena comunión de esta congregación desde \(desde), habiendo mostrado conducta ejemplar y participación fiel.\n\nLo encomendamos a su cuidado pastoral.",
@@ -964,12 +988,14 @@ struct CartasView: View {
         }
     }
 
-    private func campoFila(_ label: String, _ binding: Binding<String>) -> some View {
+    private func campoFila(_ label: String, _ binding: Binding<String>,
+                           marcador: String? = nil) -> some View {
         HStack(spacing: 12) {
             Text(label)
                 .font(.subheadline).foregroundStyle(.secondary)
                 .frame(width: 120, alignment: .leading)
-            TextField(label, text: binding)
+            TextField(marcador ?? label, text: binding)
+                .accessibilityLabel(label)
                 .font(.subheadline)
                 .textFieldStyle(.plain)
         }
@@ -985,6 +1011,7 @@ struct CartasView: View {
              .nombramiento, .reconocimiento, .certificadoServicio,
              .certificadoMiembro, .certificacion, .personalizada:
             return L.t("Nombre del miembro", "Member name")
+        case .salarioPastoral: return L.t("Nombre del pastor", "Pastor's name")
         case .bautismo: return L.t("Nombre del bautizado", "Baptized name")
         case .bienvenida: return L.t("Nombre del nuevo miembro", "New member name")
         }
@@ -1056,6 +1083,7 @@ private struct NuevaCartaSheet: View {
             Form {
                 seccionDocumento
                 seccionDestinatario
+                if datos.tipo == .salarioPastoral { seccionSalario }
                 seccionContenido
                 seccionFirmantes
                 seccionEstado
@@ -1076,7 +1104,10 @@ private struct NuevaCartaSheet: View {
                 }
             }
             .onAppear { aplicarAutoFill() }
-            .onChange(of: datos.tipo) { _, _ in aplicarAutoFill() }
+            .onChange(of: datos.tipo) { _, _ in
+                datos.proponerDatos(ConfiguracionIglesiaViewModel.compartido.config)
+                aplicarAutoFill()
+            }
         }
         // El padrón y las plantillas, al abrir la hoja: los dos selectores
         // los leen.
@@ -1142,6 +1173,25 @@ private struct NuevaCartaSheet: View {
                     // recortaba ("Place of issue · opti…"), así que se
                     // queda de marcador y el nombre va para VoiceOver.
                     .accessibilityLabel(L.t("Dirección del destinatario · opcional", "Recipient address · optional"))
+                .autocorrectionDisabled()
+        }
+    }
+
+    /// **Lo que la carta del salario reemplaza**, además del pastor, que es
+    /// el miembro de arriba. La iglesia y el tesorero salen de Ajustes y se
+    /// pueden cambiar aquí.
+    @ViewBuilder
+    private var seccionSalario: some View {
+        Section(L.t("SALARIO", "SALARY")) {
+            TextField(L.t("Salario · p. ej. $700 semanales", "Salary · e.g. $700 per week"),
+                      text: $datos.salario)
+                .accessibilityLabel(L.t("Salario", "Salary"))
+                .autocorrectionDisabled()
+            TextField(L.t("Iglesia", "Church"), text: $datos.iglesiaPropia)
+                .accessibilityLabel(L.t("Iglesia", "Church"))
+                .autocorrectionDisabled()
+            TextField(L.t("Tesorero que firma", "Treasurer who signs"), text: $datos.firma)
+                .accessibilityLabel(L.t("Tesorero que firma", "Treasurer who signs"))
                 .autocorrectionDisabled()
         }
     }
@@ -1261,6 +1311,10 @@ private struct NuevaCartaSheet: View {
         let propiaCfg = ConfiguracionIglesiaViewModel.compartido.config.nombre
         let propia = propiaCfg.isEmpty ? "___" : propiaCfg
         switch tipo {
+        case .salarioPastoral:
+            // Con sus `{{variables}}`: se resuelven al guardar, con el
+            // salario, la iglesia y el tesorero de la sección de arriba.
+            return TextoSalarioPastoral.cuerpo
         case .certificadoMiembro:
             return L.t(
                 "Certificamos que \(nombre) es miembro activo de \(propia) y participa regularmente en nuestros servicios y actividades.",

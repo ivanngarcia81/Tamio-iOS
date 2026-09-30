@@ -51,6 +51,28 @@ struct CartaHojaPDF: View {
         return nil
     }
 
+    private var saludo: String {
+        VariablesCarta.aplicar(carta.saludo, carta.contextoVariables(iglesia))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    private var despedida: String {
+        VariablesCarta.aplicar(carta.cierre, carta.contextoVariables(iglesia))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// **El cargo de quien firma, no siempre el del pastor.** Salía el del
+    /// pastor debajo de cualquier nombre, así que la carta del salario, que
+    /// firma la tesorera, habría dicho "Brenda Rosado · Pastor". Se busca el
+    /// nombre entre los cargos de Ajustes; la del salario es del tesorero
+    /// aunque su nombre se haya escrito a mano en la carta.
+    private var cargoFirma: String {
+        if tipo == .salarioPastoral {
+            return Catalogos.Cargos.cargo(iglesia.tesoreroCargo, o: .tesorero)
+        }
+        return iglesia.personas.first { $0.nombre == carta.firma }?.cargo
+            ?? Catalogos.Cargos.cargo(iglesia.pastorCargo, o: .pastor)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Membrete centrado, como en la pantalla: una carta encabeza
@@ -103,19 +125,33 @@ struct CartaHojaPDF: View {
             // ancho IDEAL —una sola línea— y lo que sobra se corta en "…".
             // Se vio en el acta: el cuerpo, los acuerdos y la lista de
             // presentes salían todos truncados.
+            // **El saludo y la despedida, como en el Mac.** La hoja del iPhone
+            // imprimía solo el cuerpo, y la plantilla trae los tres: la carta
+            // del salario salía sin su "A quien corresponda:", que es lo
+            // primero que lee quien la recibe. Van resueltos con el mismo
+            // contexto que el cuerpo.
+            if !saludo.isEmpty {
+                Text(saludo).font(.subheadline).padding(.bottom, 12)
+            }
             Text(cuerpo)
                 .font(.subheadline)
                 .lineSpacing(6)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 40)
+                .padding(.bottom, despedida.isEmpty ? 40 : 16)
+            if !despedida.isEmpty {
+                Text(despedida).font(.subheadline).padding(.bottom, 32)
+            }
 
             // La firma a la izquierda y con el ancho de una rúbrica, no del
             // folio: una raya de 612 puntos de ancho no parece un renglón de
             // firma, parece un separador.
-            FirmaEnLinea(nombre: carta.firma,
-                         cargo: Catalogos.Cargos.cargo(iglesia.pastorCargo, o: .pastor),
-                         imagen: imagenFirma)
+            FirmaEnLinea(nombre: carta.firma, cargo: cargoFirma, imagen: imagenFirma)
                 .frame(width: 220)
+
+            if tipo == .salarioPastoral {
+                BloqueNotarioPDF(anio: String(Calendar.current.component(.year, from: carta.fechaEmision)))
+                    .padding(.top, 32)
+            }
 
             Spacer(minLength: 28)
             PieInstitucionalPDF(iglesia: iglesia)

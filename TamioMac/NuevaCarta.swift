@@ -23,6 +23,12 @@ struct NuevaCarta: View {
     @State private var datos = CartaEnEdicion()
     @State private var intentoGuardar = false
     @State private var padron: [PersonaDelPadron] = []
+    /// **La plantilla elegida, por su id y no por su tipo.** Una iglesia puede
+    /// tener dos del mismo tipo —la Pentecostal las tiene en español y en
+    /// inglés desde el 30-sep—, y con el tipo como valor del selector las dos
+    /// eran la misma opción: elegir "Transfer letter" rellenaba con "Carta de
+    /// traslado", que era la primera que encontraba.
+    @State private var plantillaElegida = ""
 
     /// **Las seis claves del web, con la forma del handoff donde la dibuja.**
     ///
@@ -76,8 +82,13 @@ struct NuevaCarta: View {
 
     private var faltan: [String] {
         var f: [String] = []
+        let esSalario = datos.tipo == .salarioPastoral
         if datos.aportante.trimmingCharacters(in: .whitespaces).isEmpty {
-            f.append(L.t("a quién va dirigida", "who it is addressed to"))
+            f.append(esSalario ? L.t("el pastor", "the pastor")
+                               : L.t("a quién va dirigida", "who it is addressed to"))
+        }
+        if esSalario && datos.salario.trimmingCharacters(in: .whitespaces).isEmpty {
+            f.append(L.t("el salario", "the salary"))
         }
         return f
     }
@@ -101,7 +112,8 @@ struct NuevaCarta: View {
             // nombre puesto y el asunto, el saludo y el cuerpo en blanco: el
             // rótulo prometía un texto que no estaba. `aplicarPlantilla` solo
             // corría al cambiar de opción.
-            aplicarPlantilla(datos.tipo)
+            let inicial = vm.plantillas.first { $0.tipo == datos.tipo } ?? vm.plantillas.first
+            aplicarPlantilla(inicial?.id ?? datos.tipo.rawValue)
         }
     }
 
@@ -115,7 +127,7 @@ struct NuevaCarta: View {
         ) {
             FilaSelector(rotulo: L.t("Plantilla de la iglesia", "Church template"),
                          valor: Binding(
-                            get: { datos.tipo },
+                            get: { plantillaElegida },
                             set: { nuevo in aplicarPlantilla(nuevo) }),
                          opciones: opcionesDePlantilla)
             // **Si las plantillas son de respaldo, hay que decirlo.** Una
@@ -145,24 +157,51 @@ struct NuevaCarta: View {
     /// Las de la iglesia si las hay; si no, los tipos genéricos. La lista sale
     /// del ViewModel y no de `TipoPlantilla.allCases`: cambiar el texto de una
     /// en el web tiene que llegar aquí.
-    private var opcionesDePlantilla: [(TipoPlantilla, String)] {
+    private var opcionesDePlantilla: [(String, String)] {
         vm.plantillas.isEmpty
-            ? TipoPlantilla.allCases.map { ($0, $0.titulo) }
-            : vm.plantillas.map { ($0.tipo, $0.nombre) }
+            ? TipoPlantilla.allCases.map { ($0.rawValue, $0.titulo) }
+            : vm.plantillas.map { ($0.id, $0.nombre) }
     }
 
-    private func aplicarPlantilla(_ tipo: TipoPlantilla) {
-        datos.tipo = tipo
+    private func aplicarPlantilla(_ id: String) {
+        plantillaElegida = id
+        let elegida = vm.plantillas.first { $0.id == id }
+        datos.tipo = elegida?.tipo ?? TipoPlantilla(rawValue: id) ?? .personalizada
+        datos.proponerDatos(ConfiguracionIglesiaViewModel.compartido.config)
         // Rellena sin pisar, que es lo que pide la nota del handoff. La regla
         // ya está escrita en el ViewModel; aquí solo se le da la plantilla.
-        guard let p = vm.plantillas.first(where: { $0.tipo == tipo }) else { return }
+        guard let p = elegida else { return }
         if datos.asunto.isEmpty { datos.asunto = p.asunto }
         if datos.saludo.isEmpty { datos.saludo = p.saludo }
         if datos.cuerpoTexto.isEmpty { datos.cuerpoTexto = p.cuerpoLlano }
         if datos.cierre.isEmpty { datos.cierre = p.despedida }
     }
 
+    @ViewBuilder
     private var destinatario: some View {
+        if datos.tipo == .salarioPastoral { datosDelSalario } else { destinatarioComun }
+    }
+
+    /// **La del salario no tiene destinatario**: va "a quien corresponda". Lo
+    /// que pide son las cuatro cosas que cambian de una a otra —el pastor, el
+    /// salario, la iglesia y el tesorero que firma—; lo demás del texto es
+    /// fijo. La iglesia y el tesorero vienen de Configuración.
+    private var datosDelSalario: some View {
+        SeccionHoja(
+            titulo: L.t("PASTOR Y SALARIO", "PASTOR AND SALARY"),
+            nota: L.t("El salario se escribe como se leerá en la carta: «$700 semanales», «$2,800 al mes».",
+                      "Write the salary as it should read in the letter: “$700 per week”, “$2,800 per month”.")
+        ) {
+            FilaTexto(rotulo: L.t("Pastor", "Pastor"), valor: $datos.aportante,
+                      marcador: L.t("Nombre del pastor", "Pastor's name"))
+            FilaTexto(rotulo: L.t("Salario", "Salary"), valor: $datos.salario,
+                      marcador: L.t("$700 semanales", "$700 per week"))
+            FilaTexto(rotulo: L.t("Iglesia", "Church"), valor: $datos.iglesiaPropia)
+            FilaTexto(rotulo: L.t("Tesorero que firma", "Treasurer who signs"), valor: $datos.firma)
+        }
+    }
+
+    private var destinatarioComun: some View {
         SeccionHoja(titulo: L.t("DESTINATARIO", "RECIPIENT")) {
             FilaSelector(rotulo: L.t("Va dirigida a", "Addressed to"),
                          valor: $datos.tipoDestinatario,

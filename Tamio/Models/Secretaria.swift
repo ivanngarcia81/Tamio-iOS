@@ -523,6 +523,13 @@ enum TipoPlantilla: String, CaseIterable, Identifiable {
     /// iglesia son de tipo `certificacion` y salían como "Personalizada",
     /// porque el `rawValue` no existía. Ver `clave`.
     case certificacion
+    /// **La carta del sueldo del pastor**, para rentar, pedir un préstamo o
+    /// un trámite de migración: "la iglesia le paga tanto". La pidió la
+    /// primera iglesia de verdad (30-sep), con su propio modelo en Word, y
+    /// Iván la quiso como plantilla fija donde solo se cambian el pastor, el
+    /// salario, la iglesia y el tesorero. Es la única que firma el tesorero y la única con espacio para
+    /// el notario. Viaja con este nombre (`clave`): el web no la tiene.
+    case salarioPastoral
     // Legacy — kept for existing mock data
     case bautismo, bienvenida
     var id: String { rawValue }
@@ -568,6 +575,7 @@ enum TipoPlantilla: String, CaseIterable, Identifiable {
         case .certificadoServicio:  return L.t("Constancia de servicio", "Certificate of service")
         case .traslado:             return L.t("Carta de traslado", "Transfer letter")
         case .certificacion:        return L.t("Certificación", "Certification")
+        case .salarioPastoral:      return L.t("Constancia de salario pastoral", "Pastor salary letter")
         case .personalizada:        return L.t("Personalizada", "Custom")
         case .bautismo:             return L.t("Constancia de bautismo", "Baptism certificate")
         case .bienvenida:           return L.t("Carta de bienvenida", "Welcome letter")
@@ -587,6 +595,7 @@ enum TipoPlantilla: String, CaseIterable, Identifiable {
         case .reconocimiento:      return L.t("Años de servicio o logro", "Years of service or achievement")
         case .certificadoServicio: return L.t("Historial de participación", "Participation record")
         case .certificacion:       return L.t("Certificación general", "General certification")
+        case .salarioPastoral:     return L.t("Lo que la iglesia le paga al pastor", "What the church pays its pastor")
         case .traslado:            return L.t("Aportante que cambia de iglesia", "Member changing church")
         case .personalizada:       return L.t("Sin plantilla predefinida", "No predefined template")
         case .bautismo:            return L.t("Con fecha y oficiante", "With date and officiant")
@@ -611,6 +620,7 @@ enum TipoPlantilla: String, CaseIterable, Identifiable {
         case .reconocimiento:      return "star.fill"
         case .certificadoServicio: return "list.bullet.rectangle"
         case .certificacion:       return "rosette"
+        case .salarioPastoral:     return "dollarsign.circle"
         case .traslado:            return "arrow.right.doc.on.clipboard"
         case .personalizada:       return "doc.badge.plus"
         case .bautismo:            return "drop.circle"
@@ -721,9 +731,52 @@ struct CartaEnEdicion {
     /// sin ningún firmante. Sale por omisión del pastor de Ajustes, y si ahí
     /// está en blanco se escribe en la fila, que es un campo de texto normal.
     var camposCompletos: Int {
-        [aportante, iglesiaDestino, miembroDesde, firma].filter { !$0.isEmpty }.count
+        camposQueCuentan.filter { !$0.isEmpty }.count
     }
-    var camposTotales: Int { 4 }
+    var camposTotales: Int { camposQueCuentan.count }
+
+    /// **La del salario pide otros cuatro**: el pastor, el salario, la
+    /// iglesia y el tesorero que firma. Iván la quiso así —una plantilla fija
+    /// donde solo se reemplazan esos—, y contarle una "iglesia de destino" y
+    /// un "miembro desde" que no aparecen en su texto dejaría la carta sin
+    /// poder firmarse nunca.
+    private var camposQueCuentan: [String] {
+        tipo == .salarioPastoral
+            ? [aportante, salario, iglesiaPropia, firma]
+            : [aportante, iglesiaDestino, miembroDesde, firma]
+    }
+
+    /// **El nombre de la iglesia tal como lo dirá la carta**, si se cambió.
+    /// Vacío es "el de Ajustes". Lo pidió Iván para la del salario: el nombre
+    /// legal puede no ser el de uso —la primera que la pidió firma como
+    /// "…, INC"—. El membrete sigue saliendo de Ajustes: esto cambia el
+    /// texto, no el papel.
+    var iglesiaPropia: String = ""
+
+    /// Lo que la iglesia le paga al pastor, **escrito como se dirá en la
+    /// carta**: "$700.00 semanales", "$2,800 al mes". Es texto y no un monto
+    /// con su frecuencia a propósito: la carta solo lo repite, no suma nada.
+    var salario: String = ""
+
+    /// **Lo que se propone al elegir el tipo**, sacado de Ajustes. La del
+    /// salario trae el pastor y la iglesia, para cambiarlos si hace falta, y
+    /// la firma el tesorero —el pastor no certifica su propio sueldo,
+    /// y en el modelo que mandó la iglesia firma la tesorera— y trae el nombre
+    /// de la iglesia para poder cambiarlo; las demás las firma el pastor, que
+    /// es la omisión de siempre. Solo se cambia la firma si sigue siendo la
+    /// propuesta del otro tipo: lo que alguien escribió a mano no se pisa.
+    mutating func proponerDatos(_ iglesia: ConfiguracionIglesia) {
+        let pastor = iglesia.pastorNombre, tesorero = iglesia.tesoreroNombre
+        if tipo == .salarioPastoral {
+            if (firma.isEmpty || firma == pastor) && !tesorero.isEmpty { firma = tesorero }
+            if iglesiaPropia.isEmpty { iglesiaPropia = iglesia.nombre }
+            // El pastor de Ajustes, que es de quien se escribe casi siempre;
+            // es texto y se cambia si la carta es de un pastor asociado.
+            if aportante.isEmpty { aportante = iglesia.pastorNombre }
+        } else if firma.isEmpty || (firma == tesorero && !pastor.isEmpty) {
+            firma = pastor
+        }
+    }
 
     /// **El contexto con el que se rellenan las `{{variables}}` de la
     /// plantilla.** Reflejo de `contextoDe` del web, con lo que esta pantalla
@@ -735,7 +788,8 @@ struct CartaEnEdicion {
     /// texto**, no que se impriman con llaves: ver `VariablesCarta.aplicar`.
     func contextoVariables(_ iglesia: ConfiguracionIglesia) -> [String: String] {
         [
-            "iglesia_nombre":    iglesia.nombre,
+            "iglesia_nombre":    iglesiaPropia.trimmingCharacters(in: .whitespaces).isEmpty
+                                     ? iglesia.nombre : iglesiaPropia,
             "iglesia_direccion": iglesia.direccion,
             "iglesia_telefono":  iglesia.telefono,
             "iglesia_correo":    iglesia.correo,
@@ -747,6 +801,7 @@ struct CartaEnEdicion {
             "pastor_nombre":     iglesia.pastorNombre,
             "secretaria_nombre": iglesia.secretarioNombre,
             "fecha_emision":     Fechas.diaLegibleLargo(fechaEmision),
+            "salario":           salario,
         ]
     }
 
@@ -763,6 +818,27 @@ struct CartaEnEdicion {
     var firmantes: [String] = []
     var estadoCarta: String = ""
     var notasInternas: String = ""
+}
+
+/// **El texto de la carta del salario.** Lo trae la app y no el servidor:
+/// ver `Plantilla.salarioPastoral`. Lo que cambia de una carta a otra son el pastor (`miembro_nombre`),
+/// el salario, la iglesia y el tesorero, que firma; lo demás es fijo, como lo
+/// pidió Iván.
+enum TextoSalarioPastoral {
+    static var asunto: String {
+        L.t("Constancia de salario pastoral — {{miembro_nombre}}", "Pastor salary letter — {{miembro_nombre}}")
+    }
+    static var saludo: String { L.t("A quien corresponda:", "To whom it may concern:") }
+    /// Sin "el Pastor" delante del nombre, aunque el modelo de la iglesia lo
+    /// llevaba: el nombre de Ajustes puede traer ya el título ("Pastor Abel
+    /// Ramos") y la carta decía "el Pastor Pastor Abel Ramos". Visto en el
+    /// Mac con la maqueta el 30-sep. Quien quiera el título lo escribe en el
+    /// nombre.
+    static var cuerpo: String {
+        L.t("Por medio de la presente confirmamos que {{miembro_nombre}} sirve como pastor de {{iglesia_nombre}}. Nuestra congregación le otorga una contribución salarial de {{salario}} por sus servicios pastorales.\n\nAgradecemos su tiempo y atención.",
+            "Through this letter, we wish to confirm that {{miembro_nombre}} serves as the pastor of {{iglesia_nombre}}. Our congregation provides a salary contribution of {{salario}} for these pastoral services.\n\nThank you for your time and consideration.")
+    }
+    static var despedida: String { L.t("Atentamente,", "Sincerely,") }
 }
 
 // MARK: - Agenda

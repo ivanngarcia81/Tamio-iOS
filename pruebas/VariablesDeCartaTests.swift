@@ -99,6 +99,8 @@ final class VariablesDeCartaTests: XCTestCase {
         carta.aportante = "Ana Torres"
         carta.iglesiaDestino = "Iglesia hermana"
         carta.miembroDesde = "2018"
+        // El de la carta del sueldo del pastor: tiene su campo en esa carta.
+        carta.salario = "$700 semanales"
 
         let ctx = carta.contextoVariables(iglesia)
         let vacias = Set(VariablesCarta.claves.filter {

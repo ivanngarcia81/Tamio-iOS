@@ -49,6 +49,46 @@ final class CartaNaceVaciaTests: XCTestCase {
                           "### una carta sin firmante no debería poder emitirse")
     }
 
+    /// **La del salario pide otros cuatro**: pastor, salario, iglesia y el
+    /// tesorero que firma. Con los de las demás cartas no se podría firmar
+    /// nunca —no tiene iglesia de destino ni "miembro desde"—.
+    func testLaDelSalarioPideSusCuatro() {
+        var c = CartaEnEdicion()
+        c.tipo = .salarioPastoral
+        c.aportante = "Junior Castillo"
+        c.salario = "$700 semanales"
+        c.iglesiaPropia = "Iglesia Pentecostal del Dios Fiel y Verdadero, INC"
+        c.firma = "Brenda Rosado"
+        XCTAssertEqual(c.camposTotales, 4)
+        XCTAssertEqual(c.camposCompletos, 4)
+        c.salario = ""
+        XCTAssertLessThan(c.camposCompletos, c.camposTotales, "sin salario no se firma")
+    }
+
+    /// Al elegirla, la firma pasa al tesorero y la iglesia y el pastor se
+    /// proponen desde Ajustes; y el nombre de la iglesia de la carta es el que
+    /// se escribió, no el de Ajustes.
+    func testLaDelSalarioLaFirmaElTesoreroYLaIglesiaSeCambia() {
+        var iglesia = ConfiguracionIglesia()
+        iglesia.nombre = "Iglesia Pentecostal"
+        iglesia.pastorNombre = "Junior Castillo"
+        iglesia.tesoreroNombre = "Brenda Rosado"
+        var c = CartaEnEdicion()
+        c.firma = "Junior Castillo"
+        c.tipo = .salarioPastoral
+        c.proponerDatos(iglesia)
+        XCTAssertEqual(c.firma, "Brenda Rosado")
+        XCTAssertEqual(c.aportante, "Junior Castillo")
+        XCTAssertEqual(c.iglesiaPropia, "Iglesia Pentecostal")
+        c.iglesiaPropia = "Iglesia Pentecostal, INC"
+        c.salario = "$700 semanales"
+        let texto = VariablesCarta.aplicar(TextoSalarioPastoral.cuerpo, c.contextoVariables(iglesia))
+        XCTAssertTrue(texto.contains("Junior Castillo"))
+        XCTAssertTrue(texto.contains("Iglesia Pentecostal, INC"))
+        XCTAssertTrue(texto.contains("$700 semanales"))
+        XCTAssertFalse(texto.contains("{{"))
+    }
+
     func testLaFirmaLaPropoveLaIglesia() {
         // Un dato de la iglesia se propone; uno inventado, no. Con Ajustes sin
         // pastor, la firma queda vacía y la línea sale en blanco para firmar a
