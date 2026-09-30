@@ -5,13 +5,75 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **30 de septiembre de 2026** (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-33 La carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2 · 30 de septiembre, noche
+
+**El chat en una línea:** la primera iglesia de verdad (Iglesia Pentecostal del Dios Fiel y
+Verdadero, Newark) pidió una carta que confirme el sueldo del pastor; se hizo como plantilla fija
+de Cartas (`51b7ca9`), y al buscar dónde meterla salió que cuatro de las cinco iglesias no tenían
+ninguna plantilla. La migración que las siembra está APLICADA, y la 1.0.2 archivada (`13daca9`).
+
+### Lo que se hizo
+
+- **La carta del salario va en Secretaría › Cartas, no en Tesorería.** Lo de Tesorería por miembro
+  es la constancia anual de aportaciones (lo que la persona DIO, sale de los libros); esta es una
+  carta "a quien corresponda" con membrete, folio, firma y notario, que es lo que Cartas ya hace.
+  Solo la firma es de Tesorería: la propone el tesorero de Ajustes.
+- **Plantilla fija con cuatro huecos** (lo pidió Iván): pastor (`miembro_nombre`), salario
+  (`{{salario}}`, texto: «$700 semanales»), iglesia (`iglesiaPropia`, por si el nombre legal lleva
+  «, INC») y el tesorero que firma. Pide esos cuatro y no los de las demás cartas. Bloque del
+  notario (`BloqueNotarioPDF`) con el año de la fecha de emisión y recuadro para el sello.
+- **La trae la app** (`Plantilla.salarioPastoral`), no la tabla `plantillas`: el web no la conoce y
+  la app de la tienda la leería como «Personalizada». Se añade a la lista de cada iglesia.
+- **Sin «el Pastor» delante del nombre**: con «Pastor Abel Ramos» en Ajustes salía «el Pastor Pastor».
+  Tampoco lleva «desde junio de 2024 hasta la fecha» del modelo: Iván quiso solo esos cuatro huecos.
+- **De paso:** la hoja de carta del iPhone/iPad no imprimía saludo ni despedida (el Mac sí); bajo la
+  firma salía siempre el cargo del pastor; y el selector de plantillas del Mac elegía por tipo, que
+  con dos del mismo tipo (español e inglés) las hacía la misma opción. Ahora por id.
+- **Las plantillas iniciales las siembra el servidor.** Solo las creaba el web al abrirlo, y las
+  iglesias de hoy nacen en tamio.church y entran por la app: la Pentecostal, New Life (revisor) y
+  las dos «Mi Iglesia» tenían CERO, así que Cartas les salía con tipos en blanco.
+  `supabase/migrations/20260930_las_plantillas_las_siembra_el_servidor.sql`: `sembrar_plantillas(iglesia,
+  'es'|'en'|'ambos')`, disparador `b0_sembrar_plantillas` AFTER INSERT en `iglesias` (siembra en
+  español) y la siembra de las que había: New Life en inglés, **la Pentecostal en los dos idiomas
+  (decidido por Iván: 22 plantillas, predeterminadas las españolas)** y las «Mi Iglesia» en español.
+  **APLICADA el 30-sep con `apply_migration`** (sí queda en `schema_migrations`). La prueba
+  `supabase/pruebas/siembra_de_plantillas.sql` dio 13/13 en ensayo (rollback) y 13/13 contra la base
+  aplicada; 99 filas en `plantillas` (44 de la de prueba + 22 + 11 × 3).
+
+### Cómo se verificó
+
+- iPhone: prueba de interfaz temporal en una copia (`/tmp/tamio-salario`, `aparato_yaml.py` +
+  xcodegen, no en el repo) sobre el simulador **iPhone 17 Pro Max** (no el 17 Pro ni los iPad: los
+  usa el chat de Plaid), maqueta, en español y en inglés, del carrusel a la vista previa.
+- Mac: la copia compilada con **otro identificador** (`church.tamio.prueba-salario`, firma ad hoc,
+  sin entitlements) para no cerrar el Tamio de Iván, `open -n` con `-modoRevision YES`, y conducida
+  con `clic` y System Events por `unix id` (hay dos procesos «Tamio»). Cartas no tiene atajo: se
+  llega por la barra lateral.
+- 37 pruebas de cartas, variables y PDF en verde (tres ajustadas, dos nuevas).
+
+### Lo que queda
+
+- **La 1.0.2 a la tienda (Iván):** IPA en `~/Desktop/Tamio-ipa/Tamio.ipa` y paquete del Mac en
+  `~/Desktop/Tamio-mac/Tamio.pkg`, los dos 1.0.2 (**2026093001**) de `13daca9`, revisados por dentro
+  (versión, número, `church.tamio.native`, el texto de la carta nueva; el paquete firmado con «3rd
+  Party Mac Developer Installer»). SHA-256: IPA `609c4d8a…ab05`, paquete `e5aee897…4d26`. Archivos y
+  registros junto a ellos, como siempre. El DMG del web NO se rehízo. Los 1.0.1 quedaron en
+  `anterior-2026092901/` (IPA) y `anterior-2026092903/` (Mac, que nunca se subió).
+- El web no conoce `salarioPastoral` ni `{{salario}}`: una carta de ese tipo se lee allá con la
+  clave cruda. Solo importa si alguien usa el web.
+- Si otra iglesia quiere las plantillas en los dos idiomas: `select public.sembrar_plantillas(id,
+  'ambos')` solo sirve si no tiene ninguna; si ya tiene, habría que insertar las del otro idioma
+  a mano.
 
 ---
 

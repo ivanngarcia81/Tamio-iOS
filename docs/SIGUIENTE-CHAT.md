@@ -1,6 +1,6 @@
 # Para el siguiente chat · desde el 30 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
 el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
 **§0.-28 (27-sep, noche: el solo lectura en
 los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
@@ -14,17 +14,23 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 30-sep:**
+> **Al 30-sep, noche:**
 > - **Tamio Church 1.0.1 está PUBLICADA** (en la tienda desde el 30-sep, 16:49 UTC). Nada en revisión.
-> - **El Mac está LISTO PARA LA TIENDA, SIN SUBIR:** `~/Desktop/Tamio-mac/Tamio.pkg`, 1.0.1
->   (**2026092903**, de `3c6e8cf`), revisado por dentro, y las veinte capturas rehechas en
->   `docs/capturas-tienda/mac` y `mac-en`. Para subirlo (Iván): App Store Connect → Tamio Church →
->   añadir la plataforma macOS, versión 1.0.1 → el paquete con Transporter → las capturas.
+> - **La 1.0.2 está ARCHIVADA, SIN SUBIR** (§0.-33): la carta del salario del pastor, que pidió la
+>   Iglesia Pentecostal, y los arreglos de las cartas. IPA `~/Desktop/Tamio-ipa/Tamio.ipa` y paquete
+>   del Mac `~/Desktop/Tamio-mac/Tamio.pkg`, los dos 1.0.2 (**2026093001**) de `13daca9`. Los sube
+>   Iván con Transporter. **Un build nuevo necesita un número mayor que 2026093001.**
+> - **Las plantillas de Cartas las siembra el servidor** desde el 30-sep (migración APLICADA): cada
+>   iglesia nueva nace con las 11 en español; la Pentecostal las tiene en los dos idiomas.
+> - **El Mac está LISTO PARA LA TIENDA, SIN SUBIR:** ahora es el paquete 1.0.2 de arriba (el 1.0.1
+>   quedó en `anterior-2026092903/`). Las veinte capturas en `docs/capturas-tienda/mac` y `mac-en`
+>   son de la 1.0.1 y siguen valiendo. Para subirlo (Iván): App Store Connect → Tamio Church →
+>   añadir la plataforma macOS → el paquete con Transporter → las capturas.
 > - **El DMG publicado es el 2026092901, de `138f8a1`**: no lleva los arreglos visuales de `3c6e8cf`.
 > - **Repo:** `mac-target`, `main` y `liquid-glass` en `3c6e8cf` (local y GitHub); después va solo
 >   este resumen. **Tamio-iOS es PRIVADO desde el 30-sep**; Tamio-app sigue público (Pages y DMG) y
 >   su regla protege `main` y `pages`.
-> - **Lo que sigue:** subir el Mac cuando Iván quiera; el «Promotional Text» de la app vieja (Iván);
+> - **Lo que sigue:** subir la 1.0.2 (iOS y Mac); el «Promotional Text» de la app vieja (Iván);
 >   el precio con Plaid (recomendado: un solo plan con el banco, más caro, solo para clientes nuevos
 >   y cuando el banco esté en la tienda; antes, la cotización de Plaid — §0.-32); y Tauri para
 >   Windows desde `281cce0` de Tamio-app (¿PC con Windows?, ¿Microsoft Store o descarga?).
