@@ -594,6 +594,93 @@ final class BancoIPhoneUITests: XCTestCase {
         parada("hub-secretaria", segundos: 3)
     }
 
+    /// **La bandeja del iPhone y sus hojas** (2a–2c, 3a, 3b, 3d). En «Mi
+    /// Iglesia» con un banco de sandbox y los gastos `e2e-f5i-*`: mira la
+    /// diferencia del Uber de $5.40 sin emparejar, empareja el de $6.33 y lo
+    /// deshace deslizando. Lo deja como estaba.
+    func testBandejaIPhone() {
+        tesoreria()
+        let banco = boton("Banco")
+        XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
+        banco.tap()
+        let linea540 = app.buttons.matching(NSPredicate(format: "label CONTAINS '5.40'")).firstMatch
+        XCTAssertTrue(linea540.waitForExistence(timeout: 10), "no está el Uber de 5.40")
+        parada("2a-sin-apuntar")
+
+        // 3a y 3b con diferencia: solo mirar.
+        linea540.tap()
+        XCTAssertTrue(app.navigationBars["Línea del banco"].waitForExistence(timeout: 5), "no se abrió la hoja")
+        parada("3a-linea")
+        let difiere = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Difiere'")).firstMatch
+        XCTAssertTrue(difiere.waitForExistence(timeout: 5), "no hay candidato con diferencia")
+        difiere.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '¿QUÉ SON'")).firstMatch
+                        .waitForExistence(timeout: 5), "no sale «¿Qué son los $X?»")
+        parada("3b-emparejar-con-diferencia")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["Cerrar"].tap()
+
+        // Emparejar el de 6.33 desde la hoja.
+        let linea633 = app.buttons.matching(NSPredicate(format: "label CONTAINS '6.33'")).firstMatch
+        XCTAssertTrue(linea633.waitForExistence(timeout: 5))
+        linea633.tap()
+        let mismo = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Mismo monto'")).firstMatch
+        XCTAssertTrue(mismo.waitForExistence(timeout: 5), "no hay candidato del mismo monto")
+        mismo.tap()
+        parada("3b-mismo-monto", segundos: 2)
+        app.buttons["Emparejar"].tap()
+        XCTAssertTrue(app.navigationBars["Línea del banco"].waitForNonExistence(timeout: 20), "la hoja no se cerró")
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sin llegar'")).firstMatch.tap()
+        parada("2b-sin-llegar")
+        app.buttons["Emparejados"].tap()
+        let emparejada = app.buttons.matching(NSPredicate(format: "label CONTAINS '6.33'")).firstMatch
+        XCTAssertTrue(emparejada.waitForExistence(timeout: 10), "no está en Emparejados")
+        parada("2c-emparejados")
+        emparejada.tap()
+        parada("3d-emparejada")
+        app.buttons["Cerrar"].tap()
+
+        // Deshacer deslizando (2c).
+        emparejada.swipeLeft()
+        let deshacer = app.buttons["Deshacer"]
+        XCTAssertTrue(deshacer.waitForExistence(timeout: 5), "no sale «Deshacer» al deslizar")
+        parada("2c-deslizar", segundos: 1)
+        deshacer.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sin apuntar'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS '6.33'")).firstMatch
+                        .waitForExistence(timeout: 15), "no volvió a Sin apuntar")
+        parada("2a-otra-vez")
+    }
+
+    /// **6a y 6b en el iPhone**, con el interruptor de DEBUG `-banco.simular`:
+    /// tirar hacia abajo pide al banco y falla como sin internet o como un
+    /// banco que no contesta. Sin internet, una línea se abre solo para mirar.
+    func testEstadosIPhone() {
+        for (modo, nombre) in [("sinInternet", "6b-sin-internet"), ("fallo", "6b-fallo")] {
+            app.terminate()
+            app.launchArguments += ["-banco.simular", modo]
+            app.launch()
+            tesoreria()
+            let banco = boton("Banco")
+            XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
+            banco.tap()
+            let primera = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Uber'")).firstMatch
+            XCTAssertTrue(primera.waitForExistence(timeout: 10))
+            // Tirar hacia abajo desde arriba de la lista: el `swipeDown` desde
+            // el centro no lo toma como «tirar para actualizar».
+            let arriba = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
+            arriba.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
+            Thread.sleep(forTimeInterval: 3)
+            parada(nombre)
+            if modo == "sinInternet" {
+                primera.tap()
+                parada("6a-sin-internet")
+            }
+            app.launchArguments.removeLast(2)
+        }
+    }
+
     func testBancoEnElIPhone() {
         // 4b y 4a en Depósitos.
         tesoreria()

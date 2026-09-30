@@ -24,6 +24,18 @@ struct BancoView: View {
     @State private var sinLlegar: [BancoRepository.Apunte] = []
     @State private var emparejados: [BancoLineaFila] = []
     @State private var elegida: Eleccion?
+    /// iPhone: la línea o el apunte abiertos en su hoja (3a).
+    @State private var hoja: Eleccion?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// **El iPhone tiene su propia bandeja** (handoff `Banco iPhone`, 2a–2d):
+    /// filtros y segmentado en el cuerpo, las líneas en tarjetas, y la línea se
+    /// resuelve en una hoja. Teléfono de verdad, no solo ancho compacto: el
+    /// iPad en Slide Over sigue con su lista y su columna (criterio de
+    /// `ReportesView`).
+    private var esTelefono: Bool {
+        sizeClass == .compact && UIDevice.current.userInterfaceIdiom == .phone
+    }
 
     /// La conexión con el banco, para las franjas de E.
     @State private var conexion: Conexion = .normal
@@ -32,9 +44,15 @@ struct BancoView: View {
     enum Lista: Hashable { case sinApuntar, sinLlegar, emparejados }
 
     /// Lo que está abierto en la columna de detalle.
-    enum Eleccion: Hashable {
+    enum Eleccion: Hashable, Identifiable {
         case linea(String)
         case apunte(String)
+        var id: String {
+            switch self {
+            case .linea(let i): return "l" + i
+            case .apunte(let i): return "a" + i
+            }
+        }
     }
 
     enum Conexion: Equatable {
@@ -53,6 +71,20 @@ struct BancoView: View {
     private var sinRed: Bool { conexion == .sinInternet }
 
     var body: some View {
+        Group {
+            if esTelefono { telefono } else { tableta }
+        }
+        .encabezadoNav(L.t("Banco", "Bank"), subtitulo)
+        .navigationBarTitleDisplayMode(esTelefono ? .inline : .large)
+        .toolbar { if !esTelefono { barra } }
+        .task { cargar() }
+        .sincronizable { cargar() }
+        .recargaAlSincronizar { cargar() }
+        .onAppear { tomarDestino() }
+        .onChange(of: nav?.bancoDestino) { _, _ in tomarDestino() }
+    }
+
+    private var tableta: some View {
         GeometryReader { geo in
             if estado.trayendo {
                 trayendoMovimientos(ancho: geo.size.width)
@@ -75,14 +107,6 @@ struct BancoView: View {
             }
         }
         .modifier(ConFranjas(hay: hayFranja) { franjas })
-        .encabezadoNav(L.t("Banco", "Bank"), subtitulo)
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar { barra }
-        .task { cargar() }
-        .sincronizable { cargar() }
-        .recargaAlSincronizar { cargar() }
-        .onAppear { tomarDestino() }
-        .onChange(of: nav?.bancoDestino) { _, _ in tomarDestino() }
     }
 
     // MARK: - Cargar
@@ -520,6 +544,197 @@ struct BancoView: View {
         }
         .padding(Esp.panel)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: - iPhone · la bandeja (2a–2d, 6b)
+
+extension BancoView {
+    /// Una lista agrupada: arriba el aviso (6b), los filtros como cápsulas y
+    /// el segmentado; debajo, las líneas en tarjetas. Tirar hacia abajo pide
+    /// al banco lo nuevo.
+    @ViewBuilder
+    fileprivate var telefono: some View {
+        if estado.trayendo {
+            trayendoMovimientos(ancho: 390)
+        } else {
+            List {
+                Section {
+                    cabeceraTelefono
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+                if todoCuadra {
+                    Section {
+                        todoCuadraVista.frame(minHeight: 380)
+                    }
+                    .listRowBackground(Color.clear)
+                } else {
+                    seccionesTelefono
+                }
+            }
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(14)
+            .refreshable { await actualizar() }
+            .sheet(item: $hoja) { e in hojaTelefono(e) }
+        }
+    }
+
+    private var cabeceraTelefono: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if hayFranja {
+                franjas.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            HStack(spacing: 8) {
+                menuCuenta
+                menuMes
+                Spacer(minLength: 0)
+            }
+            // 2d: con las dos listas vacías el segmentado solo estorba.
+            if !todoCuadra {
+                Picker(L.t("Lista", "List"), selection: $lista) {
+                    Text(conCuenta(L.t("Sin apuntar", "Not in Tamio"), sinApuntar.count)).tag(Lista.sinApuntar)
+                    Text(conCuenta(L.t("Sin llegar", "Not in bank"), sinLlegar.count)).tag(Lista.sinLlegar)
+                    Text(L.t("Emparejados", "Matched")).tag(Lista.emparejados)
+                }
+                .pickerStyle(.segmented)
+                // En Emparejados lo dice la leyenda de la sección (2c).
+                if lista != .emparejados {
+                    Text(explicacionLista).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+                }
+            }
+        }
+        // **Lejos de las esquinas de la fila.** La fila de la lista agrupada
+        // recorta con su radio aunque su fondo sea transparente, y el texto
+        // pegado a la esquina de abajo perdía la punta de la primera letra.
+        .padding(.top, 4)
+        .padding(.bottom, 16)
+    }
+
+    private func conCuenta(_ nombre: String, _ n: Int) -> String { n > 0 ? "\(nombre) \(n)" : nombre }
+
+    @ViewBuilder
+    private var seccionesTelefono: some View {
+        switch lista {
+        case .sinApuntar:
+            if !sinApuntar.isEmpty {
+                Section {
+                    ForEach(sinApuntar, id: \.id) { l in
+                        filaTelefono(.linea(l.id)) { BancoFilaLinea(linea: l, etiquetaCuenta: etiquetaTarjeta(l)) }
+                    }
+                }
+            }
+            if !pendientes.isEmpty {
+                Section(L.t("PENDIENTES EN EL BANCO", "PENDING AT THE BANK")) {
+                    ForEach(pendientes, id: \.id) { l in
+                        filaTelefono(.linea(l.id)) { BancoFilaLinea(linea: l, etiquetaCuenta: etiquetaTarjeta(l)) }
+                    }
+                }
+            }
+            let pagos = pagosTarjeta.filter { $0.monto > 0 && BancoRepository.cuenta($0.cuentaId)?.esTarjeta == true }
+            if !pagos.isEmpty {
+                Section(L.t("PAGOS A LA TARJETA", "CARD PAYMENTS")) {
+                    ForEach(pagos, id: \.id) { l in
+                        filaTelefono(.linea(l.id)) {
+                            BancoFilaLinea(linea: l, etiquetaCuenta: etiquetaTarjeta(l), esPagoTarjeta: true)
+                        }
+                    }
+                }
+            }
+        case .sinLlegar:
+            Section {
+                ForEach(sinLlegar) { a in
+                    filaTelefono(.apunte(a.id)) { BancoFilaApunte(apunte: a) }
+                }
+            } footer: {
+                Text(L.t("El efectivo no se busca sobre por sobre: se espera el depósito con la suma del corte.",
+                         "Cash isn’t matched envelope by envelope: the deposit with the count’s total is what arrives."))
+            }
+        case .emparejados:
+            Section {
+                ForEach(emparejados, id: \.id) { l in
+                    filaTelefono(.linea(l.id)) { BancoFilaEmparejada(linea: l) }
+                        // 2c: deshacer también deslizando la fila.
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if puedeEmparejar && !sinRed {
+                                Button(L.t("Deshacer", "Undo")) { Task { await deshacerTelefono(l) } }
+                                    .tint(.gray)
+                            }
+                        }
+                }
+            } header: {
+                leyendaEmparejados
+            }
+        }
+        if listaVacia {
+            Section {
+                ContentUnavailableView(L.t("Nada aquí", "Nothing here"), systemImage: "checkmark.circle")
+            }
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    /// «● Tamio · 31   ○ A mano · 4».
+    private var leyendaEmparejados: some View {
+        let auto = emparejados.filter { $0.emparejadoPor == "auto" }.count
+        return HStack(spacing: 14) {
+            Label("Tamio · \(auto)", systemImage: "circle.fill")
+            Label(L.t("A mano · \(emparejados.count - auto)", "By hand · \(emparejados.count - auto)"), systemImage: "circle")
+        }
+        .labelStyle(LeyendaPunto())
+        .font(.caption)
+        .textCase(nil)
+    }
+
+    private func filaTelefono<C: View>(_ e: Eleccion, @ViewBuilder _ contenido: () -> C) -> some View {
+        Button { hoja = e } label: { contenido().contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func hojaTelefono(_ e: Eleccion) -> some View {
+        switch e {
+        case .linea(let id):
+            if let l = linea(id) {
+                HojaLineaBanco(linea: l, puedeEmparejar: puedeEmparejar, sinRed: sinRed,
+                               esSecretaria: permisos.rol == .secretaria,
+                               alTerminar: { hoja = nil; cargar() },
+                               alSinRed: { hoja = nil; conexion = .sinInternet })
+            }
+        case .apunte(let id):
+            if let a = sinLlegar.first(where: { $0.id == id }) {
+                NavigationStack {
+                    BancoDetalleApunte(apunte: a)
+                        .navigationTitle(L.t("Sin llegar", "Not in bank"))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button { hoja = nil } label: { Image(systemName: "xmark") }
+                                    .accessibilityLabel(L.t("Cerrar", "Close"))
+                            }
+                        }
+                }
+                .presentationDetents([.medium, .large])
+            }
+        }
+    }
+
+    private func deshacerTelefono(_ l: BancoLineaFila) async {
+        do {
+            try await BancoRepository.deshacer(l)
+        } catch BancoRepository.Fallo.sinConexion {
+            conexion = .sinInternet
+        } catch {}
+        cargar()
+    }
+}
+
+private struct LeyendaPunto: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.system(size: 7)).foregroundStyle(Paleta.brand)
+            configuration.title
+        }
     }
 }
 

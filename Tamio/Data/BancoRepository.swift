@@ -78,7 +78,7 @@ enum BancoRepository {
 
     /// Un depósito o un movimiento de Tamio, con lo que la bandeja necesita
     /// para ponerlo al lado de una línea del banco.
-    struct Apunte: Identifiable, Equatable {
+    struct Apunte: Identifiable, Hashable {
         enum Tipo: String { case deposito, movimiento }
         let tipo: Tipo
         let id: String
@@ -346,7 +346,7 @@ enum BancoRepository {
 
     // MARK: - Qué podría ser una línea
 
-    struct Candidato: Identifiable, Equatable {
+    struct Candidato: Identifiable, Hashable {
         let apunte: Apunte
         /// Tamio − banco. Cero = «Mismo monto».
         let diferencia: Centavos

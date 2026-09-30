@@ -647,6 +647,29 @@ catálogo no la tiene, y es la misma a la que ya lleva `BANK_FEES`.
 - **En el simulador `ADB9E3BB…` `xcodebuild` se queda colgado al acabar** aunque las pruebas
   pasen: hay que pararlo (y quitar el cerrojo) cuando el log dice «Selected tests passed».
 
+## Fase 5 · el iPhone (30-sep)
+
+- **Tesorería**: el Registro pasa a mosaico, a la izquierda, y a su derecha **Banco** (billete y
+  azul, elegidos por Iván con una maqueta). Sin banco lleva a 1a; con banco, a la bandeja; lleva
+  el número de lo que pide a alguien o el «!» naranja. Solo iglesias en USD; si no, el Registro
+  sigue a lo ancho. De paso, el degradado de todos los mosaicos dejó de tener la mitad lisa (se
+  veía una raya en el centro): curva `t^2.6`, contraste medido igual o mejor.
+- **La bandeja propia** (`BancoView.telefono`, 2a–2d, 6b): lista agrupada con el aviso arriba,
+  los filtros en cápsulas, el segmentado con los números y las líneas en tarjetas. Tirar hacia
+  abajo pide al banco. En Emparejados, la leyenda «● Tamio · N  ○ A mano · N» y deshacer
+  deslizando la fila.
+- **La hoja de una línea** (`HojaLineaBanco`, 3a/3d/6a): la línea, SUGERIDOS, «Buscar otro en
+  Tamio», «Si no está en Tamio» (crear y «no es de los libros»). Tocar un candidato empuja
+  **Emparejar** (`PantallaEmparejarBanco`, 3b): las dos cifras, la resta en naranja, «¿Qué son
+  los $X?» y el botón abajo. Ya emparejada dice con qué y deja deshacer. Sin permiso, sin plan o
+  sin red, «PODRÍA SER» y solo para mirar. «Sin llegar» abre una hoja media solo para mirar.
+- Probado en el simulador del iPhone 17 Pro con «Mi Iglesia» (banco de sandbox conectado con
+  `conectar-prueba` y los gastos `e2e-f5i-*`, recogidos al final): `testHubTesoreria`,
+  `testBandejaIPhone` (mira 3b con diferencia, empareja el Uber de $6.33, lo deshace deslizando) y
+  `testEstadosIPhone` (6b sin internet y error, 6a).
+- **Falta en el iPhone**: Ajustes › Banco con su diseño propio (1b tarjeta del banco, 1c hoja de
+  asignar cuentas, 1d): hoy abre la vista del iPad, que funciona. Y el oscuro/inglés (6c) sin ver.
+
 ## Lo que queda por decidir
 
 - **Precio:** si es parte del plan completo o un extra. Depende de lo que cobre Plaid.
