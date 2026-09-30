@@ -28,7 +28,8 @@
 > 1. ~~Conectar con la ventana de Plaid en el iPad~~ **Hecho y visto el 29-sep** (ver «Fase 5 ·
 >    conectar de verdad»). ~~«Visto en el banco» 4a/4b~~ **Hecho y visto** en el corte, el gasto y
 >    la lista de Depósitos.
-> 2. La tarjeta **«Banco y libros»** en Reportes (D), con `banco_conciliacion()`.
+> 2. ~~La tarjeta **«Banco y libros»** en Reportes (D)~~ **Hecha y vista el 29-sep** (ver «Fase 5 ·
+>    Banco y libros»).
 > 3. **«Crear movimiento con estos datos»** (G) y la opción **«Comisión del banco»** (crea el gasto,
 >   lo sube y lo liga con `comision_uid`). Proponer la categoría de Tamio con `BancoCategoria`.
 > 4. Sin ver todavía en pantalla: franjas de sin internet / error / volver a entrar, «Todo
@@ -559,6 +560,32 @@ traídas…», deja la conexión `desconectada`, borra la llave y vuelve a 1a.
   apuntaba que la fila leía `marcas`: al cambiar, no se repintaba. Se leen en el constructor de
   la lista y se pasan a cada fila (Depósitos igual: funcionaba de rebote).
 - Probado con `testVistoEnBanco` en la Iglesia de prueba. Compilados el iPad y `TamioMac`.
+
+## Fase 5 · Banco y libros en Reportes (29-sep, noche)
+
+`TarjetaBancoYLibros` (en `BancoDetalle.swift`), en el Estado financiero, bajo «Resumen en
+pantalla» (no va al PDF). Una por cuenta que se compara: las asignadas a una cuenta o a un método
+de Tamio, y la única de cheques o ahorro aunque no esté asignada. Es el estado de hoy, sea cual
+sea el mes elegido. A la izquierda «En el banco», «En los libros · Según Tamio» y la diferencia
+en naranja (o «Cuadra con el banco» en verde); a la derecha «Se explica por la bandeja», con
+signo, para que libros + renglones = banco se compruebe a ojo. Cada renglón abre la bandeja en su
+lista, de esa cuenta y de todos los meses (`Navegacion.bancoDestino`). En el teléfono los
+renglones no se tocan todavía (el iPhone no tiene la bandeja en su sitio).
+
+- **Se calcula en el aparato** (`BancoRepository.conciliaciones`), con la misma regla que
+  `banco_conciliacion()`: así sale sin internet, como el resto de Tamio, y trae los nombres del
+  diseño, que la función del servidor no da. El precio es tener la regla en dos sitios: **si una
+  cambia, la otra también.** Comprobado el 29-sep contra la función (con la sesión del
+  administrador simulada en una transacción): Iglesia Checking 684465 y Visa 4b −30000 en los
+  dos, al céntimo.
+- A diferencia de la lista «Sin llegar» de la bandeja, aquí no se esperan 7 días: para cuadrar,
+  cuenta todo lo apuntado que el banco aún no enseña.
+- **Costó una vuelta, la misma que en Gastos:** el cálculo daba dos cuentas y no se pintaba
+  ninguna. El reporte se construye dentro de un `GeometryReader`, que lo evalúa tarde, y SwiftUI
+  no apuntaba la dependencia; se lee en el `body` de `ReportesView`.
+- Visto con `testBancoYLibros`: $6,844.65 − $35.07 + $777.13 + $413.29 = $8,000.00, la Visa en
+  verde, y el renglón «1 cargo sin apuntar» abre la bandeja en Iglesia Checking con esas dos
+  líneas. En la Iglesia de prueba, «Cuenta 4b» NO está asignada: por eso no sale su tarjeta.
 
 ## Lo que queda por decidir
 

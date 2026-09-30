@@ -272,6 +272,27 @@ final class BancoIPadUITests: XCTestCase {
         XCTAssertGreaterThan(marcas.count, 0, "la lista de Gastos no lleva la marca del banco")
     }
 
+    /// **D: «Banco y libros» en Reportes.** La tarjeta de Iglesia Checking (con
+    /// diferencia) y la de Visa 4b (cuadra), y un renglón que lleva a la
+    /// bandeja ya filtrada. Solo mira.
+    func testBancoYLibros() {
+        let reportes = boton("Reportes")
+        XCTAssertTrue(reportes.waitForExistence(timeout: 40))
+        reportes.tap()
+        let tarjeta = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'BANCO Y LIBROS'")).firstMatch
+        XCTAssertTrue(tarjeta.waitForExistence(timeout: 10), "no sale la tarjeta «Banco y libros»")
+        parada("D-banco-y-libros")
+        app.swipeUp(velocity: .slow)
+        parada("D-cuadra")
+        app.swipeDown(velocity: .slow)
+        let renglon = app.buttons.matching(NSPredicate(format: "label CONTAINS 'sin apuntar'")).firstMatch
+        XCTAssertTrue(renglon.waitForExistence(timeout: 5), "no hay renglón «sin apuntar»")
+        renglon.tap()
+        XCTAssertTrue(app.staticTexts["Banco"].waitForExistence(timeout: 5) || boton("Sin apuntar").waitForExistence(timeout: 5),
+                      "el renglón no llevó a la bandeja")
+        parada("D-a-la-bandeja")
+    }
+
     /// A, 2b y 2c: la bandeja con sus tres listas y la columna de detalle.
     func testBandeja() {
         let banco = boton("Banco")

@@ -81,9 +81,27 @@ struct BancoView: View {
         .task { cargar() }
         .sincronizable { cargar() }
         .recargaAlSincronizar { cargar() }
+        .onAppear { tomarDestino() }
+        .onChange(of: nav?.bancoDestino) { _, _ in tomarDestino() }
     }
 
     // MARK: - Cargar
+
+    /// Viene de un renglón de «Banco y libros» (Reportes): esa lista, de esa
+    /// cuenta y de todos los meses, porque lo que explica la diferencia puede
+    /// ser de cualquier mes desde que el banco trae historia.
+    private func tomarDestino() {
+        guard let d = nav?.bancoDestino else { return }
+        nav?.bancoDestino = nil
+        switch d.lista {
+        case "sinLlegar": lista = .sinLlegar
+        case "emparejados": lista = .emparejados
+        default: lista = .sinApuntar
+        }
+        filtro = BancoRepository.Filtro(cuentaId: d.cuentaId, mes: nil)
+        elegida = nil
+        cargar()
+    }
 
     private func cargar() {
         estado = BancoRepository.estado()

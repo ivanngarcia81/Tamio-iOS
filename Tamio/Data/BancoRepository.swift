@@ -209,6 +209,133 @@ enum BancoRepository {
         }) ?? []
     }
 
+    // MARK: - Banco y libros (Reportes, D y 5a)
+
+    /// **El «Según Tamio» de una cuenta, y de qué está hecha la diferencia.**
+    /// La misma regla que `banco_conciliacion()` en el servidor, calculada con
+    /// la base del aparato: así sale sin internet, como el resto de Tamio, y
+    /// trae los nombres que enseña la tarjeta («Home Depot, comisión…»), que la
+    /// función del servidor no da. Si una cambia, la otra también.
+    ///
+    ///     libros = banco + depósitos, ingresos y gastos que no llegaron
+    ///                    − líneas sin apuntar + lo que difieren las parejas
+    ///
+    /// A diferencia de la lista «Sin llegar» de la bandeja, aquí no se esperan
+    /// 7 días: para cuadrar, todo lo apuntado que el banco aún no enseña cuenta.
+    struct Conciliacion: Identifiable {
+        let cuenta: BancoCuentaFila
+        let conexion: BancoConexionFila?
+        /// En la tarjeta, negativo: lo que se debe.
+        let saldoBanco: Centavos
+        let cargosSinApuntar: [BancoLineaFila]
+        let entradasSinApuntar: [BancoLineaFila]
+        let depositosSinLlegar: [Apunte]
+        let ingresosSinLlegar: [Apunte]
+        /// Con el signo del banco: negativos.
+        let gastosSinLlegar: [Apunte]
+        /// Tamio − banco − comisión, en lo emparejado.
+        let diferenciaParejas: Centavos
+        /// Lo pendiente en el banco: no cuenta hasta que se asiente.
+        let pendientes: [BancoLineaFila]
+
+        var id: String { cuenta.id }
+        var segunTamio: Centavos {
+            saldoBanco + suma(depositosSinLlegar) + suma(ingresosSinLlegar) + suma(gastosSinLlegar)
+                - suma(cargosSinApuntar) - suma(entradasSinApuntar) + diferenciaParejas
+        }
+        /// Banco − libros. Cero es que cuadra.
+        var diferencia: Centavos { saldoBanco - segunTamio }
+
+        private func suma(_ a: [Apunte]) -> Centavos { a.reduce(0) { $0 + $1.monto } }
+        private func suma(_ l: [BancoLineaFila]) -> Centavos { l.reduce(0) { $0 + $1.monto } }
+    }
+
+    /// Una por cuenta de un banco conectado: las asignadas a una cuenta o a un
+    /// método de Tamio, y la única de cheques o ahorro aunque no esté asignada
+    /// (la misma excepción que al emparejar). Las demás no se comparan.
+    static func conciliaciones() -> [Conciliacion] {
+        (try? cola.read { db -> [Conciliacion] in
+            let conexiones = try BancoConexionFila.filter(Column("estado") != "desconectada").fetchAll(db)
+            let porId = Dictionary(conexiones.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let cuentas = try BancoCuentaFila.fetchAll(db)
+                .filter { porId[$0.conexionId] != nil && ($0.tipo == "depository" || $0.tipo == "credit") }
+            guard !cuentas.isEmpty else { return [] }
+            let lineas = try BancoLineaFila.fetchAll(db)
+            let usados = try ocupados(db)
+            let todos = try apuntes(db)
+            let asignada = { (c: BancoCuentaFila) in Catalogos.normalizar(c.cuentaTamio ?? "") }
+
+            // Desde cuándo trae historia cada cuenta: lo anterior ya está en su saldo.
+            var desde: [String: String] = [:]
+            for c in cuentas {
+                desde[c.id] = porId[c.conexionId]?.historiaDesde
+                    ?? lineas.filter { $0.cuentaId == c.id }.map(\.fecha).min()
+            }
+            let deposito = cuentas.filter { $0.tipo == "depository" }
+            let unaSola = deposito.count == 1
+            // La principal de cheques: ahí van los movimientos que no son de
+            // una tarjeta asignada. Cheques antes que ahorro, y entre varias
+            // la que más parejas tiene.
+            let parejas = Dictionary(grouping: lineas.filter { $0.emparejadoTipo == "movimiento" }, by: \.cuentaId)
+                .mapValues(\.count)
+            let principal = deposito.sorted {
+                ($0.subtipo == "checking" ? 0 : 1, -(parejas[$0.id] ?? 0), $0.nombre, $0.id)
+                    < ($1.subtipo == "checking" ? 0 : 1, -(parejas[$1.id] ?? 0), $1.nombre, $1.id)
+            }.first
+
+            /// A qué cuenta va un movimiento: la tarjeta cuyo método asignado es
+            /// el suyo; si no, la principal de cheques.
+            func cuentaDe(_ a: Apunte) -> String? {
+                let metodo = Catalogos.normalizar(a.metodo)
+                if let t = cuentas.filter({ $0.tipo == "credit" && !asignada($0).isEmpty && asignada($0) == metodo })
+                    .min(by: { $0.id < $1.id }) { return t.id }
+                return principal?.id
+            }
+
+            let depositos = try DepositoFila.filter(Column("borrado") == false).fetchAll(db)
+            let cuentaDeDeposito = Dictionary(depositos.map { ($0.id, Catalogos.normalizar($0.cuenta)) },
+                                              uniquingKeysWith: { a, _ in a })
+
+            return cuentas
+                .filter { !asignada($0).isEmpty || ($0.tipo == "depository" && unaSola) }
+                .sorted { ($0.tipo == "depository" ? 0 : 1, $0.nombre) < ($1.tipo == "depository" ? 0 : 1, $1.nombre) }
+                .map { c in
+                    let dia = desde[c.id] ?? "9999-12-31"
+                    let libres = todos.filter { !usados.contains($0.id) && Fechas.claveDia($0.dia) >= dia }
+                    let deps = c.tipo != "depository" ? [] : libres.filter { a in
+                        guard a.tipo == .deposito else { return false }
+                        let destino = cuentaDeDeposito[a.id] ?? ""
+                        return asignada(c).isEmpty ? unaSola : destino == asignada(c)
+                    }
+                    let movs = libres.filter {
+                        $0.tipo == .movimiento && Catalogos.clave(deMetodo: $0.metodo) != .efectivo
+                            && cuentaDe($0) == c.id
+                    }
+                    let suyas = lineas.filter { $0.cuentaId == c.id }
+                    let sueltas = suyas.filter { $0.emparejadoId == nil && !$0.ignorado && !$0.pendiente }
+                    // Lo que difiere cada pareja: 500 apuntados que llegaron
+                    // como 497, menos los 3 de su comisión.
+                    var diferencia: Centavos = 0
+                    for l in suyas where l.emparejadoTipo == "deposito" || l.emparejadoTipo == "movimiento" {
+                        guard let id = l.emparejadoId, let a = todos.first(where: { $0.id == id }) else { continue }
+                        let comision = l.comisionId.flatMap { cid in todos.first { $0.id == cid } }.map { abs($0.monto) } ?? 0
+                        diferencia += a.monto - l.monto - comision
+                    }
+                    let saldo = c.saldoActual ?? 0
+                    return Conciliacion(
+                        cuenta: c, conexion: porId[c.conexionId],
+                        saldoBanco: c.tipo == "credit" ? -saldo : saldo,
+                        cargosSinApuntar: sueltas.filter { $0.monto < 0 }.sorted { $0.fecha > $1.fecha },
+                        entradasSinApuntar: sueltas.filter { $0.monto > 0 }.sorted { $0.fecha > $1.fecha },
+                        depositosSinLlegar: deps.sorted { $0.dia > $1.dia },
+                        ingresosSinLlegar: movs.filter { !$0.esGasto }.sorted { $0.dia > $1.dia },
+                        gastosSinLlegar: movs.filter(\.esGasto).sorted { $0.dia > $1.dia },
+                        diferenciaParejas: diferencia,
+                        pendientes: suyas.filter { $0.pendiente && $0.emparejadoId == nil && !$0.ignorado })
+                }
+        }) ?? []
+    }
+
     /// El número de la fila Banco en la barra lateral: lo que pide a alguien.
     static func contador() -> Int {
         guard estado().hayBanco else { return 0 }

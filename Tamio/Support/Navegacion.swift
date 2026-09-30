@@ -17,6 +17,16 @@ final class Navegacion {
     /// de la bandeja: sin esto el botón llevaba a la lista y el tesorero tenía
     /// que buscar a mano cuál de los tres esperaba su firma.
     var corteDestacado: String?
+    /// **La lista de la bandeja del banco que hay que abrir al llegar**, y de
+    /// qué cuenta. Lo pone cada renglón de «Banco y libros» en Reportes: el
+    /// diseño pide que abra la bandeja «ya filtrada en esa lista». Lo recoge
+    /// y lo apaga `BancoView`.
+    var bancoDestino: DestinoBanco?
+    struct DestinoBanco: Equatable {
+        /// `sinApuntar`, `sinLlegar` o `emparejados`.
+        var lista: String
+        var cuentaId: String
+    }
     /// Pestaña elegida en el TabView del iPhone.
     var pestana: Pestana = .inicio
     /// **«Importar personas…» o «Importar aportes…», pedido desde donde sea**:

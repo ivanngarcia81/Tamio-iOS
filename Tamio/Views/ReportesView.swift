@@ -15,6 +15,10 @@ struct ReportesView: View {
     @State private var mostrarPDF = false
     /// El reporte abierto en el teléfono (empujado en la pila).
     @State private var abierto: ReporteTipo?
+    /// «Banco y libros» (D): una por cuenta del banco que se compara. Vacío
+    /// sin banco conectado, y entonces la tarjeta no sale.
+    @State private var bancoYLibros: [BancoRepository.Conciliacion] = []
+    @Environment(Navegacion.self) private var nav: Navegacion?
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// `Paleta.sobre` no lo puede leer solo: ver su comentario.
     @Environment(\.colorScheme) private var esquema
@@ -32,10 +36,19 @@ struct ReportesView: View {
     }
 
     var body: some View {
+        // **Leído aquí, en el `body`.** La tarjeta se pinta dentro del
+        // `GeometryReader` de `columnas`, que construye su contenido más tarde,
+        // y SwiftUI no apuntaba que dependía de esto: el cálculo daba dos
+        // cuentas (medido) y la pantalla no enseñaba ninguna.
+        let _ = bancoYLibros.count
         pantalla
             .encabezadoNav(L.t("Reportes", "Reports"), L.t("Listos para imprimir o compartir", "Ready to print or share"))
             .navigationBarTitleDisplayMode(.large)
-            .task { await vm.cargar() }
+            .task { bancoYLibros = BancoRepository.conciliaciones(); await vm.cargar() }
+            .recargaAlSincronizar { bancoYLibros = BancoRepository.conciliaciones() }
+            .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
+                bancoYLibros = BancoRepository.conciliaciones()
+            }
     }
 
     @ViewBuilder
@@ -568,6 +581,15 @@ struct ReportesView: View {
                     TituloSeccion(texto: L.t("RESUMEN EN PANTALLA", "ON-SCREEN SUMMARY"))
                     Spacer()
                     Text(L.t("No se incluye en el PDF", "Not included in the PDF")).font(.caption).foregroundStyle(.tertiary)
+                }
+                // D: el banco al día de hoy, sea cual sea el mes elegido: es
+                // el estado de la cuenta, no una cifra del periodo.
+                ForEach(bancoYLibros) { c in
+                    TarjetaBancoYLibros(c: c, abrir: esTelefono ? nil : { lista in
+                        nav?.bancoDestino = .init(lista: lista, cuentaId: c.cuenta.id)
+                        nav?.seccion = "banco"
+                        nav?.pestana = .tesoreria
+                    })
                 }
                 chips(e)
                 if e.pendientes > 0 { avisoPendientes(e) }

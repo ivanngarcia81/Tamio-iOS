@@ -489,3 +489,205 @@ struct MarcaBanco: View {
         }
     }
 }
+
+// MARK: - D · Banco y libros (Reportes)
+
+/// **El saldo del banco junto al de los libros, y la diferencia explicada**
+/// (handoff del iPad, D; los textos, del iPhone 5a). A la izquierda las dos
+/// cifras y la resta; a la derecha, la explicación con signo, para que la suma
+/// se compruebe a ojo: libros + estos renglones = banco. Cada renglón abre la
+/// bandeja ya filtrada en su lista. Con la diferencia en cero, la fila naranja
+/// pasa a la franja verde «Cuadra con el banco».
+struct TarjetaBancoYLibros: View {
+    let c: BancoRepository.Conciliacion
+    /// Abre la bandeja en una lista (`sinApuntar`, `sinLlegar`, `emparejados`).
+    var abrir: ((String) -> Void)? = nil
+
+    private struct Renglon: Identifiable {
+        let id: String
+        let monto: Centavos
+        let titulo: String
+        let nombres: String
+        let lista: String
+    }
+
+    var body: some View {
+        Tarjeta {
+            VStack(alignment: .leading, spacing: 14) {
+                TituloSeccion(texto: L.t("BANCO Y LIBROS · AL \(dia.uppercased())",
+                                         "BANK AND BOOKS · AS OF \(dia.uppercased())"))
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 28) {
+                        cifras.frame(minWidth: 240, maxWidth: .infinity, alignment: .leading)
+                        if !renglones.isEmpty { explicacion.frame(minWidth: 300, maxWidth: .infinity, alignment: .leading) }
+                    }
+                    VStack(alignment: .leading, spacing: 18) {
+                        cifras
+                        if !renglones.isEmpty { explicacion }
+                    }
+                }
+                if let nota = notaPendientes {
+                    Text(nota).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private var dia: String {
+        BancoTextos.dia(c.conexion?.sincronizadaEn ?? c.cuenta.saldoEn, corto: true)
+    }
+
+    // MARK: Las dos cifras
+
+    private var cifras: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                TituloSeccion(texto: L.t("EN EL BANCO", "AT THE BANK"))
+                AmountText(cents: c.saldoBanco, size: 26)
+                Text("\(BancoTextos.nombre(c.cuenta)) · \(BancoTextos.hace(c.conexion?.sincronizadaEn))")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                TituloSeccion(texto: L.t("EN LOS LIBROS", "IN THE BOOKS"))
+                AmountText(cents: c.segunTamio, size: 26)
+                Text(L.t("Según Tamio", "Per Tamio")).font(.caption).foregroundStyle(.secondary)
+            }
+            if c.diferencia == 0 {
+                Label(L.t("Cuadra con el banco", "Matches the bank"), systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Paleta.brand)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Paleta.brandFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else {
+                HStack {
+                    Text(L.t("Diferencia", "Difference")).font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text(Money.fmt(abs(c.diferencia))).font(.subheadline.weight(.semibold)).monospacedDigit()
+                }
+                .foregroundStyle(Paleta.aviso)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+    }
+
+    // MARK: La explicación
+
+    private var explicacion: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TituloSeccion(texto: L.t("SE EXPLICA POR LA BANDEJA", "EXPLAINED BY THE INBOX"))
+                .padding(.bottom, 6)
+            ForEach(Array(renglones.enumerated()), id: \.element.id) { i, r in
+                if i > 0 { Divider() }
+                Button { abrir?(r.lista) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(BancoTextos.monto(r.monto))
+                            .font(.subheadline.weight(.semibold)).monospacedDigit()
+                            .frame(minWidth: 92, alignment: .trailing)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.titulo).font(.subheadline)
+                            if !r.nombres.isEmpty {
+                                Text(r.nombres).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        }
+                        Spacer(minLength: 4)
+                        if abrir != nil {
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                    }
+                    .padding(.vertical, 9)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(abrir == nil)
+            }
+            Divider()
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(BancoTextos.monto(c.diferencia))
+                    .font(.subheadline.weight(.bold)).monospacedDigit()
+                    .frame(minWidth: 92, alignment: .trailing)
+                Text(L.t("Libros + \(renglones.count == 1 ? "este" : "estos \(numero(renglones.count))") = banco",
+                         "Books + \(renglones.count == 1 ? "this" : "these \(numero(renglones.count))") = bank"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.top, 9)
+        }
+    }
+
+    /// Libros + renglones = banco, así que cada renglón lleva el signo con el
+    /// que mueve los libros hacia el banco: un cargo sin apuntar resta, un
+    /// cheque sin cobrar suma (el banco aún tiene ese dinero), un depósito
+    /// sin llegar resta.
+    private var renglones: [Renglon] {
+        var r: [Renglon] = []
+        func nombres(_ n: [String]) -> String {
+            let vistos = n.filter { !$0.isEmpty }
+            let tres = vistos.prefix(3).joined(separator: ", ")
+            return vistos.count > 3 ? tres + L.t(" y \(vistos.count - 3) más", " and \(vistos.count - 3) more") : tres
+        }
+        if !c.cargosSinApuntar.isEmpty {
+            let n = c.cargosSinApuntar.count
+            r.append(Renglon(id: "cargos", monto: c.cargosSinApuntar.reduce(0) { $0 + $1.monto },
+                             titulo: L.t("\(n) cargo\(n == 1 ? "" : "s") sin apuntar", "\(n) charge\(n == 1 ? "" : "s") not recorded"),
+                             nombres: nombres(c.cargosSinApuntar.map(BancoTextos.titulo)), lista: "sinApuntar"))
+        }
+        if !c.entradasSinApuntar.isEmpty {
+            let n = c.entradasSinApuntar.count
+            r.append(Renglon(id: "entradas", monto: c.entradasSinApuntar.reduce(0) { $0 + $1.monto },
+                             titulo: L.t("\(n) entrada\(n == 1 ? "" : "s") sin apuntar", "\(n) deposit\(n == 1 ? "" : "s") not recorded"),
+                             nombres: nombres(c.entradasSinApuntar.map(BancoTextos.titulo)), lista: "sinApuntar"))
+        }
+        if !c.gastosSinLlegar.isEmpty {
+            let n = c.gastosSinLlegar.count
+            let cheques = c.gastosSinLlegar.allSatisfy { Catalogos.clave(deMetodo: $0.metodo) == .cheque }
+            r.append(Renglon(id: "gastos", monto: -c.gastosSinLlegar.reduce(0) { $0 + $1.monto },
+                             titulo: cheques
+                                ? L.t("\(n) cheque\(n == 1 ? "" : "s") sin cobrar", "\(n) uncashed check\(n == 1 ? "" : "s")")
+                                : L.t("\(n) gasto\(n == 1 ? "" : "s") sin llegar al banco", "\(n) expense\(n == 1 ? "" : "s") not at the bank yet"),
+                             nombres: nombres(c.gastosSinLlegar.map { a in
+                                 Catalogos.clave(deMetodo: a.metodo) == .cheque
+                                     ? [a.metodo, a.quien].filter { !$0.isEmpty }.joined(separator: " · ")
+                                     : (a.quien.isEmpty ? a.titulo : a.quien)
+                             }), lista: "sinLlegar"))
+        }
+        if !c.depositosSinLlegar.isEmpty {
+            let n = c.depositosSinLlegar.count
+            r.append(Renglon(id: "depositos", monto: -c.depositosSinLlegar.reduce(0) { $0 + $1.monto },
+                             titulo: L.t("\(n) depósito\(n == 1 ? "" : "s") sin llegar", "\(n) deposit\(n == 1 ? "" : "s") not at the bank yet"),
+                             // «Depósito · Corte 14 sep» → «Corte 14 sep».
+                             nombres: nombres(c.depositosSinLlegar.map { $0.titulo.components(separatedBy: " · ").last ?? $0.titulo }),
+                             lista: "sinLlegar"))
+        }
+        if !c.ingresosSinLlegar.isEmpty {
+            let n = c.ingresosSinLlegar.count
+            r.append(Renglon(id: "ingresos", monto: -c.ingresosSinLlegar.reduce(0) { $0 + $1.monto },
+                             titulo: L.t("\(n) ingreso\(n == 1 ? "" : "s") sin llegar", "\(n) income entr\(n == 1 ? "y" : "ies") not at the bank yet"),
+                             nombres: nombres(c.ingresosSinLlegar.map { $0.quien.isEmpty ? $0.titulo : $0.quien }),
+                             lista: "sinLlegar"))
+        }
+        if c.diferenciaParejas != 0 {
+            r.append(Renglon(id: "parejas", monto: -c.diferenciaParejas,
+                             titulo: L.t("Diferencias en lo emparejado", "Differences in matches"),
+                             nombres: "", lista: "emparejados"))
+        }
+        return r
+    }
+
+    private func numero(_ n: Int) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .spellOut
+        f.locale = L.locale
+        return f.string(from: NSNumber(value: n)) ?? "\(n)"
+    }
+
+    /// «Lo pendiente en el banco (Amazon, −$42.18) no cuenta hasta que se asiente.»
+    private var notaPendientes: String? {
+        guard !c.pendientes.isEmpty else { return nil }
+        let lista = c.pendientes.prefix(3).map { "\(BancoTextos.titulo($0)), \(BancoTextos.monto($0.monto))" }
+            .joined(separator: "; ")
+        return L.t("Lo pendiente en el banco (\(lista)) no cuenta hasta que se asiente.",
+                   "What’s pending at the bank (\(lista)) doesn’t count until it posts.")
+    }
+}
