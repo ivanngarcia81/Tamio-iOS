@@ -30,8 +30,8 @@
 >    la lista de Depósitos.
 > 2. ~~La tarjeta **«Banco y libros»** en Reportes (D)~~ **Hecha y vista el 29-sep** (ver «Fase 5 ·
 >    Banco y libros»).
-> 3. **«Crear movimiento con estos datos»** (G) y la opción **«Comisión del banco»** (crea el gasto,
->   lo sube y lo liga con `comision_uid`). Proponer la categoría de Tamio con `BancoCategoria`.
+> 3. ~~«Crear movimiento con estos datos» (G) y «Comisión del banco»~~ **Hechos y vistos el 29-sep**
+>    (ver «Fase 5 · crear desde el banco y la comisión»).
 > 4. Sin ver todavía en pantalla: franjas de sin internet / error / volver a entrar, «Todo
 >    cuadra», «Trayendo movimientos…» y «sin banco» (1a).
 > 5. Después: **iPhone** (su diseño propio, 1a–6c) y **Mac** (M1–M12, conecta por el navegador).
@@ -586,6 +586,37 @@ renglones no se tocan todavía (el iPhone no tiene la bandeja en su sitio).
 - Visto con `testBancoYLibros`: $6,844.65 − $35.07 + $777.13 + $413.29 = $8,000.00, la Visa en
   verde, y el renglón «1 cargo sin apuntar» abre la bandeja en Iglesia Checking con esas dos
   líneas. En la Iglesia de prueba, «Cuenta 4b» NO está asignada: por eso no sale su tarjeta.
+
+## Fase 5 · crear desde el banco y la comisión (29-sep, noche)
+
+**G · «Crear movimiento con estos datos»**, en «Si no está en Tamio» de la bandeja. Abre la hoja
+de siempre (`NuevoMovimientoView`, con `desdeBanco`) con tres cambios del diseño: arriba la línea
+del banco fija («Desde el banco · 23 sept · ••9799 · SERVICE FEE −$35.07»), la etiqueta BANCO en
+el importe, la fecha y «Pagado a», y «Guardar» también empareja. El tipo lo decide el signo (sin
+segmentado); pasa por Por revisar; no va al corte. `BancoRepository.propuesta`: la categoría de
+Plaid → la de Tamio (si es del tipo que toca; si no, vacía y en naranja), el método según la
+cuenta (tarjeta → su método asignado; cheques con comercio → «Tarjeta»; lo demás →
+«Transferencia»; el catálogo no tiene «Tarjeta de débito»).
+
+**3b · «¿Qué son los $3.07?»** al emparejar con diferencia, solo si el banco dejó a la iglesia
+con menos (entró menos o salió más): «Comisión del banco · crea un gasto de $3.07 · Varios» o
+«Dejarla anotada» (la opción por omisión). La comisión: gasto aprobado, Domiciliado, a nombre del
+banco, con la fecha de la línea; se liga con `comision_uid`. **Varios y no «Comisiones»**: el
+catálogo no la tiene, y es la misma a la que ya lleva `BANK_FEES`.
+
+- **El servidor solo empareja con lo que ya tiene** (`a2_banco_pareja_valida`), así que las dos
+  crean en el aparato, esperan a que el movimiento salga de la cola de subida (se mira la tabla
+  `OperacionPendiente`, no el estado en memoria del motor) y después emparejan. Si no sube en
+  ~8 s: «Se guardó en Tamio, pero no llegó al servidor…» (`Fallo.noSubio`).
+- Visto con `testCrearDesdeElBanco` y `testComisionDelBanco` en la Iglesia de prueba: el gasto
+  de $35.07 (folio 76, pendiente, Transferencia) emparejado; y la comisión de $3.07 (folio 77,
+  Domiciliado, First Platypus Bank) ligada al depósito de $910, «Los $3.07 de diferencia son una
+  comisión (G-77)».
+- Dos detalles que se vieron y se arreglaron: la pareja decía «varios · Service Fee» (la clave
+  de la categoría en vez de su nombre, en `apuntes`) y la hoja abría con el teclado encima.
+- **Estas dos pruebas escriben, y lo que dejan se recoge a mano** con SQL: soltar la línea
+  `aa5416a2…` (Service Fee) y enterrar su gasto; y cada corrida de la comisión deja la anterior
+  suelta como gasto normal (se enterró `e2e-f4b-comis`; ahora vale la G-77).
 
 ## Lo que queda por decidir
 

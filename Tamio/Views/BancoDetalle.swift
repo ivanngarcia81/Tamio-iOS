@@ -26,6 +26,12 @@ struct BancoDetalleLinea: View {
     @State private var texto = ""
     @State private var trabajando = false
     @State private var error: String?
+    /// G: la hoja «Nuevo gasto / Nuevo ingreso» con los datos de la línea.
+    @State private var hojaCrear: NuevoMovimientoView.DesdeBanco?
+    @State private var folioSugerido = ""
+    /// 3b: qué es la diferencia. Por omisión, anotada: crear un gasto es una
+    /// decisión, no algo que pase por no mirar.
+    @State private var esComision = false
 
     private var cuenta: BancoCuentaFila? { BancoRepository.cuenta(linea.cuentaId) }
     private var acciones: Bool { puedeEmparejar && !sinRed }
@@ -61,6 +67,12 @@ struct BancoDetalleLinea: View {
             .padding(Esp.panel)
         }
         .background(Color(.systemGroupedBackground))
+        .sheet(item: Binding(get: { hojaCrear.map(HojaCrear.init) }, set: { if $0 == nil { hojaCrear = nil } })) { h in
+            NuevoMovimientoView(tipo: linea.monto < 0 ? .gasto : .ingreso, folio: folioSugerido,
+                                existente: nil, desdeBanco: h.datos) { m in
+                Task { await crearYEmparejar(m) }
+            }
+        }
         .task {
             candidatos = BancoRepository.candidatos(para: linea)
             // Con un solo candidato del mismo monto, ya está elegido.
@@ -119,6 +131,19 @@ struct BancoDetalleLinea: View {
                 Tarjeta {
                     VStack(alignment: .leading, spacing: 0) {
                         TituloSeccion(texto: L.t("SI NO ESTÁ EN TAMIO", "IF IT’S NOT IN TAMIO")).padding(.bottom, 8)
+                        Button { Task { await abrirCrear() } } label: {
+                            HStack {
+                                Text(L.t("Crear movimiento con estos datos", "Create an entry with this data"))
+                                    .font(.subheadline)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(trabajando)
+                        Divider()
                         Button { Task { await noEsDeLosLibros() } } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(L.t("No es de los libros", "Not in the books")).font(.subheadline)
@@ -228,16 +253,14 @@ struct BancoDetalleLinea: View {
                         .padding(10)
                         .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .foregroundStyle(Paleta.aviso)
-                        Text(L.t("La pareja guarda la diferencia y sale en Reportes.",
-                                 "The match keeps the difference and it shows in Reports."))
-                            .font(.caption).foregroundStyle(.secondary)
+                        queEsLaDiferencia(c)
                     }
                     HStack {
                         Button(L.t("Dejar para después", "Leave for later")) { elegido = nil }
                             .buttonStyle(.glass)
                         Spacer()
                         Button {
-                            Task { await emparejar(c) }
+                            Task { await emparejar(c, comision: esComision && esCargo(c)) }
                         } label: {
                             Text(c.diferencia == 0 ? L.t("Emparejar", "Match")
                                                    : L.t("Emparejar con diferencia", "Match with difference"))
@@ -352,8 +375,81 @@ struct BancoDetalleLinea: View {
         trabajando = false
     }
 
-    private func emparejar(_ c: BancoRepository.Candidato) async {
-        await hacer { try await BancoRepository.emparejar(linea, con: c.apunte) }
+    private func emparejar(_ c: BancoRepository.Candidato, comision: Bool = false) async {
+        await hacer {
+            if comision {
+                try await BancoRepository.emparejarConComision(linea, con: c.apunte)
+            } else {
+                try await BancoRepository.emparejar(linea, con: c.apunte)
+            }
+        }
+    }
+
+    /// G: el folio que se enseña en la hoja, y la hoja con lo que dice la línea.
+    private func abrirCrear() async {
+        let tipo: TipoMovimiento = linea.monto < 0 ? .gasto : .ingreso
+        folioSugerido = await repositorioMovimientos().siguienteFolio(tipo: tipo)
+        let p = BancoRepository.propuesta(para: linea)
+        let mascara = cuenta.map { $0.mascara.isEmpty ? $0.nombre : "••\($0.mascara)" } ?? ""
+        hojaCrear = .init(
+            referencia: [Fechas.diaLegibleCorto(linea.fecha), mascara].filter { !$0.isEmpty }.joined(separator: " · "),
+            nombre: linea.nombre, monto: linea.monto,
+            fecha: (Fechas.diaDeCalendario(linea.fecha) ?? Date()).addingTimeInterval(12 * 3600),
+            descripcion: p.descripcion, categoria: p.categoria, metodo: p.metodo)
+    }
+
+    private func crearYEmparejar(_ m: Movimiento) async {
+        await hacer { try await BancoRepository.crearYEmparejar(m, con: linea) }
+    }
+
+    /// La diferencia es un cargo del banco (la comisión) cuando el banco dejó
+    /// a la iglesia con menos: entró menos de lo apuntado, o salió más.
+    private func esCargo(_ c: BancoRepository.Candidato) -> Bool {
+        c.apunte.monto - linea.monto > 0
+    }
+
+    /// 3b · «¿Qué son los $3.00?»: la comisión del banco (crea el gasto y lo
+    /// liga a la pareja) o dejarla anotada. Si el banco dio de más no hay
+    /// comisión posible: solo se anota.
+    @ViewBuilder
+    private func queEsLaDiferencia(_ c: BancoRepository.Candidato) -> some View {
+        let dif = Money.fmt(abs(c.diferencia))
+        if esCargo(c) {
+            let categoria = Catalogos.etiquetaDeCategoria((BancoCategoria.info("BANK_FEES")?.tamio ?? .varios).rawValue)
+            VStack(alignment: .leading, spacing: 0) {
+                TituloSeccion(texto: L.t("¿QUÉ SON LOS \(dif)?", "WHAT IS THE \(dif)?")).padding(.bottom, 4)
+                opcion(L.t("Comisión del banco", "Bank fee"),
+                       L.t("Crea un gasto de \(dif) · \(categoria)", "Creates a \(dif) expense · \(categoria)"),
+                       marcada: esComision) { esComision = true }
+                Divider()
+                opcion(L.t("Dejarla anotada", "Just note it"),
+                       L.t("La pareja guarda la diferencia y sale en Reportes", "The match keeps the difference and it shows in Reports"),
+                       marcada: !esComision) { esComision = false }
+            }
+        } else {
+            Text(L.t("La pareja guarda la diferencia y sale en Reportes.",
+                     "The match keeps the difference and it shows in Reports."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func opcion(_ titulo: String, _ detalle: String, marcada: Bool,
+                        _ accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            HStack(spacing: 10) {
+                Image(systemName: marcada ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(marcada ? Paleta.brand : Color.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titulo).font(.subheadline)
+                    Text(detalle).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(marcada ? .isSelected : [])
     }
 
     private func noEsDeLosLibros() async {
@@ -405,6 +501,15 @@ struct BancoDetalleApunte: View {
 
 private extension String {
     var nilSiVacio: String? { isEmpty ? nil : self }
+}
+
+/// Envoltorio para presentar la hoja con `.sheet(item:)`: lo que sale de la
+/// línea no es `Identifiable` y la hoja tiene que nacer con los datos (ver
+/// `CorteDetalle`: con un booleano puede salir en blanco).
+private struct HojaCrear: Identifiable {
+    let datos: NuevoMovimientoView.DesdeBanco
+    var id: String { datos.referencia + datos.nombre }
+    init(_ d: NuevoMovimientoView.DesdeBanco) { datos = d }
 }
 
 // MARK: - 4 · «Visto en el banco»

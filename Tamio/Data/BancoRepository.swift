@@ -126,7 +126,9 @@ enum BancoRepository {
                 let quien = (gasto ? m.pagadoA : (m.aportanteNombre ?? m.persona)) ?? ""
                 // Un folio vacío o «0» es que el servidor aún no lo asignó.
                 let folio = (m.folio.isEmpty || m.folio == "0") ? "" : (gasto ? "G-" : "I-") + m.folio
-                let titulo = [m.categoria, quien].filter { !$0.isEmpty }.joined(separator: " · ")
+                // El nombre de la categoría, no su clave: «Varios», no «varios».
+                let titulo = [Catalogos.etiquetaDeCategoria(m.categoria), quien]
+                    .filter { !$0.isEmpty }.joined(separator: " · ")
                 let detalle = [folio, Fechas.diaLegibleCorto(Fechas.claveDia(dia))]
                     .filter { !$0.isEmpty }.joined(separator: " · ")
                 return Apunte(tipo: .movimiento, id: m.id, titulo: titulo, detalle: detalle,
@@ -465,6 +467,9 @@ enum BancoRepository {
         case soloLectura
         case sinPermiso
         case yaEmparejada
+        /// Se guardó en Tamio pero no llegó al servidor, y sin eso la línea no
+        /// se puede emparejar con él.
+        case noSubio
         case servidor(String)
 
         var errorDescription: String? {
@@ -481,6 +486,9 @@ enum BancoRepository {
             case .yaEmparejada:
                 return L.t("Otra persona la emparejó mientras tanto.",
                            "Someone else matched it in the meantime.")
+            case .noSubio:
+                return L.t("Se guardó en Tamio, pero no llegó al servidor y la línea sigue sin emparejar. Cuando suba, se puede emparejar desde la bandeja.",
+                           "Saved in Tamio, but it didn’t reach the server and the line is still unmatched. Once it uploads, you can match it from the inbox.")
             case .servidor(let texto):
                 return texto
             }
@@ -554,6 +562,90 @@ enum BancoRepository {
         try await escribir(linea, Pareja(emparejadoTipo: a.tipo.rawValue, emparejadoUid: a.id,
                                          emparejadoPor: autorActual, ignorado: false,
                                          comisionUid: comision))
+    }
+
+    // MARK: - Crear en Tamio (G) y la comisión
+
+    /// **Lo que la hoja propone para una línea** (G): la categoría de Tamio
+    /// que corresponde a la de Plaid, el método según la cuenta y el nombre.
+    /// Una tarjeta propone su método asignado; en cheques, una compra en un
+    /// comercio es la tarjeta de débito («Tarjeta») y lo demás, transferencia.
+    static func propuesta(para l: BancoLineaFila) -> (categoria: String, metodo: String, descripcion: String) {
+        let c = cuenta(l.cuentaId)
+        let metodo: String
+        if c?.esTarjeta == true {
+            metodo = (c?.cuentaTamio).flatMap { $0.isEmpty ? nil : $0 } ?? L.t("Tarjeta", "Card")
+        } else if !l.comercio.isEmpty && l.monto < 0 {
+            metodo = L.t("Tarjeta", "Card")
+        } else {
+            metodo = L.t("Transferencia", "Transfer")
+        }
+        // La propuesta solo si es del tipo que toca: una categoría de gasto
+        // no vale para un ingreso.
+        let tipo: TipoMovimiento = l.monto < 0 ? .gasto : .ingreso
+        let clave = BancoCategoria.tamio(de: l)?.rawValue ?? ""
+        let categoria = Catalogos.clavesDeCategoria(tipo).contains(clave) ? clave : ""
+        let descripcion = l.comercio.isEmpty ? l.nombre.capitalized : l.comercio
+        return (categoria, metodo, descripcion)
+    }
+
+    /// **Crea el movimiento, lo sube y lo empareja con la línea.** El servidor
+    /// solo empareja con lo que ya tiene (`a2_banco_pareja_valida`), así que
+    /// no basta con guardarlo en el aparato: se espera a que suba.
+    static func crearYEmparejar(_ m: Movimiento, con linea: BancoLineaFila) async throws {
+        var nuevo = m
+        if nuevo.id.isEmpty { nuevo.id = UUID().uuidString }
+        try await repositorioMovimientos().crear(nuevo)
+        try await subir(nuevo.id)
+        guard let a = apunte(nuevo.id) else { throw Fallo.noSubio }
+        try await emparejar(linea, con: a)
+    }
+
+    /// **«Comisión del banco»** (3b, M1): el depósito de $500 llegó como $497.
+    /// Crea el gasto de los $3 con la fecha de la línea, lo sube y empareja
+    /// con él ligado (`comision_uid`): así no sale en «Sin llegar» y la
+    /// diferencia de la pareja da cero.
+    static func emparejarConComision(_ linea: BancoLineaFila, con a: Apunte) async throws {
+        let comision = a.monto - linea.monto
+        guard comision > 0 else { return try await emparejar(linea, con: a) }
+        let banco = cuenta(linea.cuentaId).flatMap { c in
+            try? cola.read { db in try BancoConexionFila.fetchOne(db, key: c.conexionId) }
+        }?.institucion ?? ""
+        let quien = banco.isEmpty ? L.t("Banco", "Bank") : banco
+        let autor = autorActual.isEmpty ? L.t("Sin identificar", "Unidentified") : autorActual
+        // A mediodía: la fecha de la línea es un día, y a medianoche un cambio
+        // de zona la movería al anterior.
+        let dia = (Fechas.diaDeCalendario(linea.fecha) ?? Date()).addingTimeInterval(12 * 3600)
+        let categoria = (BancoCategoria.info("BANK_FEES")?.tamio ?? .varios).rawValue
+        let m = Movimiento(
+            id: UUID().uuidString, tipo: .gasto, categoria: categoria, persona: quien, folio: "",
+            metodo: L.t("Domiciliado", "Direct debit"), monto: comision, hora: "12:00", fecha: dia,
+            registradoPor: autor, miembro: nil, categoriaCompleta: categoria,
+            nota: L.t("Comisión del banco", "Bank fee"), sinDepositar: false, comprobante: nil,
+            auditoria: [AuditEntry(id: "1", titulo: L.t("Creado · \(autor)", "Created · \(autor)"),
+                                   detalle: L.t("Comisión de la pareja con \(a.titulo)",
+                                                "Fee from the match with \(a.titulo)"))],
+            pagadoA: quien)
+        try await repositorioMovimientos().crear(m)
+        try await subir(m.id)
+        try await emparejar(linea, con: a, comision: m.id)
+    }
+
+    /// Espera a que el movimiento salga de la cola de subida. El motor no
+    /// sube dos veces a la vez: si ya estaba en una vuelta, se le da tiempo.
+    @MainActor
+    private static func subir(_ id: String) async throws {
+        func enCola() -> Bool {
+            ((try? cola.read { db in
+                try OperacionPendiente.filter(Column("registroId") == id).fetchCount(db)
+            }) ?? 1) > 0
+        }
+        for _ in 0..<8 {
+            await MotorSincronizacion.compartido.sincronizar()
+            if !enCola() { return }
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        throw Fallo.noSubio
     }
 
     /// «No es de los libros»: un traspaso entre cuentas de la iglesia.

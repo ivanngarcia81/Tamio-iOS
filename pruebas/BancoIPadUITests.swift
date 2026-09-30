@@ -301,6 +301,77 @@ final class BancoIPadUITests: XCTestCase {
         parada("D-a-la-bandeja")
     }
 
+    /// **G: «Crear movimiento con estos datos».** Escribe en el servidor: crea
+    /// un gasto con la línea «Service Fee −$35.07» de Iglesia Checking y la
+    /// empareja con él. Lo deshace quien la corre (ver `docs/PLAID.md`).
+    func testCrearDesdeElBanco() {
+        let banco = boton("Banco")
+        XCTAssertTrue(banco.waitForExistence(timeout: 40))
+        banco.tap()
+        let linea = app.buttons.matching(NSPredicate(format: "label CONTAINS '35.07'")).firstMatch
+        XCTAssertTrue(linea.waitForExistence(timeout: 5), "no está la línea de 35.07")
+        linea.tap()
+        let crear = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Crear movimiento con estos datos'")).firstMatch
+        XCTAssertTrue(crear.waitForExistence(timeout: 5), "no está «Crear movimiento con estos datos»")
+        crear.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Desde el banco'")).firstMatch
+                        .waitForExistence(timeout: 5), "la hoja no enseña la línea del banco")
+        parada("G-hoja")
+        app.buttons["Guardar"].tap()
+        // Sale de Sin apuntar cuando el servidor tiene la pareja.
+        let sigue = app.buttons.matching(NSPredicate(format: "label CONTAINS '35.07'")).firstMatch
+        let fuera = NSPredicate(format: "exists == false")
+        expectation(for: fuera, evaluatedWith: sigue)
+        waitForExpectations(timeout: 30)
+        parada("G-emparejada")
+        boton("Emparejados").tap()
+        let emparejada = app.buttons.matching(NSPredicate(format: "label CONTAINS '35.07'")).firstMatch
+        XCTAssertTrue(emparejada.waitForExistence(timeout: 5), "no aparece en Emparejados")
+        emparejada.tap()
+        parada("G-en-emparejados")
+    }
+
+    /// **3b: «Comisión del banco».** Escribe en el servidor: deshace la pareja
+    /// del depósito de $910 que llegó como $906.93 y la rehace eligiendo la
+    /// comisión, que crea un gasto nuevo de $3.07 y lo liga a la pareja.
+    func testComisionDelBanco() {
+        let banco = boton("Banco")
+        XCTAssertTrue(banco.waitForExistence(timeout: 40))
+        banco.tap()
+        // Si una corrida anterior se quedó a medias, la línea ya está suelta.
+        boton("Emparejados").tap()
+        let emparejada = app.buttons.matching(NSPredicate(format: "label CONTAINS '906.93'")).firstMatch
+        if emparejada.waitForExistence(timeout: 5) {
+            emparejada.tap()
+            app.buttons["Deshacer pareja"].tap()
+        }
+        boton("Sin apuntar").tap()
+        let linea = app.buttons.matching(NSPredicate(format: "label CONTAINS '906.93'")).firstMatch
+        XCTAssertTrue(linea.waitForExistence(timeout: 10), "no volvió a Sin apuntar")
+        linea.tap()
+        // Con un solo candidato ya viene elegido: tocarlo lo soltaría.
+        let comision = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Comisión del banco'")).firstMatch
+        if !comision.waitForExistence(timeout: 3) {
+            let candidato = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Difiere'")).firstMatch
+            XCTAssertTrue(candidato.waitForExistence(timeout: 5), "no hay candidato con diferencia")
+            candidato.tap()
+        }
+        XCTAssertTrue(comision.waitForExistence(timeout: 5), "no está la opción «Comisión del banco»")
+        comision.tap()
+        parada("3b-comision-elegida")
+        app.buttons["Emparejar con diferencia"].tap()
+        let sigue = app.buttons.matching(NSPredicate(format: "label CONTAINS '906.93' AND label CONTAINS 'DEPOSIT'")).firstMatch
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: sigue)
+        waitForExpectations(timeout: 30)
+        boton("Emparejados").tap()
+        let otraVez = app.buttons.matching(NSPredicate(format: "label CONTAINS '906.93'")).firstMatch
+        XCTAssertTrue(otraVez.waitForExistence(timeout: 5), "no volvió a Emparejados")
+        otraVez.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'son una comisión'")).firstMatch
+                        .waitForExistence(timeout: 5), "la pareja no dice que la diferencia es una comisión")
+        parada("3d-con-la-comision-nueva")
+    }
+
     /// A, 2b y 2c: la bandeja con sus tres listas y la columna de detalle.
     func testBandeja() {
         let banco = boton("Banco")
