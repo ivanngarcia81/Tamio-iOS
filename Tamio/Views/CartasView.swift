@@ -438,7 +438,7 @@ struct CartasView: View {
                     .background(tinta.opacity(0.18),
                                 in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(plantilla.nombre.isEmpty ? tipo.titulo : plantilla.nombre)
+                    Text(plantilla.titulo)
                         .font(.title3.weight(.bold))
                         .lineLimit(2).minimumScaleFactor(0.8)
                     Text(tipo.subtitulo)
@@ -730,7 +730,7 @@ struct CartasView: View {
                         in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                     )
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(plantilla.nombre.isEmpty ? tipo.titulo : plantilla.nombre)
+                    Text(plantilla.titulo)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(sel ? Paleta.brand : .primary)
                         .lineLimit(1)
@@ -1217,7 +1217,7 @@ private struct NuevaCartaSheet: View {
                    selection: $templateSeleccionada) {
                 Text(L.t("Elegir plantilla...", "Choose a template...")).tag(nil as String?)
                 ForEach(plantillas) { p in
-                    Text(p.nombre.isEmpty ? p.tipo.titulo : p.nombre).tag(p.id as String?)
+                    Text(p.titulo).tag(p.id as String?)
                 }
             }
             .onChange(of: templateSeleccionada) { _, nuevo in

@@ -160,7 +160,7 @@ struct NuevaCarta: View {
     private var opcionesDePlantilla: [(String, String)] {
         vm.plantillas.isEmpty
             ? TipoPlantilla.allCases.map { ($0.rawValue, $0.titulo) }
-            : vm.plantillas.map { ($0.id, $0.nombre) }
+            : vm.plantillas.map { ($0.id, $0.titulo) }
     }
 
     private func aplicarPlantilla(_ id: String) {

@@ -468,6 +468,47 @@ struct Plantilla: Identifiable, Hashable {
 }
 
 extension Plantilla {
+    /// **Los nombres de fábrica, en los dos idiomas**: los que siembran el web
+    /// (`cartas.tipoDoc.*` de `src/i18n`) y el servidor
+    /// (`sembrar_plantillas`), más el de la carta del salario.
+    static let nombresDeFabrica: [TipoPlantilla: (es: String, en: String)] = [
+        .traslado:            ("Carta de traslado", "Transfer letter"),
+        .recomendacion:       ("Carta de recomendación", "Recommendation letter"),
+        .certificacion:       ("Certificación de membresía", "Membership certification"),
+        .certificadoMiembro:  ("Constancia de miembro activo", "Active member certificate"),
+        .buenaConducta:       ("Carta de buena conducta", "Good conduct letter"),
+        .presentacion:        ("Carta de presentación", "Introduction letter"),
+        .invitacion:          ("Invitación", "Invitation"),
+        .agradecimiento:      ("Agradecimiento", "Thank-you letter"),
+        .nombramiento:        ("Nombramiento ministerial", "Ministerial appointment"),
+        .certificadoServicio: ("Constancia de servicio", "Certificate of service"),
+        .personalizada:       ("Personalizada", "Custom"),
+        .salarioPastoral:     ("Constancia de salario pastoral", "Pastor salary letter"),
+    ]
+
+    /// En qué idioma está el nombre, si sigue siendo el de fábrica: "es",
+    /// "en", o `nil` si la iglesia le puso uno suyo.
+    var idiomaDeFabrica: String? {
+        guard let par = Self.nombresDeFabrica[tipo] else { return nil }
+        if nombre == par.es { return "es" }
+        if nombre == par.en { return "en" }
+        return nil
+    }
+
+    /// **El título que se enseña, en el idioma de la app.** El nombre de una
+    /// plantilla es un dato de la iglesia y llega en el idioma en que se
+    /// sembró: con la app en inglés, «Mi Iglesia» salía con «Carta de
+    /// traslado» junto a «Pastor salary letter» y a subtítulos en inglés. Lo
+    /// vio Iván el 30-sep. Si el nombre sigue siendo el de fábrica, se traduce;
+    /// si la iglesia le puso uno suyo, ese manda. El TEXTO de la carta no
+    /// cambia: es lo que se imprime.
+    var titulo: String {
+        if idiomaDeFabrica != nil, let par = Self.nombresDeFabrica[tipo] {
+            return L.t(par.es, par.en)
+        }
+        return nombre.isEmpty ? tipo.titulo : nombre
+    }
+
     /// **La carta del salario la trae la app**, no el servidor. Es de texto
     /// fijo —solo cambian el pastor, el salario, la iglesia y el tesorero— y
     /// el web no la conoce, así que sembrarla en `plantillas` no daría nada
@@ -596,6 +637,16 @@ struct PlantillasConRespaldo: PlantillasRepository {
     func catalogo() async -> CatalogoPlantillas {
         var deLaIglesia = await base.catalogo()
         guard deLaIglesia.lista.isEmpty else {
+            // **Una por tipo en una iglesia con los dos idiomas** (la
+            // Pentecostal): si hay versión de fábrica en el idioma de la app,
+            // la del otro idioma no se enseña. Con el título ya traducido
+            // (`titulo`) las dos saldrían iguales, una encima de la otra.
+            let idioma = L.t("es", "en")
+            let todas = deLaIglesia.lista
+            deLaIglesia.lista = todas.filter { p in
+                guard let suyo = p.idiomaDeFabrica, suyo != idioma else { return true }
+                return !todas.contains { $0.tipo == p.tipo && $0.idiomaDeFabrica == idioma }
+            }
             // La del salario, si la iglesia no tiene una propia: ver
             // `Plantilla.salarioPastoral`.
             if !deLaIglesia.lista.contains(where: { $0.tipo == .salarioPastoral }) {

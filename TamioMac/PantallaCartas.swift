@@ -229,7 +229,7 @@ struct PantallaCartas: View {
     private var listaDePlantillas: some View {
         List(vm.plantillas, selection: $plantillaElegida) { p in
             VStack(alignment: .leading, spacing: 3) {
-                Text(p.nombre).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                Text(p.titulo).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
                 Text(p.asunto.isEmpty ? L.t("Sin asunto", "No subject") : p.asunto)
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
@@ -252,7 +252,7 @@ struct PantallaCartas: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(p.nombre).font(.system(size: 16, weight: .semibold))
+                        Text(p.titulo).font(.system(size: 16, weight: .semibold))
                         Text(L.t("Asunto · \(p.asunto)", "Subject · \(p.asunto)"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
