@@ -389,7 +389,7 @@ struct SeccionBancoMac: View {
     private func conectar(volviendo: BancoConexionFila? = nil) async {
         await hacer {
             let e = try await BancoRepository.enlaceNavegador(conexion: volviendo?.id)
-            NSWorkspace.shared.open(e.url)
+            abrirEnNavegador(e.url)
             enNavegador = SesionNavegador(linkToken: e.linkToken, url: e.url, conexion: volviendo?.id)
         }
     }
@@ -420,7 +420,7 @@ struct HojaNavegadorBanco: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 4) {
                 Text(L.t("¿No se abrió?", "Didn’t open?")).foregroundStyle(.secondary)
-                Button(L.t("Abrir otra vez", "Open again")) { NSWorkspace.shared.open(sesion.url) }
+                Button(L.t("Abrir otra vez", "Open again")) { abrirEnNavegador(sesion.url) }
                     .buttonStyle(.link)
             }
             .font(.system(size: 12))
@@ -1836,4 +1836,19 @@ struct TarjetaBancoYLibrosMac: View {
             .padding(.top, 8)
         }
     }
+}
+
+/// Plaid se abre en el navegador de la persona. En DEBUG, `-banco.navegador
+/// com.apple.Safari` fuerza uno, para probar Hosted Link en Safari sin tocar
+/// el navegador predeterminado del Mac.
+@MainActor
+func abrirEnNavegador(_ url: URL) {
+    #if DEBUG
+    if let id = UserDefaults.standard.string(forKey: "banco.navegador"),
+       let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+        NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        return
+    }
+    #endif
+    NSWorkspace.shared.open(url)
 }

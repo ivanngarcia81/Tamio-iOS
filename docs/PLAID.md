@@ -683,8 +683,13 @@ catálogo no la tiene, y es la misma a la que ya lleva `BANK_FEES`.
   función `banco` (v9) acepta `navegador: "1"` en `enlace` —pide `hosted_link` y devuelve la
   `url`— y tiene la acción nueva `conectar-navegador`, que mira `/link/token/get` y, si ya hay
   `public_token`, conecta igual que el iPad (o sincroniza, en «volver a entrar»). La Mac abre la
-  URL en el navegador y pregunta cada 3 s (`HojaNavegadorBanco`). **Falta probarlo de punta a
-  punta en Safari de verdad**: en Chrome automatizado el banco OAuth de sandbox se atascaba.
+  URL en el navegador y pregunta cada 3 s (`HojaNavegadorBanco`). **Probado de punta a punta en
+  Safari (30-sep)** con «Mi Iglesia» y First Platypus Bank (sin OAuth): al terminar en Plaid, la
+  Mac lo notó sola, trajo las 4 cuentas y las 14 líneas, y salió la fila Banco; luego se
+  desconectó desde la propia Mac. Para probar sin tocar la sesión de la Mac instalada, se compila
+  con otro identificador (`PRODUCT_BUNDLE_IDENTIFIER=church.tamio.native.plaidprueba`, otro
+  contenedor) y `-banco.navegador com.apple.Safari` (solo DEBUG) fuerza Safari. En la pantalla
+  de cuentas de Plaid, «Continuar» queda debajo: hay que deslizar.
 - **Configuración › Banco** (`SeccionBancoMac`, M3/M6/M10/M11): sin banco, la tarjeta de
   conectar; con banco, la cabecera con un solo «Actualizar», el aviso naranja de volver a entrar,
   la tabla de cuentas con «En Tamio» y «Desconectar banco…» abajo.
@@ -704,7 +709,7 @@ catálogo no la tiene, y es la misma a la que ya lleva `BANK_FEES`.
   enterrado), deshacer con ⌫, ⌘⌫ y volver, el lote de 3 (cancelado), sin internet y error con
   `-banco.simular`, la columna y el inspector en Gastos, y Banco y libros en Reportes.
 - **Sin ver en la Mac**: el rol de secretaría y el plan vencido (M11; el código sigue la misma
-  regla que el iPad) y el modo claro.
+  regla que el iPad). El modo claro se vio con «Mi Iglesia».
 
 ## Lo que queda por decidir
 

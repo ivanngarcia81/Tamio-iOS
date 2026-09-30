@@ -760,8 +760,11 @@ struct BancoFilaLinea: View {
                 HStack(spacing: 6) {
                     Text(esPagoTarjeta ? L.t("Pago a la tarjeta", "Card payment") : BancoTextos.titulo(linea))
                         .font(.subheadline.weight(.semibold)).lineLimit(1)
+                    // La etiqueta nunca se parte en dos renglones (se montaba sobre
+                    // el título con «IGLESIA ••1411»): cede el título, con «…».
                     if let etiquetaCuenta {
                         Text(etiquetaCuenta).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                            .lineLimit(1).fixedSize()
                             .padding(.horizontal, 5).padding(.vertical, 1)
                             .background(Color(.tertiarySystemFill), in: Capsule())
                     }
@@ -777,6 +780,7 @@ struct BancoFilaLinea: View {
                     .foregroundStyle(linea.pendiente ? Color.secondary : linea.monto > 0 ? Paleta.brand : Color.primary)
                 Text(Fechas.diaLegibleCorto(linea.fecha)).font(.caption).foregroundStyle(.secondary)
             }
+            .fixedSize()
         }
         .padding(.vertical, 6)
         .opacity(linea.pendiente ? 0.6 : 1)

@@ -598,6 +598,20 @@ final class BancoIPhoneUITests: XCTestCase {
     /// Iglesia» con un banco de sandbox y los gastos `e2e-f5i-*`: mira la
     /// diferencia del Uber de $5.40 sin emparejar, empareja el de $6.33 y lo
     /// deshace deslizando. Lo deja como estaba.
+    /// Solo mira: la etiqueta de la cuenta en «Pagos a la tarjeta» va en un
+    /// renglón y cede el título (se partía en dos y se montaba encima).
+    func testPagoTarjetaIPhone() {
+        tesoreria()
+        let banco = boton("Banco")
+        XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
+        banco.tap()
+        let seccion = app.staticTexts["PAGOS A LA TARJETA"]
+        for _ in 0..<12 where !seccion.isHittable { app.swipeUp() }
+        XCTAssertTrue(seccion.exists, "no está «Pagos a la tarjeta»")
+        app.swipeUp()
+        parada("pago-tarjeta")
+    }
+
     func testBandejaIPhone() {
         tesoreria()
         let banco = boton("Banco")
