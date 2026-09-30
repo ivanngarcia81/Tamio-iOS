@@ -55,8 +55,8 @@ struct DepositosView: View {
                 Task { await vm.crearCorte(titulo: titulo, cuenta: cuenta) }
             }
         }
-        .task { await vm.cargar(); marcas = BancoRepository.marcasDeLista() }
-        .sincronizable { await vm.cargar(); marcas = BancoRepository.marcasDeLista() }
+        .task { marcas = BancoRepository.marcasDeLista(); await vm.cargar() }
+        .sincronizable { marcas = BancoRepository.marcasDeLista(); await vm.cargar() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
             marcas = BancoRepository.marcasDeLista()
         }
@@ -340,10 +340,13 @@ struct DepositosView: View {
     }
 
     private func lista(wide: Bool) -> some View {
-        List {
+        // Leídas aquí y pasadas a la fila: `List` construye las filas fuera de
+        // este `body` y SwiftUI no apuntaba la dependencia (ver `MovimientosView`).
+        let marcas = marcas
+        return List {
             Section {
                 ForEach(vm.items) { c in
-                    fila(c, wide: wide)
+                    fila(c, wide: wide, marcas: marcas)
                 }
             }
             if vm.estado == .pendiente {
@@ -378,7 +381,8 @@ struct DepositosView: View {
         }
     }
 
-    private func fila(_ c: Corte, wide: Bool) -> some View {
+    private func fila(_ c: Corte, wide: Bool,
+                      marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>)) -> some View {
         // Misma convención que Ingresos/Gastos y Aportantes: tarjeta solo en
         // compacto, y barra de selección solo donde la selección se ve (en
         // compacto se navega fuera, así que no hay nada seleccionado a la vista).

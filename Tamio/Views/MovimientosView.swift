@@ -13,6 +13,8 @@ struct MovimientosView: View {
     /// Movimiento cuya eliminación espera confirmación. Borrar un registro
     /// financiero es más grave que marcar un corte, que ya la pide.
     @State private var movimientoAEliminar: Movimiento?
+    /// 4b: qué movimientos vio el banco y cuáles no llegaron. Vacío sin banco.
+    @State private var marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>) = ([:], [])
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Para marcar en su fila lo que todavía no ha salido del teléfono.
     /// Es un singleton `@Observable`: leerlo dentro del `body` basta para
@@ -97,8 +99,13 @@ struct MovimientosView: View {
                                      onParar: { Task { await vm.pararSerie(r) } })
             }
             .onChange(of: nav.seccion) { _, seccion in sincronizarConSidebar(seccion) }
-            .task { await vm.cargar() }
-            .sincronizable { await vm.cargar() }
+            // Las marcas antes que la lista, para que la primera pintada ya
+            // las lleve.
+            .task { marcas = BancoRepository.marcasDeLista(); await vm.cargar() }
+            .sincronizable { marcas = BancoRepository.marcasDeLista(); await vm.cargar() }
+            .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
+                marcas = BancoRepository.marcasDeLista()
+            }
             .overlay(alignment: .top) { avisoError }
     }
 
@@ -477,12 +484,17 @@ struct MovimientosView: View {
 
     @ViewBuilder
     private var listaCuerpo: some View {
+        // **Leídas aquí y pasadas a cada fila**, no leídas dentro de la fila:
+        // `List` construye las filas tarde, fuera de este `body`, y SwiftUI no
+        // apuntaba que dependían de `marcas`. Cargaban (medido: 7 vistas y 5
+        // sin llegar) y la lista seguía sin ninguna.
+        let marcas = marcas
         List {
             seccionRecurrentes
             ForEach(vm.grupos, id: \.encabezado) { grupo in
                 Section {
                     ForEach(grupo.items) { m in
-                        filaContenido(m)
+                        filaContenido(m, marcas: marcas)
                             .contentShape(Rectangle())
                             .onTapGesture { abrir(m) }
                             .swipeActions(edge: .trailing, allowsFullSwipe: puedeEliminar) {
@@ -906,7 +918,8 @@ struct MovimientosView: View {
         }
     }
 
-    private func filaContenido(_ m: Movimiento) -> some View {
+    private func filaContenido(_ m: Movimiento,
+                               marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>)) -> some View {
         let esSel = m.id == vm.seleccionId
         return HStack(spacing: 10) {
             // Símbolo de la categoría dentro de un círculo tintado: el punto de
@@ -938,19 +951,28 @@ struct MovimientosView: View {
                 // las demás y el monto se desplazaba hacia arriba: el ritmo de
                 // la lista se rompía cada dos filas.
                 let etiqueta = etiquetaEstado(m)
-                Text(etiqueta?.texto ?? L.t("Sin depositar", "Not deposited"))
-                    .font(.caption2.weight(.semibold))
-                    // Una pastilla de estado no se parte: en AX1 "Not
-                    // deposited" salía en dos renglones dentro de la cápsula y
-                    // estiraba la fila, así que el ritmo de la lista se rompía
-                    // en todas. Es lo mismo que ya lleva escrito la fila del
-                    // padrón.
-                    .lineLimit(1).minimumScaleFactor(0.75)
-                    .foregroundStyle(etiqueta?.tinta ?? Paleta.aviso)
-                    .padding(.horizontal, Esp.hueco).padding(.vertical, 2)
-                    .background(etiqueta?.fondo ?? Paleta.avisoFill, in: Capsule())
-                    .opacity(etiqueta == nil ? 0 : 1)
-                    .accessibilityHidden(etiqueta == nil)
+                // 4b, en el mismo hueco: lo que no es efectivo dice si el banco
+                // ya lo vio o no llegó. La pastilla de estado manda («No subió»
+                // importa más), y el efectivo nunca la lleva: llega al banco
+                // dentro del depósito de su corte.
+                ZStack(alignment: .trailing) {
+                    Text(etiqueta?.texto ?? L.t("Sin depositar", "Not deposited"))
+                        .font(.caption2.weight(.semibold))
+                        // Una pastilla de estado no se parte: en AX1 "Not
+                        // deposited" salía en dos renglones dentro de la cápsula y
+                        // estiraba la fila, así que el ritmo de la lista se rompía
+                        // en todas. Es lo mismo que ya lleva escrito la fila del
+                        // padrón.
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .foregroundStyle(etiqueta?.tinta ?? Paleta.aviso)
+                        .padding(.horizontal, Esp.hueco).padding(.vertical, 2)
+                        .background(etiqueta?.fondo ?? Paleta.avisoFill, in: Capsule())
+                        .opacity(etiqueta == nil ? 0 : 1)
+                        .accessibilityHidden(etiqueta == nil)
+                    if etiqueta == nil {
+                        MarcaBanco(linea: marcas.vistos[m.id], sinLlegar: marcas.sinLlegar.contains(m.id))
+                    }
+                }
             }
         }
         .padding(.vertical, 6)

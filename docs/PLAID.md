@@ -28,9 +28,7 @@
 > 1. ~~Conectar con la ventana de Plaid en el iPad~~ **Hecho y visto el 29-sep** (ver «Fase 5 ·
 >    conectar de verdad»). ~~«Visto en el banco» 4a/4b~~ **Hecho y visto** en el corte, el gasto y
 >    la lista de Depósitos.
-> 2. La tarjeta **«Banco y libros»** en Reportes (D), con `banco_conciliacion()`. Y decidir si
->    la marca pequeña (4b) va también en las listas de Ingresos y Gastos (el diseño solo la pinta
->    en Depósitos).
+> 2. La tarjeta **«Banco y libros»** en Reportes (D), con `banco_conciliacion()`.
 > 3. **«Crear movimiento con estos datos»** (G) y la opción **«Comisión del banco»** (crea el gasto,
 >   lo sube y lo liga con `comision_uid`). Proponer la categoría de Tamio con `BancoCategoria`.
 > 4. Sin ver todavía en pantalla: franjas de sin internet / error / volver a entrar, «Todo
@@ -552,6 +550,14 @@ traídas…», deja la conexión `desconectada`, borra la llave y vuelve a 1a.
   «Salieron … de …». Sin comisión y con diferencia: «Difiere $X de lo apuntado.»
 - Lista de Depósitos: el glifo y el día bajo el importe; «Sin llegar al banco» en naranja si
   está en esa lista. Se lee de una vez (`BancoRepository.marcasDeLista`).
+- **Y en Ingresos y Gastos** (pedido por Iván el 29-sep; el diseño solo la pintaba en
+  Depósitos): en el hueco de la pastilla de estado, que manda si la hay. El efectivo nunca la
+  lleva, ni la comisión de una pareja. Visto: Office Depot «26 sept», Home Depot «Sin llegar al
+  banco».
+- **Costó una vuelta:** las marcas cargaban (medido con un `NSLog`: 7 vistas y 5 sin llegar) y la
+  lista de Gastos no pintaba ninguna. `List` construye las filas fuera del `body`, y SwiftUI no
+  apuntaba que la fila leía `marcas`: al cambiar, no se repintaba. Se leen en el constructor de
+  la lista y se pasan a cada fila (Depósitos igual: funcionaba de rebote).
 - Probado con `testVistoEnBanco` en la Iglesia de prueba. Compilados el iPad y `TamioMac`.
 
 ## Lo que queda por decidir

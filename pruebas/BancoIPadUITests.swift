@@ -266,6 +266,10 @@ final class BancoIPadUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Visto en el banco'")).firstMatch
                         .waitForExistence(timeout: 5), "el gasto no dice «Visto en el banco»")
         parada("4a-movimiento")
+        // 4b en la lista de Gastos: la marca pequeña se lee «Visto en el banco
+        // el…» (el detalle dice «Visto en el banco · …»).
+        let marcas = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Visto en el banco el'"))
+        XCTAssertGreaterThan(marcas.count, 0, "la lista de Gastos no lleva la marca del banco")
     }
 
     /// A, 2b y 2c: la bandeja con sus tres listas y la columna de detalle.
