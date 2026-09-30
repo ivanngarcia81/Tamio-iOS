@@ -1,37 +1,65 @@
 # Plaid · comprobar los libros contra el banco
 
-> ## Para seguir en un chat nuevo (28-sep-2026, noche)
+> ## Para seguir en un chat nuevo (29-sep-2026, noche)
 >
 > Entrar con: «revisa el repo de Tamio-iOS, rama `plaid` (worktree `~/Desktop/Tamio-plaid`), lee
-> `docs/PLAID.md` y sigamos con la fase 4».
+> `docs/PLAID.md` y sigamos con la fase 5 en el iPad».
 >
-> - **Dónde está todo:** Tamio-iOS rama `plaid` en `~/Desktop/Tamio-plaid` (plan, migraciones,
->   pruebas, encargo de diseño). Tamio-app rama `plaid` en `~/Desktop/Tamio-app-plaid` (la función
->   `banco`). Ninguna de las dos está empujada. `mac-target` no se tocó.
-> - **Hecho:** fases 0–3. Migraciones `20260928b` y `20260929` aplicadas; función `banco` v4
->   desplegada y probada en sandbox, con los avisos de Plaid verificados.
-> - **`banco` v5 desplegada por Iván desde el panel el 29-sep** (emparejamiento + el 401 del `kid`
->   falso, comprobado: 401). Es la versión sin los comentarios largos; el código es el del repo.
-> - **Decidido por Iván:** solo el administrador conecta; cuentas de cheques, ahorro y tarjeta;
->   sin «corte / pago mínimo / vence» en la tarjeta.
-> - **Fase 4 (29-sep):** migración `20260930` **APLICADA** (Claude, `apply_migration`, con permiso
->   de Iván) y `pruebas/emparejamiento.sql` **45/45** contra ella. La función `banco` v5 (llama a
->   `banco_emparejar` al sincronizar; `conectar-prueba` acepta `config_prueba`) está en el código
->   desplegada por Iván (el clasificador bloqueó `deploy_edge_function`). **Prueba de punta a
->   punta hecha el 29-sep: todo como se esperaba** (ver «Fase 4 · de punta a punta»). Ver «Fase 4».
-> - **Decidido por Iván el 29-sep:** el «Según Tamio» de cada cuenta es la **conciliación
->   clásica** (saldo del banco ± lo que está en la bandeja).
-> - **Para probar:** sesión de `ig07644+prueba@gmail.com` (administrador de la Iglesia de prueba).
->   Su contraseña la puso Iván por SQL el 28-sep y NO está en el repo. Conexión de sandbox
->   `24c0a272-f1aa-4606-9bf6-3c8ac6514ac9` activa a propósito para la fase 4.
-> - **Desplegar:** Iván no puede pegar en el SQL Editor desde Safari; `apply_migration` pasa por
->   el MCP cuando él lo pide. `deploy_edge_function` pasó el 28-sep pero **el 29-sep el
->   clasificador lo bloqueó** aun con su «sí». Al desplegar la función, `verify_jwt` va en `false`.
-> - **Lo que pidió la Mac (29-sep):** migración `20260930b` aplicada y `banco` v6 desplegada y
->   probada de punta a punta (ver «Lo que pide la Mac»). **Sigue la fase 5: las pantallas.**
-> - **Diseño (29-sep):** el zip bueno es `~/Downloads/mac plaid-handoff.zip` (trae los tres
->   aparatos). La Mac está completa (M1–M12); el iPad solo añade «Dejar para después». Lo que pide
->   al servidor, en «El handoff de diseño».
+> **Dónde está todo.** Tamio-iOS rama `plaid` en `~/Desktop/Tamio-plaid` (app, migraciones,
+> pruebas, este plan). Tamio-app rama `plaid` en `~/Desktop/Tamio-app-plaid` (la función `banco`).
+> **Las dos empujadas el 29-sep.** `plaid` lleva dentro `main`/`mac-target` hasta `438e405`.
+>
+> **Hecho y probado:**
+> - **Servidor, fases 0–4, entero.** Migraciones aplicadas: `20260928b` (tablas), `20260929`
+>   (historial, límite), `20260930` (emparejamiento y «Según Tamio»), `20260930b` (lo que pidió la
+>   Mac: `emparejado_en`, comisión, tarjeta por método, `historia_desde`) y `20260930c` (categoría
+>   de Plaid y logo). `pruebas/emparejamiento.sql` 55/55. Función `banco` **v7** desplegada.
+> - **iPad, fase 5, pasos 1–3:** la bandeja (fila Banco en la barra lateral, tres listas,
+>   emparejar/deshacer/«no es de los libros» contra el servidor, logos y categorías) y Ajustes ›
+>   Banco (cuentas, asignar, tarjetas, desconectar), con LinkKit 7.2.0 en el proyecto. Ver
+>   «Fase 5 · el iPad».
+>
+> **Decidido por Iván** (no volver a preguntar): solo el administrador conecta, asigna y
+> desconecta; cheques, ahorro y tarjeta; sin «corte / pago mínimo / vence»; «Según Tamio» =
+> conciliación clásica; la tarjeta se asigna a un método de pago; el banco trae desde el día 1 del
+> mes; se guardan la categoría de Plaid y el logo, con iconos propios de Tamio.
+>
+> **Sigue, en este orden:**
+> 1. Probar a mano **conectar** con la ventana de Plaid en el iPad (usuario de sandbox
+>    `user_good` / `pass_good`). Compila, no se ha visto.
+> 2. **«Visto en el banco»** en el detalle de un corte, depósito y movimiento (4a) y en las listas
+>    (4b); la tarjeta **«Banco y libros»** en Reportes (D), con `banco_conciliacion()`.
+> 3. **«Crear movimiento con estos datos»** (G) y la opción **«Comisión del banco»** (crea el gasto,
+>   lo sube y lo liga con `comision_uid`). Proponer la categoría de Tamio con `BancoCategoria`.
+> 4. Sin ver todavía en pantalla: franjas de sin internet / error / volver a entrar, «Todo
+>    cuadra», «Trayendo movimientos…» y «sin banco» (1a).
+> 5. Después: **iPhone** (su diseño propio, 1a–6c) y **Mac** (M1–M12, conecta por el navegador).
+>
+> **Cómo se prueba (lo que no está escrito en otro sitio):**
+> - Cuenta `ig07644+prueba@gmail.com`, administrador de la Iglesia de prueba. **La contraseña no
+>   está en el repo**: pedírsela a Iván.
+> - Pruebas de UI en el simulador iPad Pro 13″ `BEB1EA39-0F42-4F31-9C39-B2198C6CDCCD`:
+>   `TEST_RUNNER_CLAVE_PRUEBA='…' pruebas/aparato.sh <udid> -only-testing:PruebasUIAparato/BancoIPadUITests/<prueba>`,
+>   y a la vez `pruebas/capturar.sh <udid> $TMPDIR/tamio-aparato/prueba.log <carpeta> no` para las
+>   capturas (**`no`**: en el simulador la captura de `simctl` ya sale derecha).
+> - Este Xcode (`~/Downloads/Xcode.app`) **no trae la app Simulator con ventana**: no se puede
+>   teclear en el simulador; todo va por XCUITest.
+> - Compilar a mano: `xcodebuild … -derivedDataPath /tmp/dd-plaid` (iPad) y `/tmp/dd-plaid-mac`
+>   (`TamioMac`, `CODE_SIGNING_ALLOWED=NO`).
+> - **Desde el sandbox de Claude, `xcodebuild` no baja paquetes binarios** (LinkKit): se quedaba
+>   en «Resolve Package Graph». Lo resolvió Iván con
+>   `! cd ~/Desktop/Tamio-plaid && xcodebuild -resolvePackageDependencies -project Tamio.xcodeproj -scheme Tamio -derivedDataPath /tmp/dd-plaid`;
+>   ya está en la caché de SwiftPM. Saltarse el sandbox lo bloquea el clasificador.
+> - **Desplegar la función:** Iván añadió `mcp__claude_ai_Supabase__deploy_edge_function` a sus
+>   permitidos el 29-sep. Con el archivo entero y sus comentarios largos, Supabase da error
+>   interno: se despliega la versión compacta (mismo código, sin el comentario largo).
+>   `verify_jwt` en `false`. Las migraciones, con `apply_migration` y su permiso.
+> - `deno` no está instalado: se baja al scratchpad para `deno check`.
+> - **Datos de prueba que quedan en la Iglesia de prueba:** dos bancos de sandbox a medida
+>   (`daef66fd…`, `5ad24e88…`) con lo apuntado `e2e-f4-*` y `e2e-f4b-*`, y el banco de sandbox
+>   normal `24c0a272…` (su «Según Tamio» no tiene sentido: sandbox).
+>
+> **Diseño:** `~/Downloads/mac plaid-handoff.zip` (los tres aparatos; la Mac, M1–M12).
 
 Escrito el **28 de septiembre de 2026**, en la rama `plaid` (sacada de `main` en `c987864`,
 worktree en `~/Desktop/Tamio-plaid`). Es el plan para revisarlo **antes** de escribir código.
@@ -447,6 +475,43 @@ vacío). Se tiraban; ahora se guardan en `banco_movimientos.categoria`, `categor
   comentarios largos, dio error interno de Supabase; la versión compacta entró.** Con el cursor
   reiniciado, Plaid volvió a mandar todo: 182 líneas con categoría, 91 con logo, sin duplicados,
   las parejas intactas y la línea de agosto de la conexión 4b fuera.
+
+## Fase 5 · el iPad (29-sep)
+
+Commits `b0f251e` y `e718f6d` de Tamio-iOS. Probado en el simulador del iPad con la Iglesia de
+prueba (`pruebas/BancoIPadUITests.swift`: `testBandeja`, `testEmparejarYDeshacer`,
+`testAjustesBanco`).
+
+**Datos (compartidos con el Mac):**
+- Las tres tablas bajan a la base local (`bancoConexion`, `bancoCuenta`, `bancoLinea`; migraciones
+  locales `v28_banco` y `v29_bancoCategoria`). **Solo de bajada.** El cursor del banco es la
+  pareja (`updated_at`, `uid`): el servidor escribe líneas en lotes con el mismo `updated_at`
+  (medido: 194 iguales) y con la fecha sola una página que cortara un lote perdía el resto.
+- `BancoRepository` (`Tamio/Data/`): las listas, los candidatos, el contador, «Visto en el
+  banco» (`vistoEnBanco`), `BancoCategoria` (categoría de Plaid → icono y categoría de Tamio) y
+  las acciones **directas al servidor**: emparejar, deshacer (las dos líneas de un par),
+  «no es de los libros», asignar, y `enlace` / `conectar` / `actualizar` / `desconectar` con la
+  función `banco`. Sin red se apagan (`Fallo.sinConexion`). Avisa con `BancoRepository.cambio`.
+- Solo cuentan las conexiones activas: las líneas de una desconectada se quedan en la base pero
+  no son trabajo pendiente.
+
+**Pantallas:**
+- `BancoView` + `BancoDetalle` (la bandeja, A/B/E/F/H) y la fila Banco de `Sidebar` (contador,
+  «!» naranja; solo con banco conectado; la secretaria también la ve, sin acciones).
+- `AjustesBancoView` (`SeccionBanco`, C/F/1a/1e/M11): nueva sección `.banco` en
+  `SeccionAjustes`, solo iglesias en USD. En el iPhone abre, provisionalmente, la misma vista; en
+  el Mac no se lista.
+- **LinkKit 7.2.0** (`plaid-link-ios-spm`) solo en el target `Tamio`: `.pbxproj` a mano,
+  `project.yml` (en el bloque `dependencies:` que ya tenía el target; uno nuevo lo pisaba la clave
+  repetida) y `pruebas/aparato_yaml.py`. LinkKit trae su propio `Environment`: la vista usa
+  `SwiftUI.Environment`. Se abre con `Plaid.createPlaidLinkSession` y `PlaidLinkSheet`.
+
+**Detalles que costaron una vuelta:**
+- Un `safeAreaInset` vacío sobre la pantalla quitaba el título grande: las franjas solo se ponen
+  cuando hay una (`ConFranjas`).
+- `List(selection:)` pintaba la fila entera de verde: filas como botones con `filaDeLista`.
+- La cuenta de prueba no tiene nombre en su perfil: las parejas a mano salen firmadas con el
+  correo (regla de la casa, `Perfil.firma`).
 
 ## Lo que queda por decidir
 
