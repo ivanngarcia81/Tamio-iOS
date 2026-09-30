@@ -667,8 +667,15 @@ catálogo no la tiene, y es la misma a la que ya lleva `BANK_FEES`.
   `conectar-prueba` y los gastos `e2e-f5i-*`, recogidos al final): `testHubTesoreria`,
   `testBandejaIPhone` (mira 3b con diferencia, empareja el Uber de $6.33, lo deshace deslizando) y
   `testEstadosIPhone` (6b sin internet y error, 6a).
-- **Falta en el iPhone**: Ajustes › Banco con su diseño propio (1b tarjeta del banco, 1c hoja de
-  asignar cuentas, 1d): hoy abre la vista del iPad, que funciona. Y el oscuro/inglés (6c) sin ver.
+- **Ajustes › Banco del iPhone** (`SeccionBanco.conexionTelefono`, 1b/1c/1d): la tarjeta del
+  banco con «Actualizar», las cuentas en una lista (cheques y ahorro primero) con «En Tamio: …»,
+  que abre la hoja **Asignar cuentas** (1c; sale sola al volver de Plaid), la nota de solo
+  lectura y «Desconectar banco». Si el banco pide volver a entrar (1d), el aviso naranja con
+  «Volver a entrar» y las cuentas apagadas con «Saldos del …». **Faltaba la fila Banco en los
+  Ajustes del iPhone** (la ruta existía, la fila no): añadida, solo en USD. Visto con
+  `testAjustesBancoIPhone`.
+- **Sin ver todavía en el iPhone**: el oscuro y el inglés (6c), y 1e usa la alerta de siempre en
+  vez de la hoja de acciones del diseño.
 
 ## Lo que queda por decidir
 

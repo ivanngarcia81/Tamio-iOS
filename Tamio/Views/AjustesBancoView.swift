@@ -27,6 +27,15 @@ struct SeccionBanco: View {
     @State private var aDesconectar: BancoConexionFila?
     @State private var nombrandoMetodo: BancoCuentaFila?
     @State private var metodoNuevo = ""
+    /// iPhone · 1c: la hoja de asignar cuentas. Sale sola al volver de Plaid.
+    @State private var asignando = false
+    @SwiftUI.Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// **El iPhone tiene su diseño propio** (1b–1e): la tabla de cuentas del
+    /// iPad, con el menú de asignar como tercera columna, no cabe en 390 pt.
+    private var esTelefono: Bool {
+        sizeClass == .compact && UIDevice.current.userInterfaceIdiom == .phone
+    }
 
     private var permisos: Permisos {
         Permisos(rol: sesion?.perfil.rol ?? .administrador, iglesia: cfg.config)
@@ -57,6 +66,7 @@ struct SeccionBanco: View {
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
             Task { await cargar() }
         }
+        .sheet(isPresented: $asignando) { hojaAsignar }
         // La ventana de Plaid, encima de la app (1a).
         .fullScreenCover(item: $sesionPlaid) { s in PlaidLinkSheet(s) }
         .alert(aDesconectar.map { L.t("¿Desconectar \($0.institucion)?", "Disconnect \($0.institucion)?") } ?? "",
@@ -146,7 +156,12 @@ struct SeccionBanco: View {
 
     // MARK: - C · Conectado
 
+    @ViewBuilder
     private func conexion(_ c: BancoConexionFila) -> some View {
+        if esTelefono { conexionTelefono(c) } else { conexionTableta(c) }
+    }
+
+    private func conexionTableta(_ c: BancoConexionFila) -> some View {
         let cuentas = estado.cuentas.filter { $0.conexionId == c.id }
         let deposito = cuentas.filter { !$0.esTarjeta }
         let tarjetas = cuentas.filter(\.esTarjeta)
@@ -380,6 +395,8 @@ struct SeccionBanco: View {
                                 try await BancoRepository.actualizar()
                             } else {
                                 try await BancoRepository.conectar(publicToken: exito.publicToken)
+                                // 1c: en el iPhone, asignar las cuentas es el paso siguiente.
+                                if esTelefono && esAdmin { asignando = true }
                             }
                         }
                     }
@@ -405,5 +422,208 @@ struct SeccionBanco: View {
 
     private func desconectar(_ c: BancoConexionFila) async {
         await hacer { try await BancoRepository.desconectar(c) }
+    }
+
+    // MARK: - iPhone · 1b, 1c, 1d
+
+    /// 1b conectado y 1d pide volver a entrar: la tarjeta del banco con su
+    /// aviso, las cuentas en una lista (tocar «En Tamio» abre 1c), la nota de
+    /// solo lectura y «Desconectar banco».
+    private func conexionTelefono(_ c: BancoConexionFila) -> some View {
+        // Cheques y ahorro primero, las tarjetas después (1b).
+        let cuentas = estado.cuentas.filter { $0.conexionId == c.id }
+            .sorted { ($0.esTarjeta ? 1 : 0, $0.nombre) < ($1.esTarjeta ? 1 : 0, $1.nombre) }
+        let pideLogin = c.estado == "pide_login"
+        return VStack(alignment: .leading, spacing: 16) {
+            Tarjeta {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 12) {
+                        Text(String(c.institucion.prefix(1)).uppercased())
+                            .font(.title3.weight(.bold)).foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(c.institucion.isEmpty ? L.t("Banco", "Bank") : c.institucion).font(.headline)
+                            if pideLogin {
+                                Text(L.t("Sin movimientos nuevos desde el \(BancoTextos.dia(c.sincronizadaEn, corto: true))",
+                                         "No new transactions since \(BancoTextos.dia(c.sincronizadaEn, corto: true))"))
+                                    .font(.caption.weight(.semibold)).foregroundStyle(Paleta.aviso)
+                            } else {
+                                Text(actualizando ? L.t("Actualizando…", "Updating…")
+                                                  : L.t("Actualizado \(BancoTextos.hace(c.sincronizadaEn))",
+                                                        "Updated \(BancoTextos.hace(c.sincronizadaEn))"))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        if actualiza && !pideLogin {
+                            Button(L.t("Actualizar", "Update")) { Task { await actualizar() } }
+                                .buttonStyle(.glass).tint(Paleta.brand)
+                                .disabled(actualizando)
+                        }
+                    }
+                    if pideLogin {
+                        VStack(alignment: .leading, spacing: 12) {
+                            (Text(L.t("\(c.institucion) pide que vuelvas a entrar. ", "\(c.institucion) needs you to sign in again. ")).bold()
+                             + Text(L.t("Pasa cuando cambia la contraseña o cada cierto tiempo. Hasta entonces el saldo y las líneas se quedan como el \(BancoTextos.dia(c.sincronizadaEn, corto: true)).",
+                                        "It happens when the password changes or every so often. Until then the balance and lines stay as of \(BancoTextos.dia(c.sincronizadaEn, corto: true)).")))
+                                .font(.subheadline)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if esAdmin {
+                                Button { Task { await conectar(volviendo: c) } } label: {
+                                    Text(L.t("Volver a entrar", "Sign in again")).fontWeight(.semibold)
+                                        .frame(maxWidth: .infinity).padding(.vertical, 4)
+                                }
+                                .buttonStyle(.glassProminent).tint(Paleta.aviso)
+                                .disabled(trabajando)
+                            }
+                        }
+                        .padding(14)
+                        .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                }
+            }
+            if !cuentas.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    TituloSeccion(texto: L.t("CUENTAS", "ACCOUNTS")).padding(.horizontal, 4)
+                    Tarjeta {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(cuentas.enumerated()), id: \.element.id) { i, cuenta in
+                                if i > 0 { Divider() }
+                                filaCuentaTelefono(cuenta, apagada: pideLogin)
+                            }
+                        }
+                    }
+                    Text(pideLogin
+                         ? L.t("Saldos del \(BancoTextos.dia(c.sincronizadaEn, corto: true)).",
+                               "Balances as of \(BancoTextos.dia(c.sincronizadaEn, corto: true)).")
+                         : L.t("Solo lectura. Tamio no mueve dinero ni paga nada desde esta cuenta.",
+                               "Read-only. Tamio doesn’t move money or pay anything from this account."))
+                        .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+                }
+            }
+            if esAdmin {
+                Button(role: .destructive) { aDesconectar = c } label: {
+                    Text(L.t("Desconectar banco", "Disconnect bank"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.vertical, 14)
+                        .background(Color(.secondarySystemGroupedBackground),
+                                    in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Paleta.negativo)
+                .disabled(trabajando)
+            } else {
+                Text(actualiza
+                     ? L.t("Conectar, asignar y desconectar lo hace el administrador. Tú puedes actualizar y ver.",
+                           "Connecting, assigning and disconnecting is done by the administrator. You can update and view.")
+                     : L.t("Conectar, asignar y desconectar lo hace el administrador.",
+                           "Connecting, assigning and disconnecting is done by the administrator."))
+                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+            }
+        }
+    }
+
+    /// «Checking ••1234 · $48,210.55 / Cheques · Disponible … / En Tamio: …».
+    /// Con el banco pidiendo volver a entrar, solo nombre y saldo, apagados.
+    private func filaCuentaTelefono(_ c: BancoCuentaFila, apagada: Bool) -> some View {
+        let asignada = c.cuentaTamio?.isEmpty == false ? c.cuentaTamio : nil
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(BancoTextos.nombre(c)).font(.subheadline.weight(.semibold))
+                Spacer(minLength: 8)
+                Text(c.esTarjeta ? L.t("Debe \(Money.fmt(c.saldoActual ?? 0))", "Owes \(Money.fmt(c.saldoActual ?? 0))")
+                                 : Money.fmt(c.saldoActual ?? 0))
+                    .font(.subheadline.weight(.semibold)).monospacedDigit()
+            }
+            if !apagada {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(tipoCuenta(c)).font(.caption).foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    if c.esTarjeta, let limite = c.saldoLimite {
+                        Text(L.t("Crédito libre \(Money.fmt(limite - (c.saldoActual ?? 0)))",
+                                 "Available credit \(Money.fmt(limite - (c.saldoActual ?? 0)))"))
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    } else if let d = c.saldoDisponible {
+                        Text(L.t("Disponible \(Money.fmt(d))", "Available \(Money.fmt(d))"))
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
+                Button { if esAdmin { asignando = true } } label: {
+                    HStack(spacing: 4) {
+                        Text(L.t("En Tamio:", "In Tamio:")).foregroundStyle(.secondary)
+                        Text(asignada ?? (c.esTarjeta ? L.t("Sin asignar", "Unassigned")
+                                                      : L.t("Sin asignar · no se compara", "Unassigned · not compared")))
+                            .foregroundStyle(asignada == nil ? Color.secondary : Paleta.brand)
+                        Spacer(minLength: 0)
+                        if esAdmin { Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary) }
+                    }
+                    .font(.footnote)
+                    .padding(.top, 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!esAdmin)
+            }
+        }
+        .foregroundStyle(apagada ? Color.secondary : Color.primary)
+        .padding(.vertical, 10)
+    }
+
+    private func tipoCuenta(_ c: BancoCuentaFila) -> String {
+        if c.esTarjeta { return L.t("Tarjeta de crédito", "Credit card") }
+        return c.subtipo == "savings" ? L.t("Ahorro", "Savings") : L.t("Cheques", "Checking")
+    }
+
+    /// 1c · «Asignar cuentas»: a qué cuenta de Tamio va cada una del banco (o,
+    /// la tarjeta, a qué método de pago). Las cuentas de Tamio son las que ya
+    /// se usan al registrar un depósito; aquí no se crean.
+    private var hojaAsignar: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(L.t("¿En qué cuenta de Tamio apuntas los depósitos de cada una? Se hace una vez y se puede cambiar.",
+                             "Which Tamio account do you record each one’s deposits in? You do it once and can change it."))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                }
+                ForEach(estado.cuentasActivas.sorted { ($0.esTarjeta ? 1 : 0, $0.nombre) < ($1.esTarjeta ? 1 : 0, $1.nombre) },
+                        id: \.id) { c in
+                    Section {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(BancoTextos.nombre(c)).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(tipoCuenta(c)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        HStack {
+                            Text("Tamio").font(.subheadline).foregroundStyle(.secondary)
+                            Spacer()
+                            if c.esTarjeta {
+                                asignacionTarjeta(c)
+                            } else {
+                                asignacion(c, opciones: cuentasTamio, vacio: L.t("Sin asignar", "Unassigned"))
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle(L.t("Asignar cuentas", "Assign accounts"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L.t("Listo", "Done")) { asignando = false }.fontWeight(.semibold)
+                }
+            }
+            .alert(L.t("Método de pago de la tarjeta", "Card payment method"),
+                   isPresented: Binding(get: { nombrandoMetodo != nil }, set: { if !$0 { nombrandoMetodo = nil } })) {
+                TextField(L.t("Tarjeta de la iglesia", "Church card"), text: $metodoNuevo)
+                Button(L.t("Asignar", "Assign")) {
+                    if let c = nombrandoMetodo { Task { await asignar(c, metodoNuevo) } }
+                }
+                Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
+            }
+        }
     }
 }

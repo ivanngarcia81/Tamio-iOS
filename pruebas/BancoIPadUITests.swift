@@ -681,6 +681,31 @@ final class BancoIPhoneUITests: XCTestCase {
         }
     }
 
+    /// **Ajustes › Banco en el iPhone** (1b o 1d, según esté el banco, y 1c).
+    /// Solo mira. El banco se conecta antes con la función (`conectar-prueba`).
+    func testAjustesBancoIPhone() {
+        let tab = app.tabBars.buttons["Ajustes"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 40))
+        tab.tap()
+        tab.tap()
+        var banco = boton("Banco")
+        var vueltas = 0
+        while !banco.waitForExistence(timeout: 2) && vueltas < 4 { app.swipeUp(); vueltas += 1; banco = boton("Banco") }
+        XCTAssertTrue(banco.exists, "no está Banco en Ajustes")
+        banco.tap()
+        XCTAssertTrue(app.staticTexts["CUENTAS"].waitForExistence(timeout: 10), "no está la lista de cuentas")
+        parada("1b-o-1d")
+        let enTamio = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'En Tamio'")).firstMatch
+        if enTamio.waitForExistence(timeout: 3) {
+            enTamio.tap()
+            XCTAssertTrue(app.navigationBars["Asignar cuentas"].waitForExistence(timeout: 5), "no se abrió Asignar cuentas")
+            parada("1c-asignar")
+            app.buttons["Listo"].tap()
+        }
+        app.swipeUp()
+        parada("1b-abajo")
+    }
+
     func testBancoEnElIPhone() {
         // 4b y 4a en Depósitos.
         tesoreria()
