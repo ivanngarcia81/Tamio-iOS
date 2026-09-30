@@ -134,46 +134,125 @@ final class BancoIPadUITests: XCTestCase {
     /// fijo, en cada vuelta hace lo primero que reconozca y deja el árbol en el
     /// log (`ARBOL`) para ver dónde se atascó. Al final desconecta.
     func testConectarConPlaid() {
+        guard conectarConPlaid() else { return }
+        // De vuelta en Ajustes › Banco: la conexión nueva, con sus cuentas.
+        parada("C-recien-conectado", segundos: 2)
+        // El aviso de Plaid trae las líneas unos segundos después.
+        parada("C-tras-el-aviso", segundos: 20)
+        desconectarDesdeAjustes()
+    }
+
+    /// **H: «Trayendo movimientos…»**, el estado real de justo después de
+    /// conectar: la bandeja se abre en cuanto se cierra la ventana de Plaid.
+    /// Luego la bandeja normal, y agosto, que en «Mi Iglesia» no tiene nada
+    /// (el banco trae desde el 1 de septiembre). **Deja el banco conectado**
+    /// para `testVolverAEntrar`.
+    func testConectarYTraer() {
+        guard conectarConPlaid() else { return }
+        let banco = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banco'")).allElementsBoundByIndex
+            .filter { $0.exists && $0.isHittable }.min(by: { $0.frame.minX < $1.frame.minX })
+        XCTAssertNotNil(banco, "no aparece Banco en la barra lateral")
+        banco?.tap()
+        parada("H-trayendo", segundos: 1)
+        let sinApuntar = boton("Sin apuntar")
+        XCTAssertTrue(sinApuntar.waitForExistence(timeout: 60), "no terminó de traer")
+        parada("A-mi-iglesia", segundos: 2)
+        let mes = boton("Septiembre")
+        if mes.waitForExistence(timeout: 3) {
+            mes.tap()
+            let agosto = app.buttons["Agosto"]
+            if agosto.waitForExistence(timeout: 3) { agosto.tap() }
+            parada("B-agosto-sin-nada", segundos: 2)
+        }
+    }
+
+    /// Solo mira la bandeja tal como esté y agosto. Para H se pone antes la
+    /// conexión en `historial = 'trayendo'` (con sandbox dura un segundo).
+    func testMirarBandeja() {
+        let banco = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banco'")).allElementsBoundByIndex
+            .filter { $0.exists && $0.isHittable }.min(by: { $0.frame.minX < $1.frame.minX })
+        XCTAssertNotNil(banco, "no aparece Banco en la barra lateral")
+        banco?.tap()
+        parada("bandeja", segundos: 6)
+        let mes = boton("Septiembre")
+        if mes.waitForExistence(timeout: 3) {
+            mes.tap()
+            let agosto = app.buttons["Agosto"]
+            if agosto.waitForExistence(timeout: 3) { agosto.tap() }
+            parada("agosto", segundos: 2)
+        }
+    }
+
+    /// **B y 1c: el banco pide volver a entrar.** Necesita que antes se haya
+    /// mandado el aviso `ITEM/ERROR` de sandbox (`probar-aviso` de la función
+    /// `banco`) a la conexión de «Mi Iglesia». Entra otra vez con la ventana
+    /// de Plaid y, al final, desconecta.
+    func testVolverAEntrar() {
+        let banco = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banco'")).allElementsBoundByIndex
+            .filter { $0.exists && $0.isHittable }.min(by: { $0.frame.minX < $1.frame.minX })
+        XCTAssertNotNil(banco, "no aparece Banco en la barra lateral")
+        banco?.tap()
+        let franja = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'pide que vuelvas a entrar'")).firstMatch
+        XCTAssertTrue(franja.waitForExistence(timeout: 20), "no sale la franja de volver a entrar")
+        parada("B-pide-login")
+        abrirAjustesBanco()
+        let volver = app.buttons["Volver a entrar"]
+        XCTAssertTrue(volver.waitForExistence(timeout: 10), "no está «Volver a entrar» en Ajustes")
+        parada("1c-pide-login")
+        volver.tap()
+        XCTAssertTrue(recorrerPlaid(), "la ventana de Plaid no terminó")
+        let reparado = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Actualizado'")).firstMatch
+        XCTAssertTrue(reparado.waitForExistence(timeout: 40), "no volvió a «Actualizado…»")
+        parada("1c-reparado", segundos: 2)
+        desconectarDesdeAjustes()
+    }
+
+    private func abrirAjustesBanco() {
         let config = boton("Configuración")
         XCTAssertTrue(config.waitForExistence(timeout: 40))
         config.tap()
+        // Dos «Banco»: el de la barra lateral de la app y el de Ajustes. El de
+        // Ajustes es el que está más a la derecha.
         let bancos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banco'")).allElementsBoundByIndex
-        guard let ajuste = bancos.filter({ $0.exists && $0.isHittable }).max(by: { $0.frame.minX < $1.frame.minX }) else {
-            XCTFail("no está Banco en Ajustes"); return
-        }
-        ajuste.tap()
+        bancos.filter { $0.exists && $0.isHittable }.max(by: { $0.frame.minX < $1.frame.minX })?.tap()
+    }
+
+    /// Ajustes › Banco › «Conectar banco» y la ventana de Plaid hasta el
+    /// final. Vuelve con la conexión hecha, en Ajustes › Banco.
+    private func conectarConPlaid() -> Bool {
+        abrirAjustesBanco()
         let conectar = app.buttons["Conectar banco"]
         guard conectar.waitForExistence(timeout: 10) else {
-            XCTFail("no está «Conectar banco»: ¿la iglesia ya tiene banco?"); return
+            XCTFail("no está «Conectar banco»: ¿la iglesia ya tiene banco?"); return false
         }
         parada("1a-sin-banco")
         conectar.tap()
+        XCTAssertTrue(recorrerPlaid(), "la ventana de Plaid no terminó")
+        let desconectar = app.buttons["Desconectar banco…"]
+        XCTAssertTrue(desconectar.waitForExistence(timeout: 40), "no aparece la conexión")
+        return desconectar.exists
+    }
 
+    /// La ventana de Plaid, paso a paso, hasta que se cierra.
+    private func recorrerPlaid() -> Bool {
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout: 30), "no se abrió la ventana de Plaid")
-        var hecho = false
         for vuelta in 1...20 {
             Thread.sleep(forTimeInterval: 3)
             quitarPresentacionDelTeclado()
             // Volvió a Tamio: la ventana se cerró.
-            if !app.webViews.firstMatch.exists { hecho = true; break }
+            if !app.webViews.firstMatch.exists { return true }
             let paso = pasoDePlaid()
             print("PLAID \(vuelta): \(paso)")
             parada("plaid-\(vuelta)-\(paso)", segundos: 1)
-            if paso == "nada" {
-                print("ARBOL:\n\(app.debugDescription)")
-            }
+            if paso == "nada" { print("ARBOL:\n\(app.debugDescription)") }
         }
-        XCTAssertTrue(hecho, "la ventana de Plaid no terminó")
+        return false
+    }
 
-        // De vuelta en Ajustes › Banco: la conexión nueva, con sus cuentas.
+    private func desconectarDesdeAjustes() {
         let desconectar = app.buttons["Desconectar banco…"]
-        XCTAssertTrue(desconectar.waitForExistence(timeout: 40), "no aparece la conexión")
-        parada("C-recien-conectado", segundos: 2)
-        // El aviso de Plaid trae las líneas unos segundos después.
-        parada("C-tras-el-aviso", segundos: 20)
-        print("ARBOL:\n\(app.debugDescription)")
-
+        XCTAssertTrue(desconectar.waitForExistence(timeout: 10))
         desconectar.tap()
         let si = app.alerts.buttons["Desconectar"]
         XCTAssertTrue(si.waitForExistence(timeout: 5))
@@ -181,6 +260,37 @@ final class BancoIPadUITests: XCTestCase {
         si.tap()
         XCTAssertTrue(app.buttons["Conectar banco"].waitForExistence(timeout: 30), "no volvió a «sin banco»")
         parada("1a-otra-vez-sin-banco", segundos: 2)
+    }
+
+    /// **E: sin internet y el banco que no contesta**, con el interruptor de
+    /// DEBUG `-banco.simular` (el simulador usa la red del Mac). Solo mira.
+    func testSinInternetYError() {
+        for (modo, nombre) in [("sinInternet", "E-sin-internet"), ("fallo", "E-fallo")] {
+            app.terminate()
+            app.launchArguments += ["-banco.simular", modo]
+            app.launch()
+            let banco = boton("Banco")
+            XCTAssertTrue(banco.waitForExistence(timeout: 40))
+            banco.tap()
+            let actualizar = app.buttons["Actualizar"]
+            XCTAssertTrue(actualizar.waitForExistence(timeout: 10), "no está «Actualizar»")
+            actualizar.tap()
+            parada(nombre)
+            if modo == "sinInternet" {
+                // El detalle de una línea también lo dice, sin acciones.
+                let linea = app.buttons.matching(NSPredicate(format: "label CONTAINS '777.13'")).firstMatch
+                if linea.waitForExistence(timeout: 5) { linea.tap(); parada("E-sin-internet-detalle") }
+            } else {
+                // A la tercera: «tiene problemas; lo intentamos solos cada hora».
+                for _ in 0..<2 {
+                    let reintentar = app.buttons["Reintentar"]
+                    if reintentar.waitForExistence(timeout: 5) { reintentar.tap() }
+                    Thread.sleep(forTimeInterval: 2)
+                }
+                parada("E-fallo-tres-veces")
+            }
+            app.launchArguments.removeLast(2)
+        }
     }
 
     /// La presentación del teclado bilingüe («Type español e inglés ·

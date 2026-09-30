@@ -155,8 +155,10 @@ struct BancoView: View {
 
     @ToolbarContentBuilder
     private var barra: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { menuCuenta }
-        ToolbarItem(placement: .topBarTrailing) { menuMes }
+        // H: mientras trae el historial, filtros apagados (el diseño): no hay
+        // todavía nada que filtrar y cambiarlos no cambiaría la pantalla.
+        ToolbarItem(placement: .topBarTrailing) { menuCuenta.disabled(estado.trayendo) }
+        ToolbarItem(placement: .topBarTrailing) { menuMes.disabled(estado.trayendo) }
         // Actualizar lo puede pedir el tesorero; la secretaria solo ve (M11).
         if permisos.rol != .secretaria {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -444,10 +446,37 @@ struct BancoView: View {
 
     // MARK: - B · Todo cuadra
 
+    @ViewBuilder
     private var todoCuadraVista: some View {
         let total = BancoRepository.emparejados(filtro).count
         let viejo = estado.pideLogin?.sincronizadaEn
+        if total == 0 && pendientes.isEmpty {
+            sinLineas
+        } else {
+            todoCuadraConLineas(total: total, viejo: viejo)
+        }
+    }
+
+    /// **Un mes sin nada del banco no es «Todo cuadra».** Decía «Las 0 líneas
+    /// del mes están en los libros» en agosto, en una iglesia cuyo banco trae
+    /// desde el 1 de septiembre: cierto, pero no dice nada.
+    private var sinLineas: some View {
+        let desde = estado.activas.compactMap(\.historiaDesde).min()
+        let antes = filtro.mes.map { mes in desde.map { mes < String($0.prefix(7)) } ?? false } ?? false
         return ContentUnavailableView {
+            Label(L.t("Nada del banco", "Nothing from the bank"), systemImage: "tray")
+        } description: {
+            if antes, let desde {
+                Text(L.t("El banco trae desde el \(Fechas.diaLegible(desde)): lo de antes ya está en su saldo.",
+                         "The bank brings lines since \(Fechas.diaLegible(desde)): anything earlier is already in its balance."))
+            } else {
+                Text(L.t("No hay líneas del banco con estos filtros.", "No bank lines with these filters."))
+            }
+        }
+    }
+
+    private func todoCuadraConLineas(total: Int, viejo: String?) -> some View {
+        ContentUnavailableView {
             Label(L.t("Todo cuadra", "All matched"), systemImage: "checkmark.seal")
                 .foregroundStyle(Paleta.brand)
         } description: {

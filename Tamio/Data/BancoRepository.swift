@@ -708,6 +708,16 @@ enum BancoRepository {
     }
 
     private static func llamar(_ cuerpo: [String: String]) async throws -> Respuesta {
+        #if DEBUG
+        // **Solo para ver las franjas de E en el simulador**, que usa la red del
+        // Mac y no se puede dejar sin internet: `-banco.simular sinInternet` o
+        // `fallo` hace que la función «no conteste» como lo haría de verdad.
+        switch UserDefaults.standard.string(forKey: "banco.simular") {
+        case "sinInternet": throw Fallo.sinConexion
+        case "fallo": throw Fallo.servidor(L.t("El banco no contesta (simulado).", "The bank isn’t answering (simulated)."))
+        default: break
+        }
+        #endif
         do {
             let r: Respuesta = try await supabase.functions.invoke(
                 "banco", options: FunctionInvokeOptions(body: cuerpo))

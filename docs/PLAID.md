@@ -32,8 +32,8 @@
 >    Banco y libros»).
 > 3. ~~«Crear movimiento con estos datos» (G) y «Comisión del banco»~~ **Hechos y vistos el 29-sep**
 >    (ver «Fase 5 · crear desde el banco y la comisión»).
-> 4. Sin ver todavía en pantalla: franjas de sin internet / error / volver a entrar, «Todo
->    cuadra», «Trayendo movimientos…» y «sin banco» (1a).
+> 4. ~~Sin ver todavía: franjas, «Todo cuadra», «Trayendo…», «sin banco»~~ **Vistos el 30-sep**
+>    (ver «Fase 5 · los estados»). **`banco` va en la v8** (arregla «Volver a entrar»).
 > 5. Después: **iPhone** (su diseño propio, 1a–6c) y **Mac** (M1–M12, conecta por el navegador).
 >
 > **Cómo se prueba (lo que no está escrito en otro sitio):**
@@ -617,6 +617,35 @@ catálogo no la tiene, y es la misma a la que ya lleva `BANK_FEES`.
 - **Estas dos pruebas escriben, y lo que dejan se recoge a mano** con SQL: soltar la línea
   `aa5416a2…` (Service Fee) y enterrar su gasto; y cada corrida de la comisión deja la anterior
   suelta como gasto normal (se enterró `e2e-f4b-comis`; ahora vale la G-77).
+
+## Fase 5 · los estados de la bandeja (30-sep, madrugada)
+
+- **E · sin internet y error del banco**: el simulador usa la red del Mac y no se puede dejar sin
+  internet, así que hay un interruptor **solo de DEBUG**: `-banco.simular sinInternet` o `fallo`
+  hace que la llamada a la función falle como de verdad (`BancoRepository.llamar`). Vistos con
+  `testSinInternetYError`: franja gris «Sin internet. Ves la bandeja de hace 9 h…» y la línea en
+  modo solo mirar; y a la tercera, «First Platypus Bank tiene problemas; lo intentamos solos cada
+  hora» con «Reintentar».
+- **H · «Trayendo movimientos…»**: con sandbox no se llega a ver (la conexión se sincronizó un
+  segundo después de crearse, ya `completo`). Visto poniendo a mano `historial = 'trayendo'` en
+  la conexión de «Mi Iglesia» y devolviéndolo: el aviso, la fecha desde la que trae y las líneas
+  por cuenta. Los filtros se apagan mientras trae (lo pide el diseño y no se hacía).
+- **B / 1c · volver a entrar, de punta a punta**: `probar-aviso` con `PENDING_DISCONNECT` (el
+  `ERROR` de sandbox exige el producto Assets) → Plaid manda el aviso firmado → la función lo
+  verifica y pone `pide_login` → franja naranja en la bandeja y en Ajustes, «!» en la barra →
+  «Volver a entrar» abre Plaid en modo actualizar → `activa` y «Actualizado ahora mismo».
+  **Fallo encontrado y arreglado**: la función mandaba `account_filters` también en el modo
+  actualizar y Plaid lo rechaza («account_filters should not be used if account selection is not
+  enabled for update mode»): «Volver a entrar» no abría la ventana. **`banco` v8** (Tamio-app,
+  rama `plaid`), desplegada por Claude en su versión compacta.
+- **B · un mes sin nada**: decía «Todo cuadra · Las 0 líneas del mes están en los libros» en
+  agosto, en una iglesia cuyo banco trae desde el 1 de septiembre. Ahora «Nada del banco · El
+  banco trae desde el 1 sept 2026: lo de antes ya está en su saldo».
+- Pruebas: `testSinInternetYError` (Iglesia de prueba, solo mira), y en «Mi Iglesia»
+  `testConectarYTraer` (deja el banco conectado), `testMirarBandeja` y `testVolverAEntrar` (al
+  final desconecta). Para el aviso hace falta la sesión de +cliente1 y llamar a la función a mano.
+- **En el simulador `ADB9E3BB…` `xcodebuild` se queda colgado al acabar** aunque las pruebas
+  pasen: hay que pararlo (y quitar el cerrojo) cuando el log dice «Selected tests passed».
 
 ## Lo que queda por decidir
 
