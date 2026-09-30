@@ -335,6 +335,15 @@ enum Fechas {
         return f.string(from: d)
     }
 
+    /// Un día sin año, para las listas: "23 sep" · "Sep 23". En UTC por lo
+    /// mismo que `diaLegible`: la fecha de día se lee como medianoche UTC.
+    static func diaLegibleCorto(_ texto: String) -> String {
+        guard let d = desdeTexto(texto) ?? desdeSemilla(texto) else { return texto }
+        let f = L.formateador(L.t("d MMM", "MMM d"))
+        f.timeZone = TimeZone(identifier: "UTC")
+        return f.string(from: d)
+    }
+
     /// La fecha de un DOCUMENTO, escrita entera: "7 de septiembre de 2026" ·
     /// "September 7, 2026". Es la que encabeza una carta.
     ///

@@ -117,19 +117,30 @@ struct DegradadoMosaico {
     let claro: (UInt32, UInt32)
     let oscuro: (UInt32, UInt32)
 
-    /// **La primera mitad es lisa, del tono oscuro, y el degradado empieza en
-    /// el centro.** Con el degradado de borde a borde del handoff, el final de
-    /// "Transactions" y "Contributors" quedaba sobre 2.75:1 en claro, y el
-    /// mínimo para un rótulo de 19 semibold es 3:1. Con la meseta, el peor
-    /// punto bajo un rótulo es 3.50:1 (Aportantes en claro) y todos los
-    /// demás pasan de ahí. Se dejó margen porque la pantalla P3 del iPhone
-    /// devuelve algo menos que lo pedido (ver `Paleta.placa`). Decidido por
-    /// Iván el 27-sep.
+    /// **Una curva que aclara al final, sin meseta.** La primera versión dejaba
+    /// la mitad izquierda lisa y empezaba el degradado en el centro, por el
+    /// contraste del rótulo (con el degradado de borde a borde el final de
+    /// "Transactions" quedaba en 2.75:1; el mínimo para 19 semibold es 3:1).
+    /// Pero el cambio de golpe en el centro se veía como una raya: lo vio Iván
+    /// en el iPhone el 30-sep. Ahora el tono sigue `t^2.6`: sale oscuro, aclara
+    /// sin quiebros y se aclara de verdad solo donde ya no hay rótulo. Medido
+    /// donde acaba el rótulo más largo (72 % del ancho): igual o mejor que la
+    /// meseta en los seis mosaicos, en claro y en oscuro (peor punto 3.43:1,
+    /// Esmeralda en claro).
     func paradas(_ esquema: ColorScheme) -> [Gradient.Stop] {
         let (a, b) = esquema == .dark ? oscuro : claro
-        return [.init(color: Color(hex: a), location: 0),
-                .init(color: Color(hex: a), location: 0.5),
-                .init(color: Color(hex: b), location: 1)]
+        return (0...8).map { i in
+            let t = Double(i) / 8
+            return .init(color: Self.mezcla(a, b, pow(t, 2.6)), location: t)
+        }
+    }
+
+    /// Entre dos colores, en sRGB: lo mismo que haría el degradado entre dos
+    /// paradas, así que las nueve paradas no cambian el tono, solo la curva.
+    private static func mezcla(_ a: UInt32, _ b: UInt32, _ f: Double) -> Color {
+        func canal(_ x: UInt32, _ s: UInt32) -> Double { Double((x >> s) & 0xFF) / 255 }
+        func m(_ s: UInt32) -> Double { canal(a, s) * (1 - f) + canal(b, s) * f }
+        return Color(.sRGB, red: m(16), green: m(8), blue: m(0))
     }
 
     static let esmeralda = DegradadoMosaico(claro: (0x0B7F59, 0x3CC594), oscuro: (0x0B7F59, 0x10B981))
@@ -151,6 +162,9 @@ struct MosaicoHub: View {
     let degradado: DegradadoMosaico
     var badge: Int? = nil
     var ancho = false
+    /// El «!» naranja en lugar del número: algo pide que alguien actúe (el
+    /// banco que pide volver a entrar), como en la barra lateral del iPad.
+    var aviso = false
 
     @Environment(\.colorScheme) private var esquema
 
@@ -205,7 +219,15 @@ struct MosaicoHub: View {
     /// `#C62828` sobre blanco da 5.62:1.
     @ViewBuilder
     private var insignia: some View {
-        if let badge {
+        if aviso {
+            // `#C2410C` sobre blanco da 5.18:1, igual de legible que el rojo.
+            Text("!")
+                .font(.system(size: 15, weight: .heavy))
+                .foregroundStyle(Color(hex: 0xC2410C))
+                .frame(minWidth: 26, minHeight: 26)
+                .background(.white, in: Capsule())
+                .accessibilityLabel(L.t("Pide atención", "Needs attention"))
+        } else if let badge {
             Text("\(badge)")
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(Color(hex: 0xC62828))

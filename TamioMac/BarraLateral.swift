@@ -11,6 +11,10 @@ struct BarraLateral: View {
     /// Qué grupos están plegados. Vacío al arrancar: todo abierto.
     @State private var plegados: Set<SeccionMac.Grupo.ID> = []
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    /// Banco solo aparece con un banco conectado; su número es Sin apuntar y,
+    /// si el banco pide volver a entrar, un «!» naranja en su lugar.
+    @State private var banco = BancoRepository.Estado(conexiones: [], cuentas: [])
+    @State private var bancoCuenta = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,6 +24,8 @@ struct BarraLateral: View {
             pie
         }
         .task { await revisar.cargar() }
+        .task { leerBanco() }
+        .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in leerBanco() }
     }
 
     // MARK: - La iglesia
@@ -74,13 +80,19 @@ struct BarraLateral: View {
             .joined(separator: ", ")
     }
 
+    private func leerBanco() {
+        banco = BancoRepository.estado()
+        bancoCuenta = BancoRepository.contador()
+        if !banco.hayBanco, seleccion == .banco { seleccion = .inicio }
+    }
+
     // MARK: - La navegación
 
     private var lista: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 1) {
                 ForEach(SeccionMac.Grupo.allCases) { grupo in
-                    let secciones = SeccionMac.del(grupo)
+                    let secciones = SeccionMac.del(grupo).filter { $0 != .banco || banco.hayBanco }
                     if !secciones.isEmpty {
                         if let titulo = grupo.titulo {
                             cabeceraGrupo(titulo, grupo: grupo)
@@ -132,6 +144,21 @@ struct BarraLateral: View {
                     .font(.system(size: 13, weight: activa ? .semibold : .regular))
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                if s == .banco, banco.pideLogin != nil {
+                    Text("!")
+                        .font(.system(size: 11, weight: .heavy))
+                        .foregroundStyle(Paleta.sobreRelleno)
+                        .frame(width: 18, height: 18)
+                        .background(Paleta.aviso, in: Circle())
+                } else if s == .banco, bancoCuenta > 0 {
+                    Text("\(bancoCuenta)")
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 1)
+                        .background(Color.primary.opacity(0.08), in: Capsule())
+                }
                 if s == .porRevisar, revisar.porRevisarCount > 0 {
                     Text("\(revisar.porRevisarCount)")
                         .font(.system(size: 11, weight: .semibold))

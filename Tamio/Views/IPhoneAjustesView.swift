@@ -45,6 +45,10 @@ struct IPhoneAjustesView: View {
                 // Las categorías son las de ingresos y gastos: no las ve quien
                 // no entra a Tesorería.
                 if permisos.veAjuste(.categorias) { filaNav(.categorias) }
+                // Solo iglesias en dólares (Plaid). La ruta ya existía y no
+                // tenía fila: en el teléfono no se llegaba a conectar el banco
+                // más que desde el mosaico de Tesorería.
+                if permisos.veAjuste(.banco) { filaNav(.banco) }
                 if permisos.veAjuste(.datos) { filaNav(.datos) }
                 filaNav(.preferencias)
             } header: {
@@ -178,6 +182,11 @@ struct IPhoneAjustesView: View {
             AjustesAccesoView(invEmail: $invEmail, invNom: $invNom)
         case .categorias:
             AjustesCategoriasView()
+        // La misma vista: en el teléfono pinta su diseño propio (1b–1d).
+        case .banco:
+            SeccionBanco()
+                .navigationTitle(L.t("Banco", "Bank"))
+                .navigationBarTitleDisplayMode(.inline)
         case .datos:
             AjustesDatosView()
         case .preferencias:

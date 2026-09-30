@@ -12,6 +12,8 @@ struct TablaMovimientos: View {
     @Environment(EstadoVentana.self) private var estado
     @Environment(\.openWindow) private var abrirVentana
     @Binding var seleccion: Set<Movimiento.ID>
+    /// «Visto en el banco» (M4): la columna Banco, solo con un banco conectado.
+    @State private var marcas = MarcasBancoMac.compartido
 
     /// **Quién puede borrar, y por qué se pregunta.** El permiso vive en
     /// Supabase con un disparador que deshace la baja de un tesorero sin él;
@@ -150,6 +152,13 @@ struct TablaMovimientos: View {
                     .background(e.tinta.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .width(min: 104, ideal: estrecha ? 118 : 128, max: 180)
+
+            if marcas.hayBanco {
+                TableColumn(L.t("Banco", "Bank")) { m in
+                    CeldaBancoMac(linea: marcas.vistos[m.id], sinLlegar: marcas.sinLlegar.contains(m.id))
+                }
+                .width(min: 70, ideal: 90, max: 130)
+            }
 
             TableColumn(L.t("Importe", "Amount"), value: \.monto) { m in
                 // A la derecha y con cifras de ancho fijo: una columna de

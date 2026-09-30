@@ -8,6 +8,9 @@ private struct SidebarRow: View {
     let icono: String
     var badge: Int? = nil
     var badgeRojo: Bool = false
+    /// El «!» naranja del Banco cuando pide volver a entrar: sale en lugar del
+    /// contador, para que se vea desde cualquier pantalla (B del handoff).
+    var aviso: Bool = false
     let seleccionado: Bool
     let accion: () -> Void
 
@@ -22,7 +25,14 @@ private struct SidebarRow: View {
                     .font(.subheadline)
                     .foregroundStyle(seleccionado ? Paleta.brand : .primary)
                 Spacer(minLength: 6)
-                if let badge {
+                if aviso {
+                    Text("!")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Paleta.sobreRelleno)
+                        .frame(width: 18, height: 18)
+                        .background(Circle().fill(Paleta.aviso))
+                        .accessibilityLabel(L.t("Pide atención", "Needs attention"))
+                } else if let badge {
                     Text("\(badge)")
                         .font(.caption2.weight(.semibold))
                         .monospacedDigit()
@@ -94,6 +104,11 @@ struct Sidebar: View {
     /// un número que no es de esta iglesia no.
     @State private var aportantesActivos: Int?
     @State private var agenda: ResumenAgenda?
+    /// **El Banco solo sale con un banco conectado.** Conectar se hace en
+    /// Ajustes › Banco; una fila que abre una bandeja vacía no ayuda a nadie.
+    /// Sin contador mientras Plaid trae el historial (H): no enseñar un 38 que
+    /// baja a 5.
+    @State private var banco: (hay: Bool, pendientes: Int?, pideLogin: Bool) = (false, nil, false)
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     private let motor = MotorSincronizacion.compartido
     private var iglesia: ConfiguracionIglesia { cfg.config }
@@ -140,11 +155,21 @@ struct Sidebar: View {
             aportantesActivos = (try? await repositorioMiembros().lista(filtro: .activos))?.count
             agenda = await repositorioAgenda().resumen()
         }
+        .task { cargarBanco() }
+        .recargaAlSincronizar { cargarBanco() }
+        .onChange(of: seleccion) { cargarBanco() }
+        .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in cargarBanco() }
+    }
+
+    private func cargarBanco() {
+        let e = BancoRepository.estado()
+        banco = (e.hayBanco, e.trayendo ? nil : BancoRepository.contador(), e.pideLogin != nil)
     }
 
     private func grupo(_ items: [(String, String, String, Int?, Bool)]) -> some View {
         ForEach(items, id: \.0) { item in
             SidebarRow(titulo: item.1, icono: item.2, badge: item.3, badgeRojo: item.4,
+                       aviso: item.0 == "banco" && banco.pideLogin,
                        seleccionado: seleccion == item.0) { seleccion = item.0 }
         }
     }
@@ -160,8 +185,10 @@ struct Sidebar: View {
     /// está mirando.
     private var tesoreria: [(String, String, String, Int?, Bool)] {
         guard permisos.ve(.tesoreria) else {
+            // La secretaria también ve el banco (6a): leer, no emparejar.
             let soloReportes: [(String, String, String, Int?, Bool)] =
                 [("reportes", L.t("Reportes", "Reports"), "chart.bar", nil, false)]
+                + (banco.hay ? [("banco", L.t("Banco", "Bank"), "banknote", nil, false)] : [])
             return permisos.ve(.reportes) ? soloReportes : []
         }
         return [
@@ -171,6 +198,7 @@ struct Sidebar: View {
              aportantesActivos, false),
             ("reportes", L.t("Reportes", "Reports"), "chart.bar", nil, false),
             ("depositos", L.t("Depósitos", "Deposits"), "building.columns", nil, false),
+        ] + (banco.hay ? [("banco", L.t("Banco", "Bank"), "banknote", banco.pendientes, false)] : []) + [
             ("porRevisar", L.t("Por revisar", "To review"), "tray",
              revisarVM.porRevisarCount, true),
         ]

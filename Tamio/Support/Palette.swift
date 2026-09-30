@@ -53,6 +53,10 @@ enum Paleta {
     }
 
     static let brand = Color("TamioBrand")
+
+    /// El azul de la etiqueta de una tarjeta del banco («PLAID ••3333»): el del
+    /// mosaico Banco en claro, más luminoso en oscuro para leerse sobre gris.
+    static let bancoTarjeta = Color.dinamico(claro: 0x2563EB, oscuro: 0x7AA7FF)
     /// **Lo que va ENCIMA de un relleno vivo**, y no `.white` a secas.
     ///
     /// Los tres colores fuertes de la paleta —marca, aviso y negativo— son

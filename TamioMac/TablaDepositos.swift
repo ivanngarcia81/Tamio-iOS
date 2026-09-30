@@ -10,6 +10,8 @@ struct TablaDepositos: View {
     let vm: DepositosViewModel
     @Environment(EstadoVentana.self) private var estado
     @Binding var seleccion: Set<Corte.ID>
+    /// «Visto en el banco» (M4): la columna Banco, solo con un banco conectado.
+    @State private var marcas = MarcasBancoMac.compartido
     @State private var orden = [KeyPathComparator(\Corte.registro.fecha, order: .reverse)]
     /// El corte que se está viendo en papel. `item:` y no un booleano, como en
     /// Actas: la hoja no puede abrirse antes de tener el corte.
@@ -84,6 +86,14 @@ struct TablaDepositos: View {
                                 in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .width(min: 104, ideal: estrecha ? 118 : 136, max: 190)
+
+            if marcas.hayBanco {
+                TableColumn(L.t("Banco", "Bank")) { c in
+                    let d = c.deposito?.id ?? ""
+                    CeldaBancoMac(linea: marcas.vistos[d], sinLlegar: marcas.sinLlegar.contains(d))
+                }
+                .width(min: 70, ideal: 90, max: 130)
+            }
 
             TableColumn(L.t("Importe", "Amount"), value: \.suma) { c in
                 Text(Money.fmt(c.suma))

@@ -7,6 +7,8 @@ struct DepositosView: View {
     @State private var vm = DepositosViewModel()
     @State private var abierto: Corte?
     @State private var mostrarNuevo = false
+    /// 4b: qué depósitos vio el banco y cuáles no llegaron. Vacío sin banco.
+    @State private var marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>) = ([:], [])
     @Environment(Navegacion.self) private var nav: Navegacion?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -53,8 +55,11 @@ struct DepositosView: View {
                 Task { await vm.crearCorte(titulo: titulo, cuenta: cuenta) }
             }
         }
-        .task { await vm.cargar() }
-        .sincronizable { await vm.cargar() }
+        .task { marcas = BancoRepository.marcasDeLista(); await vm.cargar() }
+        .sincronizable { marcas = BancoRepository.marcasDeLista(); await vm.cargar() }
+        .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
+            marcas = BancoRepository.marcasDeLista()
+        }
         // "Ir al corte" de la bandeja señala CUÁL: se abre ese, no la lista.
         .onChange(of: nav?.corteDestacado) { _, id in abrirDestacado(id) }
         .onAppear { abrirDestacado(nav?.corteDestacado) }
@@ -335,10 +340,13 @@ struct DepositosView: View {
     }
 
     private func lista(wide: Bool) -> some View {
-        List {
+        // Leídas aquí y pasadas a la fila: `List` construye las filas fuera de
+        // este `body` y SwiftUI no apuntaba la dependencia (ver `MovimientosView`).
+        let marcas = marcas
+        return List {
             Section {
                 ForEach(vm.items) { c in
-                    fila(c, wide: wide)
+                    fila(c, wide: wide, marcas: marcas)
                 }
             }
             if vm.estado == .pendiente {
@@ -373,7 +381,8 @@ struct DepositosView: View {
         }
     }
 
-    private func fila(_ c: Corte, wide: Bool) -> some View {
+    private func fila(_ c: Corte, wide: Bool,
+                      marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>)) -> some View {
         // Misma convención que Ingresos/Gastos y Aportantes: tarjeta solo en
         // compacto, y barra de selección solo donde la selección se ve (en
         // compacto se navega fuera, así que no hay nada seleccionado a la vista).
@@ -397,6 +406,9 @@ struct DepositosView: View {
                             .foregroundStyle(Paleta.aviso)
                             .padding(.horizontal, Esp.hueco).padding(.vertical, 2)
                             .background(Paleta.avisoFill, in: Capsule())
+                    } else if let d = c.deposito {
+                        // 4b: el banco lo vio (y cuándo) o todavía no llegó.
+                        MarcaBanco(linea: marcas.vistos[d.id], sinLlegar: marcas.sinLlegar.contains(d.id))
                     }
                 }
             }

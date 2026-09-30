@@ -13,6 +13,17 @@ struct IPhoneTesoreriaView: View {
     /// "1 corte pendiente · Banorte ••4821" escrito a mano, y al entrar había
     /// tres, repartidos entre dos bancos. La puerta mentía sobre la sala.
     @State private var depositos = DepositosViewModel()
+    /// El mosaico Banco: si hay banco, cuántas líneas piden a alguien y si el
+    /// banco pide volver a entrar. La misma cuenta que la barra del iPad.
+    @State private var banco: (hay: Bool, pendientes: Int?, pideLogin: Bool) = (false, nil, false)
+    @SwiftUI.Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+
+    /// **Solo iglesias en dólares**: Plaid solo cubre Estados Unidos. Es la
+    /// misma regla que enseña Banco en Ajustes.
+    private var veBanco: Bool {
+        Permisos(rol: sesion?.perfil.rol ?? .administrador,
+                 iglesia: ConfiguracionIglesiaViewModel.compartido.config).veAjuste(.banco)
+    }
 
     var body: some View {
         ScrollView {
@@ -49,7 +60,40 @@ struct IPhoneTesoreriaView: View {
                 // llegar a él, justo a lo suyo —un descuadre, un movimiento dado de
                 // baja—. Sin `permisos.ve(.registro)`: los dos roles que abren
                 // este hub, administrador y tesorero, lo ven siempre.
-                CuadriculaMosaicos(entradas: [
+                // **El Registro y el Banco, lado a lado** (30-sep, decidido por
+                // Iván con la maqueta): el Registro deja de ir a lo ancho y el
+                // Banco ocupa la otra mitad. En una iglesia que no es en dólares
+                // no hay Banco, y el Registro vuelve a lo ancho para no dejar un
+                // hueco. Billete y azul, elegidos por Iván: el edificio del banco
+                // ya es de Depósitos, justo encima.
+                CuadriculaMosaicos(entradas: mosaicos + (veBanco ? [registro(ancho: false), mosaicoBanco] : []),
+                                   ancha: veBanco ? nil : registro(ancho: true))
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .background(Color(.systemGroupedBackground))
+        // La cuenta, solo si la dice `cuentaResumen`, como la fila de
+        // Depósitos: decía "Banorte ••4821" escrito a mano, y en la iglesia de
+        // prueba la fila de debajo decía "Chase" (visto el 27-sep).
+        .encabezadoNav(L.t("Tesorería", "Treasury"),
+                       depositos.cuentaResumen.map { "\(L.mesEnCurso) · \($0)" } ?? L.mesEnCurso)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await vm.cargar() }
+        .sincronizable { await vm.cargar(); cargarBanco() }
+        .task { await depositos.cargar() }
+        .task { cargarBanco() }
+        .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in cargarBanco() }
+    }
+
+    private func cargarBanco() {
+        let e = BancoRepository.estado()
+        banco = (e.hayBanco, e.trayendo ? nil : BancoRepository.contador(), e.pideLogin != nil)
+    }
+
+    private var mosaicos: [EntradaMosaico] {
+                [
                     EntradaMosaico(MosaicoHub(icono: "arrow.left.arrow.right",
                                               titulo: L.t("Movimientos", "Transactions"),
                                               degradado: .esmeralda)) {
@@ -72,26 +116,34 @@ struct IPhoneTesoreriaView: View {
                                               degradado: .cielo)) {
                         ReportesView()
                     },
-                ], ancha: EntradaMosaico(MosaicoHub(icono: "list.bullet.rectangle",
-                                                    titulo: L.t("Registro", "Log"),
-                                                    degradado: .pizarra, ancho: true)) {
-                    RegistroView()
-                })
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
+                ]
+    }
+
+    private func registro(ancho: Bool) -> EntradaMosaico {
+        EntradaMosaico(MosaicoHub(icono: "list.bullet.rectangle",
+                                  titulo: L.t("Registro", "Log"),
+                                  degradado: .pizarra, ancho: ancho)) {
+            RegistroView()
         }
-        .background(Color(.systemGroupedBackground))
-        // La cuenta, solo si la dice `cuentaResumen`, como la fila de
-        // Depósitos: decía "Banorte ••4821" escrito a mano, y en la iglesia de
-        // prueba la fila de debajo decía "Chase" (visto el 27-sep).
-        .encabezadoNav(L.t("Tesorería", "Treasury"),
-                       depositos.cuentaResumen.map { "\(L.mesEnCurso) · \($0)" } ?? L.mesEnCurso)
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await vm.cargar() }
-        .sincronizable { await vm.cargar() }
-        .task { await depositos.cargar() }
+    }
+
+    /// Sin banco lleva a «Compara los libros con el banco» (1a), donde se
+    /// conecta; con banco, a la bandeja. Insignia: lo que pide a alguien, o
+    /// el «!» naranja si el banco pide volver a entrar.
+    private var mosaicoBanco: EntradaMosaico {
+        EntradaMosaico(MosaicoHub(icono: "banknote",
+                                  titulo: L.t("Banco", "Bank"),
+                                  degradado: .azul,
+                                  badge: banco.hay && !banco.pideLogin && (banco.pendientes ?? 0) > 0 ? banco.pendientes : nil,
+                                  aviso: banco.hay && banco.pideLogin)) {
+            if banco.hay {
+                BancoView()
+            } else {
+                SeccionBanco()
+                    .navigationTitle(L.t("Banco", "Bank"))
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+        }
     }
 
     /// Cuántos ingresos siguen sin depositar. Era "14" escrito a mano debajo de

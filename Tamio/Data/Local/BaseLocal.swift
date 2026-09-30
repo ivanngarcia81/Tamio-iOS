@@ -1031,6 +1031,72 @@ final class BaseLocal {
             }
         }
 
+        // **El banco (Plaid), solo de bajada.** Las tres tablas las escribe el
+        // servidor; aquí se guardan para que la bandeja se vea sin red. Ver
+        // `BancoLineaFila` y `docs/PLAID.md`.
+        m.registerMigration("v28_banco") { db in
+            try db.create(table: "bancoConexion") { t in
+                t.primaryKey("id", .text)
+                t.column("institucion", .text).notNull().defaults(to: "")
+                t.column("estado", .text).notNull().defaults(to: "activa")
+                t.column("error", .text)
+                t.column("conectadaPor", .text).notNull().defaults(to: "")
+                t.column("sincronizadaEn", .text)
+                t.column("historial", .text).notNull().defaults(to: "trayendo")
+                t.column("historiaDesde", .text)
+                t.column("creadaEn", .text)
+                t.column("actualizadoEn", .text)
+            }
+            try db.create(table: "bancoCuenta") { t in
+                t.primaryKey("id", .text)
+                t.column("conexionId", .text).notNull().defaults(to: "")
+                t.column("nombre", .text).notNull().defaults(to: "")
+                t.column("mascara", .text).notNull().defaults(to: "")
+                t.column("tipo", .text).notNull().defaults(to: "")
+                t.column("subtipo", .text).notNull().defaults(to: "")
+                t.column("saldoActual", .integer)
+                t.column("saldoDisponible", .integer)
+                t.column("saldoLimite", .integer)
+                t.column("saldoEn", .text)
+                t.column("cuentaTamio", .text)
+                t.column("actualizadoEn", .text)
+            }
+            try db.create(table: "bancoLinea") { t in
+                t.primaryKey("id", .text)
+                t.column("cuentaId", .text).notNull().defaults(to: "")
+                t.column("fecha", .text).notNull().defaults(to: "")
+                t.column("monto", .integer).notNull().defaults(to: 0)
+                t.column("nombre", .text).notNull().defaults(to: "")
+                t.column("comercio", .text).notNull().defaults(to: "")
+                t.column("pendiente", .boolean).notNull().defaults(to: false)
+                t.column("emparejadoTipo", .text)
+                t.column("emparejadoId", .text)
+                t.column("emparejadoPor", .text)
+                t.column("emparejadoEn", .text)
+                t.column("comisionId", .text)
+                t.column("ignorado", .boolean).notNull().defaults(to: false)
+                t.column("actualizadoEn", .text)
+            }
+            // La bandeja filtra por cuenta y mes; «Visto en el banco» busca por pareja.
+            try db.create(index: "idx_bancoLinea_cuentaFecha", on: "bancoLinea",
+                          columns: ["cuentaId", "fecha"])
+            try db.create(index: "idx_bancoLinea_pareja", on: "bancoLinea",
+                          columns: ["emparejadoId"])
+        }
+
+        // La categoría de Plaid y el logo del comercio (servidor: 20260930c).
+        // **Se reinicia el cursor de las líneas**: las que ya bajaron no traen
+        // estas columnas, y sin volver a pedirlas se quedarían sin logo hasta
+        // que Plaid las cambiara.
+        m.registerMigration("v29_bancoCategoria") { db in
+            try db.alter(table: "bancoLinea") { t in
+                t.add(column: "categoria", .text)
+                t.add(column: "categoriaDetalle", .text)
+                t.add(column: "logoUrl", .text)
+            }
+            try db.execute(sql: "delete from syncEstado where entidad = 'bancoLinea'")
+        }
+
         return m
     }
 

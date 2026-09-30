@@ -64,6 +64,12 @@ packages:
   GRDB:
     url: https://github.com/groue/GRDB.swift
     majorVersion: 6.29.0
+  # **Solo el target del iPhone y el iPad.** La ventana de Plaid para conectar
+  # el banco (fase 5 de docs/PLAID.md). Es un binario de iOS: el Mac conecta
+  # por el navegador (Hosted Link, M2 del handoff) y no lo enlaza.
+  LinkKit:
+    url: https://github.com/plaid/plaid-link-ios-spm
+    majorVersion: 7.2.0
 
 targets:
   Tamio:
@@ -181,6 +187,9 @@ targets:
         product: Supabase
       - package: GRDB
         product: GRDB
+      # Solo aquí: LinkKit es un binario de iOS; el Mac no lo enlaza.
+      - package: LinkKit
+        product: LinkKit
 
   # **La app de Mac. Comparte el motor, NO las pantallas.**
   #

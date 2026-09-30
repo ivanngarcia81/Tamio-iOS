@@ -14,6 +14,10 @@ struct NuevoMovimientoView: View {
     }
 
     private let existente: Movimiento?
+    /// **G · «Crear movimiento con estos datos».** La línea del banco de la
+    /// que sale: arriba como referencia fija, y lo que viene de ella lleva la
+    /// etiqueta BANCO. Quien llama empareja al guardar.
+    private let desdeBanco: DesdeBanco?
     private let onGuardar: (Movimiento) -> Void
     private let onNuevoFolio: (() async -> String)?
 
@@ -69,9 +73,11 @@ struct NuevoMovimientoView: View {
     @State private var guardado = false
 
     init(tipo: TipoMovimiento, folio: String, existente: Movimiento?,
+         desdeBanco: DesdeBanco? = nil,
          onGuardar: @escaping (Movimiento) -> Void,
          onNuevoFolio: (() async -> String)? = nil) {
         self.existente = existente
+        self.desdeBanco = desdeBanco
         self.onGuardar = onGuardar
         self.onNuevoFolio = onNuevoFolio
         let t = existente?.tipo ?? tipo
@@ -105,6 +111,36 @@ struct NuevoMovimientoView: View {
         _marcadoPendiente = State(initialValue: existente?.marcadoPendiente ?? false)
         _incluidoEnCorte = State(initialValue: existente?.incluidoEnCorte ?? true)
         _comprobante = State(initialValue: existente?.comprobante)
+        if let b = desdeBanco {
+            _importe = State(initialValue: Self.aTexto(abs(b.monto)))
+            _fecha = State(initialValue: b.fecha)
+            // La que propone la categoría de Plaid; sin propuesta, vacía y
+            // pedida en naranja: aquí no vale la primera del catálogo.
+            _categoria = State(initialValue: b.categoria)
+            _metodo = State(initialValue: b.metodo)
+            _pagadoA = State(initialValue: t == .gasto ? b.descripcion : "")
+            _concepto = State(initialValue: t == .ingreso ? b.descripcion : "")
+            // Pasa por Por revisar, como cualquier movimiento importado.
+            _marcadoPendiente = State(initialValue: true)
+            // No es efectivo: no va al corte del domingo.
+            _incluidoEnCorte = State(initialValue: false)
+        }
+    }
+
+    /// Lo que la hoja toma de una línea del banco (G).
+    struct DesdeBanco {
+        /// «19 sept · ••1234».
+        let referencia: String
+        /// Como lo escribe el banco: «THE HOME DEPOT #6512».
+        let nombre: String
+        /// Con el signo del banco.
+        let monto: Centavos
+        let fecha: Date
+        /// El comercio si Plaid lo reconoce: va a «Pagado a» o al concepto.
+        let descripcion: String
+        /// Clave de categoría propuesta, o vacía.
+        let categoria: String
+        let metodo: String
     }
 
     private var editando: Bool { existente != nil }
@@ -215,6 +251,7 @@ struct NuevoMovimientoView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                if let desdeBanco { referenciaBanco(desdeBanco).padding(.top, 8) }
                 importeView.padding(.top, 8).padding(.bottom, 12)
 
                 // **Al `Form` de esta hoja le faltan 25 pt de hueco de teclado, y se
@@ -245,7 +282,7 @@ struct NuevoMovimientoView: View {
                     if tipo == .ingreso { seccionAportante }
                     if tipo == .gasto   { seccionBeneficiario }
                     seccionMas
-                    if !editando { seccionGuardarOtro }
+                    if !editando && desdeBanco == nil { seccionGuardarOtro }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     Color.clear.frame(height: 60)
@@ -267,7 +304,7 @@ struct NuevoMovimientoView: View {
             // y no pasaba nada visible, que es la queja de la que salió todo
             // esto. Lo cazó la prueba en el iPhone, no la lectura del código.
             .avisoDeFaltantes(faltan, visible: mostrarFaltan)
-            .navigationTitle(editando ? tituloPantalla : "")
+            .navigationTitle(editando || desdeBanco != nil ? tituloPantalla : "")
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: tipo) { _, nuevo in
                 categoria = nuevo == .ingreso ? (Catalogos.clavesDeCategoria(nuevo).first ?? "") : ""
@@ -276,7 +313,8 @@ struct NuevoMovimientoView: View {
                 if sinAportante { darConstanciaAnual = false }
             }
             .toolbar {
-                if !editando {
+                // Desde el banco el tipo lo decide el signo de la línea.
+                if !editando && desdeBanco == nil {
                     ToolbarItem(placement: .title) {
                         Picker(L.t("Tipo", "Type"), selection: $tipo) {
                             Text(L.t("Ingreso", "Income")).tag(TipoMovimiento.ingreso)
@@ -315,7 +353,9 @@ struct NuevoMovimientoView: View {
         }
         .hojaFormulario()
         .presentationDragIndicator(.visible)
-        .onAppear { if !editando { importeEnfocado = true } }
+        // Desde el banco el importe ya viene puesto: el teclado taparía la
+        // mitad de la hoja para no escribir nada.
+        .onAppear { if !editando && desdeBanco == nil { importeEnfocado = true } }
         .task {
             // Si falla, el selector se queda con "Sin asignar" y la opción de
             // escribir el nombre a mano, que sigue sirviendo sin red.
@@ -341,7 +381,12 @@ struct NuevoMovimientoView: View {
                     .accessibilityLabel(L.t("Concepto", "Description"))
                     .autocorrectionDisabled()
             }
-            DatePicker(L.t("Fecha", "Date"), selection: $fecha, displayedComponents: .date)
+            DatePicker(selection: $fecha, displayedComponents: .date) {
+                HStack(spacing: 6) {
+                    Text(L.t("Fecha", "Date"))
+                    if desdeBanco != nil { insigniaBanco }
+                }
+            }
             Picker(L.t("Método de pago", "Payment method"), selection: $metodo) {
                 ForEach(metodos, id: \.self) { Text($0).tag($0) }
             }
@@ -432,9 +477,12 @@ struct NuevoMovimientoView: View {
     @ViewBuilder
     private var seccionBeneficiario: some View {
         Section(header: Text(L.t("BENEFICIARIO", "PAYEE"))) {
-            TextField(L.t("Pagado a", "Paid to"), text: $pagadoA)
-                    .accessibilityLabel(L.t("Pagado a", "Paid to"))
-                .autocorrectionDisabled()
+            HStack {
+                TextField(L.t("Pagado a", "Paid to"), text: $pagadoA)
+                        .accessibilityLabel(L.t("Pagado a", "Paid to"))
+                    .autocorrectionDisabled()
+                if desdeBanco != nil { insigniaBanco }
+            }
             TextField(L.t("ID fiscal · opcional", "Tax ID · optional"), text: $rfc)
                     .accessibilityLabel(L.t("ID fiscal · opcional", "Tax ID · optional"))
                 .autocorrectionDisabled()
@@ -511,11 +559,49 @@ struct NuevoMovimientoView: View {
                     .monospacedDigit()
                     .fixedSize()
             }
-            Text(Money.codigo)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Text(Money.codigo)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                if desdeBanco != nil { insigniaBanco }
+            }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Desde el banco (G)
+
+    /// «Desde el banco · 19 sept · ••1234 / THE HOME DEPOT #6512 / −$105.00»,
+    /// fija arriba: es con lo que se compara lo que se teclea debajo.
+    private func referenciaBanco(_ b: DesdeBanco) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L.t("Desde el banco · \(b.referencia)", "From the bank · \(b.referencia)"))
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline) {
+                Text(b.nombre).font(.system(.subheadline, design: .monospaced)).lineLimit(1)
+                Spacer(minLength: 8)
+                Text((b.monto < 0 ? "−" : "+") + Money.fmt(abs(b.monto)))
+                    .font(.subheadline.weight(.semibold)).monospacedDigit()
+            }
+            Text(L.t("Al guardar queda emparejado con la línea y pasa por Por revisar. Si cambias el monto o la fecha, la pareja enseña la diferencia.",
+                     "Saving matches it with the line and sends it to To review. If you change the amount or date, the match shows the difference."))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 16)
+    }
+
+    /// La etiqueta de lo que viene de la línea del banco.
+    private var insigniaBanco: some View {
+        Text(L.t("BANCO", "BANK"))
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(Paleta.brand)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Paleta.brandFill, in: Capsule())
+            .accessibilityLabel(L.t("del banco", "from the bank"))
     }
 
     // MARK: - Helpers

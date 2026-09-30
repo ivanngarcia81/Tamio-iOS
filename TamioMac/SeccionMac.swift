@@ -20,7 +20,7 @@ import SwiftUI
 /// a la derecha—. Lo que cambia es el contenido, no el lenguaje.
 enum SeccionMac: String, CaseIterable, Identifiable {
     case inicio
-    case ingresos, gastos, miembros, reportes, depositos, porRevisar
+    case ingresos, gastos, miembros, reportes, depositos, banco, porRevisar
     // El orden de SECRETARÍA sigue al handoff donde éste manda —Membresía,
     // Actas, Informes de membresía, Agenda—; Servicios y Cartas, que el
     // handoff no dibuja, se colocan detrás de Informes.
@@ -52,7 +52,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
     var grupo: Grupo {
         switch self {
         case .inicio: return .portada
-        case .ingresos, .gastos, .miembros, .reportes, .depositos, .porRevisar:
+        case .ingresos, .gastos, .miembros, .reportes, .depositos, .banco, .porRevisar:
             return .tesoreria
         case .membresia, .actas, .servicios, .cartas, .informes, .agenda:
             return .secretaria
@@ -70,6 +70,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .miembros:   return L.t("Aportantes", "Contributors")
         case .reportes:   return L.t("Reportes", "Reports")
         case .depositos:  return L.t("Depósitos", "Deposits")
+        case .banco:      return L.t("Banco", "Bank")
         case .porRevisar: return L.t("Por revisar", "To review")
         case .membresia:  return L.t("Membresía", "Membership")
         case .actas:      return L.t("Actas", "Minutes")
@@ -106,6 +107,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .cartas:    return L.t("Nueva carta…", "New letter…")
         case .servicios: return L.t("Nuevo culto…", "New service…")
         case .registro:  return L.t("Anotar…", "Add note…")
+        case .banco:     return L.t("Crear movimiento…", "Create entry…")
         default:         return nil
         }
     }
@@ -148,6 +150,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .miembros:   return "person.2"
         case .reportes:   return "chart.bar"
         case .depositos:  return "building.columns"
+        case .banco:      return "banknote"
         case .porRevisar: return "tray"
         case .membresia:  return "person.text.rectangle"
         case .actas:      return "doc.text"
@@ -177,7 +180,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .registro:   return "0"
         case .membresia:  return "8"
         case .actas:      return "9"
-        case .servicios, .cartas, .informes, .agenda, .config:
+        case .servicios, .cartas, .informes, .agenda, .config, .banco:
             return nil
         }
     }
@@ -205,7 +208,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
     /// a una cabecera que ya trunca sus botones («Colle…», «PDF…»).
     var alimentaInspector: Bool {
         switch self {
-        case .reportes, .config, .actas: return false
+        case .reportes, .config, .actas, .banco: return false
         default: return true
         }
     }

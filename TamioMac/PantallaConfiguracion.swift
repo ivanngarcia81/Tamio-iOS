@@ -222,7 +222,7 @@ struct PantallaConfiguracion: View {
     /// Las secciones de los dos grupos, las mismas que enseña la barra.
     private var seccionesIglesia: [SeccionAjustes] { [.iglesia, .institucion, .tesorero, .acceso] }
     private var seccionesGenerales: [SeccionAjustes] {
-        [.categorias, .datos, .preferencias].filter { Permisos.vigentes(sesion).veAjuste($0) }
+        [.categorias, .banco, .datos, .preferencias].filter { Permisos.vigentes(sesion).veAjuste($0) }
     }
 
     /// **El riel de 60 pt del handoff 8**: el botón que abre la lista, y cada
@@ -387,6 +387,8 @@ struct PantallaConfiguracion: View {
         case .tesorero:     seccionTesorero
         case .acceso:       seccionAcceso
         case .categorias:   seccionCategorias
+        // Conecta por el navegador (M2): ver `SeccionBancoMac`.
+        case .banco:        SeccionBancoMac()
         case .datos:        seccionDatos
         case .preferencias: seccionPreferencias
         case .zona:         seccionZona

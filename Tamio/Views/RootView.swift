@@ -152,6 +152,9 @@ struct RootView: View {
             conPermiso(.reportes) { ReportesView() }
         case "depositos":
             conPermiso(.tesoreria) { DepositosView() }
+        case "banco":
+            // La secretaria también lo lee (Reportes); lo que no hace es emparejar.
+            conPermiso(.reportes) { BancoView() }
         case "miembros":
             conPermiso(.tesoreria) { MiembrosView() }
         case "membresia":

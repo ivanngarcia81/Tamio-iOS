@@ -49,6 +49,14 @@ final class EstadoVentana {
     /// pantalla lo apaga al cerrar su hoja.
     var pidiendoAlta = false
 
+    /// El subtítulo de la ventana en Banco («Chase · actualizado hace 2 h»).
+    /// Lo escribe la bandeja, que es quien sabe cuándo cambia la conexión.
+    var subtituloBanco = ""
+
+    /// La lista con la que abrir la bandeja del banco cuando se llega desde
+    /// otra pantalla (Reportes, el inspector). La bandeja la consume y la vacía.
+    var bancoLista: String?
+
     /// **Lo que "Duplicar ⌘D" copia de un movimiento para la captura rápida.**
     ///
     /// La captura es otra escena (`Window`), así que la tabla no puede

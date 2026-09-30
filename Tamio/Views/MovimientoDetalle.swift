@@ -89,6 +89,9 @@ struct MovimientoDetalle: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(m.titular).font(.title.weight(.bold))
             AmountText(cents: m.monto, size: 30, ingreso: m.esIngreso)
+            if let visto = VistoEnBanco.para(m.id) {
+                VistoEnBanco(linea: visto, monto: m.monto).padding(.top, 4)
+            }
             // Quién lo registró ya lo dice el rastro de auditoría, más abajo.
             //
             // **Y en iPad esta línea sobra.** La tarjeta de abajo repite las

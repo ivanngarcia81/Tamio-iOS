@@ -1,0 +1,723 @@
+# Plaid · comprobar los libros contra el banco
+
+> ## Para seguir en un chat nuevo (29-sep-2026, noche)
+>
+> Entrar con: «revisa el repo de Tamio-iOS, rama `plaid` (worktree `~/Desktop/Tamio-plaid`), lee
+> `docs/PLAID.md` y sigamos con la fase 5 en el iPad».
+>
+> **Dónde está todo.** Tamio-iOS rama `plaid` en `~/Desktop/Tamio-plaid` (app, migraciones,
+> pruebas, este plan). Tamio-app rama `plaid` en `~/Desktop/Tamio-app-plaid` (la función `banco`).
+> **Las dos empujadas el 29-sep.** `plaid` lleva dentro `main`/`mac-target` hasta `438e405`.
+>
+> **Hecho y probado:**
+> - **Servidor, fases 0–4, entero.** Migraciones aplicadas: `20260928b` (tablas), `20260929`
+>   (historial, límite), `20260930` (emparejamiento y «Según Tamio»), `20260930b` (lo que pidió la
+>   Mac: `emparejado_en`, comisión, tarjeta por método, `historia_desde`) y `20260930c` (categoría
+>   de Plaid y logo). `pruebas/emparejamiento.sql` 55/55. Función `banco` **v7** desplegada.
+> - **iPad, fase 5, pasos 1–3:** la bandeja (fila Banco en la barra lateral, tres listas,
+>   emparejar/deshacer/«no es de los libros» contra el servidor, logos y categorías) y Ajustes ›
+>   Banco (cuentas, asignar, tarjetas, desconectar), con LinkKit 7.2.0 en el proyecto. Ver
+>   «Fase 5 · el iPad».
+>
+> **Decidido por Iván** (no volver a preguntar): solo el administrador conecta, asigna y
+> desconecta; cheques, ahorro y tarjeta; sin «corte / pago mínimo / vence»; «Según Tamio» =
+> conciliación clásica; la tarjeta se asigna a un método de pago; el banco trae desde el día 1 del
+> mes; se guardan la categoría de Plaid y el logo, con iconos propios de Tamio.
+>
+> **Sigue, en este orden:**
+> 1. ~~Conectar con la ventana de Plaid en el iPad~~ **Hecho y visto el 29-sep** (ver «Fase 5 ·
+>    conectar de verdad»). ~~«Visto en el banco» 4a/4b~~ **Hecho y visto** en el corte, el gasto y
+>    la lista de Depósitos.
+> 2. ~~La tarjeta **«Banco y libros»** en Reportes (D)~~ **Hecha y vista el 29-sep** (ver «Fase 5 ·
+>    Banco y libros»).
+> 3. ~~«Crear movimiento con estos datos» (G) y «Comisión del banco»~~ **Hechos y vistos el 29-sep**
+>    (ver «Fase 5 · crear desde el banco y la comisión»).
+> 4. ~~Sin ver todavía: franjas, «Todo cuadra», «Trayendo…», «sin banco»~~ **Vistos el 30-sep**
+>    (ver «Fase 5 · los estados»). **`banco` va en la v8** (arregla «Volver a entrar»).
+> 5. Después: **iPhone** (su diseño propio, 1a–6c) y **Mac** (M1–M12, conecta por el navegador).
+>
+> **Cómo se prueba (lo que no está escrito en otro sitio):**
+> - Cuenta `ig07644+prueba@gmail.com`, administrador de la Iglesia de prueba. **La contraseña no
+>   está en el repo**: pedírsela a Iván.
+> - **Conectar desde cero** no se puede en la Iglesia de prueba (ya tiene bancos y el diseño no
+>   tiene «conectar otro»): se hace en «Mi Iglesia», la de la cuenta +cliente1, en el OTRO iPad
+>   Pro 13″ (`ADB9E3BB-F172-4D20-B484-0A6738DB3712`), para no perder la sesión de la de prueba:
+>   `TEST_RUNNER_CORREO_PRUEBA='ivanngarcia82+cliente1@gmail.com' TEST_RUNNER_CLAVE_PRUEBA='…'
+>   pruebas/aparato.sh ADB9E3BB… -only-testing:…/testConectarConPlaid`. Conecta y desconecta.
+> - Pruebas de UI en el simulador iPad Pro 13″ `BEB1EA39-0F42-4F31-9C39-B2198C6CDCCD`:
+>   `TEST_RUNNER_CLAVE_PRUEBA='…' pruebas/aparato.sh <udid> -only-testing:PruebasUIAparato/BancoIPadUITests/<prueba>`,
+>   y a la vez `pruebas/capturar.sh <udid> $TMPDIR/tamio-aparato/prueba.log <carpeta> no` para las
+>   capturas (**`no`**: en el simulador la captura de `simctl` ya sale derecha).
+> - Este Xcode (`~/Downloads/Xcode.app`) **no trae la app Simulator con ventana**: no se puede
+>   teclear en el simulador; todo va por XCUITest.
+> - Compilar a mano: `xcodebuild … -derivedDataPath /tmp/dd-plaid` (iPad) y `/tmp/dd-plaid-mac`
+>   (`TamioMac`, `CODE_SIGNING_ALLOWED=NO`).
+> - **Desde el sandbox de Claude, `xcodebuild` no baja paquetes binarios** (LinkKit): se quedaba
+>   en «Resolve Package Graph». Lo resolvió Iván con
+>   `! cd ~/Desktop/Tamio-plaid && xcodebuild -resolvePackageDependencies -project Tamio.xcodeproj -scheme Tamio -derivedDataPath /tmp/dd-plaid`;
+>   ya está en la caché de SwiftPM. Saltarse el sandbox lo bloquea el clasificador.
+> - **Desplegar la función:** Iván añadió `mcp__claude_ai_Supabase__deploy_edge_function` a sus
+>   permitidos el 29-sep. Con el archivo entero y sus comentarios largos, Supabase da error
+>   interno: se despliega la versión compacta (mismo código, sin el comentario largo).
+>   `verify_jwt` en `false`. Las migraciones, con `apply_migration` y su permiso.
+> - `deno` no está instalado: se baja al scratchpad para `deno check`.
+> - **Datos de prueba que quedan en la Iglesia de prueba:** dos bancos de sandbox a medida
+>   (`daef66fd…`, `5ad24e88…`) con lo apuntado `e2e-f4-*` y `e2e-f4b-*`, y el banco de sandbox
+>   normal `24c0a272…` (su «Según Tamio» no tiene sentido: sandbox). Y el corte
+>   `e2e-f5-corte` («Culto dominical · prueba banco», depositado con `e2e-f4b-dep`, pide segunda
+>   firma) con sus ingresos `e2e-f5-t1/t2` en efectivo, para ver 4a en un corte. En «Mi Iglesia»
+>   queda la conexión `fc69d223…` desconectada con 4 cuentas y 14 líneas: es lo que deja
+>   `testConectarConPlaid` en cada corrida (una conexión desconectada más).
+>
+> **Diseño:** `~/Downloads/mac plaid-handoff.zip` (los tres aparatos; la Mac, M1–M12).
+
+Escrito el **28 de septiembre de 2026**, en la rama `plaid` (sacada de `main` en `c987864`,
+worktree en `~/Desktop/Tamio-plaid`). Es el plan para revisarlo **antes** de escribir código.
+
+## Qué es, en una frase
+
+Tamio ya apunta cada ingreso, cada gasto y cada depósito. Plaid trae lo que **de verdad** entró y
+salió de la cuenta de la iglesia, y Tamio empareja las dos listas. Lo que no empareja es lo que le
+interesa al tesorero y al auditor:
+
+- **En el banco y no en Tamio:** una comisión, un cargo automático o un gasto que nadie apuntó.
+- **En Tamio y no en el banco:** un corte que no se depositó, o un cheque que no se cobró.
+
+**No es un presupuesto.** Tamio no tiene presupuesto (`Reporte.swift:68`) y esto no lo necesita. El
+presupuesto es otra función y va aparte.
+
+## Lo que hay que saber antes
+
+- **Solo Estados Unidos.** Plaid cubre EE. UU., Canadá y parte de Europa, no México. La función
+  queda detrás de un interruptor apagado. **`iglesias.pais` no sirve para decidir** quién la ve:
+  el 28-sep estaba vacío en 3 de 5 iglesias. Probablemente se decida por `moneda = 'USD'`, o
+  preguntando al conectar. México, si llega, es otro proveedor (Belvo) con su propio plan.
+- **El efectivo no llega al banco sobre por sobre.** Llega un depósito con la suma de un corte. Por
+  eso el emparejamiento tiene dos formas (ver «Cómo se empareja»).
+- **El dinero de Tamio va en céntimos** (`ACUERDO-CON-EL-WEB.md` §1: `$1,200.00` → `120000`).
+  **Plaid manda dólares en decimal y con el signo al revés:** positivo = sale dinero. Hay que
+  convertir en un solo sitio, en el servidor, y probarlo.
+- **La llave del banco (`access_token`) nunca sale del servidor.** Ningún aparato la ve, ni el
+  administrador. Vive en una tabla que la API no expone, y solo las funciones con `service_role`
+  la leen.
+- **Nada de esto va a Apple** hasta que esté completo y probado con un banco real.
+
+## Qué hace Iván (el primer día)
+
+1. Abrir cuenta en `dashboard.plaid.com` y sacar las llaves de **sandbox** (`client_id` y `secret`).
+2. **Pedir el acceso a producción ese mismo día.** Es lo que tarda: piden datos del negocio, para
+   qué se usa y un cuestionario de seguridad. Producto: **Transactions** (y Balance, si sale
+   aparte).
+3. Guardar las llaves como secretos de las funciones en Supabase (`PLAID_CLIENT_ID`,
+   `PLAID_SECRET`, `PLAID_ENV=sandbox`). **Nunca en el repo.**
+4. Pegar el SQL de las migraciones y desplegar las funciones, como con `invitar-usuario`: a Claude
+   el clasificador le bloquea `apply_migration` y `deploy_edge_function`.
+5. Pedir precio: Plaid cobra por cuenta conectada al mes. Hay que ver si cabe en la suscripción de
+   tamio.church antes de ofrecerlo a todas las iglesias.
+
+## La base de datos
+
+**Hecho (fase 1, sin aplicar):** `supabase/migrations/20260928b_el_banco_de_la_iglesia.sql` y su
+prueba `supabase/pruebas/banco.sql`. Ensayadas juntas contra la base el 28-sep dentro de una
+transacción que acaba en error a propósito: **37 de 37 casos ok**, y después se comprobó que no
+quedó ni la tabla ni una fila. Cuatro tablas:
+
+### `banco_conexiones` · un banco conectado
+
+Una fila por banco (Plaid lo llama *Item*): `plaid_item_id`, `institucion` («Chase»), `estado`
+(`activa`, `pide_login` si el banco pidió volver a entrar, `desconectada`), `error`,
+`conectada_por`, `sincronizada_en`. La iglesia la lee y solo la escribe el servidor.
+
+### `banco_llaves` · la llave (privada)
+
+`conexion_uid`, `church_id`, `access_token` y `cursor` (por dónde va `/transactions/sync`).
+**Sin política y sin permiso para `anon` y `authenticated`:** ni leer. **Cambio respecto al primer
+plan:** la llave iba dentro de `banco_conexiones`, escondida con una función. Separada, no hay
+`select` que la traiga por error.
+
+### `banco_cuentas` · las cuentas de ese banco
+
+`uid`, `church_id`, `conexion_uid`, `plaid_account_id`, `nombre` («Checking ••1234»), `mascara`,
+`tipo`, `saldo_actual` y `saldo_disponible` (**céntimos**), `saldo_en`, `updated_at`, `deleted`.
+Además, **`cuenta_banco_tamio`**: a cuál de las cuentas que ya usa Tamio (`cortes.cuenta_banco`,
+`depositos_bancarios.cuenta_banco`) corresponde. La asigna el tesorero una vez.
+
+### `banco_movimientos` · lo que dice el banco
+
+`uid`, `church_id`, `cuenta_uid`, `plaid_transaction_id` (único), `fecha`, `monto` (**céntimos,
+con el signo de Tamio: positivo = entra**), `nombre`, `comercio`, `pendiente` (bool),
+`updated_at`, `deleted`. **Y el emparejamiento, en la misma fila:**
+
+| columna | |
+|---|---|
+| `emparejado_tipo` | `deposito`, `movimiento` o vacío |
+| `emparejado_uid` | el `uid` de `depositos_bancarios` o de `transactions` |
+| `emparejado_por` | `auto` o el nombre de quien lo hizo a mano |
+| `ignorado` | bool · «no es de los libros» (un traspaso entre cuentas propias) |
+
+**Quién escribe:** las filas las crea y actualiza **solo el servidor** (`service_role`, desde el
+webhook). La app solo puede cambiar las cuatro columnas del emparejamiento, y solo administrador y
+tesorero, con permiso **por columna**: tocar otra contesta 42501, no se descarta en silencio. La secretaria lee, como en
+el resto de Tesorería.
+
+**La pareja se comprueba en el servidor** (`a2_banco_pareja_valida`): el apunte existe, está vivo,
+es de la misma iglesia, va en el mismo sentido del dinero y no está `rechazado`. La línea no puede
+estar pendiente. Y un índice único impide emparejar el mismo apunte con dos líneas del banco. El
+monto **no** se exige igual, para que el tesorero pueda emparejar un depósito al que el banco le
+quitó una comisión: la diferencia la enseña la pantalla.
+
+### Lo que hay que tocar de lo que ya existe
+
+- **Los tres guardas de todas las tablas** (`a0_marcar_updated_at`,
+  `a0_solo_lectura_por_suscripcion` y `a1_solo_se_borra_lo_enterrado`) se enchufan a las tablas
+  nuevas en la misma migración. Sus migraciones originales se plantaban si contaban otro número
+  de tablas, pero ya están aplicadas y no se vuelven a correr; la cobertura de sus pruebas busca,
+  no cuenta, y tiene que seguir en 0. Con la suscripción vencida se sigue viendo el banco, pero
+  no se empareja (medido: 42501). El webhook sí sigue escribiendo, porque es `service_role`. **A
+  decidir:** si se deja de sincronizar a una iglesia vencida para no pagarle a Plaid por ella.
+- **`borrar-cuenta`** tiene que llamar a `/item/remove` de Plaid por cada conexión antes de borrar
+  la iglesia. Si no, Plaid sigue cobrando por un banco huérfano.
+- **El web** (`Tamio-app`) no toca estas tablas y no tiene que cambiar nada. Se le avisa en
+  `ACUERDO-CON-EL-WEB.md`.
+
+## La función (Supabase Edge Function)
+
+**Una sola función, `banco`**, en `Tamio-app/supabase/functions/banco/index.ts` (rama `plaid` de
+ese repo, worktree en `~/Desktop/Tamio-app-plaid`). **Cambio respecto al primer plan**, que tenía
+cinco: se despliega pegándola en el panel y ahí cada función es un archivo suelto que no comparte
+código. Hablar con Plaid, guardar cuentas y sincronizar es lo mismo para todas las acciones, así
+que van juntas y se elige con `accion`:
+
+| accion | quién | qué hace |
+|---|---|---|
+| `enlace` | administrador | Pide a Plaid el `link_token` para abrir la ventana. Con `conexion_uid`, el modo «volver a entrar» |
+| `conectar` | administrador | Cambia el `public_token` por la llave, guarda banco y cuentas y sincroniza por primera vez |
+| `conectar-prueba` | administrador, **solo sandbox** | Lo mismo con un banco falso y sin la ventana: prueba todo el servidor sin app |
+| `sincronizar` | administrador, tesorero | `/transactions/sync` desde el `cursor`: altas, cambios y bajas. Una conexión o todas |
+| `desconectar` | administrador | `/item/remove`, borra la llave y marca `desconectada`. **Las líneas se quedan** |
+| *(webhook)* | Plaid | **Fase 3.** Hoy contesta 200 y no toca nada hasta verificar la firma |
+
+**`verify_jwt` apagado**, como `pago-webhook`, porque Plaid llama sin sesión. Las acciones de la
+app validan la sesión con `auth.getUser()` y el rol en `perfiles`. **Conectar pide plan vigente e
+iglesia en USD**; sincronizar no, porque es leer. Si la llave no se pudo guardar, la conexión se
+quita en Plaid en el acto, para no pagar por un banco huérfano. El cursor avanza solo cuando todo
+se guardó. Compilada con `deno check` (sin errores); **sin desplegar ni probar contra Plaid.**
+
+## Cómo se empareja
+
+Lo corre el servidor después de cada sincronización y **solo sugiere lo seguro**. Lo dudoso va a la
+bandeja para que el tesorero decida.
+
+**1 · Depósitos (el efectivo).** Una entrada del banco empareja con un `depositos_bancarios` si:
+- el monto es **exacto** (en céntimos),
+- la fecha del banco cae entre el día del depósito y **5 días después** (el banco tarda en
+  asentarlo),
+- la cuenta coincide con `cuenta_banco_tamio`,
+- y hay **un solo** candidato. Con dos iguales no se adivina: va a la bandeja.
+
+**2 · Movimientos sueltos (transferencia, tarjeta, cheque).** Una fila de `transactions` con
+`metodo_pago` que no sea efectivo empareja si:
+- el monto es exacto y el sentido es el mismo (ingreso ↔ entra, gasto ↔ sale),
+- la fecha está a **±7 días** (los cheques tardan más: **±30**),
+- y, si hay más de un candidato, gana el que se parezca en nombre (`beneficiario` o
+  `aportante_nombre` contra `nombre`/`comercio`). Si el nombre no desempata, a la bandeja.
+
+**Ojo con `metodo_pago`:** en la base está escrito de muchas maneras (`Cash`, `efectivo`,
+`Efectivo`, `Check`, `cheque`, `Cheque`, `Card`, `tarjeta`, `Transfer`, `transferencia`… y
+vacío). El emparejamiento lo normaliza antes de decidir; vacío cuenta como «no se sabe» y se
+intenta como movimiento suelto.
+
+**3 · Lo que no cuenta.** Los movimientos `pendiente` del banco no se emparejan hasta asentarse.
+Los ingresos en efectivo nunca se emparejan uno por uno: los cubre su corte a través del depósito.
+`rechazado` no se empareja.
+
+## Las pantallas
+
+Todo en Tesorería, con el diseño de cada aparato. **El Mac, el iPad y el iPhone son apps
+distintas**, no copias.
+
+1. **Ajustes → Banco.** Conectar, ver el estado («Chase · actualizado hace 2 h»), asignar cada
+   cuenta de Plaid a una cuenta de Tamio, volver a entrar si el banco lo pide, desconectar.
+2. **Banco (la bandeja).** Tres listas:
+   - **Sin apuntar en Tamio:** lo del banco que no emparejó. Acciones: emparejar con uno
+     existente, **crear el movimiento** con los datos del banco ya puestos (pasa por «Por
+     revisar»), o «no es de los libros».
+   - **Sin llegar al banco:** depósitos y movimientos no efectivo de hace más de 7 días sin
+     pareja.
+   - **Emparejados:** para revisar y deshacer.
+3. **En el detalle de un depósito o movimiento:** una marca «Visto en el banco · 3 oct». Es lo que
+   más valor le da a la doble firma de un corte: la segunda persona ya no solo confía en lo
+   apuntado.
+4. **Reportes:** el saldo del banco junto al saldo de los libros, y la diferencia explicada por lo
+   que está en la bandeja.
+
+**Conectar en cada aparato:** en iPhone y iPad, con el SDK oficial de Plaid (`LinkKit`, por Swift
+Package Manager). **En el Mac, a comprobar:** el SDK es para iOS. La vía probable es *Hosted Link*,
+la ventana de Plaid en el navegador, que avisa al terminar por el webhook. Se prueba en la fase 2
+antes de diseñar la pantalla del Mac.
+
+## Las fases
+
+| # | qué | quién | cómo se sabe que está |
+|---|---|---|---|
+| 0 | Cuenta de Plaid, llaves de sandbox, **solicitud de producción** | Iván | llaves en los secretos de Supabase |
+| 1 | Migración de las cuatro tablas + prueba SQL (roles, solo lectura, que `access_token` no se lea) | Claude escribe, Iván pega | **Escrita y ensayada: 37/37.** Falta que Iván la aplique |
+| 2 | Función `banco`: enlace, conectar, sincronizar, desconectar | **Desplegada y probada (28-sep)** | ver «Fase 2, probada» abajo |
+| 3 | El webhook dentro de `banco`, con verificación de firma; migración `20260929` (`historial`, `saldo_limite`) | **Desplegada y probada (28-sep)** | ver «Fase 3, probada» abajo |
+| 4 | Emparejamiento automático | **Hecha (29-sep):** 45/45 en SQL y de punta a punta con un banco a medida | un usuario de sandbox **a medida** con depósitos que coinciden con los cortes de la iglesia de prueba: tienen que emparejarse solos y los dudosos ir a la bandeja |
+| 5 | Pantallas en iPhone, iPad y Mac | Claude | capturas en los tres, como siempre |
+| 6 | `borrar-cuenta` y `desconectar` limpian en Plaid | Claude escribe, Iván despliega | la conexión desaparece del panel de Plaid |
+| 7 | **Con la aprobación de producción:** llaves de producción y un banco real | Iván y Claude | una iglesia real (o la cuenta de Iván) empareja un mes completo |
+
+Las fases 1 a 6 se hacen enteras en sandbox, **sin esperar a nadie**. Solo la 7 depende de Plaid.
+
+## Fase 2, probada (28-sep, sandbox)
+
+Llamando a la función desplegada con la sesión de `ig07644+prueba@gmail.com` (administrador de la
+Iglesia de prueba):
+
+- `enlace` → `link_token` de sandbox: **Plaid acepta las llaves.**
+- `conectar-prueba` → First Platypus Bank, 14 cuentas, saldos en céntimos (Checking $110 → `11000`).
+  La primera sincronización trajo **0 líneas**: es normal, Plaid tarda en tener el historial. En la
+  app hará falta un «trayendo movimientos…», y el webhook de la fase 3 lo resuelve solo.
+- `sincronizar` → **194 líneas** de un año (29-sep-2025 a 26-sep-2026), con el signo de Tamio
+  (United Airlines `-50000`). Otra vez → 0 nuevas: no duplica.
+- La app lee líneas y conexiones; **leer la llave da 42501**, y cambiar un monto también.
+- `desconectar` → estado `desconectada`, la llave borrada, cuentas y líneas se quedan. Una
+  `conexion_uid` ajena da 404. Sincronizar después no la toca.
+
+**Quedó en la Iglesia de prueba:** una conexión desconectada, 14 cuentas y 194 líneas de sandbox.
+
+**Hallazgo: Plaid trae TODAS las cuentas del banco**, también préstamos, hipotecas, 401k e IRA.
+**Decidido por Iván el 28-sep: cheques, ahorro y tarjeta de crédito.** La función lo filtra dos
+veces: en la ventana de Plaid (`account_filters`) y al guardar (`CUENTAS_PERMITIDAS`), y salta las
+líneas de las cuentas que no se guardan.
+
+## Fase 3, probada (28-sep, sandbox)
+
+Migración `20260929` aplicada (esta vez por Claude con `apply_migration`, a pedido de Iván: en
+Safari no se podía pegar en el SQL Editor) y función `banco` v4 desplegada por Claude con
+`deploy_edge_function` (`verify_jwt: false`).
+
+- **Avisos falsos:** sin firma → 401; `alg` distinto de ES256 → 401; ES256 con un `kid` que Plaid
+  no conoce → 502 (rechazado igual). Corregido en el código a 401; **va en el próximo despliegue.**
+- **El camino real:** `conectar-prueba` → **4 cuentas** (el filtro deja cheques, ahorro y las dos
+  tarjetas de las 14) y 0 líneas. **Sin llamar a nada más**, en menos de 10 s Plaid avisó, la firma
+  se verificó y llegaron **170 líneas**; `historial` = `completo`. Ninguna de cuentas descartadas.
+- **Límite de tarjeta:** Credit Card `saldo_limite` 200000 ($2,000), Business 1000000.
+- `probar-aviso` → el aviso llegó y sincronizó en 1 s. Registros de la función sin errores.
+
+**La conexión de prueba se dejó activa** (`24c0a272…`) para probar el emparejamiento de la fase 4.
+
+## Fase 4 · el emparejamiento (29-sep)
+
+`supabase/migrations/20260930_el_banco_se_empareja_solo.sql` y su prueba
+`supabase/pruebas/emparejamiento.sql`. **Ensayadas juntas: 45 de 45**, dentro de una transacción
+que acaba en error a propósito; después se comprobó que no quedó ni la función ni una fila.
+
+**Lo que se encontró en la base** y cambió el plan:
+
+- **`transactions` no dice de qué cuenta sale el dinero**: solo `metodo_pago`. Los depósitos sí
+  (`cuenta_banco`, texto libre como «Chase ··4821»).
+- **`metodo_pago` está más limpio de lo que decía el plan.** Hoy solo hay `Cash`, `Transfer`,
+  `Check`, `Card` y vacío. La app ya lo normaliza (`Catalogos.clave(deMetodo:)`), y
+  `banco_metodo_clave` copia sus raíces y su orden. **No se reescribe ningún dato.**
+- **Los datos de sandbox no sirven para probar lo automático**: sus pagos de tarjeta no cuadran
+  en monto (Saving −$25 frente a Credit Card −$2,078.50). Para eso está el usuario a medida.
+
+**Las tres pasadas de `banco_emparejar`**, en este orden (primero lo que está en los libros):
+
+1. **Depósitos**: monto exacto, de 0 a 5 días después, en la cuenta cuyo `cuenta_banco_tamio` es
+   la `cuenta_banco` del depósito (sin mayúsculas ni acentos). **Si nadie asignó cuentas y la
+   iglesia tiene una sola de cheques o ahorro, vale esa.**
+2. **Movimientos que no son efectivo**: monto exacto y mismo sentido, ±7 días (cheque ±30). La
+   tarjeta solo con líneas de la tarjeta; lo demás, con cheques o ahorro; sin método, con
+   cualquiera. Entre varios, desempata el nombre (una palabra de 4 letras o más de
+   `beneficiario`/`aportante_nombre` dentro de lo que dice el banco). Un «por revisar» sí se
+   empareja; un rechazado no.
+3. **El pago de la tarjeta** (tercer tipo de pareja, `linea`): sale de cheques o ahorro y entra en
+   la tarjeta, mismo monto, ±3 días. Las dos líneas se apuntan una a la otra. **Un traspaso entre
+   cheques y ahorro NO se empareja solo**: un depósito y un gasto sin apuntar del mismo monto se
+   esconderían como «no es de los libros». Ese va a la bandeja y se empareja a mano.
+
+En las tres, **solo lo que no tiene duda en los dos sentidos**: la línea tiene un solo candidato
+y ese candidato no tiene otra línea igual de buena. Lo que hizo el tesorero a mano no se toca.
+Corre en la base (`security definer`, solo `service_role`), no en la función, para que la regla
+viva en un sitio y la prueba SQL la mida. Si falla, la sincronización no falla.
+
+**El «Según Tamio» (`banco_conciliacion()`)**, para Reportes. La lee cualquiera de los tres roles
+con su sesión (`security invoker`: solo ve su iglesia):
+
+    según Tamio = saldo del banco
+                + depósitos, ingresos y gastos apuntados que no llegaron
+                − líneas del banco sin apuntar (ni ignoradas ni pendientes)
+                + lo que difieren las parejas (un depósito de $500 que llegó como $499.65)
+
+- Un depósito cuenta en su cuenta asignada (misma regla que al emparejar).
+- Un ingreso o gasto que no es efectivo cuenta en la cuenta **principal**: la tarjeta si se pagó
+  con tarjeta y, si no, la de cheques (antes que ahorro; entre varias, la que más parejas tiene).
+- Solo desde la primera línea del banco en esa cuenta: lo anterior ya está en su saldo.
+- En la tarjeta, el saldo va en negativo: es lo que se debe.
+
+**La tarjeta asignada a un método de pago** queda para la pantalla: el catálogo solo tiene
+«Tarjeta»/«Card», así que el emparejamiento usa la clave `tarjeta` y no necesita la asignación.
+Con dos tarjetas, un gasto que pueda ser de las dos va a la bandeja.
+
+### Fase 4 · de punta a punta (29-sep)
+
+Con la sesión de `ig07644+prueba@gmail.com` y la función desplegada, sin tocar la base a mano más
+que para apuntar lo de Tamio (prefijo `e2e-f4-`, notas «Prueba fase 4 (Plaid)»):
+
+- `conectar-prueba` con `config_prueba` (usuario `user_custom` de Plaid): conexión
+  `daef66fd-0a3b-462a-bbf5-983ba9937297`, «Iglesia Checking» e «Iglesia Visa» (límite $5,000).
+- **Plaid avisó solo** y, sin llamar a nada, se emparejaron: la luz (transferencia), Comcast (el
+  nombre desempató frente a Home Depot, mismo monto y día), Amazon con la línea de la **Visa**, y
+  el pago de la tarjeta (las dos líneas, apuntándose una a la otra).
+- El depósito de $1,234.57 **no** se emparejó hasta asignar la cuenta: la iglesia tiene más de una
+  de cheques. Asignada con la sesión (PATCH a `cuenta_banco_tamio`, como lo hará la app) y
+  «Actualizar» → se emparejó. La segunda corrida no hizo nada.
+- **A la bandeja:** el depósito de $777.13 (dos depósitos iguales en Tamio), la comisión de $35.07,
+  Home Depot y el cheque 1042.
+- Nada de lo que la iglesia ya tenía se emparejó con las 170 líneas de la conexión `24c0a272`.
+- La sesión del administrador llamando a `banco_emparejar` → **403**.
+- **El «Según Tamio» de Iglesia Checking:** 8,000.00 − 313.29 (Home Depot) − 742.06 (sin apuntar:
+  777.13 − 35.07) = **6,944.65**.
+
+**Un límite que se vio:** los dos depósitos de $777.13 (16-sep) y el cheque (10-sep) no cuentan
+como «sin llegar» porque son anteriores a la primera línea de esa cuenta (17-sep), y la regla
+dice que lo anterior ya está en el saldo. Con los 365 días que se traen al conectar no pasa en la
+práctica; con un banco a medida de 10 días, sí. Si molesta, el ancla debería ser el día que se
+pidió la historia, no la primera línea.
+
+**Quedó en la Iglesia de prueba**, a propósito, para las pantallas de la fase 5: la conexión
+`daef66fd…` con sus 8 líneas y lo apuntado `e2e-f4-*`. Las cuentas de `24c0a272` (sandbox normal)
+dan un «Según Tamio» sin sentido, porque en sandbox el saldo no cuadra con las líneas.
+
+**Falta:**
+
+1. ~~Aplicar la migración~~ **Aplicada el 29-sep**; la prueba dio 45/45 contra ella. ~~Desplegar
+   `banco` v5~~ **Desplegada por Iván desde el panel el 29-sep** (el clasificador bloqueó
+   `deploy_edge_function`); el aviso con `kid` falso ya da 401.
+2. ~~La prueba de punta a punta~~ **Hecha el 29-sep**, arriba.
+
+## El handoff de diseño (28-sep)
+
+`~/Downloads/ipad plaid-handoff.zip` (20:17) es el bueno: mandan los archivos `Banco iPhone`,
+`Banco iPad`, `Banco Mac` y `Banco`. Los `Tesoreria Plaid …` de los zips anteriores se descartaron.
+**El iPad está completo** (A–H). **El Mac y el iPhone, no**: al Mac le faltan «todo cuadra», «sin
+banco», deshacer, sin conexión, trayendo movimientos, la tarjeta, lo que ven tesorero y secretaria,
+y qué abre ⌘N; al iPhone, la tarjeta y trayendo movimientos.
+
+**Lo que el diseño pide al servidor**, decidido o por decidir:
+
+- **Tarjeta: «Corte», «Pago mínimo» y «vence» NO se implementan** (decidido por Iván el 28-sep).
+  Vienen del producto Liabilities de Plaid, que no se contrató. Se quitan del diseño al construirlo;
+  no hace falta pedírselo al diseñador.
+- **Tarjeta: «Crédito libre»** sí, con Transactions: `balances.limit − balances.current`. Hace
+  falta guardar el límite (`banco_cuentas.saldo_limite`, céntimos): **una columna nueva**.
+- **Tarjeta: se asigna a un MÉTODO DE PAGO** («Tarjeta de la iglesia»), no a una cuenta de
+  depósitos. `cuenta_banco_tamio` guarda uno u otro según `tipo`. Depende de normalizar
+  `metodo_pago` (fase 4).
+- **Pago de la tarjeta:** dos líneas del banco que se anulan (sale de Checking, entra en la Visa) y
+  se emparejan ENTRE SÍ como «no es de los libros». Hoy `emparejado_tipo` solo admite `deposito` y
+  `movimiento`: **hace falta un tercer tipo** que apunte a otra línea del banco.
+- **Reportes pide el saldo de los LIBROS por cuenta de banco** («Según Tamio» para Cuenta general).
+  **Decidido por Iván el 29-sep: la conciliación clásica.** Ver «Fase 4».
+
+## Lo que pide la Mac (29-sep) · migración `20260930b`
+
+El handoff de la Mac (`~/Downloads/mac plaid-handoff.zip`, M1–M12) está completo. Cruzado con el
+servidor, pidió cuatro cosas, que van en `20260930b_lo_que_pide_la_mac.sql`:
+
+1. **`emparejado_en`** (M7, «Iván · 12 sep 18:40»): lo pone el disparador al emparejar, al marcar
+   «no es de los libros» y al deshacer (null). La app no tiene permiso sobre la columna.
+2. **`comision_uid`** (M1, «Comisión del banco · crea gasto $3.00»): el gasto de la comisión
+   queda ligado a la pareja del depósito. No sale en «Sin llegar», no se empareja con otra línea
+   y el «Según Tamio» lo resta de la diferencia (500 − 497 − 3 = 0). Deshacer la pareja la suelta.
+3. **La tarjeta por método asignado** (M10 y M12, **decidido por Iván el 29-sep**): una tarjeta
+   de crédito se asigna a un método de pago en `cuenta_banco_tamio` («Tarjeta de la iglesia»).
+   Un gasto con ese método solo empareja con esa tarjeta; otra «tarjeta» (débito) con cualquier
+   cuenta; transferencia, cheque y domiciliado con cheques o ahorro. **En la app** (fase 5): el
+   método asignado tiene que salir en el selector de métodos de pago.
+4. **`historia_desde`** (M9, **decidido por Iván el 29-sep**): el banco trae desde el día 1 del
+   mes en que se conecta. La función lo guarda al conectar y descarta lo anterior; el «Sin
+   llegar» se mide desde ahí (arregla el límite de la prueba de punta a punta).
+
+Y lo que no se construye: «Corte», «Pago mínimo» y «vence» de M10 (decidido el 28-sep).
+
+**Ensayo:** migración + `pruebas/emparejamiento.sql` en una transacción que acaba en error:
+**54 de 55**. El que falló era de verdad: una comisión en una línea sin pareja entraba, porque con
+`emparejado_tipo` null el `check` da null y Postgres lo deja pasar. Corregido con `coalesce` y
+comprobado aparte (sin pareja → 23514; con pareja de depósito → entra).
+
+**Orden para desplegar:** primero la migración y después `banco` (v6), porque la función lee
+`historia_desde`. Al revés, `banco` falla entera.
+
+**Hecho el 29-sep:** migración aplicada (Claude, con permiso de Iván), prueba **55/55** contra la
+base, y `banco` v6 desplegada por Iván desde el panel. **De punta a punta**, con otro banco a
+medida (conexión `5ad24e88-98e5-42ff-bbdb-3b272f9b6cea`, «Cuenta 4b» y «Visa 4b»; lo apuntado con
+prefijo `e2e-f4b-`):
+
+- `historia_desde` = 2026-09-01 y la línea del 25 de agosto **no se guardó**.
+- La compra con «Tarjeta de débito» (Walgreens) se emparejó sola con la línea de cheques.
+- Office Depot con «Tarjeta de la iglesia»: había la misma línea en cheques y en la Visa. Sin
+  método asignado, las dos a la bandeja; asignada la Visa (PATCH con la sesión) y «Actualizar»,
+  se emparejó con la **Visa** y la de cheques se quedó en la bandeja.
+- El depósito de $910 que llegó como $906.93, emparejado a mano con la sesión junto con su
+  comisión de $3.07: `emparejado_en` puesto, la diferencia de la pareja da 0 y la comisión no
+  sale como gasto sin llegar.
+
+## La categoría de Plaid y el logo del comercio (29-sep) · migración `20260930c`
+
+Pedido por Iván: Plaid manda en cada línea su categoría (`personal_finance_category`: la general,
+`FOOD_AND_DRINK`, y la detallada) y el logo del comercio (`logo_url`, PNG de 100×100, puede venir
+vacío). Se tiraban; ahora se guardan en `banco_movimientos.categoria`, `categoria_detalle` y
+`logo_url` (solo el servidor las escribe; la app las lee).
+
+- **El icono de la categoría de Plaid NO se usa**: la app pinta uno propio a partir del código
+  (`BancoCategoria` en `BancoRepository.swift`), que sigue a la app, se ve en oscuro y funciona
+  sin red. El logo del comercio sí se enseña, con caché del sistema; sin él, el icono de Tamio.
+- Cada categoría de Plaid lleva la categoría de Tamio que se propondrá al crear un movimiento
+  desde la línea (paso 5): `FOOD_AND_DRINK` → Alimentos, `RENT_AND_UTILITIES` → Servicios (la
+  renta, por el detalle, → Renta)…
+- Probado: función `banco` **v7** desplegada por Claude (permiso `deploy_edge_function` añadido
+  por Iván a sus ajustes el 29-sep). **El primer intento, con el archivo entero y sus
+  comentarios largos, dio error interno de Supabase; la versión compacta entró.** Con el cursor
+  reiniciado, Plaid volvió a mandar todo: 182 líneas con categoría, 91 con logo, sin duplicados,
+  las parejas intactas y la línea de agosto de la conexión 4b fuera.
+
+## Fase 5 · el iPad (29-sep)
+
+Commits `b0f251e` y `e718f6d` de Tamio-iOS. Probado en el simulador del iPad con la Iglesia de
+prueba (`pruebas/BancoIPadUITests.swift`: `testBandeja`, `testEmparejarYDeshacer`,
+`testAjustesBanco`).
+
+**Datos (compartidos con el Mac):**
+- Las tres tablas bajan a la base local (`bancoConexion`, `bancoCuenta`, `bancoLinea`; migraciones
+  locales `v28_banco` y `v29_bancoCategoria`). **Solo de bajada.** El cursor del banco es la
+  pareja (`updated_at`, `uid`): el servidor escribe líneas en lotes con el mismo `updated_at`
+  (medido: 194 iguales) y con la fecha sola una página que cortara un lote perdía el resto.
+- `BancoRepository` (`Tamio/Data/`): las listas, los candidatos, el contador, «Visto en el
+  banco» (`vistoEnBanco`), `BancoCategoria` (categoría de Plaid → icono y categoría de Tamio) y
+  las acciones **directas al servidor**: emparejar, deshacer (las dos líneas de un par),
+  «no es de los libros», asignar, y `enlace` / `conectar` / `actualizar` / `desconectar` con la
+  función `banco`. Sin red se apagan (`Fallo.sinConexion`). Avisa con `BancoRepository.cambio`.
+- Solo cuentan las conexiones activas: las líneas de una desconectada se quedan en la base pero
+  no son trabajo pendiente.
+
+**Pantallas:**
+- `BancoView` + `BancoDetalle` (la bandeja, A/B/E/F/H) y la fila Banco de `Sidebar` (contador,
+  «!» naranja; solo con banco conectado; la secretaria también la ve, sin acciones).
+- `AjustesBancoView` (`SeccionBanco`, C/F/1a/1e/M11): nueva sección `.banco` en
+  `SeccionAjustes`, solo iglesias en USD. En el iPhone abre, provisionalmente, la misma vista; en
+  el Mac no se lista.
+- **LinkKit 7.2.0** (`plaid-link-ios-spm`) solo en el target `Tamio`: `.pbxproj` a mano,
+  `project.yml` (en el bloque `dependencies:` que ya tenía el target; uno nuevo lo pisaba la clave
+  repetida) y `pruebas/aparato_yaml.py`. LinkKit trae su propio `Environment`: la vista usa
+  `SwiftUI.Environment`. Se abre con `Plaid.createPlaidLinkSession` y `PlaidLinkSheet`.
+
+**Detalles que costaron una vuelta:**
+- Un `safeAreaInset` vacío sobre la pantalla quitaba el título grande: las franjas solo se ponen
+  cuando hay una (`ConFranjas`).
+- `List(selection:)` pintaba la fila entera de verde: filas como botones con `filaDeLista`.
+- La cuenta de prueba no tiene nombre en su perfil: las parejas a mano salen firmadas con el
+  correo (regla de la casa, `Perfil.firma`).
+
+## Fase 5 · conectar de verdad y «Visto en el banco» (29-sep, noche)
+
+**Conectar, visto de punta a punta** (`testConectarConPlaid`, en «Mi Iglesia»): 1a → «Conectar
+banco» → la ventana de Plaid dentro de la app, en español («Tamio Church utiliza Plaid…») →
+teléfono (se salta con «Continuar sin número de teléfono») → buscar First Platypus Bank →
+`user_good`/`pass_good` → «Sus cuentas» → vuelve sola a Ajustes › Banco con cheques, ahorro y las
+dos tarjetas (saldos, «Debe», «Crédito libre») y la fila Banco de la barra con 14. En la base:
+`historia_desde` 2026-09-01, 14 líneas desde el 6-sep. Desconectar (1e) dice «Las 14 líneas ya
+traídas…», deja la conexión `desconectada`, borra la llave y vuelve a 1a.
+
+- **Dos fallos que se vieron y se arreglaron:** «Actualizado **dentro de** 0 s» (el reloj del
+  servidor va unos segundos por delante: lo del último minuto es «ahora mismo») y «Conectado …
+  el **30** sept» un 29 a las 8 PM (un `timestamptz` pasaba por `Fechas.diaLegible`, que lee en
+  UTC a propósito porque es para días). Ahora `BancoTextos.dia` lo pone en la zona del aparato,
+  también en «datos del…» y «Desde el… no llegan líneas».
+- **Lo que se atraviesa en un simulador nuevo** (la prueba ya lo resuelve): «Configura tu
+  iglesia», porque «Mi Iglesia» es el nombre de fábrica (`-prefs.iglesiaConfigurada YES`); el
+  aviso de guardar la contraseña (lo quita XCUITest solo); y la presentación del teclado
+  bilingüe. En Plaid, teclear dos veces escribe «user_gooduser_good», y el teclado tapa «Enviar»:
+  se teclea una vez y se envía con Intro.
+
+**«Visto en el banco» (4a y 4b)**, `VistoEnBanco` y `MarcaBanco` en `BancoDetalle.swift`:
+- Corte (debajo del título, antes de las firmas) y movimiento (debajo de la cifra): la cápsula
+  verde «Visto en el banco · 22 sept» y «Llegaron **$906.93** a Cuenta 4b ••0129. Los $3.07 de
+  diferencia son una comisión.» (con el folio de la comisión si lo tiene). Un gasto dice
+  «Salieron … de …». Sin comisión y con diferencia: «Difiere $X de lo apuntado.»
+- Lista de Depósitos: el glifo y el día bajo el importe; «Sin llegar al banco» en naranja si
+  está en esa lista. Se lee de una vez (`BancoRepository.marcasDeLista`).
+- **Y en Ingresos y Gastos** (pedido por Iván el 29-sep; el diseño solo la pintaba en
+  Depósitos): en el hueco de la pastilla de estado, que manda si la hay. El efectivo nunca la
+  lleva, ni la comisión de una pareja. Visto: Office Depot «26 sept», Home Depot «Sin llegar al
+  banco».
+- **Costó una vuelta:** las marcas cargaban (medido con un `NSLog`: 7 vistas y 5 sin llegar) y la
+  lista de Gastos no pintaba ninguna. `List` construye las filas fuera del `body`, y SwiftUI no
+  apuntaba que la fila leía `marcas`: al cambiar, no se repintaba. Se leen en el constructor de
+  la lista y se pasan a cada fila (Depósitos igual: funcionaba de rebote).
+- Probado con `testVistoEnBanco` en la Iglesia de prueba. Compilados el iPad y `TamioMac`.
+
+## Fase 5 · Banco y libros en Reportes (29-sep, noche)
+
+`TarjetaBancoYLibros` (en `BancoDetalle.swift`), en el Estado financiero, bajo «Resumen en
+pantalla» (no va al PDF). Una por cuenta que se compara: las asignadas a una cuenta o a un método
+de Tamio, y la única de cheques o ahorro aunque no esté asignada. Es el estado de hoy, sea cual
+sea el mes elegido. A la izquierda «En el banco», «En los libros · Según Tamio» y la diferencia
+en naranja (o «Cuadra con el banco» en verde); a la derecha «Se explica por la bandeja», con
+signo, para que libros + renglones = banco se compruebe a ojo. Cada renglón abre la bandeja en su
+lista, de esa cuenta y de todos los meses (`Navegacion.bancoDestino`). En el teléfono los
+renglones no se tocan todavía (el iPhone no tiene la bandeja en su sitio).
+
+- **Se calcula en el aparato** (`BancoRepository.conciliaciones`), con la misma regla que
+  `banco_conciliacion()`: así sale sin internet, como el resto de Tamio, y trae los nombres del
+  diseño, que la función del servidor no da. El precio es tener la regla en dos sitios: **si una
+  cambia, la otra también.** Comprobado el 29-sep contra la función (con la sesión del
+  administrador simulada en una transacción): Iglesia Checking 684465 y Visa 4b −30000 en los
+  dos, al céntimo.
+- A diferencia de la lista «Sin llegar» de la bandeja, aquí no se esperan 7 días: para cuadrar,
+  cuenta todo lo apuntado que el banco aún no enseña.
+- **Costó una vuelta, la misma que en Gastos:** el cálculo daba dos cuentas y no se pintaba
+  ninguna. El reporte se construye dentro de un `GeometryReader`, que lo evalúa tarde, y SwiftUI
+  no apuntaba la dependencia; se lee en el `body` de `ReportesView`.
+- Visto con `testBancoYLibros`: $6,844.65 − $35.07 + $777.13 + $413.29 = $8,000.00, la Visa en
+  verde, y el renglón «1 cargo sin apuntar» abre la bandeja en Iglesia Checking con esas dos
+  líneas. En la Iglesia de prueba, «Cuenta 4b» NO está asignada: por eso no sale su tarjeta.
+
+## Fase 5 · crear desde el banco y la comisión (29-sep, noche)
+
+**G · «Crear movimiento con estos datos»**, en «Si no está en Tamio» de la bandeja. Abre la hoja
+de siempre (`NuevoMovimientoView`, con `desdeBanco`) con tres cambios del diseño: arriba la línea
+del banco fija («Desde el banco · 23 sept · ••9799 · SERVICE FEE −$35.07»), la etiqueta BANCO en
+el importe, la fecha y «Pagado a», y «Guardar» también empareja. El tipo lo decide el signo (sin
+segmentado); pasa por Por revisar; no va al corte. `BancoRepository.propuesta`: la categoría de
+Plaid → la de Tamio (si es del tipo que toca; si no, vacía y en naranja), el método según la
+cuenta (tarjeta → su método asignado; cheques con comercio → «Tarjeta»; lo demás →
+«Transferencia»; el catálogo no tiene «Tarjeta de débito»).
+
+**3b · «¿Qué son los $3.07?»** al emparejar con diferencia, solo si el banco dejó a la iglesia
+con menos (entró menos o salió más): «Comisión del banco · crea un gasto de $3.07 · Varios» o
+«Dejarla anotada» (la opción por omisión). La comisión: gasto aprobado, Domiciliado, a nombre del
+banco, con la fecha de la línea; se liga con `comision_uid`. **Varios y no «Comisiones»**: el
+catálogo no la tiene, y es la misma a la que ya lleva `BANK_FEES`.
+
+- **El servidor solo empareja con lo que ya tiene** (`a2_banco_pareja_valida`), así que las dos
+  crean en el aparato, esperan a que el movimiento salga de la cola de subida (se mira la tabla
+  `OperacionPendiente`, no el estado en memoria del motor) y después emparejan. Si no sube en
+  ~8 s: «Se guardó en Tamio, pero no llegó al servidor…» (`Fallo.noSubio`).
+- Visto con `testCrearDesdeElBanco` y `testComisionDelBanco` en la Iglesia de prueba: el gasto
+  de $35.07 (folio 76, pendiente, Transferencia) emparejado; y la comisión de $3.07 (folio 77,
+  Domiciliado, First Platypus Bank) ligada al depósito de $910, «Los $3.07 de diferencia son una
+  comisión (G-77)».
+- Dos detalles que se vieron y se arreglaron: la pareja decía «varios · Service Fee» (la clave
+  de la categoría en vez de su nombre, en `apuntes`) y la hoja abría con el teclado encima.
+- **Estas dos pruebas escriben, y lo que dejan se recoge a mano** con SQL: soltar la línea
+  `aa5416a2…` (Service Fee) y enterrar su gasto; y cada corrida de la comisión deja la anterior
+  suelta como gasto normal (se enterró `e2e-f4b-comis`; ahora vale la G-77).
+
+## Fase 5 · los estados de la bandeja (30-sep, madrugada)
+
+- **E · sin internet y error del banco**: el simulador usa la red del Mac y no se puede dejar sin
+  internet, así que hay un interruptor **solo de DEBUG**: `-banco.simular sinInternet` o `fallo`
+  hace que la llamada a la función falle como de verdad (`BancoRepository.llamar`). Vistos con
+  `testSinInternetYError`: franja gris «Sin internet. Ves la bandeja de hace 9 h…» y la línea en
+  modo solo mirar; y a la tercera, «First Platypus Bank tiene problemas; lo intentamos solos cada
+  hora» con «Reintentar».
+- **H · «Trayendo movimientos…»**: con sandbox no se llega a ver (la conexión se sincronizó un
+  segundo después de crearse, ya `completo`). Visto poniendo a mano `historial = 'trayendo'` en
+  la conexión de «Mi Iglesia» y devolviéndolo: el aviso, la fecha desde la que trae y las líneas
+  por cuenta. Los filtros se apagan mientras trae (lo pide el diseño y no se hacía).
+- **B / 1c · volver a entrar, de punta a punta**: `probar-aviso` con `PENDING_DISCONNECT` (el
+  `ERROR` de sandbox exige el producto Assets) → Plaid manda el aviso firmado → la función lo
+  verifica y pone `pide_login` → franja naranja en la bandeja y en Ajustes, «!» en la barra →
+  «Volver a entrar» abre Plaid en modo actualizar → `activa` y «Actualizado ahora mismo».
+  **Fallo encontrado y arreglado**: la función mandaba `account_filters` también en el modo
+  actualizar y Plaid lo rechaza («account_filters should not be used if account selection is not
+  enabled for update mode»): «Volver a entrar» no abría la ventana. **`banco` v8** (Tamio-app,
+  rama `plaid`), desplegada por Claude en su versión compacta.
+- **B · un mes sin nada**: decía «Todo cuadra · Las 0 líneas del mes están en los libros» en
+  agosto, en una iglesia cuyo banco trae desde el 1 de septiembre. Ahora «Nada del banco · El
+  banco trae desde el 1 sept 2026: lo de antes ya está en su saldo».
+- Pruebas: `testSinInternetYError` (Iglesia de prueba, solo mira), y en «Mi Iglesia»
+  `testConectarYTraer` (deja el banco conectado), `testMirarBandeja` y `testVolverAEntrar` (al
+  final desconecta). Para el aviso hace falta la sesión de +cliente1 y llamar a la función a mano.
+- **En el simulador `ADB9E3BB…` `xcodebuild` se queda colgado al acabar** aunque las pruebas
+  pasen: hay que pararlo (y quitar el cerrojo) cuando el log dice «Selected tests passed».
+
+## Fase 5 · el iPhone (30-sep)
+
+- **Tesorería**: el Registro pasa a mosaico, a la izquierda, y a su derecha **Banco** (billete y
+  azul, elegidos por Iván con una maqueta). Sin banco lleva a 1a; con banco, a la bandeja; lleva
+  el número de lo que pide a alguien o el «!» naranja. Solo iglesias en USD; si no, el Registro
+  sigue a lo ancho. De paso, el degradado de todos los mosaicos dejó de tener la mitad lisa (se
+  veía una raya en el centro): curva `t^2.6`, contraste medido igual o mejor.
+- **La bandeja propia** (`BancoView.telefono`, 2a–2d, 6b): lista agrupada con el aviso arriba,
+  los filtros en cápsulas, el segmentado con los números y las líneas en tarjetas. Tirar hacia
+  abajo pide al banco. En Emparejados, la leyenda «● Tamio · N  ○ A mano · N» y deshacer
+  deslizando la fila.
+- **La hoja de una línea** (`HojaLineaBanco`, 3a/3d/6a): la línea, SUGERIDOS, «Buscar otro en
+  Tamio», «Si no está en Tamio» (crear y «no es de los libros»). Tocar un candidato empuja
+  **Emparejar** (`PantallaEmparejarBanco`, 3b): las dos cifras, la resta en naranja, «¿Qué son
+  los $X?» y el botón abajo. Ya emparejada dice con qué y deja deshacer. Sin permiso, sin plan o
+  sin red, «PODRÍA SER» y solo para mirar. «Sin llegar» abre una hoja media solo para mirar.
+- Probado en el simulador del iPhone 17 Pro con «Mi Iglesia» (banco de sandbox conectado con
+  `conectar-prueba` y los gastos `e2e-f5i-*`, recogidos al final): `testHubTesoreria`,
+  `testBandejaIPhone` (mira 3b con diferencia, empareja el Uber de $6.33, lo deshace deslizando) y
+  `testEstadosIPhone` (6b sin internet y error, 6a).
+- **Ajustes › Banco del iPhone** (`SeccionBanco.conexionTelefono`, 1b/1c/1d): la tarjeta del
+  banco con «Actualizar», las cuentas en una lista (cheques y ahorro primero) con «En Tamio: …»,
+  que abre la hoja **Asignar cuentas** (1c; sale sola al volver de Plaid), la nota de solo
+  lectura y «Desconectar banco». Si el banco pide volver a entrar (1d), el aviso naranja con
+  «Volver a entrar» y las cuentas apagadas con «Saldos del …». **Faltaba la fila Banco en los
+  Ajustes del iPhone** (la ruta existía, la fila no): añadida, solo en USD. Visto con
+  `testAjustesBancoIPhone`.
+- **Sin ver todavía en el iPhone**: el oscuro y el inglés (6c), y 1e usa la alerta de siempre en
+  vez de la hoja de acciones del diseño.
+
+## Fase 5 · la Mac (30-sep)
+
+- **Conectar sin LinkKit** (M2/M6): la Mac no tiene el SDK, así que usa **Hosted Link**. La
+  función `banco` (v9) acepta `navegador: "1"` en `enlace` —pide `hosted_link` y devuelve la
+  `url`— y tiene la acción nueva `conectar-navegador`, que mira `/link/token/get` y, si ya hay
+  `public_token`, conecta igual que el iPad (o sincroniza, en «volver a entrar»). La Mac abre la
+  URL en el navegador y pregunta cada 3 s (`HojaNavegadorBanco`). **Probado de punta a punta en
+  Safari (30-sep)** con «Mi Iglesia» y First Platypus Bank (sin OAuth): al terminar en Plaid, la
+  Mac lo notó sola, trajo las 4 cuentas y las 14 líneas, y salió la fila Banco; luego se
+  desconectó desde la propia Mac. Para probar sin tocar la sesión de la Mac instalada, se compila
+  con otro identificador (`PRODUCT_BUNDLE_IDENTIFIER=church.tamio.native.plaidprueba`, otro
+  contenedor) y `-banco.navegador com.apple.Safari` (solo DEBUG) fuerza Safari. En la pantalla
+  de cuentas de Plaid, «Continuar» queda debajo: hay que deslizar.
+- **Configuración › Banco** (`SeccionBancoMac`, M3/M6/M10/M11): sin banco, la tarjeta de
+  conectar; con banco, la cabecera con un solo «Actualizar», el aviso naranja de volver a entrar,
+  la tabla de cuentas con «En Tamio» y «Desconectar banco…» abajo.
+- **La bandeja** (`PantallaBanco`, M1/M5/M7–M9/M12): fila **Banco** en la barra lateral solo con
+  banco (número o «!»); tabla con selección múltiple y columnas propias de cada lista, e
+  inspector propio de 300 pt. ⏎ empareja con el sugerido, **⌥⌘N** crea el movimiento (el
+  «nuevo» de la Mac; el handoff decía ⌘N), ⌘⌫ «No es de los libros», ⌫ deshace en Emparejados,
+  que además filtra «Quién» (Tamio / a mano) y tiene menú contextual. Con varias elegidas, el pie
+  ofrece «No es de los libros» y **Crear N gastos** (una fila por línea, categoría por fila o
+  para todas; nunca un movimiento que sume varias). Franjas de sin internet, error y volver a
+  entrar; esqueleto mientras trae; «Todo cuadra».
+- **Visto en el banco** (M4): columna **Banco** en Ingresos, Gastos y Depósitos (solo con banco),
+  y la tarjeta en el inspector con «Ver en Banco». **Banco y libros** en el Estado financiero
+  mensual de Reportes; cada renglón abre la bandeja en su lista. La explicación de la diferencia
+  (`Conciliacion.renglones`) pasó a `BancoRepository` para que el iPad y la Mac digan lo mismo.
+- Visto en la Mac con la Iglesia de prueba: emparejar con ⏎, crear desde el banco (G-79, luego
+  enterrado), deshacer con ⌫, ⌘⌫ y volver, el lote de 3 (cancelado), sin internet y error con
+  `-banco.simular`, la columna y el inspector en Gastos, y Banco y libros en Reportes.
+- **Sin ver en la Mac**: el rol de secretaría y el plan vencido (M11; el código sigue la misma
+  regla que el iPad). El modo claro se vio con «Mi Iglesia».
+
+## Lo que queda por decidir
+
+- **Precio:** si es parte del plan completo o un extra. Depende de lo que cobre Plaid.
+- **Iglesias vencidas:** si se deja de sincronizarlas (ver «Lo que hay que tocar»).
+- ~~Cuántos meses hacia atrás~~ **Decidido (29-sep): desde el día 1 del mes en que se conecta.**
+- ~~Quién conecta~~ **Decidido (28-sep): solo el administrador.** El tesorero empareja y actualiza,
+  pero no conecta ni desconecta.
+- ~~Qué cuentas~~ **Decidido (28-sep): cheques, ahorro y tarjeta de crédito.**
+- **Privacidad:** la etiqueta de App Store y `privacidad.html` tienen que declarar los datos
+  financieros del banco **antes** de la versión que lo lleve.

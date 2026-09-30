@@ -186,6 +186,8 @@ struct VentanaPrincipal: View {
             TablaAportantes(vm: aportantes, seleccion: $selAportantes)
         case .depositos:
             TablaDepositos(vm: depositos, seleccion: $selDepositos)
+        case .banco:
+            PantallaBanco()
         case .membresia:
             PantallaMembresia(vm: membresia, seleccion: $selMembresia, sub: $subMembresia)
         case .porRevisar:
@@ -564,6 +566,9 @@ struct VentanaPrincipal: View {
         }
         if estado.seccion == .reportes {
             return reportes.esAnual ? reportes.anioSel : reportes.periodoEtiqueta
+        }
+        if estado.seccion == .banco {
+            return estado.subtituloBanco
         }
         if estado.seccion == .porRevisar {
             let n = registroDeRevisiones.porRevisarCount
