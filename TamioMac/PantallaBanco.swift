@@ -903,9 +903,9 @@ struct PantallaBanco: View {
         if let c = BancoRepository.cuenta(l.cuentaId) {
             if c.esTarjeta {
                 Text(BancoTextos.etiquetaCorta(c))
-                    .font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                    .font(.system(size: 10, weight: .bold)).foregroundStyle(Paleta.bancoTarjeta)
                     .padding(.horizontal, 5).padding(.vertical, 1)
-                    .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 4))
+                    .background(Paleta.bancoTarjeta.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
             } else {
                 Text(c.mascara.isEmpty ? c.nombre : "••\(c.mascara)").foregroundStyle(.secondary).lineLimit(1)
             }
@@ -1219,9 +1219,9 @@ struct InspectorLineaMac: View {
                 if let c = cuenta {
                     Text("·")
                     if c.esTarjeta {
-                        Text(BancoTextos.etiquetaCorta(c)).font(.system(size: 10, weight: .bold))
+                        Text(BancoTextos.etiquetaCorta(c)).font(.system(size: 10, weight: .bold)).foregroundStyle(Paleta.bancoTarjeta)
                             .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 4))
+                            .background(Paleta.bancoTarjeta.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
                     } else {
                         Text(BancoTextos.nombre(c))
                     }

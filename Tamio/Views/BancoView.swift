@@ -762,11 +762,12 @@ struct BancoFilaLinea: View {
                         .font(.subheadline.weight(.semibold)).lineLimit(1)
                     // La etiqueta nunca se parte en dos renglones (se montaba sobre
                     // el título con «IGLESIA ••1411»): cede el título, con «…».
+                    // En azul, el de Banco, para que la tarjeta se distinga del texto.
                     if let etiquetaCuenta {
-                        Text(etiquetaCuenta).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(etiquetaCuenta).font(.caption2.weight(.semibold)).foregroundStyle(Paleta.bancoTarjeta)
                             .lineLimit(1).fixedSize()
                             .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Color(.tertiarySystemFill), in: Capsule())
+                            .background(Paleta.bancoTarjeta.opacity(0.12), in: Capsule())
                     }
                 }
                 Text(linea.pendiente ? L.t("Pendiente · aún no se asienta", "Pending · not posted yet") : linea.nombre)
