@@ -68,23 +68,31 @@ struct MiembrosView: View {
             .sincronizable { await vm.cargar() }
     }
 
-    /// Teléfono: buscador nativo y el título borrado, porque el segmentado que
-    /// ocupa su sitio dice lo mismo —Activos/Bajas/Todos son estados de los
-    /// aportantes, no secciones distintas de la pantalla.
+    /// Teléfono: el título arriba, con el conteo de subtítulo; el filtro en el
+    /// botón ≡ de la derecha y el buscador en el cajón que sale al bajar.
     /// iPad: título como las demás y los controles abajo, junto a la lista.
+    ///
+    /// **Era la única pantalla sin nombre en la barra.** El filtro «Activos
+    /// (14)» ocupaba el sitio del título y la lupa del sistema gastaba una
+    /// cápsula. Iván propuso (1-oct) lo mismo que ya resolvió Movimientos: la
+    /// lupa al cajón y el filtro a un botón donde estaba ella.
     @ViewBuilder
     private var pantalla: some View {
         if compacto {
             columnas
-                // La lupa se queda arriba por el límite del sistema que
-                // documenta `MovimientosView.pantalla`: con `.searchable` no
-                // hay forma de tenerla solo en la barra inferior. Lo que baja
-                // es el `+`.
+                // **La lupa, en el cajón**: el campo aparece al tirar de la
+                // lista hacia abajo y no gasta cápsula. Es la salida que
+                // encontró Movimientos; lo que no funciona está medido allí
+                // (`MovimientosView.pantalla`).
                 .searchable(text: $vm.busqueda,
+                            placement: .navigationBarDrawer(displayMode: .automatic),
                             prompt: Text(L.t("Buscar por nombre, email o ID fiscal",
                                              "Search by name, email or tax ID")))
-                .searchToolbarBehavior(.minimize)
                 .navigationTitle(L.t("Aportantes", "Contributors"))
+                // El conteo era la etiqueta del filtro; ahora que el filtro es
+                // un icono, lo dice el subtítulo: ese número es lo que revela
+                // que la lista está filtrada o buscada.
+                .navigationSubtitle(subtituloConteo)
                 .navigationBarTitleDisplayMode(.inline)
         } else {
             columnas
@@ -133,26 +141,35 @@ struct MiembrosView: View {
 
     @ToolbarContentBuilder
     private var barra: some ToolbarContent {
-        // El segmentado ocupa el lugar del título: Activos/Bajas/Todos son
-        // ESTADOS de los aportantes, no secciones distintas, así que nombran la
-        // pantalla igual que el título y gana el control, que además se toca.
+        // **El título vuelve al centro.** Lo ocupaba el filtro como menú
+        // («Activos (14)»), y con la lupa del sistema a la derecha no quedaba
+        // sitio para el nombre de la pantalla.
+        //
+        // Archivo a la izquierda, junto al botón de volver: se usa una vez
+        // cada mucho. A la derecha, el filtro y el `+` en UNA cápsula, como
+        // en Movimientos: separados, el sistema tira la última sin avisar.
         if compacto {
-            ToolbarItem(placement: .title) {
+            ToolbarItem(placement: .topBarLeading) { menuArchivo }
+            ToolbarItemGroup(placement: .topBarTrailing) {
                 menuFiltro
+                if puedeDarDeAlta { botonNuevo }
+            }
+        } else {
+            ToolbarItem(placement: .topBarTrailing) { menuArchivo }
+            if puedeDarDeAlta {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) { botonNuevo }
             }
         }
-        // Compartir y "Nuevo" compartían un `ToolbarItemGroup`, así que
-        // compartían UNA cápsula y Compartir no tenía la suya. Separados en
-        // dos items, cada uno recupera la suya.
-        // **El `+` vuelve arriba y Archivo se va a la izquierda.** Con los dos
-        // a la derecha, medido en pantalla, no caben: el segmentado se recorta
-        // a "Remo…" y el `+` se cae de la barra sin avisar. Crear es la acción
-        // frecuente y se queda donde la busca el pulgar; Archivo —importar y
-        // exportar CSV— se usa una vez cada mucho.
-        ToolbarItem(placement: compacto ? .topBarLeading : .topBarTrailing) { menuArchivo }
-        if puedeDarDeAlta {
-            if !compacto { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
-            ToolbarItem(placement: .topBarTrailing) { botonNuevo }
+    }
+
+    /// «14 activos», «3 bajas», «17 en total»: lo que se está viendo.
+    private var subtituloConteo: String {
+        let n = vm.itemsFiltrados.count
+        switch vm.filtro {
+        case .activos: return L.t("\(n) activos", "\(n) active")
+        case .bajas:   return L.t("\(n) bajas", "\(n) removed")
+        case .todos:   return L.t("\(n) en total", "\(n) total")
         }
     }
 
@@ -180,8 +197,11 @@ struct MiembrosView: View {
     /// **En el teléfono, menú; en iPad, segmentado.** Medido en pantalla: con
     /// el botón de volver, Archivo, el `+` y la lupa, un segmentado de tres
     /// opciones se parte en "Act… Re… All", que no dice ninguna de las tres.
-    /// Es la misma salida que en Reportes y en la ficha del aportante cuando el
-    /// ancho no da: la etiqueta dice dónde estás y el menú las enseña enteras.
+    ///
+    /// **Desde el 1-oct, un icono ≡ en la barra**, el mismo de los filtros de
+    /// Movimientos, y no una etiqueta en el sitio del título. Con Activos —lo
+    /// de siempre— va sin marca; con Bajas o Todos se tiñe de verde y lleva el
+    /// 1, para que una lista distinta de la de siempre se explique sola.
     private var menuFiltro: some View {
         Menu {
             // **El año y el total encabezan el menú.** Eran el pie, y el pie se
@@ -198,33 +218,27 @@ struct MiembrosView: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
-                // **El conteo va en la etiqueta, como las bandejas de Mail.**
-                // Al borrarse el título de la pantalla se fue también su
-                // subtítulo, y el pie era el único sitio que decía cuántos
-                // aportantes se están viendo: ese número es lo que revela que
-                // la lista está filtrada. Aquí lo dice quien filtra.
-                Text("\(Self.nombreFiltro(vm.filtro)) (\(vm.itemsFiltrados.count))")
-                    .lineLimit(1)
-                Image(systemName: "chevron.down").font(.caption2)
+            // Sin cristal propio: en `.topBarTrailing` la cápsula la pone el
+            // sistema, y una nuestra encima da la doble (ver `botonNuevo`).
+            HStack(spacing: 5) {
+                Image(systemName: "line.3.horizontal.decrease")
+                if filtrado {
+                    Text("1")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Paleta.sobreRelleno)
+                        .frame(minWidth: 16, minHeight: 16)
+                        .background(Paleta.brand, in: Circle())
+                }
             }
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(.primary)
-            // **De cristal, no una pastilla gris.** Llevaba
-            // `.background(Color(.tertiarySystemFill), in: Capsule())`: un
-            // relleno OPACO dentro de una barra de cristal, que no deja nada
-            // que refractar. En `ToolbarItem(placement: .title)` el sistema NO
-            // pone cápsula —al contrario que en `.topBarTrailing`, donde
-            // añadir una da la doble— y `.buttonStyle(.glass)` ahí se ignora,
-            // así que el efecto va sobre la etiqueta y es la única cápsula.
-            // Misma vuelta que ya dieron Membresía, Informes y la ficha del
-            // aportante; este menú y el de Constancias se quedaron fuera
-            // porque el `grep` de `.buttonStyle(.glass)` no ve una cápsula
-            // pintada a mano. Lo cazó Iván en una captura, rodeándola.
-            .padding(.horizontal, Esp.chip).padding(.vertical, 7)
-            .glassEffect(.regular, in: .capsule)
         }
+        .tint(filtrado ? Paleta.brand : nil)
+        .accessibilityLabel(L.t("Filtro: \(Self.nombreFiltro(vm.filtro))",
+                                "Filter: \(Self.nombreFiltro(vm.filtro))"))
     }
+
+    /// Activos es lo que la pantalla enseña por omisión; lo demás es filtro.
+    private var filtrado: Bool { vm.filtro != .activos }
 
     /// Un solo sitio con los tres nombres: el menú del teléfono y el segmentado
     /// del iPad los leían por separado y podían separarse sin que nadie lo
