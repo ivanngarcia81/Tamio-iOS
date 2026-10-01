@@ -1688,9 +1688,12 @@ struct VistoEnBancoMac: View {
     let id: String
     @State private var marcas = MarcasBancoMac.compartido
     @Environment(EstadoVentana.self) private var ventana
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
 
     var body: some View {
-        if let l = marcas.vistos[id] {
+        if !Permisos.vigentes(sesion).veBanco {
+            EmptyView()
+        } else if let l = marcas.vistos[id] {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L.t("VISTO EN EL BANCO", "SEEN AT THE BANK"))
                     .font(.system(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)

@@ -31,14 +31,23 @@
 > **Decidido por Iván** (no volver a preguntar): solo el administrador conecta, asigna y
 > desconecta; cheques, ahorro y tarjeta; «Según Tamio» = conciliación clásica; la tarjeta se
 > asigna a un método de pago; el banco trae desde el día 1 del mes; mosaico Banco con billete y
-> azul. **No se sube a la App Store hasta que Plaid apruebe producción.**
+> azul. **La secretaria no ve el banco** (30-sep, tarde: ni fila, ni bandeja, ni Ajustes ›
+> Banco, ni columna, ni «Banco y libros»; `Permisos.veBanco`). **No se sube a la App Store hasta
+> que Plaid apruebe producción.**
 >
 > **Sigue:**
 > 1. Esperar la aprobación de Plaid. Entonces: llaves de producción en la función, etiqueta de
 >    privacidad de App Store y `privacidad.html` con los datos financieros; quitar sandbox.
-> 2. Sin ver todavía: el iPhone en oscuro y en inglés (6c); en la Mac, el rol de secretaría y
->    el plan vencido (M11). 1e del iPhone usa la alerta de siempre, no la hoja de acciones.
-> 3. Ofrecido y sin respuesta: un acceso a «Ajustes del banco» desde la bandeja del iPhone.
+> 2. ~~6c, M11 y la hoja de 1e~~ **vistos el 30-sep, tarde** (ver «Fase 5 · el iPhone» y «la
+>    Mac»). **«Renovar plan» no se pone** (6a, M11) aunque lo dibuje el handoff: 3.1.3(f).
+>    **Para Iván:** la franja de la Mac dice «Renovar en tamio.church», y su comentario dice que
+>    se va el día que la Mac entre en la Mac App Store. Sigue en mac-target.
+> 3. ~~Acceso a «Ajustes del banco» desde la bandeja del iPhone~~ **hecho**: engranaje arriba a
+>    la derecha (`testAjustesDesdeLaBandejaIPhone`).
+> 4. **Sin aplicar:** `20260930e_la_secretaria_no_ve_el_banco.sql` (leer el banco, solo
+>    administrador y tesorero) y su prueba en `pruebas/banco.sql`. El modo automático bloqueó
+>    el ensayo contra la base: lo aplica Iván o lo autoriza.
+> 5. **Sin hacer:** quitar el «Renovar en tamio.church» de la franja de la Mac (Iván: siempre).
 >
 > **Cómo se prueba (lo que no está escrito en otro sitio):**
 > - Iglesia de prueba (`ig07644+prueba@gmail.com`, contraseña: pedírsela a Iván): tiene **tres**
@@ -667,8 +676,15 @@ catálogo no la tiene, y es la misma a la que ya lleva `BANK_FEES`.
   «Volver a entrar» y las cuentas apagadas con «Saldos del …». **Faltaba la fila Banco en los
   Ajustes del iPhone** (la ruta existía, la fila no): añadida, solo en USD. Visto con
   `testAjustesBancoIPhone`.
-- **Sin ver todavía en el iPhone**: el oscuro y el inglés (6c), y 1e usa la alerta de siempre en
-  vez de la hoja de acciones del diseño.
+- **6c y 1e, vistos (30-sep, tarde)** con `testOscuroEnInglesIPhone` (nuevo, solo mira) y
+  `testAjustesBancoIPhone` en el simulador con «Mi Iglesia»: hub, bandeja, línea, Matched y
+  Settings › Bank en oscuro e inglés, sin un texto en español. **1e ya es la hoja de acciones**
+  (`confirmationDialog`), colgada del botón «Desconectar banco»: en iOS 26 sale como globo desde
+  quien la lleva, y puesta en la pantalla apuntaba al centro, a una cuenta. No trae «Cancelar»
+  (se cierra tocando fuera); el iPad sigue con la alerta. La prueba la abre y la cierra sin
+  desconectar.
+- **6a sin «Renovar plan»** aunque lo dibuje el handoff: en iOS la app no puede decir dónde se
+  paga (3.1.3(f), `APP-STORE.md`). Se queda la nota.
 
 ## Fase 5 · la Mac (30-sep)
 
@@ -701,8 +717,26 @@ catálogo no la tiene, y es la misma a la que ya lleva `BANK_FEES`.
 - Visto en la Mac con la Iglesia de prueba: emparejar con ⏎, crear desde el banco (G-79, luego
   enterrado), deshacer con ⌫, ⌘⌫ y volver, el lote de 3 (cancelado), sin internet y error con
   `-banco.simular`, la columna y el inspector en Gastos, y Banco y libros en Reportes.
-- **Sin ver en la Mac**: el rol de secretaría y el plan vencido (M11; el código sigue la misma
-  regla que el iPad). El modo claro se vio con «Mi Iglesia».
+- **M11, visto (30-sep, tarde)** en la Mac de prueba aislada con «Mi Iglesia». Para ver un rol
+  sin otra cuenta, **`-rolForzado tesorero|secretaria`** (solo DEBUG, `SesionSupabase.adoptar`;
+  como `-vigenciaForzada`, solo cambia lo que se enseña). Secretaría: la bandeja sin acciones y
+  con su nota, «Sin acciones en lote», y Configuración › Banco sin «Actualizar», sin menús de
+  asignar y sin «Desconectar». **Después, decidido por Iván: la secretaria no ve el banco.**
+  `Permisos.veBanco` (dólares y no secretaria) manda en `veAjuste(.banco)`, la barra del iPad
+  y de la Mac, la ruta `banco` del iPad (ahora pide Tesorería), la columna y el inspector de la
+  Mac y «Banco y libros» en Reportes. Visto en la Mac (sin fila, sin columna, sin Configuración ›
+  Banco; el administrador sigue con todo) y en el iPhone con `testSecretariaNoVeBancoIPhone`. Las
+  notas de secretaría de la bandeja se quedan, pero ya no se alcanzan. El servidor sigue
+  dejándole **leer** las tablas del banco. Plan vencido (`-vigenciaForzada soloLectura`): lo mismo con la
+  nota del plan, y «Actualizar» sigue (sincronizar es leer). **Fallo arreglado:** «Crear
+  movimiento…» (⌥⌘N y el «+») seguía encendido para la secretaría. `SeccionMac.altaPermitida`
+  existía desde el 21-sep pero nadie la llamaba: ahora la miran el menú y el «+», con Banco
+  cerrado a la secretaría. De paso, Membresía ya respeta `administraPadron` en ⌥⌘N, como el «+»
+  del iPhone. Sin «Renovar plan» en el inspector, por 3.1.3(f).
+- **Visto de paso, no es del banco:** en la Mac la secretaría ve Tesorería en la barra lateral, y
+  en Configuración «Acceso y áreas» y «Zona de riesgo» (el grupo General sí se filtra con
+  `veAjuste`). En el iPhone no: ahí no tiene Tesorería ni Zona. El modo claro se vio
+  con «Mi Iglesia».
 
 ## El logo y el color del banco (30-sep) · migración `20260930d`, función `banco` v10
 

@@ -136,6 +136,8 @@ enum SeccionMac: String, CaseIterable, Identifiable {
     func altaPermitida(_ p: Permisos) -> Bool {
         switch self {
         case .membresia: return p.administraPadron
+        // M11: la secretaria ve el banco pero no empareja ni crea desde él.
+        case .banco:     return p.rol != .secretaria
         default:         return true
         }
     }

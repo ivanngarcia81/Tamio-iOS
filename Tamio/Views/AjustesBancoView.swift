@@ -69,17 +69,13 @@ struct SeccionBanco: View {
         .sheet(isPresented: $asignando) { hojaAsignar }
         // La ventana de Plaid, encima de la app (1a).
         .fullScreenCover(item: $sesionPlaid) { s in PlaidLinkSheet(s) }
-        .alert(aDesconectar.map { L.t("¿Desconectar \($0.institucion)?", "Disconnect \($0.institucion)?") } ?? "",
-               isPresented: Binding(get: { aDesconectar != nil }, set: { if !$0 { aDesconectar = nil } }),
+        // 1e en el iPad; la hoja del iPhone cuelga de su botón.
+        .alert(tituloDesconectar,
+               isPresented: confirmandoDesconectar(telefono: false),
                presenting: aDesconectar) { c in
             Button(L.t("Desconectar", "Disconnect"), role: .destructive) { Task { await desconectar(c) } }
             Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
-        } message: { c in
-            // 1e: dice lo que NO se pierde, que es la duda real.
-            let n = BancoRepository.emparejados(.init()).count + BancoRepository.sinApuntar(.init()).asentadas.count
-            Text(L.t("Tamio deja de leer la cuenta. Las \(n) líneas ya traídas y sus parejas se quedan: son historia de los libros.",
-                     "Tamio stops reading the account. The \(n) lines already brought in and their matches stay: they’re part of the books."))
-        }
+        } message: { _ in avisoDesconectar }
         .alert(L.t("Método de pago de la tarjeta", "Card payment method"),
                isPresented: Binding(get: { nombrandoMetodo != nil }, set: { if !$0 { nombrandoMetodo = nil } })) {
             TextField(L.t("Tarjeta de la iglesia", "Church card"), text: $metodoNuevo)
@@ -91,6 +87,24 @@ struct SeccionBanco: View {
             Text(L.t("El nombre con el que eliges esta tarjeta en cada gasto.",
                      "The name you pick for this card on each expense."))
         }
+    }
+
+    // MARK: - 1e · Desconectar
+
+    private var tituloDesconectar: String {
+        aDesconectar.map { L.t("¿Desconectar \($0.institucion)?", "Disconnect \($0.institucion)?") } ?? ""
+    }
+
+    private func confirmandoDesconectar(telefono: Bool) -> Binding<Bool> {
+        Binding(get: { aDesconectar != nil && esTelefono == telefono },
+                set: { if !$0 { aDesconectar = nil } })
+    }
+
+    /// Dice lo que NO se pierde, que es la duda real.
+    private var avisoDesconectar: Text {
+        let n = BancoRepository.emparejados(.init()).count + BancoRepository.sinApuntar(.init()).asentadas.count
+        return Text(L.t("Tamio deja de leer la cuenta. Las \(n) líneas ya traídas y sus parejas se quedan: son historia de los libros.",
+                        "Tamio stops reading the account. The \(n) lines already brought in and their matches stay: they’re part of the books."))
     }
 
     // MARK: - Cargar
@@ -507,6 +521,16 @@ struct SeccionBanco: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(Paleta.negativo)
                 .disabled(trabajando)
+                // 1e: la hoja de acciones del diseño. Va en el botón y no en la
+                // pantalla porque iOS 26 la saca como globo desde quien la
+                // lleva: colgada del ScrollView apuntaba al centro, a una cuenta.
+                .confirmationDialog(tituloDesconectar,
+                                    isPresented: confirmandoDesconectar(telefono: true),
+                                    titleVisibility: .visible,
+                                    presenting: aDesconectar) { c in
+                    Button(L.t("Desconectar", "Disconnect"), role: .destructive) { Task { await desconectar(c) } }
+                    Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
+                } message: { _ in avisoDesconectar }
             } else {
                 Text(actualiza
                      ? L.t("Conectar, asignar y desconectar lo hace el administrador. Tú puedes actualizar y ver.",

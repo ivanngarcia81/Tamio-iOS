@@ -76,7 +76,7 @@ struct BancoView: View {
         }
         .encabezadoNav(L.t("Banco", "Bank"), subtitulo)
         .navigationBarTitleDisplayMode(esTelefono ? .inline : .large)
-        .toolbar { if !esTelefono { barra } }
+        .toolbar { if esTelefono { barraTelefono } else { barra } }
         .task { cargar() }
         .sincronizable { cargar() }
         .recargaAlSincronizar { cargar() }
@@ -192,6 +192,22 @@ struct BancoView: View {
                 }
                 .disabled(conexion == .actualizando)
                 .tint(Paleta.brand)
+            }
+        }
+    }
+
+    /// iPhone: un atajo a Ajustes › Banco (pedido por Iván el 30-sep). Abre
+    /// la misma pantalla que la fila de Ajustes, encima de la bandeja, para no
+    /// tener que salir de Tesorería a buscar el banco.
+    @ToolbarContentBuilder
+    private var barraTelefono: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            NavigationLink {
+                SeccionBanco()
+                    .navigationTitle(L.t("Banco", "Bank"))
+                    .navigationBarTitleDisplayMode(.inline)
+            } label: {
+                Label(L.t("Ajustes del banco", "Bank settings"), systemImage: "gearshape")
             }
         }
     }

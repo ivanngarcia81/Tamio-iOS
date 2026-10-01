@@ -19,6 +19,7 @@ struct ReportesView: View {
     /// sin banco conectado, y entonces la tarjeta no sale.
     @State private var bancoYLibros: [BancoRepository.Conciliacion] = []
     @Environment(Navegacion.self) private var nav: Navegacion?
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// `Paleta.sobre` no lo puede leer solo: ver su comentario.
     @Environment(\.colorScheme) private var esquema
@@ -584,7 +585,7 @@ struct ReportesView: View {
                 }
                 // D: el banco al día de hoy, sea cual sea el mes elegido: es
                 // el estado de la cuenta, no una cifra del periodo.
-                ForEach(bancoYLibros) { c in
+                ForEach(Permisos.vigentes(sesion).veBanco ? bancoYLibros : []) { c in
                     TarjetaBancoYLibros(c: c, abrir: esTelefono ? nil : { lista in
                         nav?.bancoDestino = .init(lista: lista, cuentaId: c.cuenta.id)
                         nav?.seccion = "banco"

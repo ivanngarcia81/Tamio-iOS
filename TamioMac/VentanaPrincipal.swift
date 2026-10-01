@@ -442,8 +442,9 @@ struct VentanaPrincipal: View {
             // ponerlo en los dos sitios deja a SwiftUI con dos destinos para
             // el mismo ⌥⌘N.
             .help(L.t("\(rotuloDelBotonNuevo) (⌥⌘N)", "\(rotuloDelBotonNuevo) (⌥⌘N)"))
-            // Solo lectura: ver `SoloLectura`.
-            .disabled(!Permisos.vigentes(sesion).escribe)
+            // Lo mismo que la orden del menú: solo lectura o un rol sin alta aquí.
+            .disabled(!Permisos.vigentes(sesion).escribe
+                      || !estado.seccion.altaPermitida(Permisos.vigentes(sesion)))
         }
 
         ToolbarItem(placement: .primaryAction) {

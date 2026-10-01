@@ -153,7 +153,7 @@ struct TablaMovimientos: View {
             }
             .width(min: 104, ideal: estrecha ? 118 : 128, max: 180)
 
-            if marcas.hayBanco {
+            if marcas.hayBanco && Permisos.vigentes(sesion).veBanco {
                 TableColumn(L.t("Banco", "Bank")) { m in
                     CeldaBancoMac(linea: marcas.vistos[m.id], sinLlegar: marcas.sinLlegar.contains(m.id))
                 }
