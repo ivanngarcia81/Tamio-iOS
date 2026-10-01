@@ -155,8 +155,13 @@ struct Permisos {
     /// en solo lectura (6a, M11), pero el banco no le sirve para el padrón, las
     /// actas ni las cartas. El tesorero lo ve y empareja; conectar, asignar y
     /// desconectar, solo el administrador.
+    ///
+    /// **Y solo con el interruptor encendido** (`bancoHabilitado`, 1-oct): la
+    /// app puede ir a la tienda con el banco dentro y apagado hasta que Plaid
+    /// apruebe producción.
     var veBanco: Bool {
         rol != .secretaria
+            && iglesia.bancoHabilitado
             && iglesia.moneda.trimmingCharacters(in: .whitespaces).uppercased() == "USD"
     }
 

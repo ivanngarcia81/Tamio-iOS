@@ -772,6 +772,26 @@ final class BancoIPhoneUITests: XCTestCase {
         XCTAssertFalse(boton("Banco").exists, "la secretaria ve Banco en Ajustes")
     }
 
+    /// **Con el interruptor apagado no hay banco** (`iglesias.banco_habilitado`,
+    /// 1-oct): ni el mosaico en Tesorería ni la fila en Ajustes, aunque quien
+    /// entra sea el administrador. Solo corre con `TEST_RUNNER_BANCO_APAGADO=1`,
+    /// después de apagarlo en el servidor a mano (y volver a encenderlo).
+    func testBancoApagadoIPhone() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["BANCO_APAGADO"] == "1",
+                          "pide el interruptor apagado en el servidor (TEST_RUNNER_BANCO_APAGADO=1)")
+        tesoreria()
+        XCTAssertTrue(boton("Movimientos").waitForExistence(timeout: 20), "no se ve el hub de Tesorería")
+        Thread.sleep(forTimeInterval: 8)   // que baje la ficha de la iglesia
+        parada("apagado-tesoreria")
+        XCTAssertFalse(boton("Banco").exists, "se ve el mosaico Banco con el interruptor apagado")
+        let ajustes = app.tabBars.buttons["Ajustes"]
+        ajustes.tap()
+        ajustes.tap()
+        XCTAssertTrue(boton("Preferencias").waitForExistence(timeout: 10), "no cargó Ajustes")
+        parada("apagado-ajustes")
+        XCTAssertFalse(boton("Banco").exists, "se ve Banco en Ajustes con el interruptor apagado")
+    }
+
     /// **6c: el iPhone en oscuro y en inglés.** Recorre la bandeja, una línea y
     /// Settings › Bank con `-prefs.tema oscuro` y `-prefs.idioma ingles`. Solo mira.
     func testOscuroEnInglesIPhone() {
