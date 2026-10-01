@@ -615,6 +615,22 @@ final class BancoIPhoneUITests: XCTestCase {
         parada("pago-tarjeta")
     }
 
+    /// El engranaje de la bandeja abre Ajustes › Banco encima. Solo mira.
+    func testAjustesDesdeLaBandejaIPhone() {
+        tesoreria()
+        let banco = boton("Banco")
+        XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
+        banco.tap()
+        let engranaje = app.navigationBars.buttons["Ajustes del banco"]
+        XCTAssertTrue(engranaje.waitForExistence(timeout: 10), "no está el engranaje en la bandeja")
+        parada("bandeja-engranaje")
+        engranaje.tap()
+        XCTAssertTrue(app.staticTexts["CUENTAS"].waitForExistence(timeout: 10), "no abrió Ajustes › Banco")
+        parada("bandeja-ajustes-banco")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(engranaje.waitForExistence(timeout: 5), "no volvió a la bandeja")
+    }
+
     func testBandejaIPhone() {
         tesoreria()
         let banco = boton("Banco")

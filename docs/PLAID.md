@@ -42,7 +42,12 @@
 >    Mac»). **«Renovar plan» no se pone** (6a, M11) aunque lo dibuje el handoff: 3.1.3(f).
 >    **Para Iván:** la franja de la Mac dice «Renovar en tamio.church», y su comentario dice que
 >    se va el día que la Mac entre en la Mac App Store. Sigue en mac-target.
-> 3. Ofrecido y sin respuesta: un acceso a «Ajustes del banco» desde la bandeja del iPhone.
+> 3. ~~Acceso a «Ajustes del banco» desde la bandeja del iPhone~~ **hecho**: engranaje arriba a
+>    la derecha (`testAjustesDesdeLaBandejaIPhone`).
+> 4. **Sin aplicar:** `20260930e_la_secretaria_no_ve_el_banco.sql` (leer el banco, solo
+>    administrador y tesorero) y su prueba en `pruebas/banco.sql`. El modo automático bloqueó
+>    el ensayo contra la base: lo aplica Iván o lo autoriza.
+> 5. **Sin hacer:** quitar el «Renovar en tamio.church» de la franja de la Mac (Iván: siempre).
 >
 > **Cómo se prueba (lo que no está escrito en otro sitio):**
 > - Iglesia de prueba (`ig07644+prueba@gmail.com`, contraseña: pedírsela a Iván): tiene **tres**

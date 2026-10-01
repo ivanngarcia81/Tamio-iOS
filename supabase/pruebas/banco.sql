@@ -1,6 +1,6 @@
 -- Quién lee y quién escribe en las tablas del banco, medido. No leído.
 --
--- Acompaña a `20260928b_el_banco_de_la_iglesia.sql`. Se corre entero y acaba
+-- Acompaña a `20260928b_el_banco_de_la_iglesia.sql` y `20260930e_la_secretaria_no_ve_el_banco.sql`. Se corre entero y acaba
 -- en `rollback`: no queda ninguna fila `probe-bn-%` ni aunque falle a mitad.
 --
 -- **No se puede correr en el editor SQL del panel**: pierde las tablas
@@ -12,7 +12,8 @@
 --
 -- LO QUE TIENE QUE DAR:
 --
---   leer líneas, cuentas y conexiones (los tres roles)     SI
+--   leer líneas, cuentas y conexiones (admin, tesorero)    SI
+--   leer líneas, cuentas y conexiones (secretaria)         NO (0 filas)
 --   leer las llaves (los tres roles)                       NO 42501
 --   crear una línea del banco                              NO 42501
 --   cambiar el monto de una línea                          NO 42501
@@ -104,12 +105,24 @@ from (values
 -- transacción, y el 13 depende del 7.
 create temp table _casos(orden int, rol text, caso text, sql text, esperado text) on commit drop;
 insert into _casos values
-  (1,  'todos', 'leer lineas del banco',
+  (1,  'administrador', 'leer lineas del banco',
        $q$select 1 from public.banco_movimientos where uid = 'probe-bn-l1'$q$, 'SI'),
-  (2,  'todos', 'leer cuentas',
+  (1,  'tesorero', 'leer lineas del banco',
+       $q$select 1 from public.banco_movimientos where uid = 'probe-bn-l1'$q$, 'SI'),
+  (1,  'secretaria', 'leer lineas del banco',
+       $q$select 1 from public.banco_movimientos where uid = 'probe-bn-l1'$q$, 'NO (0 filas)'),
+  (2,  'administrador', 'leer cuentas',
        $q$select 1 from public.banco_cuentas where uid = 'probe-bn-cta'$q$, 'SI'),
-  (3,  'todos', 'leer conexiones',
+  (2,  'tesorero', 'leer cuentas',
+       $q$select 1 from public.banco_cuentas where uid = 'probe-bn-cta'$q$, 'SI'),
+  (2,  'secretaria', 'leer cuentas',
+       $q$select 1 from public.banco_cuentas where uid = 'probe-bn-cta'$q$, 'NO (0 filas)'),
+  (3,  'administrador', 'leer conexiones',
        $q$select 1 from public.banco_conexiones where uid = 'probe-bn-con'$q$, 'SI'),
+  (3,  'tesorero', 'leer conexiones',
+       $q$select 1 from public.banco_conexiones where uid = 'probe-bn-con'$q$, 'SI'),
+  (3,  'secretaria', 'leer conexiones',
+       $q$select 1 from public.banco_conexiones where uid = 'probe-bn-con'$q$, 'NO (0 filas)'),
   (4,  'todos', 'leer las llaves',
        $q$select 1 from public.banco_llaves$q$, 'NO (42501)'),
   (5,  'administrador', 'crear una linea del banco',
