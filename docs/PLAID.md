@@ -1,90 +1,88 @@
 # Plaid · comprobar los libros contra el banco
 
-> ## Para seguir en un chat nuevo (30-sep-2026, noche)
+> ## Para seguir en un chat nuevo (1-oct-2026, noche)
 >
 > Entrar con: «revisa Tamio-iOS, rama `mac-target` (`~/Desktop/Tamio-iOS`) y `plaid`
 > (`~/Desktop/Tamio-plaid`), lee el recuadro de `docs/PLAID.md` y sigamos con Plaid».
 >
-> **Dónde está todo.** Tamio-iOS `plaid` en `~/Desktop/Tamio-plaid` y Tamio-app `plaid` en
-> `~/Desktop/Tamio-app-plaid` (la función `banco`). **`mac-target` ya lleva todo Plaid**
-> (uniones `72613b4` y `8a35d83`). **Todo empujado el 30-sep**: mac-target `8a35d83`, plaid
-> `3c512e7`, Tamio-app `b84cfe0`.
+> **Dónde está todo.** Tamio-iOS `plaid` en `~/Desktop/Tamio-plaid`; Tamio-app `plaid` en
+> `~/Desktop/Tamio-app-plaid` (funciones `banco` y `borrar-cuenta`). `mac-target` lleva todo
+> Plaid. Al cerrar el 1-oct: **mac-target `6847014`** (incluye dos commits de otra sesión:
+> Aportantes e Ingresos por categoría), **plaid `4332ea2`**, Tamio-app **`f61b796`**, todo
+> empujado (lo de este recuadro va en un commit nuevo).
 >
-> **Hecho y probado (fases 0–5, en los tres aparatos):**
-> - **Servidor:** migraciones `20260928b`…`20260930c` y `20260930d` (logo y color del banco).
->   Función `banco` **v10**: conectar (LinkKit en iPhone/iPad; **Hosted Link** en la Mac,
->   acciones `enlace` con `navegador` y `conectar-navegador`), sincronizar, desconectar, logo y
->   color del banco (`/institutions/get_by_id` + `include_optional_metadata`).
-> - **iPad:** bandeja, Ajustes › Banco, conectar, «Visto en el banco», Banco y libros, crear
->   desde el banco, comisión, estados.
-> - **iPhone:** mosaico Banco (billete, azul) en Tesorería, bandeja propia, hoja de la línea,
->   Ajustes › Banco (1b–1e). Instalado y visto en el iPhone de Iván.
-> - **Mac (M1–M12):** fila Banco en la barra lateral, `PantallaBanco` (tabla + inspector; ⏎
->   empareja, ⌥⌘N crea, ⌘⌫ no es de los libros, ⌫ deshace; lote «Crear N gastos»), columna
->   Banco en Ingresos/Gastos/Depósitos, Banco y libros en Reportes, Configuración › Banco.
->   **Conectar por Safari probado de punta a punta.** La 1.0.2 de mac-target está instalada
->   en `/Applications` del Mac de Iván (firmada con la identidad de desarrollo).
-> - **Detalles del 30-sep:** la etiqueta de la tarjeta («PLAID ••3333») en un renglón y en azul
->   (`Paleta.bancoTarjeta`); `LogoBanco` en lugar de la inicial (logo; sin logo, la inicial sobre
->   el color del banco). **En sandbox Plaid no manda logos** (sí el color): en producción sí.
+> **La tienda (1-oct):** la **1.0.2 (2026100102)** de `6847014` está hecha y lleva Plaid **dentro y
+> apagado**. **El IPA ya está en revisión de Apple** (lo subió Iván). **La Mac todavía no**: Iván
+> espera a tener las capturas; el `.pkg` está en `~/Desktop/Tamio-mac/Tamio.pkg` (la Mac App
+> Store no acepta DMG). El DMG notarizado (`~/Desktop/Tamio-mac/Tamio.dmg`, universal) es para
+> la release de tamio.church y para instalar en el Mac de Iván. Los anteriores, en
+> `anterior-2026100101`. **Siguiente build: mayor que 2026100102.** Se archivó desde un worktree
+> limpio (otra sesión trabaja en `~/Desktop/Tamio-iOS`) con `-clonedSourcePackagesDirPath
+> /tmp/dd-plaid-iphone/SourcePackages` para tener LinkKit. Cuenta del revisor: «New Life
+> Church», con el banco apagado.
 >
-> **El banco tiene interruptor (1-oct)**: `iglesias.banco_habilitado`, apagado por omisión y
-> encendido solo en las dos iglesias de prueba. Con él apagado la app no enseña el banco (ni a
-> admin ni a tesorero) y la función `banco` (v14) no deja conectar (`banco-apagado`). Lo mueve
-> solo el servidor (el disparador lo congela si llega del cliente). **Así la app puede ir a la
-> tienda con el banco dentro.** El día que Plaid apruebe, con las llaves de producción puestas:
+> **El interruptor del banco** (migración `20261001`, aplicada): `iglesias.banco_habilitado`,
+> encendido solo en la Iglesia de prueba (`84c92ad0…`) y «Mi Iglesia» (`97bb045b…`). Apagado, la
+> app no enseña el banco a nadie y `banco` (**v14**) contesta `banco-apagado`; lo mueve solo el
+> servidor. **El día que Plaid apruebe**, con las llaves de producción puestas en la función:
 > `update public.iglesias set banco_habilitado = true where moneda = 'USD';` y
-> `alter table public.iglesias alter column banco_habilitado set default true;`.
-> Visto: encendido, el iPhone y la Mac con banco; apagado, sin mosaico ni fila
-> (`testBancoApagadoIPhone`) y el servidor contesta `banco-apagado`.
+> `alter table public.iglesias alter column banco_habilitado set default true;`. Antes,
+> publicar la privacidad (borrador listo en «Privacidad para producción»; la etiqueta de App
+> Store no cambia).
+>
+> **Hecho y probado** (fases 0–5 en iPhone, iPad y Mac; ver las secciones de abajo), y el 30-sep
+> y 1-oct:
+> - **La secretaria no ve el banco**, ni en la app (`Permisos.veBanco`) ni en el servidor
+>   (migración `20260930e`, aplicada; `pruebas/banco.sql` 36 de 36).
+> - **1e del iPhone** con la hoja de acciones colgada del botón; **6c** (oscuro e inglés) y
+>   **M11** (secretaría y plan vencido en la Mac) vistos. «Crear movimiento…» apagado para la
+>   secretaria en la Mac (`SeccionMac.altaPermitida`, que nadie llamaba).
+> - **Engranaje** en la bandeja del iPhone → Ajustes › Banco.
+> - **Montos en rojo (sale) y verde (entra)** en las listas del iPhone/iPad, como la Mac.
+> - **La franja del plan de la Mac sin «Renovar en tamio.church»** (3.1.3(f); también en el DMG).
+>   «Renovar plan» del handoff tampoco se pone.
+> - **`borrar-cuenta` v6**: si se va la última persona, suelta cada banco en Plaid antes de
+>   borrar la iglesia; si Plaid no contesta, no borra nada. Sin probar con una cuenta real.
+> - **Incidente:** `borrar-cuenta` se pegó en `banco` (v12) desde el panel; restaurada a los 5
+>   min (v13 = v10), sin llamadas ni cuentas borradas. **Al dar código para pegar, nombrar la
+>   función en grande.** Iván añadió la regla `mcp__claude_ai_Supabase__deploy_edge_function`
+>   a sus permisos: ya despliego yo.
+> - `-rolForzado tesorero|secretaria` (solo DEBUG), como `-vigenciaForzada`.
 >
 > **Decidido por Iván** (no volver a preguntar): solo el administrador conecta, asigna y
 > desconecta; cheques, ahorro y tarjeta; «Según Tamio» = conciliación clásica; la tarjeta se
 > asigna a un método de pago; el banco trae desde el día 1 del mes; mosaico Banco con billete y
-> azul. **La secretaria no ve el banco** (30-sep, tarde: ni fila, ni bandeja, ni Ajustes ›
-> Banco, ni columna, ni «Banco y libros»; `Permisos.veBanco`). **Lo que se sube a la tienda
-> antes de que Plaid apruebe lleva el banco apagado** (el interruptor de arriba).
+> azul; la secretaria no ve el banco; la app va a la tienda con el banco apagado por el
+> interruptor; el enlace de pago de la Mac se quitó también del DMG.
 >
 > **Sigue:**
-> 1. Esperar la aprobación de Plaid. Entonces: llaves de producción en la función, etiqueta de
->    privacidad de App Store y `privacidad.html` con los datos financieros; quitar sandbox.
-> 2. ~~6c, M11 y la hoja de 1e~~ **vistos el 30-sep, tarde** (ver «Fase 5 · el iPhone» y «la
->    Mac»). **«Renovar plan» no se pone** (6a, M11) aunque lo dibuje el handoff: 3.1.3(f).
->    **Para Iván:** la franja de la Mac dice «Renovar en tamio.church», y su comentario dice que
->    se va el día que la Mac entre en la Mac App Store. Sigue en mac-target.
-> 3. ~~Acceso a «Ajustes del banco» desde la bandeja del iPhone~~ **hecho**: engranaje arriba a
->    la derecha (`testAjustesDesdeLaBandejaIPhone`).
-> 4. ~~Migración `20260930e`~~ **aplicada el 1-oct**: leer el banco, solo administrador y
->    tesorero. Ensayada antes con `pruebas/banco.sql`: 36 de 36 ok, sin dejar filas.
-> 5. ~~«Renovar en tamio.church» en la Mac~~ **quitado el 1-oct**, también del DMG (Iván).
-> 6. ~~`borrar-cuenta` que suelta el banco en Plaid~~ **desplegada el 1-oct como v6**
->    (Tamio-app `plaid`, `335f681`). Antes se pegó por error en `banco` (v12); `banco` se
->    restauró a los 5 min como **v13**, igual a la v10, sin llamadas ni cuentas borradas en
->    esa ventana. Sin sesión: `borrar-cuenta` 401, `banco` 400 «acción desconocida».
-> 7. **Borrador listo:** la privacidad con el banco, en «Privacidad para producción». La
->    etiqueta de App Store no cambia.
+> 1. **Mac a la tienda:** cuando Iván tenga las capturas (las de 1.0.1 están en
+>    `docs/capturas-tienda/mac{,-en}`, fuera de git), subir `Tamio.pkg` con Transporter y añadir
+>    macOS en la ficha. Si cambió algo, rehacer con build > 2026100102.
+> 2. **Esperar la revisión** del IPA 1.0.2 y la aprobación de Plaid.
+> 3. Con Plaid aprobado: llaves de producción, publicar la privacidad, encender el interruptor,
+>    probar con un banco real (fase 7).
+> 4. **Fuera del banco, visto de paso:** en la Mac la secretaria ve Tesorería en la barra y
+>    «Acceso y áreas» y «Zona de riesgo» en Configuración (el iPad no).
+> 5. Desde el 1-oct la bandeja abre en octubre y las líneas de sandbox son de septiembre: las
+>    pruebas que buscan líneas (`testBandejaIPhone`, `testEstadosIPhone`…) tienen que elegir
+>    «Todos los meses», como `testColoresBandejaIPhone`.
 >
 > **Cómo se prueba (lo que no está escrito en otro sitio):**
-> - Iglesia de prueba (`ig07644+prueba@gmail.com`, contraseña: pedírsela a Iván): tiene **tres**
->   conexiones a First Platypus activas (`24c0a272…`, `daef66fd…`, `5ad24e88…`) que usan las
->   pruebas; no desconectarlas. «Mi Iglesia» (+cliente1): Iván la conectó a **Chase** de prueba
->   el 30-sep (`f79871d8…`); ahí se prueba conectar desde cero.
-> - **Conectar sin la ventana:** iniciar sesión con la API de Auth y llamar a `banco` con
+> - Iglesia de prueba (`ig07644+prueba@gmail.com`, contraseña: pedírsela a Iván): **tres**
+>   conexiones a First Platypus activas que usan las pruebas; no desconectarlas. «Mi Iglesia»
+>   (+cliente1): Chase de prueba; ahí se prueba conectar desde cero y el interruptor.
+> - **Conectar sin la ventana:** sesión con la API de Auth y `banco` con
 >   `{"accion":"conectar-prueba"}`; `{"accion":"desconectar","conexion_uid":…}` para soltarlo.
-> - **Mac de prueba aislada** (no toca la sesión de la Mac instalada): compilar con
->   `PRODUCT_BUNDLE_IDENTIFIER=church.tamio.native.plaidprueba` (otro contenedor) y abrir con
->   `-banco.navegador com.apple.Safari` (solo DEBUG; el navegador de Iván es Atlas). En Plaid,
->   elegir **First Platypus Bank** (no el OAuth), `user_good`/`pass_good`; «Continuar» queda
->   abajo: deslizar. Si salta 1Password, cancelarlo.
-> - **iPhone físico** `00008150-0005793E3EC0401C`: instalar con `xcrun devicectl device install
->   app`; pruebas con `pruebas/aparato.sh <udid> -only-testing:…` y las capturas del .xcresult
->   (`xcresulttool export attachments`). Las de iPhone fuerzan `-prefs.idioma espanol`. Las que
->   escriben (`testBandejaIPhone`, `testDesconectarIPhone`) no se corren en su aparato.
-> - Simulador iPhone 17 Pro `97E5B4F3…` con «Mi Iglesia»; `correr.sh` del scratchpad para
->   correr y cortar el `xcodebuild` que se cuelga.
-> - **Desplegar la función:** versión compacta (sin comentarios de línea ni de bloque; Supabase
->   da error interno con el archivo entero), `verify_jwt: false`, con `deploy_edge_function`.
-> - `deno` no está instalado; no hay CLI de Supabase.
+> - **Mac de prueba aislada:** `PRODUCT_BUNDLE_IDENTIFIER=church.tamio.native.plaidprueba`,
+>   apuntar a su proceso por pid (la instalada también se llama «Tamio»); `-banco.navegador
+>   com.apple.Safari` (solo DEBUG). En Plaid, **First Platypus Bank**, `user_good`/`pass_good`.
+> - **iPhone físico** `00008150-0005793E3EC0401C`; simulador iPhone 17 Pro `97E5B4F3…` con «Mi
+>   Iglesia»; `pruebas/aparato.sh` y `correr.sh` del scratchpad (corta el `xcodebuild` que se
+>   cuelga; **no lanzar dos seguidas**: la limpieza de la primera mata a la segunda).
+> - **Desplegar `banco`:** versión compacta (sin comentarios), `verify_jwt: false`.
+>   `borrar-cuenta`: `verify_jwt: true`. Hay un `deno` en el scratchpad del chat del 30-sep
+>   para `deno check`.
 >
 > **Diseño:** `~/Downloads/mac plaid-handoff.zip` (los tres aparatos; la Mac, M1–M12).
 
