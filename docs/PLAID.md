@@ -1,73 +1,66 @@
 # Plaid · comprobar los libros contra el banco
 
-> ## Para seguir en un chat nuevo (29-sep-2026, noche)
+> ## Para seguir en un chat nuevo (30-sep-2026, noche)
 >
-> Entrar con: «revisa el repo de Tamio-iOS, rama `plaid` (worktree `~/Desktop/Tamio-plaid`), lee
-> `docs/PLAID.md` y sigamos con la fase 5 en el iPad».
+> Entrar con: «revisa Tamio-iOS, rama `mac-target` (`~/Desktop/Tamio-iOS`) y `plaid`
+> (`~/Desktop/Tamio-plaid`), lee el recuadro de `docs/PLAID.md` y sigamos con Plaid».
 >
-> **Dónde está todo.** Tamio-iOS rama `plaid` en `~/Desktop/Tamio-plaid` (app, migraciones,
-> pruebas, este plan). Tamio-app rama `plaid` en `~/Desktop/Tamio-app-plaid` (la función `banco`).
-> **Las dos empujadas el 29-sep.** `plaid` lleva dentro `main`/`mac-target` hasta `438e405`.
+> **Dónde está todo.** Tamio-iOS `plaid` en `~/Desktop/Tamio-plaid` y Tamio-app `plaid` en
+> `~/Desktop/Tamio-app-plaid` (la función `banco`). **`mac-target` ya lleva todo Plaid**
+> (uniones `72613b4` y `8a35d83`). **Todo empujado el 30-sep**: mac-target `8a35d83`, plaid
+> `3c512e7`, Tamio-app `b84cfe0`.
 >
-> **Hecho y probado:**
-> - **Servidor, fases 0–4, entero.** Migraciones aplicadas: `20260928b` (tablas), `20260929`
->   (historial, límite), `20260930` (emparejamiento y «Según Tamio»), `20260930b` (lo que pidió la
->   Mac: `emparejado_en`, comisión, tarjeta por método, `historia_desde`) y `20260930c` (categoría
->   de Plaid y logo). `pruebas/emparejamiento.sql` 55/55. Función `banco` **v7** desplegada.
-> - **iPad, fase 5, pasos 1–3:** la bandeja (fila Banco en la barra lateral, tres listas,
->   emparejar/deshacer/«no es de los libros» contra el servidor, logos y categorías) y Ajustes ›
->   Banco (cuentas, asignar, tarjetas, desconectar), con LinkKit 7.2.0 en el proyecto. Ver
->   «Fase 5 · el iPad».
+> **Hecho y probado (fases 0–5, en los tres aparatos):**
+> - **Servidor:** migraciones `20260928b`…`20260930c` y `20260930d` (logo y color del banco).
+>   Función `banco` **v10**: conectar (LinkKit en iPhone/iPad; **Hosted Link** en la Mac,
+>   acciones `enlace` con `navegador` y `conectar-navegador`), sincronizar, desconectar, logo y
+>   color del banco (`/institutions/get_by_id` + `include_optional_metadata`).
+> - **iPad:** bandeja, Ajustes › Banco, conectar, «Visto en el banco», Banco y libros, crear
+>   desde el banco, comisión, estados.
+> - **iPhone:** mosaico Banco (billete, azul) en Tesorería, bandeja propia, hoja de la línea,
+>   Ajustes › Banco (1b–1e). Instalado y visto en el iPhone de Iván.
+> - **Mac (M1–M12):** fila Banco en la barra lateral, `PantallaBanco` (tabla + inspector; ⏎
+>   empareja, ⌥⌘N crea, ⌘⌫ no es de los libros, ⌫ deshace; lote «Crear N gastos»), columna
+>   Banco en Ingresos/Gastos/Depósitos, Banco y libros en Reportes, Configuración › Banco.
+>   **Conectar por Safari probado de punta a punta.** La 1.0.2 de mac-target está instalada
+>   en `/Applications` del Mac de Iván (firmada con la identidad de desarrollo).
+> - **Detalles del 30-sep:** la etiqueta de la tarjeta («PLAID ••3333») en un renglón y en azul
+>   (`Paleta.bancoTarjeta`); `LogoBanco` en lugar de la inicial (logo; sin logo, la inicial sobre
+>   el color del banco). **En sandbox Plaid no manda logos** (sí el color): en producción sí.
 >
 > **Decidido por Iván** (no volver a preguntar): solo el administrador conecta, asigna y
-> desconecta; cheques, ahorro y tarjeta; sin «corte / pago mínimo / vence»; «Según Tamio» =
-> conciliación clásica; la tarjeta se asigna a un método de pago; el banco trae desde el día 1 del
-> mes; se guardan la categoría de Plaid y el logo, con iconos propios de Tamio.
+> desconecta; cheques, ahorro y tarjeta; «Según Tamio» = conciliación clásica; la tarjeta se
+> asigna a un método de pago; el banco trae desde el día 1 del mes; mosaico Banco con billete y
+> azul. **No se sube a la App Store hasta que Plaid apruebe producción.**
 >
-> **Sigue, en este orden:**
-> 1. ~~Conectar con la ventana de Plaid en el iPad~~ **Hecho y visto el 29-sep** (ver «Fase 5 ·
->    conectar de verdad»). ~~«Visto en el banco» 4a/4b~~ **Hecho y visto** en el corte, el gasto y
->    la lista de Depósitos.
-> 2. ~~La tarjeta **«Banco y libros»** en Reportes (D)~~ **Hecha y vista el 29-sep** (ver «Fase 5 ·
->    Banco y libros»).
-> 3. ~~«Crear movimiento con estos datos» (G) y «Comisión del banco»~~ **Hechos y vistos el 29-sep**
->    (ver «Fase 5 · crear desde el banco y la comisión»).
-> 4. ~~Sin ver todavía: franjas, «Todo cuadra», «Trayendo…», «sin banco»~~ **Vistos el 30-sep**
->    (ver «Fase 5 · los estados»). **`banco` va en la v8** (arregla «Volver a entrar»).
-> 5. Después: **iPhone** (su diseño propio, 1a–6c) y **Mac** (M1–M12, conecta por el navegador).
+> **Sigue:**
+> 1. Esperar la aprobación de Plaid. Entonces: llaves de producción en la función, etiqueta de
+>    privacidad de App Store y `privacidad.html` con los datos financieros; quitar sandbox.
+> 2. Sin ver todavía: el iPhone en oscuro y en inglés (6c); en la Mac, el rol de secretaría y
+>    el plan vencido (M11). 1e del iPhone usa la alerta de siempre, no la hoja de acciones.
+> 3. Ofrecido y sin respuesta: un acceso a «Ajustes del banco» desde la bandeja del iPhone.
 >
 > **Cómo se prueba (lo que no está escrito en otro sitio):**
-> - Cuenta `ig07644+prueba@gmail.com`, administrador de la Iglesia de prueba. **La contraseña no
->   está en el repo**: pedírsela a Iván.
-> - **Conectar desde cero** no se puede en la Iglesia de prueba (ya tiene bancos y el diseño no
->   tiene «conectar otro»): se hace en «Mi Iglesia», la de la cuenta +cliente1, en el OTRO iPad
->   Pro 13″ (`ADB9E3BB-F172-4D20-B484-0A6738DB3712`), para no perder la sesión de la de prueba:
->   `TEST_RUNNER_CORREO_PRUEBA='ivanngarcia82+cliente1@gmail.com' TEST_RUNNER_CLAVE_PRUEBA='…'
->   pruebas/aparato.sh ADB9E3BB… -only-testing:…/testConectarConPlaid`. Conecta y desconecta.
-> - Pruebas de UI en el simulador iPad Pro 13″ `BEB1EA39-0F42-4F31-9C39-B2198C6CDCCD`:
->   `TEST_RUNNER_CLAVE_PRUEBA='…' pruebas/aparato.sh <udid> -only-testing:PruebasUIAparato/BancoIPadUITests/<prueba>`,
->   y a la vez `pruebas/capturar.sh <udid> $TMPDIR/tamio-aparato/prueba.log <carpeta> no` para las
->   capturas (**`no`**: en el simulador la captura de `simctl` ya sale derecha).
-> - Este Xcode (`~/Downloads/Xcode.app`) **no trae la app Simulator con ventana**: no se puede
->   teclear en el simulador; todo va por XCUITest.
-> - Compilar a mano: `xcodebuild … -derivedDataPath /tmp/dd-plaid` (iPad) y `/tmp/dd-plaid-mac`
->   (`TamioMac`, `CODE_SIGNING_ALLOWED=NO`).
-> - **Desde el sandbox de Claude, `xcodebuild` no baja paquetes binarios** (LinkKit): se quedaba
->   en «Resolve Package Graph». Lo resolvió Iván con
->   `! cd ~/Desktop/Tamio-plaid && xcodebuild -resolvePackageDependencies -project Tamio.xcodeproj -scheme Tamio -derivedDataPath /tmp/dd-plaid`;
->   ya está en la caché de SwiftPM. Saltarse el sandbox lo bloquea el clasificador.
-> - **Desplegar la función:** Iván añadió `mcp__claude_ai_Supabase__deploy_edge_function` a sus
->   permitidos el 29-sep. Con el archivo entero y sus comentarios largos, Supabase da error
->   interno: se despliega la versión compacta (mismo código, sin el comentario largo).
->   `verify_jwt` en `false`. Las migraciones, con `apply_migration` y su permiso.
-> - `deno` no está instalado: se baja al scratchpad para `deno check`.
-> - **Datos de prueba que quedan en la Iglesia de prueba:** dos bancos de sandbox a medida
->   (`daef66fd…`, `5ad24e88…`) con lo apuntado `e2e-f4-*` y `e2e-f4b-*`, y el banco de sandbox
->   normal `24c0a272…` (su «Según Tamio» no tiene sentido: sandbox). Y el corte
->   `e2e-f5-corte` («Culto dominical · prueba banco», depositado con `e2e-f4b-dep`, pide segunda
->   firma) con sus ingresos `e2e-f5-t1/t2` en efectivo, para ver 4a en un corte. En «Mi Iglesia»
->   queda la conexión `fc69d223…` desconectada con 4 cuentas y 14 líneas: es lo que deja
->   `testConectarConPlaid` en cada corrida (una conexión desconectada más).
+> - Iglesia de prueba (`ig07644+prueba@gmail.com`, contraseña: pedírsela a Iván): tiene **tres**
+>   conexiones a First Platypus activas (`24c0a272…`, `daef66fd…`, `5ad24e88…`) que usan las
+>   pruebas; no desconectarlas. «Mi Iglesia» (+cliente1): Iván la conectó a **Chase** de prueba
+>   el 30-sep (`f79871d8…`); ahí se prueba conectar desde cero.
+> - **Conectar sin la ventana:** iniciar sesión con la API de Auth y llamar a `banco` con
+>   `{"accion":"conectar-prueba"}`; `{"accion":"desconectar","conexion_uid":…}` para soltarlo.
+> - **Mac de prueba aislada** (no toca la sesión de la Mac instalada): compilar con
+>   `PRODUCT_BUNDLE_IDENTIFIER=church.tamio.native.plaidprueba` (otro contenedor) y abrir con
+>   `-banco.navegador com.apple.Safari` (solo DEBUG; el navegador de Iván es Atlas). En Plaid,
+>   elegir **First Platypus Bank** (no el OAuth), `user_good`/`pass_good`; «Continuar» queda
+>   abajo: deslizar. Si salta 1Password, cancelarlo.
+> - **iPhone físico** `00008150-0005793E3EC0401C`: instalar con `xcrun devicectl device install
+>   app`; pruebas con `pruebas/aparato.sh <udid> -only-testing:…` y las capturas del .xcresult
+>   (`xcresulttool export attachments`). Las de iPhone fuerzan `-prefs.idioma espanol`. Las que
+>   escriben (`testBandejaIPhone`, `testDesconectarIPhone`) no se corren en su aparato.
+> - Simulador iPhone 17 Pro `97E5B4F3…` con «Mi Iglesia»; `correr.sh` del scratchpad para
+>   correr y cortar el `xcodebuild` que se cuelga.
+> - **Desplegar la función:** versión compacta (sin comentarios de línea ni de bloque; Supabase
+>   da error interno con el archivo entero), `verify_jwt: false`, con `deploy_edge_function`.
+> - `deno` no está instalado; no hay CLI de Supabase.
 >
 > **Diseño:** `~/Downloads/mac plaid-handoff.zip` (los tres aparatos; la Mac, M1–M12).
 
