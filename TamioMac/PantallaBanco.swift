@@ -201,10 +201,7 @@ struct SeccionBancoMac: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
-                    Text(String(c.institucion.prefix(1)).uppercased())
-                        .font(.system(size: 15, weight: .bold)).foregroundStyle(.secondary)
-                        .frame(width: 36, height: 36)
-                        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    LogoBanco(conexion: c, lado: 36, radio: 8)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(c.institucion.isEmpty ? L.t("Banco", "Bank") : c.institucion)
                             .font(.system(size: 14, weight: .semibold))

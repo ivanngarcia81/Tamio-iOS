@@ -2660,8 +2660,10 @@ final class MotorSincronizacion {
             let historiaDesde: String?
             let createdAt: String?
             let updatedAt: String?
+            let logo: String?
+            let color: String?
             enum CodingKeys: String, CodingKey {
-                case uid, institucion, estado, error, historial
+                case uid, institucion, estado, error, historial, logo, color
                 case conectadaPor   = "conectada_por"
                 case sincronizadaEn = "sincronizada_en"
                 case historiaDesde  = "historia_desde"
@@ -2778,7 +2780,7 @@ final class MotorSincronizacion {
                     error: r.error, conectadaPor: r.conectadaPor ?? "",
                     sincronizadaEn: r.sincronizadaEn, historial: r.historial ?? "trayendo",
                     historiaDesde: r.historiaDesde, creadaEn: r.createdAt,
-                    actualizadoEn: r.updatedAt).save(db)
+                    actualizadoEn: r.updatedAt, logo: r.logo, color: r.color).save(db)
             }
         }
         try await bajar("banco_cuentas", entidad: "bancoCuenta",

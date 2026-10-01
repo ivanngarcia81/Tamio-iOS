@@ -711,6 +711,21 @@ catálogo no la tiene, y es la misma a la que ya lleva `BANK_FEES`.
 - **Sin ver en la Mac**: el rol de secretaría y el plan vencido (M11; el código sigue la misma
   regla que el iPad). El modo claro se vio con «Mi Iglesia».
 
+## El logo y el color del banco (30-sep) · migración `20260930d`, función `banco` v10
+
+Pedido por Iván. Plaid da el logo del banco (PNG de 152×152 en base64) y su color con
+`/institutions/get_by_id` + `include_optional_metadata`. Se guardan en `banco_conexiones.logo` y
+`color` al conectar; las conexiones de antes (logo nulo) los piden una vez, en «Actualizar».
+`logo = ''` quiere decir «Plaid no tiene logo»: no se vuelve a preguntar.
+
+- `LogoBanco` (en `Plataforma.swift`, compartido): el logo sobre blanco; sin logo, la inicial en
+  blanco sobre el color del banco; sin color, la inicial en gris. Sustituye a la inicial de
+  Ajustes › Banco en el iPhone, el iPad y la Mac. Local: `v30_bancoLogo` (reinicia el cursor
+  de las conexiones para que bajen los dos campos).
+- **En sandbox Plaid no manda logos** (ni el de Chase), pero sí el color: Chase sale «C» en
+  `#095aa6`. El camino del logo se probó poniendo a mano un PNG en la conexión de «Mi Iglesia»
+  (se pintó) y dejándola luego en `''`.
+
 ## Lo que queda por decidir
 
 - **Precio:** si es parte del plan completo o un extra. Depende de lo que cobre Plaid.

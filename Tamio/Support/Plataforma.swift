@@ -209,3 +209,54 @@ enum Dispositivo {
         #endif
     }
 }
+
+// MARK: - El logo del banco
+
+/// **El logo del banco conectado, o su inicial.** Plaid da el logo como PNG
+/// en base64 y no de todos los bancos (en sandbox, de ninguno); sin logo, la
+/// inicial en blanco sobre el color del banco; sin color, en gris, como antes.
+/// Lo comparten el iPhone, el iPad y la Mac.
+struct LogoBanco: View {
+    let conexion: BancoConexionFila
+    var lado: CGFloat = 44
+    var radio: CGFloat = 11
+
+    var body: some View {
+        let forma = RoundedRectangle(cornerRadius: radio, style: .continuous)
+        if let imagen = Self.imagen(conexion.logo) {
+            Image(plataforma: imagen)
+                .resizable().scaledToFit()
+                .padding(lado * 0.1)
+                .frame(width: lado, height: lado)
+                .background(Color.white, in: forma)
+                .overlay(forma.strokeBorder(Color.primary.opacity(0.08)))
+                .accessibilityHidden(true)
+        } else if let fondo = conexion.color.flatMap(Color.init(hexTexto:)) {
+            inicial.foregroundStyle(.white)
+                .frame(width: lado, height: lado)
+                .background(fondo, in: forma)
+        } else {
+            inicial.foregroundStyle(.secondary)
+                .frame(width: lado, height: lado)
+                .background(Color.primary.opacity(0.08), in: forma)
+        }
+    }
+
+    private var inicial: some View {
+        Text(String(conexion.institucion.prefix(1)).uppercased())
+            .font(.system(size: lado * 0.42, weight: .bold))
+            .accessibilityHidden(true)
+    }
+
+    /// Decodificar el PNG en cada redibujo sale caro en una lista: se guarda
+    /// por texto, que no cambia mientras el banco no cambie de logo.
+    @MainActor private static var cache: [String: ImagenPlataforma] = [:]
+
+    @MainActor private static func imagen(_ base64: String?) -> ImagenPlataforma? {
+        guard let base64, !base64.isEmpty else { return nil }
+        if let hecha = cache[base64] { return hecha }
+        guard let datos = Data(base64Encoded: base64), let img = ImagenPlataforma(data: datos) else { return nil }
+        cache[base64] = img
+        return img
+    }
+}
