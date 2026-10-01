@@ -185,11 +185,8 @@ struct Sidebar: View {
     /// está mirando.
     private var tesoreria: [(String, String, String, Int?, Bool)] {
         guard permisos.ve(.tesoreria) else {
-            // La secretaria también ve el banco (6a): leer, no emparejar.
-            let soloReportes: [(String, String, String, Int?, Bool)] =
-                [("reportes", L.t("Reportes", "Reports"), "chart.bar", nil, false)]
-                + (banco.hay ? [("banco", L.t("Banco", "Bank"), "banknote", nil, false)] : [])
-            return permisos.ve(.reportes) ? soloReportes : []
+            // Sin Banco: la secretaria no lo ve (`Permisos.veBanco`).
+            return permisos.ve(.reportes) ? [("reportes", L.t("Reportes", "Reports"), "chart.bar", nil, false)] : []
         }
         return [
             ("ingresos", L.t("Ingresos", "Income"), "arrow.down", nil, false),

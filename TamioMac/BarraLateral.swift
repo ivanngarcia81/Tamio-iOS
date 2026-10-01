@@ -80,10 +80,13 @@ struct BarraLateral: View {
             .joined(separator: ", ")
     }
 
+    /// Con banco conectado y si a este rol le toca (`Permisos.veBanco`).
+    private var veBanco: Bool { banco.hayBanco && Permisos.vigentes(sesion).veBanco }
+
     private func leerBanco() {
         banco = BancoRepository.estado()
         bancoCuenta = BancoRepository.contador()
-        if !banco.hayBanco, seleccion == .banco { seleccion = .inicio }
+        if !veBanco, seleccion == .banco { seleccion = .inicio }
     }
 
     // MARK: - La navegación
@@ -92,7 +95,7 @@ struct BarraLateral: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 1) {
                 ForEach(SeccionMac.Grupo.allCases) { grupo in
-                    let secciones = SeccionMac.del(grupo).filter { $0 != .banco || banco.hayBanco }
+                    let secciones = SeccionMac.del(grupo).filter { $0 != .banco || veBanco }
                     if !secciones.isEmpty {
                         if let titulo = grupo.titulo {
                             cabeceraGrupo(titulo, grupo: grupo)

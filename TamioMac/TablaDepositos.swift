@@ -12,6 +12,7 @@ struct TablaDepositos: View {
     @Binding var seleccion: Set<Corte.ID>
     /// «Visto en el banco» (M4): la columna Banco, solo con un banco conectado.
     @State private var marcas = MarcasBancoMac.compartido
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     @State private var orden = [KeyPathComparator(\Corte.registro.fecha, order: .reverse)]
     /// El corte que se está viendo en papel. `item:` y no un booleano, como en
     /// Actas: la hoja no puede abrirse antes de tener el corte.
@@ -87,7 +88,7 @@ struct TablaDepositos: View {
             }
             .width(min: 104, ideal: estrecha ? 118 : 136, max: 190)
 
-            if marcas.hayBanco {
+            if marcas.hayBanco && Permisos.vigentes(sesion).veBanco {
                 TableColumn(L.t("Banco", "Bank")) { c in
                     let d = c.deposito?.id ?? ""
                     CeldaBancoMac(linea: marcas.vistos[d], sinLlegar: marcas.sinLlegar.contains(d))

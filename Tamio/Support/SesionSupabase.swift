@@ -435,6 +435,15 @@ final class SesionSupabase {
         perfil = leido.perfil
         perfil.correo = correo
         perfil.id = uid
+        #if DEBUG
+        // `-rolForzado tesorero|secretaria`: para ver lo que enseña cada rol
+        // con una sesión de verdad, como `-vigenciaForzada`. Solo cambia lo
+        // que se enseña: el servidor sigue viendo el rol real, y la caché
+        // guarda el leído.
+        if let rol = UserDefaults.standard.string(forKey: "rolForzado").flatMap(Perfil.Rol.init(rawValue:)) {
+            perfil.rol = rol
+        }
+        #endif
         // El autor de lo que se anote en el registro, ya con el correo puesto
         // por si el perfil no trae nombre: `firma` cae al correo antes que
         // dejar un apunte sin autor.

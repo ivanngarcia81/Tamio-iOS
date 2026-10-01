@@ -45,8 +45,10 @@ struct ComandosTamio: Commands {
         CommandGroup(replacing: .newItem) {
             Button(estado.seccion.altaTituloOMovimiento) { nuevoDeLaSeccion() }
                 .keyboardShortcut("n", modifiers: [.command, .option])
-                // Solo lectura: ver `SoloLectura`.
-                .disabled(!Permisos.vigentes(sesion).escribe)
+                // Solo lectura (`SoloLectura`), o un rol al que no le toca
+                // dar de alta en esta sección.
+                .disabled(!Permisos.vigentes(sesion).escribe
+                          || !estado.seccion.altaPermitida(Permisos.vigentes(sesion)))
 
             // **Las dos que el handoff pone como globales**, para poder
             // levantar un acta o una carta sin salir de donde estás.

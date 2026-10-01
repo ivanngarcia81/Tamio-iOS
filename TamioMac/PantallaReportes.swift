@@ -21,6 +21,7 @@ struct PantallaReportes: View {
     /// botón: se la damos nosotros con un ancla invisible en su fondo.
     @State private var anclaCompartir = AnclaCompartir()
     @State private var conciliaciones: [BancoRepository.Conciliacion] = []
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
 
     /// **La lista de tipos se pliega cuando no cabe al lado** (handoff 8).
     ///
@@ -307,7 +308,7 @@ struct PantallaReportes: View {
             if vm.esAnual { cuerpoAnual } else { cuerpoMensual }
             // D: el saldo del banco junto al de los libros, en el Estado
             // financiero del mes. Solo con un banco conectado.
-            if !vm.esAnual {
+            if !vm.esAnual, Permisos.vigentes(sesion).veBanco {
                 ForEach(conciliaciones) { TarjetaBancoYLibrosMac(c: $0) }
             }
         }

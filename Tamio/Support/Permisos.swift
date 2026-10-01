@@ -140,14 +140,24 @@ struct Permisos {
         // La casa fija de «Trae tus datos», en los tres aparatos: importar
         // crea fichas en masa, así que es de quien puede darlas de alta.
         case .datos:      return administraPadron
-        // **Solo iglesias en dólares**: Plaid solo cubre Estados Unidos aquí
-        // (`docs/PLAID.md`), y la moneda es lo que dice dónde está la iglesia
-        // (`iglesias.pais` suele estar vacío). Los tres roles la ven; conectar,
-        // asignar y desconectar solo el administrador (M11 del handoff).
-        case .banco:      return iglesia.moneda.trimmingCharacters(in: .whitespaces).uppercased() == "USD"
+        case .banco:      return veBanco
         case .cuenta, .iglesia, .institucion, .tesorero, .acceso, .preferencias:
             return true
         }
+    }
+
+    /// **El banco (Plaid): la fila, la bandeja, Ajustes › Banco, la columna y
+    /// «Banco y libros».** Solo iglesias en dólares: Plaid solo cubre Estados
+    /// Unidos aquí (`docs/PLAID.md`), y la moneda es lo que dice dónde está la
+    /// iglesia (`iglesias.pais` suele estar vacío).
+    ///
+    /// **La secretaria no lo ve** (Iván, 30-sep): el handoff se lo enseñaba
+    /// en solo lectura (6a, M11), pero el banco no le sirve para el padrón, las
+    /// actas ni las cartas. El tesorero lo ve y empareja; conectar, asignar y
+    /// desconectar, solo el administrador.
+    var veBanco: Bool {
+        rol != .secretaria
+            && iglesia.moneda.trimmingCharacters(in: .whitespaces).uppercased() == "USD"
     }
 
     /// Reportes en solo lectura. Hoy la pantalla no edita nada de todos modos

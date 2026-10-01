@@ -721,6 +721,89 @@ final class BancoIPhoneUITests: XCTestCase {
         }
         app.swipeUp()
         parada("1b-abajo")
+        // 1e sin desconectar: la hoja de acciones sale y se cancela.
+        let desconectar = app.buttons["Desconectar banco"]
+        if desconectar.isHittable {
+            desconectar.tap()
+            let confirmar = app.buttons["Desconectar"]
+            XCTAssertTrue(confirmar.waitForExistence(timeout: 5), "no salió la hoja de desconectar")
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Tamio deja de leer'"))
+                            .firstMatch.exists, "la hoja no dice lo que se queda")
+            parada("1e-confirmar")
+            // En iOS 26 la hoja es un globo sin «Cancelar»: se cierra tocando fuera.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+            XCTAssertTrue(confirmar.waitForNonExistence(timeout: 5), "la hoja no se cerró")
+            XCTAssertTrue(desconectar.exists, "cancelar desconectó")
+        }
+    }
+
+    /// **La secretaria no ve el banco** (Iván, 30-sep): ni la fila en Ajustes
+    /// ni el mosaico. Con `-rolForzado secretaria` (solo DEBUG). Solo mira.
+    func testSecretariaNoVeBancoIPhone() {
+        app.terminate()
+        app.launchArguments += ["-rolForzado", "secretaria"]
+        app.launch()
+        let tab = app.tabBars.buttons["Ajustes"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 40))
+        XCTAssertFalse(app.tabBars.buttons["Tesorería"].exists, "la secretaria ve Tesorería")
+        tab.tap()
+        tab.tap()
+        XCTAssertTrue(boton("Preferencias").waitForExistence(timeout: 10), "no cargó Ajustes")
+        parada("secretaria-ajustes")
+        XCTAssertFalse(boton("Banco").exists, "la secretaria ve Banco en Ajustes")
+        app.swipeUp()
+        parada("secretaria-ajustes-abajo")
+        XCTAssertFalse(boton("Banco").exists, "la secretaria ve Banco en Ajustes")
+    }
+
+    /// **6c: el iPhone en oscuro y en inglés.** Recorre la bandeja, una línea y
+    /// Settings › Bank con `-prefs.tema oscuro` y `-prefs.idioma ingles`. Solo mira.
+    func testOscuroEnInglesIPhone() {
+        app.terminate()
+        app.launchArguments = ["-prefs.bienvenidaVista", "1", "-bloqueo.biometrico", "NO",
+                               "-prefs.iglesiaConfigurada", "YES", "-prefs.traerDatosOfrecido", "YES",
+                               "-prefs.idioma", "ingles", "-prefs.tema", "oscuro",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let tesoreria = app.tabBars.buttons["Treasury"]
+        XCTAssertTrue(tesoreria.waitForExistence(timeout: 40), "no está la pestaña Treasury")
+        tesoreria.tap()
+        tesoreria.tap()
+        let banco = boton("Bank")
+        XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Bank")
+        parada("6c-hub")
+        banco.tap()
+        let linea = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Uber'")).firstMatch
+        XCTAssertTrue(linea.waitForExistence(timeout: 10), "no hay líneas en la bandeja")
+        parada("6c-bandeja")
+        app.swipeUp()
+        parada("6c-bandeja-abajo")
+        app.swipeDown()
+        linea.tap()
+        XCTAssertTrue(app.navigationBars["Bank line"].waitForExistence(timeout: 5), "no se abrió la línea")
+        parada("6c-linea")
+        app.buttons["Close"].tap()
+        boton("Matched").tap()
+        parada("6c-emparejados")
+
+        let ajustes = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(ajustes.waitForExistence(timeout: 5), "no está la pestaña Settings")
+        ajustes.tap()
+        ajustes.tap()
+        var fila = boton("Bank")
+        var vueltas = 0
+        while !fila.waitForExistence(timeout: 2) && vueltas < 4 { app.swipeUp(); vueltas += 1; fila = boton("Bank") }
+        fila.tap()
+        XCTAssertTrue(app.staticTexts["ACCOUNTS"].waitForExistence(timeout: 10), "no está la lista de cuentas")
+        parada("6c-ajustes-banco")
+        app.swipeUp()
+        let desconectar = app.buttons["Disconnect bank"]
+        if desconectar.isHittable {
+            desconectar.tap()
+            XCTAssertTrue(app.buttons["Disconnect"].waitForExistence(timeout: 5), "no salió la hoja de desconectar")
+            parada("6c-1e")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        }
     }
 
     /// 1e en el iPhone: «Desconectar banco» pide confirmar y desconecta.
@@ -740,7 +823,7 @@ final class BancoIPhoneUITests: XCTestCase {
         parada("1e-boton")
         XCTAssertTrue(desconectar.isHittable, "no se ve «Desconectar banco»")
         desconectar.tap()
-        let confirmar = app.alerts.buttons["Desconectar"]
+        let confirmar = app.buttons["Desconectar"]
         let salio = confirmar.waitForExistence(timeout: 5)
         parada("1e-confirmar")
         XCTAssertTrue(salio, "no salió la confirmación")
