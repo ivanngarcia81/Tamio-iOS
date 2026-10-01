@@ -123,8 +123,10 @@
 			<array><string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string></array>
 		</dict>
 
-		<!-- Ingresos, gastos, diezmos y ofrendas: `transactions`. No son pagos
-		     ni tarjetas —la app no cobra nada—, así que es "otra información
+		<!-- Ingresos, gastos, diezmos y ofrendas: `transactions`. Y el banco
+		     (Plaid, opcional): las cuentas con sus cuatro últimos dígitos, los
+		     saldos y los movimientos (`banco_*`). No son pagos ni tarjetas —la
+		     app no cobra ni mueve dinero—, así que es "otra información
 		     financiera" y no `PaymentInfo`. -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>

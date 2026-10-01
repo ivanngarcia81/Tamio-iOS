@@ -48,6 +48,10 @@
 >    administrador y tesorero) y su prueba en `pruebas/banco.sql`. El modo automático bloqueó
 >    el ensayo contra la base: lo aplica Iván o lo autoriza.
 > 5. **Sin hacer:** quitar el «Renovar en tamio.church» de la franja de la Mac (Iván: siempre).
+> 6. **Sin desplegar:** `borrar-cuenta` que suelta el banco en Plaid antes de borrar la
+>    iglesia (Tamio-app `plaid`, `335f681`; la viva es la v5, sin eso). Era la fase 6.
+> 7. **Borrador listo:** la privacidad con el banco, en «Privacidad para producción». La
+>    etiqueta de App Store no cambia.
 >
 > **Cómo se prueba (lo que no está escrito en otro sitio):**
 > - Iglesia de prueba (`ig07644+prueba@gmail.com`, contraseña: pedírsela a Iván): tiene **tres**
@@ -752,6 +756,75 @@ Pedido por Iván. Plaid da el logo del banco (PNG de 152×152 en base64) y su co
 - **En sandbox Plaid no manda logos** (ni el de Chase), pero sí el color: Chase sale «C» en
   `#095aa6`. El camino del logo se probó poniendo a mano un PNG en la conexión de «Mi Iglesia»
   (se pintó) y dejándola luego en `''`.
+
+## Privacidad para producción (borrador, 1-oct)
+
+Lo que hay que publicar **antes** de la versión que lleve el banco a producción. No se ha
+tocado `tamio.church/privacidad.html` (rama `pages` de Tamio-app, la del 17-sep).
+
+**Etiqueta de App Store: no cambia.** Las líneas, saldos y cuentas del banco son «Otra
+información financiera», que ya se declara (vinculada, sin seguimiento, para funcionalidad).
+LinkKit trae su propio manifiesto y solo declara el ID de usuario, que también se declara ya.
+El teléfono que Plaid pide (y se puede saltar) lo recoge Plaid, no Tamio. Sí hay que poner al
+día el comentario de `OtherFinancialInfo` en `Tamio/PrivacyInfo.xcprivacy` («y el banco»).
+
+**Política: tres añadidos** en la parte «Tamio Church · la app con cuenta».
+
+1. Una fila más en la tabla «Qué se envía, y a dónde»:
+
+   > **El banco (opcional, solo EE. UU.)** · Si el administrador conecta la cuenta de la
+   > iglesia: el nombre y el logo del banco; el nombre, los cuatro últimos dígitos, el tipo y
+   > los saldos de cada cuenta; y sus movimientos (fecha, monto, cómo los escribe el banco,
+   > comercio y si están pendientes). Ver «El banco».
+
+   > **The bank (optional, US only)** · If the administrator connects the church's account:
+   > the bank's name and logo; each account's name, last four digits, type and balances; and
+   > its transactions (date, amount, the bank's description, merchant and whether pending).
+   > See "The bank".
+
+2. Un apartado nuevo, «El banco», después de «Cada iglesia ve solo lo suyo»:
+
+   > Tamio puede comparar los libros de la iglesia con su cuenta del banco. Es opcional, solo
+   > para iglesias en Estados Unidos, y lo activa el administrador. La conexión la hace
+   > **Plaid Inc.**: el usuario y la contraseña del banco se escriben en la ventana de Plaid y
+   > **Tamio nunca los ve ni los guarda**. Plaid nos da a cambio un permiso **de solo
+   > lectura**, que se guarda únicamente en nuestro servidor; ningún aparato lo recibe.
+   > **Tamio no mueve dinero**: no paga, no transfiere y no cobra desde esa cuenta.
+   > Los movimientos del banco solo se usan para emparejarlos con lo que la iglesia apuntó. Los
+   > ven el administrador y el tesorero; la secretaria no. Plaid trata esos datos según su
+   > propia política: <https://plaid.com/legal/#end-user-privacy-policy>.
+   > El administrador puede desconectar el banco cuando quiera, en Ajustes › Banco: Tamio deja
+   > de leer la cuenta y se lo comunica a Plaid. Lo que ya se trajo se queda en los libros de
+   > la iglesia, como el resto de su historia.
+
+   > Tamio can compare the church's books with its bank account. It is optional, only for
+   > churches in the United States, and the administrator turns it on. The connection is made
+   > by **Plaid Inc.**: the bank username and password are typed into Plaid's window and
+   > **Tamio never sees or stores them**. In exchange Plaid gives us **read-only** access,
+   > which is kept only on our server; no device receives it. **Tamio does not move money**:
+   > it doesn't pay, transfer or charge anything from that account.
+   > Bank transactions are used only to match them with what the church recorded. The
+   > administrator and the treasurer can see them; the secretary cannot. Plaid handles that
+   > data under its own policy: <https://plaid.com/legal/#end-user-privacy-policy>.
+   > The administrator can disconnect the bank at any time in Settings › Bank: Tamio stops
+   > reading the account and tells Plaid. What was already brought in stays in the church's
+   > books, like the rest of its history.
+
+3. En «Terceros», después de Supabase:
+
+   > **Plaid** — conecta la cuenta del banco de la iglesia, solo si el administrador lo
+   > activa, y solo en modo lectura.
+
+   > **Plaid** — connects the church's bank account, only if the administrator turns it on,
+   > and read-only.
+
+   Y en «Conservación y eliminación», a la lista de lo que se borra con la última cuenta:
+   «…actas, cartas, comprobantes **y la conexión con el banco, que también se quita en
+   Plaid**». Eso solo es cierto con `borrar-cuenta` nuevo desplegado (Tamio-app `335f681`).
+
+**Dos cosas que el texto da por hechas y todavía no lo están:** que la secretaria no ve el
+banco **en el servidor** (`20260930e`, sin aplicar) y que borrar la cuenta lo suelta en Plaid
+(`borrar-cuenta` sin desplegar).
 
 ## Lo que queda por decidir
 
