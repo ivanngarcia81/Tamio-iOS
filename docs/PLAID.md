@@ -28,12 +28,22 @@
 >   (`Paleta.bancoTarjeta`); `LogoBanco` en lugar de la inicial (logo; sin logo, la inicial sobre
 >   el color del banco). **En sandbox Plaid no manda logos** (sí el color): en producción sí.
 >
+> **El banco tiene interruptor (1-oct)**: `iglesias.banco_habilitado`, apagado por omisión y
+> encendido solo en las dos iglesias de prueba. Con él apagado la app no enseña el banco (ni a
+> admin ni a tesorero) y la función `banco` (v14) no deja conectar (`banco-apagado`). Lo mueve
+> solo el servidor (el disparador lo congela si llega del cliente). **Así la app puede ir a la
+> tienda con el banco dentro.** El día que Plaid apruebe, con las llaves de producción puestas:
+> `update public.iglesias set banco_habilitado = true where moneda = 'USD';` y
+> `alter table public.iglesias alter column banco_habilitado set default true;`.
+> Visto: encendido, el iPhone y la Mac con banco; apagado, sin mosaico ni fila
+> (`testBancoApagadoIPhone`) y el servidor contesta `banco-apagado`.
+>
 > **Decidido por Iván** (no volver a preguntar): solo el administrador conecta, asigna y
 > desconecta; cheques, ahorro y tarjeta; «Según Tamio» = conciliación clásica; la tarjeta se
 > asigna a un método de pago; el banco trae desde el día 1 del mes; mosaico Banco con billete y
 > azul. **La secretaria no ve el banco** (30-sep, tarde: ni fila, ni bandeja, ni Ajustes ›
-> Banco, ni columna, ni «Banco y libros»; `Permisos.veBanco`). **No se sube a la App Store hasta
-> que Plaid apruebe producción.**
+> Banco, ni columna, ni «Banco y libros»; `Permisos.veBanco`). **Lo que se sube a la tienda
+> antes de que Plaid apruebe lleva el banco apagado** (el interruptor de arriba).
 >
 > **Sigue:**
 > 1. Esperar la aprobación de Plaid. Entonces: llaves de producción en la función, etiqueta de

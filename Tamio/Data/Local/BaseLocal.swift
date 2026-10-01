@@ -1107,6 +1107,14 @@ final class BaseLocal {
             try db.execute(sql: "delete from syncEstado where entidad = 'bancoConexion'")
         }
 
+        // **El interruptor del banco** (`iglesias.banco_habilitado`, 1-oct).
+        // Baja con la ficha de la iglesia en cada sincronización.
+        m.registerMigration("v31_bancoHabilitado") { db in
+            try db.alter(table: "iglesia") { t in
+                t.add(column: "bancoHabilitado", .boolean).notNull().defaults(to: false)
+            }
+        }
+
         return m
     }
 

@@ -114,6 +114,12 @@ struct ConfiguracionIglesia: Equatable {
     /// Fecha ISO (`yyyy-MM-dd`), tal y como la guarda Postgres.
     var subVence: String = ""
 
+    /// `iglesias.banco_habilitado`: **el interruptor del banco** (1-oct).
+    /// Apagado en todas mientras Plaid no apruebe producción, salvo en las
+    /// iglesias de prueba; se enciende desde el servidor, sin sacar versión.
+    /// Como el plan, solo baja: el disparador lo congela si sube del cliente.
+    var bancoHabilitado: Bool = false
+
     /// El plan, listo para enseñar. Vacío se lee "—" y no "Completo": no saber
     /// qué plan tiene una iglesia no es lo mismo que darle el mejor.
     /// **El rótulo del web, no la clave guardada.** Se guarda `completo`, y

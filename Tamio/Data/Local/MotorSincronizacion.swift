@@ -2101,6 +2101,7 @@ final class MotorSincronizacion {
             let plan: String?
             let subEstado: String?
             let subVence: String?
+            let bancoHabilitado: Bool?
             enum CodingKeys: String, CodingKey {
                 case nombre, direccion, ciudad, estado, pais, telefono, correo, moneda
                 case codigoPostal      = "codigo_postal"
@@ -2124,6 +2125,7 @@ final class MotorSincronizacion {
                 case plan
                 case subEstado             = "sub_estado"
                 case subVence              = "sub_vence"
+                case bancoHabilitado       = "banco_habilitado"
             }
         }
 
@@ -2136,7 +2138,8 @@ final class MotorSincronizacion {
             .value
         guard let r = filas.first else { return }
 
-        // **El plan, la suscripción y los permisos del tesorero bajan SIEMPRE**
+        // **El plan, la suscripción, los permisos del tesorero y el interruptor
+        // del banco bajan SIEMPRE**
         // (26-sep). Nunca suben —el disparador los congela—, así que no hay
         // cambio local que proteger. Antes esperaban a que se vaciara la cola,
         // y un cambio de la ficha atascado dejaba la suscripción congelada
@@ -2144,12 +2147,13 @@ final class MotorSincronizacion {
         if pendiente {
             let campos: [DatabaseValueConvertible] = [
                 r.plan ?? "", r.subEstado ?? "", r.subVence ?? "",
-                r.tesoreroVePadron ?? false, r.tesoreroPuedeEliminar ?? true, churchIdActivo,
+                r.tesoreroVePadron ?? false, r.tesoreroPuedeEliminar ?? true,
+                r.bancoHabilitado ?? false, churchIdActivo,
             ]
             try await cola.write { db in
                 try db.execute(sql: """
                     update iglesia set plan = ?, subEstado = ?, subVence = ?,
-                        tesoreroVePadron = ?, tesoreroPuedeEliminar = ?
+                        tesoreroVePadron = ?, tesoreroPuedeEliminar = ?, bancoHabilitado = ?
                     where id = ?
                     """, arguments: StatementArguments(campos))
             }
@@ -2186,6 +2190,7 @@ final class MotorSincronizacion {
         c.plan = r.plan ?? ""
         c.subEstado = r.subEstado ?? ""
         c.subVence = r.subVence ?? ""
+        c.bancoHabilitado = r.bancoHabilitado ?? false
 
         // Copia inmutable antes de entrar al closure: capturar la `var` es un
         // error en Swift 6, no solo un aviso.
