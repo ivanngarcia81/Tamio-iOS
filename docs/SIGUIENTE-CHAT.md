@@ -17,9 +17,13 @@ sigamos».
 > **Al 30-sep, noche:**
 > - **Tamio Church 1.0.1 está PUBLICADA** (en la tienda desde el 30-sep, 16:49 UTC). Nada en revisión.
 > - **La 1.0.2 está ARCHIVADA, SIN SUBIR** (§0.-33): la carta del salario del pastor, que pidió la
->   Iglesia Pentecostal, y los arreglos de las cartas. IPA `~/Desktop/Tamio-ipa/Tamio.ipa` y paquete
->   del Mac `~/Desktop/Tamio-mac/Tamio.pkg`, los dos 1.0.2 (**2026093001**) de `13daca9`. Los sube
->   Iván con Transporter. **Un build nuevo necesita un número mayor que 2026093001.**
+>   Iglesia Pentecostal, y los arreglos de las cartas. **Rehecha el 1-oct** como 1.0.2
+>   (**2026100101**) de `3cfe113`: lleva además Plaid **con el banco apagado** por el interruptor
+>   del servidor (`docs/PLAID.md`) y la franja de la Mac sin enlace de pago. IPA
+>   `~/Desktop/Tamio-ipa/Tamio.ipa` y paquete `~/Desktop/Tamio-mac/Tamio.pkg`; los de 2026093001
+>   quedaron en `anterior-2026093001`. Los sube Iván con Transporter. **Un build nuevo necesita un
+>   número mayor que 2026100101.** Antes de subir: la etiqueta de privacidad no cambia, pero la
+>   ficha de la Mac pide añadir la plataforma macOS.
 > - **Las plantillas de Cartas las siembra el servidor** desde el 30-sep (migración APLICADA): cada
 >   iglesia nueva nace con las 11 en español; la Pentecostal las tiene en los dos idiomas.
 > - **El Mac está LISTO PARA LA TIENDA, SIN SUBIR:** ahora es el paquete 1.0.2 de arriba (el 1.0.1
