@@ -50,6 +50,9 @@
 > 6. **Sin desplegar:** `borrar-cuenta` que suelta el banco en Plaid antes de borrar la
 >    iglesia (Tamio-app `plaid`, `335f681`; la viva es la v5, sin eso). Era la fase 6. El
 >    modo automático bloquea desplegarla aunque Iván lo autorizó: la despliega él o da permiso.
+>    **Ojo (1-oct, 10:07 UTC):** se pegó por error en `banco` (v12). Restaurada a los 5 min
+>    como **v13**, igual byte a byte a la v10 compacta. Sin llamadas a `banco` en esa ventana
+>    ni cuentas borradas (registros de Supabase). `borrar-cuenta` sigue en la v5.
 > 7. **Borrador listo:** la privacidad con el banco, en «Privacidad para producción». La
 >    etiqueta de App Store no cambia.
 >
