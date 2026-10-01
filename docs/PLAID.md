@@ -44,12 +44,12 @@
 >    se va el día que la Mac entre en la Mac App Store. Sigue en mac-target.
 > 3. ~~Acceso a «Ajustes del banco» desde la bandeja del iPhone~~ **hecho**: engranaje arriba a
 >    la derecha (`testAjustesDesdeLaBandejaIPhone`).
-> 4. **Sin aplicar:** `20260930e_la_secretaria_no_ve_el_banco.sql` (leer el banco, solo
->    administrador y tesorero) y su prueba en `pruebas/banco.sql`. El modo automático bloqueó
->    el ensayo contra la base: lo aplica Iván o lo autoriza.
-> 5. **Sin hacer:** quitar el «Renovar en tamio.church» de la franja de la Mac (Iván: siempre).
+> 4. ~~Migración `20260930e`~~ **aplicada el 1-oct**: leer el banco, solo administrador y
+>    tesorero. Ensayada antes con `pruebas/banco.sql`: 36 de 36 ok, sin dejar filas.
+> 5. ~~«Renovar en tamio.church» en la Mac~~ **quitado el 1-oct**, también del DMG (Iván).
 > 6. **Sin desplegar:** `borrar-cuenta` que suelta el banco en Plaid antes de borrar la
->    iglesia (Tamio-app `plaid`, `335f681`; la viva es la v5, sin eso). Era la fase 6.
+>    iglesia (Tamio-app `plaid`, `335f681`; la viva es la v5, sin eso). Era la fase 6. El
+>    modo automático bloquea desplegarla aunque Iván lo autorizó: la despliega él o da permiso.
 > 7. **Borrador listo:** la privacidad con el banco, en «Privacidad para producción». La
 >    etiqueta de App Store no cambia.
 >
@@ -822,9 +822,9 @@ día el comentario de `OtherFinancialInfo` en `Tamio/PrivacyInfo.xcprivacy` («y
    «…actas, cartas, comprobantes **y la conexión con el banco, que también se quita en
    Plaid**». Eso solo es cierto con `borrar-cuenta` nuevo desplegado (Tamio-app `335f681`).
 
-**Dos cosas que el texto da por hechas y todavía no lo están:** que la secretaria no ve el
-banco **en el servidor** (`20260930e`, sin aplicar) y que borrar la cuenta lo suelta en Plaid
-(`borrar-cuenta` sin desplegar).
+**Lo que el texto da por hecho:** que la secretaria no ve el banco en el servidor
+(`20260930e`, aplicada el 1-oct) y que borrar la cuenta lo suelta en Plaid (`borrar-cuenta`,
+**todavía sin desplegar**).
 
 ## Lo que queda por decidir
 
