@@ -47,9 +47,10 @@
 > 4. ~~Migración `20260930e`~~ **aplicada el 1-oct**: leer el banco, solo administrador y
 >    tesorero. Ensayada antes con `pruebas/banco.sql`: 36 de 36 ok, sin dejar filas.
 > 5. ~~«Renovar en tamio.church» en la Mac~~ **quitado el 1-oct**, también del DMG (Iván).
-> 6. **Sin desplegar:** `borrar-cuenta` que suelta el banco en Plaid antes de borrar la
->    iglesia (Tamio-app `plaid`, `335f681`; la viva es la v5, sin eso). Era la fase 6. El
->    modo automático bloquea desplegarla aunque Iván lo autorizó: la despliega él o da permiso.
+> 6. ~~`borrar-cuenta` que suelta el banco en Plaid~~ **desplegada el 1-oct como v6**
+>    (Tamio-app `plaid`, `335f681`). Antes se pegó por error en `banco` (v12); `banco` se
+>    restauró a los 5 min como **v13**, igual a la v10, sin llamadas ni cuentas borradas en
+>    esa ventana. Sin sesión: `borrar-cuenta` 401, `banco` 400 «acción desconocida».
 > 7. **Borrador listo:** la privacidad con el banco, en «Privacidad para producción». La
 >    etiqueta de App Store no cambia.
 >
@@ -823,8 +824,8 @@ día el comentario de `OtherFinancialInfo` en `Tamio/PrivacyInfo.xcprivacy` («y
    Plaid**». Eso solo es cierto con `borrar-cuenta` nuevo desplegado (Tamio-app `335f681`).
 
 **Lo que el texto da por hecho:** que la secretaria no ve el banco en el servidor
-(`20260930e`, aplicada el 1-oct) y que borrar la cuenta lo suelta en Plaid (`borrar-cuenta`,
-**todavía sin desplegar**).
+(`20260930e`, aplicada el 1-oct) y que borrar la cuenta lo suelta en Plaid (`borrar-cuenta`
+v6, desplegada el 1-oct). Ya se puede publicar cuando Plaid apruebe.
 
 ## Lo que queda por decidir
 
