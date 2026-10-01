@@ -487,6 +487,18 @@ struct DashboardView: View {
                     .foregroundStyle(.secondary)
             }
             VStack(spacing: 0) {
+                // **Sin ingresos, se dice.** La tarjeta solo tenía filas, y sin
+                // ninguna quedaba el borde con su relleno: una cápsula blanca
+                // y vacía bajo el título. Lo vio Iván el 1-oct, primer día del
+                // mes. Mismo aviso y mismo alto que las tarjetas de lista.
+                if d.ingresosPorCategoria.isEmpty {
+                    HStack {
+                        Text(L.t("Sin ingresos en este periodo", "No income in this period"))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .padding(.vertical, 16)
+                }
                 ForEach(Array(d.ingresosPorCategoria.enumerated()), id: \.element.id) { i, cat in
                     CategoriaBarRow(cat: cat, total: d.ingresos,
                                     color: catColores[i % catColores.count])

@@ -40,6 +40,15 @@ struct CategoryDonutChart: View {
                     .cornerRadius(3)
                 }
                 .frame(width: 130, height: 130)
+                // Sin categorías la dona no dibuja nada y quedaba un hueco
+                // con "$0" flotando: se pinta el anillo vacío, en gris.
+                .background {
+                    if categorias.isEmpty {
+                        Circle()
+                            .stroke(Color(.tertiarySystemFill), lineWidth: 130 * 0.17)
+                            .padding(130 * 0.085)
+                    }
+                }
                 .overlay {
                     VStack(spacing: 0) {
                         Text(centroTexto)
@@ -52,6 +61,10 @@ struct CategoryDonutChart: View {
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
+                    if categorias.isEmpty {
+                        Text(L.t("Sin ingresos en este periodo", "No income in this period"))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
                     ForEach(Array(categorias.enumerated()), id: \.element.id) { i, cat in
                         HStack(spacing: 6) {
                             Circle().fill(color(i)).frame(width: 9, height: 9)
