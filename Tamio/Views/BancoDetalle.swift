@@ -92,7 +92,7 @@ struct BancoDetalleLinea: View {
                 Spacer(minLength: 12)
                 Text(BancoTextos.monto(linea.monto))
                     .font(.title2.weight(.bold)).monospacedDigit()
-                    .foregroundStyle(linea.monto > 0 ? Paleta.brand : Color.primary)
+                    .foregroundStyle(BancoTextos.color(linea.monto))
             }
             // El comercio y lo que Plaid dice que es: «Home Depot · Mantenimiento».
             let categoria = BancoCategoria.info(linea.categoria)?.nombre

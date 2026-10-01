@@ -631,6 +631,36 @@ final class BancoIPhoneUITests: XCTestCase {
         XCTAssertTrue(engranaje.waitForExistence(timeout: 5), "no volvió a la bandeja")
     }
 
+    /// Los montos de las tres listas: rojo lo que sale, verde lo que entra
+    /// (1-oct). Solo mira.
+    func testColoresBandejaIPhone() {
+        tesoreria()
+        let banco = boton("Banco")
+        XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
+        banco.tap()
+        // Las líneas de sandbox son de septiembre; la bandeja abre en el mes
+        // en curso. «Todos los meses» vale en cualquier mes.
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "es_US")
+        f.dateFormat = "LLLL"
+        let mes = boton(f.string(from: Date()).capitalized)
+        XCTAssertTrue(mes.waitForExistence(timeout: 10), "no está el menú del mes")
+        mes.tap()
+        let todos = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Todos los meses'")).firstMatch
+        XCTAssertTrue(todos.waitForExistence(timeout: 5), "no sale «Todos los meses»")
+        todos.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Uber'")).firstMatch
+                        .waitForExistence(timeout: 10), "no hay líneas")
+        parada("colores-sin-apuntar")
+        app.swipeUp()
+        parada("colores-sin-apuntar-abajo")
+        app.swipeDown()
+        boton("Sin llegar").tap()
+        parada("colores-sin-llegar")
+        boton("Emparejados").tap()
+        parada("colores-emparejados")
+    }
+
     func testBandejaIPhone() {
         tesoreria()
         let banco = boton("Banco")

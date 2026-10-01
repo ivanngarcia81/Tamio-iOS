@@ -792,9 +792,11 @@ struct BancoFilaLinea: View {
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 2) {
+                // Lo que sale en rojo y lo que entra en verde, como en la Mac
+                // (Iván, 1-oct: se distingue de un vistazo).
                 Text(BancoTextos.monto(linea.monto))
                     .font(.subheadline.weight(.semibold)).monospacedDigit()
-                    .foregroundStyle(linea.pendiente ? Color.secondary : linea.monto > 0 ? Paleta.brand : Color.primary)
+                    .foregroundStyle(linea.pendiente ? Color.secondary : BancoTextos.color(linea.monto))
                 Text(Fechas.diaLegibleCorto(linea.fecha)).font(.caption).foregroundStyle(.secondary)
             }
             .fixedSize()
@@ -802,6 +804,14 @@ struct BancoFilaLinea: View {
         .padding(.vertical, 6)
         .opacity(linea.pendiente ? 0.6 : 1)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension BancoTextos {
+    /// El color de un monto: rojo lo que sale, verde lo que entra, como en la
+    /// Mac. Cero, el de siempre.
+    static func color(_ c: Centavos) -> Color {
+        c > 0 ? Paleta.brand : c < 0 ? Paleta.negativo : Color.primary
     }
 }
 
@@ -822,6 +832,7 @@ struct BancoFilaApunte: View {
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(BancoTextos.monto(apunte.monto)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(BancoTextos.color(apunte.monto))
                 Text(apunte.detalle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         }
@@ -858,7 +869,7 @@ struct BancoFilaEmparejada: View {
             Spacer(minLength: 6)
             Text(BancoTextos.monto(linea.monto))
                 .font(.subheadline.weight(.semibold)).monospacedDigit()
-                .foregroundStyle(linea.ignorado ? Color.secondary : linea.monto > 0 ? Paleta.brand : Color.primary)
+                .foregroundStyle(linea.ignorado ? Color.secondary : BancoTextos.color(linea.monto))
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
