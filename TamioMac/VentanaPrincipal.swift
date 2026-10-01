@@ -670,9 +670,11 @@ private struct AtajoBuscar: View {
 /// durante los días de gracia, rojo en solo lectura. Ver
 /// `ConfiguracionIglesia.Vigencia`.
 ///
-/// **En el Mac sí dice dónde se renueva**: se baja de tamio.church, no de la
-/// App Store, y la 3.1.3(f) que calla a la franja del iPhone no le aplica. El
-/// día que el Mac entre en la Mac App Store, el enlace se va.
+/// **No dice dónde se renueva, igual que la del iPhone.** Llevaba un
+/// «Renovar en tamio.church» mientras el Mac solo se bajaba de la web; ahora va
+/// también en la Mac App Store, en la misma ficha, y la 3.1.3(f) no deja
+/// mandar a pagar fuera (`docs/APP-STORE.md`). Iván decidió quitarlo siempre,
+/// también en el DMG (1-oct): una sola app, un solo texto.
 private struct FranjaSuscripcionMac: View {
     private var cfg = ConfiguracionIglesiaViewModel.compartido
 
@@ -703,9 +705,6 @@ private struct FranjaSuscripcionMac: View {
             Image(systemName: "exclamationmark.circle.fill")
             Text(texto)
             Spacer(minLength: 0)
-            Link(L.t("Renovar en tamio.church", "Renew at tamio.church"),
-                 destination: URL(string: "https://tamio.church/#pricing")!)
-                .underline()
         }
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(tinta)
