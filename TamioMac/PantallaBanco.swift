@@ -783,6 +783,8 @@ struct PantallaBanco: View {
                 .width(min: 150, ideal: 230)
                 TableColumn(L.t("Comercio", "Merchant")) { l in
                     HStack(spacing: 6) {
+                        // El mismo icono que en el iPhone (2-oct).
+                        BancoIcono(linea: l, esPagoTarjeta: l.emparejadoTipo == "linea", tamano: 20)
                         Text(l.comercio.isEmpty ? "—" : l.comercio).fontWeight(l.pendiente ? .regular : .semibold)
                         if l.pendiente {
                             Text(L.t("PENDIENTE", "PENDING"))
@@ -840,8 +842,11 @@ struct PantallaBanco: View {
                 TableColumn(L.t("Fecha", "Date")) { l in Text(Fechas.diaLegibleCorto(l.fecha)).foregroundStyle(.secondary) }
                     .width(min: 60, ideal: 72, max: 100)
                 TableColumn(L.t("En el banco", "At the bank")) { l in
-                    Text(l.comercio.isEmpty ? l.nombre : l.comercio).lineLimit(1)
-                        .font(l.comercio.isEmpty ? .system(size: 12, design: .monospaced) : .system(size: 13))
+                    HStack(spacing: 6) {
+                        BancoIcono(linea: l, esPagoTarjeta: l.emparejadoTipo == "linea", tamano: 20)
+                        Text(l.comercio.isEmpty ? l.nombre : l.comercio).lineLimit(1)
+                            .font(l.comercio.isEmpty ? .system(size: 12, design: .monospaced) : .system(size: 13))
+                    }
                 }
                 .width(min: 130, ideal: 200)
                 TableColumn(L.t("Pareja en Tamio", "Match in Tamio")) { l in parejaEnTamio(l) }
@@ -1207,7 +1212,12 @@ struct InspectorLineaMac: View {
             Text(L.t("LÍNEA DEL BANCO", "BANK LINE")).font(.system(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
             Text(BancoTextos.monto(linea.monto)).font(.system(size: 24, weight: .bold)).monospacedDigit()
                 .foregroundStyle(linea.monto > 0 ? Paleta.brand : Paleta.negativo)
-            if !linea.comercio.isEmpty { Text(linea.comercio).font(.system(size: 13, weight: .semibold)) }
+            if !linea.comercio.isEmpty {
+                HStack(spacing: 6) {
+                    BancoIcono(linea: linea, tamano: 20)
+                    Text(linea.comercio).font(.system(size: 13, weight: .semibold))
+                }
+            }
             if linea.comercio.caseInsensitiveCompare(linea.nombre) != .orderedSame {
                 Text(linea.nombre).font(.system(size: 12, design: .monospaced))
             }

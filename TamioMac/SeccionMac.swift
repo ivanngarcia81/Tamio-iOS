@@ -142,6 +142,35 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         }
     }
 
+    /// **Si a quien ha entrado le toca esta sección**, con las mismas reglas
+    /// que la barra del iPad (`Sidebar.swift`): a la secretaria, de Tesorería
+    /// solo le queda Reportes, y no tiene Inicio; al tesorero, de Secretaría
+    /// solo Membresía y solo si la iglesia le abre el padrón. La barra del Mac
+    /// no preguntaba más que por el banco, y la secretaria veía Ingresos,
+    /// Gastos y Aportantes (1-oct).
+    ///
+    /// Banco pregunta solo por el rol y el interruptor: si hay un banco
+    /// conectado lo mira la barra, que es quien lo lee.
+    func visible(_ p: Permisos) -> Bool {
+        switch self {
+        case .inicio:    return p.ve(.inicio)
+        case .reportes:  return p.ve(.reportes)
+        case .banco:     return p.veBanco
+        case .ingresos, .gastos, .miembros, .depositos, .porRevisar:
+            return p.ve(.tesoreria)
+        case .membresia: return p.vePadron
+        case .actas, .servicios, .cartas, .informes, .agenda:
+            return p.ve(.secretaria)
+        case .registro:  return p.ve(.registro)
+        case .config:    return true
+        }
+    }
+
+    /// Adónde se va cuando la sección elegida deja de tocarle.
+    static func inicial(_ p: Permisos) -> SeccionMac {
+        SeccionMac(rawValue: p.seccionInicial) ?? .config
+    }
+
     /// Los símbolos son los de `Sidebar.swift`, por el mismo motivo que los
     /// rótulos. Todos existen en macOS 26.
     var icono: String {

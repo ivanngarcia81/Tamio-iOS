@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import Supabase
+import SwiftUI
 
 /// **El banco de la iglesia (Plaid), para las pantallas.** Ver `docs/PLAID.md`.
 ///
@@ -868,6 +869,67 @@ enum BancoCategoria {
         if l.categoriaDetalle == "RENT_AND_UTILITIES_RENT" { return .renta }
         if l.categoriaDetalle?.hasPrefix("GENERAL_SERVICES_INSURANCE") == true { return .seguros }
         return info(l.categoria)?.tamio
+    }
+}
+
+// MARK: - El icono de una línea (iPhone, iPad y Mac)
+
+/// **El icono de una línea**: el logo del comercio si Plaid lo reconoce; si
+/// no, el icono de Tamio para su categoría; si tampoco, la flecha de entra o
+/// sale. El pago de la tarjeta lleva ⇄ y la pendiente, el círculo discontinuo.
+///
+/// El logo baja de Plaid y se guarda en la caché de URLs del sistema: sin red
+/// y sin caché, se ve el icono de la categoría, que no necesita red.
+///
+/// Vive aquí y no en `BancoView` para que lo compile también la Mac, que no
+/// ve `Tamio/Views` (2-oct: en la Mac las líneas salían sin icono).
+struct BancoIcono: View {
+    let linea: BancoLineaFila
+    var esPagoTarjeta = false
+    var tamano: CGFloat = 28
+
+    var body: some View {
+        Group {
+            if !esPagoTarjeta, !linea.pendiente, let texto = linea.logoUrl, let url = URL(string: texto) {
+                AsyncImage(url: url) { fase in
+                    if let imagen = fase.image {
+                        imagen.resizable().scaledToFill()
+                    } else {
+                        simbolo
+                    }
+                }
+                .frame(width: tamano, height: tamano)
+                .clipShape(Circle())
+            } else {
+                simbolo
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var simbolo: some View {
+        let categoria = BancoCategoria.info(linea.categoria)
+        let nombre = esPagoTarjeta ? "arrow.left.arrow.right"
+            : linea.pendiente ? "circle.dashed"
+            : categoria?.simbolo ?? (linea.monto > 0 ? "arrow.down" : "arrow.up")
+        return Image(systemName: nombre)
+            .font(.system(size: tamano * 0.5, weight: .semibold))
+            .foregroundStyle(esPagoTarjeta || linea.pendiente ? Color.secondary
+                             : linea.monto > 0 ? Paleta.brand : Color.primary)
+            .frame(width: tamano, height: tamano)
+            .background(Color.rellenoTerciario, in: Circle())
+    }
+}
+
+private extension Color {
+    /// El círculo de detrás del símbolo, el mismo gris de relleno en los dos
+    /// sistemas.
+    static var rellenoTerciario: Color {
+        #if canImport(UIKit)
+        Color(.tertiarySystemFill)
+        #else
+        Color(nsColor: .tertiarySystemFill)
+        #endif
     }
 }
 

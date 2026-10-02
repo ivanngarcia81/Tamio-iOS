@@ -26,6 +26,11 @@ struct BarraLateral: View {
         .task { await revisar.cargar() }
         .task { leerBanco() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in leerBanco() }
+        // La ventana arranca en Inicio, que la secretaria no tiene; y un
+        // cambio de rol o del padrón del tesorero puede dejarla fuera de donde
+        // está.
+        .onChange(of: visibles, initial: true) { corregirSeleccion() }
+        .onChange(of: seleccion) { corregirSeleccion() }
     }
 
     // MARK: - La iglesia
@@ -83,10 +88,23 @@ struct BarraLateral: View {
     /// Con banco conectado y si a este rol le toca (`Permisos.veBanco`).
     private var veBanco: Bool { banco.hayBanco && Permisos.vigentes(sesion).veBanco }
 
+    /// Las secciones que le tocan a quien ha entrado (`SeccionMac.visible`).
+    private var visibles: [SeccionMac] {
+        let p = Permisos.vigentes(sesion)
+        return SeccionMac.allCases.filter { $0.visible(p) }
+    }
+
     private func leerBanco() {
         banco = BancoRepository.estado()
         bancoCuenta = BancoRepository.contador()
-        if !veBanco, seleccion == .banco { seleccion = .inicio }
+        if !veBanco, seleccion == .banco { seleccion = SeccionMac.inicial(Permisos.vigentes(sesion)) }
+    }
+
+    /// Si lo elegido no le toca, a donde arranca su rol. Banco, sin mirar si
+    /// hay uno conectado: eso lo corrige `leerBanco`, que es quien lo sabe.
+    private func corregirSeleccion() {
+        let p = Permisos.vigentes(sesion)
+        if !seleccion.visible(p) { seleccion = SeccionMac.inicial(p) }
     }
 
     // MARK: - La navegación
@@ -95,7 +113,7 @@ struct BarraLateral: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 1) {
                 ForEach(SeccionMac.Grupo.allCases) { grupo in
-                    let secciones = SeccionMac.del(grupo).filter { $0 != .banco || veBanco }
+                    let secciones = SeccionMac.del(grupo).filter { $0 == .banco ? veBanco : visibles.contains($0) }
                     if !secciones.isEmpty {
                         if let titulo = grupo.titulo {
                             cabeceraGrupo(titulo, grupo: grupo)
