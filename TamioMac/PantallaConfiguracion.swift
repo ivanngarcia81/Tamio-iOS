@@ -139,6 +139,10 @@ struct PantallaConfiguracion: View {
             aperturaTexto = textoApertura
         }
         .onAppear { aperturaTexto = textoApertura }
+        // Una sección que no le toca no se abre ni llegando por otro lado.
+        .onChange(of: seccion, initial: true) {
+            if !Permisos.vigentes(sesion).veAjuste(seccion) { seccion = .cuenta }
+        }
         // El menú Tamio › Cerrar sesión… (ver `EstadoVentana`). `initial`
         // porque el menú puede llegar antes de que esta pantalla exista.
         .onChange(of: estado.pidiendoCierreSesion, initial: true) { _, pedido in
@@ -212,10 +216,13 @@ struct PantallaConfiguracion: View {
 
             // **La zona de riesgo va separada y al pie**, como en el handoff.
             // No es una sección más: es la única desde la que se puede borrar
-            // lo que no vuelve.
-            Divider()
-            fila(.zona, alto: 44, radio: 12, fuente: 15.5)
-                .padding(.vertical, 10)
+            // lo que no vuelve. Solo para el administrador (`veAjuste`), como
+            // en el iPad: exporta la tesorería y el padrón enteros.
+            if Permisos.vigentes(sesion).veAjuste(.zona) {
+                Divider()
+                fila(.zona, alto: 44, radio: 12, fuente: 15.5)
+                    .padding(.vertical, 10)
+            }
         }
     }
 
@@ -245,7 +252,7 @@ struct PantallaConfiguracion: View {
             Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 28, height: 1).padding(.vertical, 6)
             ForEach([SeccionAjustes.cuenta] + seccionesIglesia + seccionesGenerales, id: \.self) { icono($0) }
             Spacer(minLength: 0)
-            icono(.zona)
+            if Permisos.vigentes(sesion).veAjuste(.zona) { icono(.zona) }
         }
         .padding(.top, 12)
         .padding(.bottom, 10)
@@ -821,6 +828,14 @@ struct PantallaConfiguracion: View {
                             get: { cfg.config.tesoreroPuedeEliminar },
                             set: { v in Task { _ = await cfg.fijarPermisos(
                                 vePadron: cfg.config.tesoreroVePadron, puedeEliminar: v) } }))
+        }
+        // Como en el iPad: los ve todo el mundo, los mueve el administrador.
+        // El servidor ya se lo negaba a los demás, pero el interruptor se
+        // movía y volvía solo.
+        .disabled(!permisos.administraPermisos)
+        if !permisos.administraPermisos {
+            Nota(L.t("Solo el administrador de la iglesia puede cambiarlos.",
+                     "Only the church administrator can change these."))
         }
         // **Invitar a alguien**, tal cual lo pide el handoff. El envío lo hace
         // `Invitaciones.invitar`, la misma función que el iPhone: la llama una
