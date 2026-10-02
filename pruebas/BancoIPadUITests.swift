@@ -82,6 +82,7 @@ final class BancoIPadUITests: XCTestCase {
         let banco = boton("Banco")
         XCTAssertTrue(banco.waitForExistence(timeout: 40))
         banco.tap()
+        app.bandejaEnTodosLosMeses()
         let linea = app.buttons.matching(NSPredicate(format: "label CONTAINS '777.13'")).firstMatch
         XCTAssertTrue(linea.waitForExistence(timeout: 5), "no está la línea de 777.13")
         linea.tap()
@@ -144,8 +145,8 @@ final class BancoIPadUITests: XCTestCase {
 
     /// **H: «Trayendo movimientos…»**, el estado real de justo después de
     /// conectar: la bandeja se abre en cuanto se cierra la ventana de Plaid.
-    /// Luego la bandeja normal, y agosto, que en «Mi Iglesia» no tiene nada
-    /// (el banco trae desde el 1 de septiembre). **Deja el banco conectado**
+    /// Luego la bandeja normal, y el mes de antes, que en «Mi Iglesia» no
+    /// tiene nada (el banco trae desde el día 1 del mes en que se conecta). **Deja el banco conectado**
     /// para `testVolverAEntrar`.
     func testConectarYTraer() {
         guard conectarConPlaid() else { return }
@@ -157,16 +158,12 @@ final class BancoIPadUITests: XCTestCase {
         let sinApuntar = boton("Sin apuntar")
         XCTAssertTrue(sinApuntar.waitForExistence(timeout: 60), "no terminó de traer")
         parada("A-mi-iglesia", segundos: 2)
-        let mes = boton("Septiembre")
-        if mes.waitForExistence(timeout: 3) {
-            mes.tap()
-            let agosto = app.buttons["Agosto"]
-            if agosto.waitForExistence(timeout: 3) { agosto.tap() }
-            parada("B-agosto-sin-nada", segundos: 2)
-        }
+        let antes = Calendar.current.date(byAdding: .month, value: -1, to: Date())!
+        app.bandejaEnElMes(antes)
+        parada("B-mes-de-antes-sin-nada", segundos: 2)
     }
 
-    /// Solo mira la bandeja tal como esté y agosto. Para H se pone antes la
+    /// Solo mira la bandeja tal como esté y con todos los meses. Para H se pone antes la
     /// conexión en `historial = 'trayendo'` (con sandbox dura un segundo).
     func testMirarBandeja() {
         let banco = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banco'")).allElementsBoundByIndex
@@ -174,13 +171,8 @@ final class BancoIPadUITests: XCTestCase {
         XCTAssertNotNil(banco, "no aparece Banco en la barra lateral")
         banco?.tap()
         parada("bandeja", segundos: 6)
-        let mes = boton("Septiembre")
-        if mes.waitForExistence(timeout: 3) {
-            mes.tap()
-            let agosto = app.buttons["Agosto"]
-            if agosto.waitForExistence(timeout: 3) { agosto.tap() }
-            parada("agosto", segundos: 2)
-        }
+        app.bandejaEnTodosLosMeses()
+        parada("todos-los-meses", segundos: 2)
     }
 
     /// **B y 1c: el banco pide volver a entrar.** Necesita que antes se haya
@@ -272,6 +264,7 @@ final class BancoIPadUITests: XCTestCase {
             let banco = boton("Banco")
             XCTAssertTrue(banco.waitForExistence(timeout: 40))
             banco.tap()
+            app.bandejaEnTodosLosMeses()
             let actualizar = app.buttons["Actualizar"]
             XCTAssertTrue(actualizar.waitForExistence(timeout: 10), "no está «Actualizar»")
             actualizar.tap()
@@ -418,6 +411,7 @@ final class BancoIPadUITests: XCTestCase {
         let banco = boton("Banco")
         XCTAssertTrue(banco.waitForExistence(timeout: 40))
         banco.tap()
+        app.bandejaEnTodosLosMeses()
         let linea = app.buttons.matching(NSPredicate(format: "label CONTAINS '35.07'")).firstMatch
         XCTAssertTrue(linea.waitForExistence(timeout: 5), "no está la línea de 35.07")
         linea.tap()
@@ -448,6 +442,7 @@ final class BancoIPadUITests: XCTestCase {
         let banco = boton("Banco")
         XCTAssertTrue(banco.waitForExistence(timeout: 40))
         banco.tap()
+        app.bandejaEnTodosLosMeses()
         // Si una corrida anterior se quedó a medias, la línea ya está suelta.
         boton("Emparejados").tap()
         let emparejada = app.buttons.matching(NSPredicate(format: "label CONTAINS '906.93'")).firstMatch
@@ -490,6 +485,7 @@ final class BancoIPadUITests: XCTestCase {
         boton("Depósitos").tap()
         parada("control-depositos", segundos: 3)
         banco.tap()
+        app.bandejaEnTodosLosMeses()
         parada("A1-sin-apuntar")
 
         // La línea de $777.13: dos depósitos iguales en Tamio, por eso no se emparejó sola.
@@ -608,6 +604,7 @@ final class BancoIPhoneUITests: XCTestCase {
         let banco = boton("Banco")
         XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
         banco.tap()
+        app.bandejaEnTodosLosMeses()
         let seccion = app.staticTexts["PAGOS A LA TARJETA"]
         for _ in 0..<12 where !seccion.isHittable { app.swipeUp() }
         XCTAssertTrue(seccion.exists, "no está «Pagos a la tarjeta»")
@@ -638,17 +635,7 @@ final class BancoIPhoneUITests: XCTestCase {
         let banco = boton("Banco")
         XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
         banco.tap()
-        // Las líneas de sandbox son de septiembre; la bandeja abre en el mes
-        // en curso. «Todos los meses» vale en cualquier mes.
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "es_US")
-        f.dateFormat = "LLLL"
-        let mes = boton(f.string(from: Date()).capitalized)
-        XCTAssertTrue(mes.waitForExistence(timeout: 10), "no está el menú del mes")
-        mes.tap()
-        let todos = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Todos los meses'")).firstMatch
-        XCTAssertTrue(todos.waitForExistence(timeout: 5), "no sale «Todos los meses»")
-        todos.tap()
+        app.bandejaEnTodosLosMeses()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Uber'")).firstMatch
                         .waitForExistence(timeout: 10), "no hay líneas")
         parada("colores-sin-apuntar")
@@ -666,6 +653,7 @@ final class BancoIPhoneUITests: XCTestCase {
         let banco = boton("Banco")
         XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
         banco.tap()
+        app.bandejaEnTodosLosMeses()
         let linea540 = app.buttons.matching(NSPredicate(format: "label CONTAINS '5.40'")).firstMatch
         XCTAssertTrue(linea540.waitForExistence(timeout: 10), "no está el Uber de 5.40")
         parada("2a-sin-apuntar")
@@ -728,6 +716,7 @@ final class BancoIPhoneUITests: XCTestCase {
             let banco = boton("Banco")
             XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
             banco.tap()
+            app.bandejaEnTodosLosMeses()
             let primera = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Uber'")).firstMatch
             XCTAssertTrue(primera.waitForExistence(timeout: 10))
             // Tirar hacia abajo desde arriba de la lista: el `swipeDown` desde
@@ -839,6 +828,7 @@ final class BancoIPhoneUITests: XCTestCase {
         XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Bank")
         parada("6c-hub")
         banco.tap()
+        app.bandejaEnTodosLosMeses(ingles: true)
         let linea = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Uber'")).firstMatch
         XCTAssertTrue(linea.waitForExistence(timeout: 10), "no hay líneas en la bandeja")
         parada("6c-bandeja")
@@ -947,5 +937,43 @@ final class BancoIPhoneUITests: XCTestCase {
         parada("iphone-D-explicacion")
         app.swipeUp(velocity: .slow)
         parada("iphone-D-cuadra")
+    }
+}
+
+extension XCUIApplication {
+    /// La bandeja abre en el mes en curso, y las líneas de sandbox de las
+    /// pruebas son de septiembre de 2026: desde el 1-oct ya no se ven al
+    /// abrirla. «Todos los meses» las enseña en cualquier mes.
+    func bandejaEnTodosLosMeses(ingles: Bool = false) {
+        abrirMenuDelMes(ingles: ingles)
+        let rotulo = ingles ? "All months" : "Todos los meses"
+        let todos = descendants(matching: .any).matching(NSPredicate(format: "label == %@", rotulo)).firstMatch
+        XCTAssertTrue(todos.waitForExistence(timeout: 5), "no sale «\(rotulo)»")
+        todos.tap()
+    }
+
+    /// Uno de los seis meses del menú (el en curso y los cinco de antes).
+    func bandejaEnElMes(_ mes: Date, ingles: Bool = false) {
+        abrirMenuDelMes(ingles: ingles)
+        let rotulo = Self.nombreDelMes(mes, ingles: ingles)
+        let opcion = descendants(matching: .any).matching(NSPredicate(format: "label == %@", rotulo)).firstMatch
+        XCTAssertTrue(opcion.waitForExistence(timeout: 5), "no sale «\(rotulo)» en el menú del mes")
+        opcion.tap()
+    }
+
+    /// El botón del menú lleva el mes en curso, como lo escribe `BancoView`
+    /// (`L.mesSuelto(…).capitalized`).
+    private func abrirMenuDelMes(ingles: Bool) {
+        let rotulo = Self.nombreDelMes(Date(), ingles: ingles)
+        let menu = buttons.matching(NSPredicate(format: "label BEGINSWITH %@", rotulo)).firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "no está el menú del mes («\(rotulo)»)")
+        menu.tap()
+    }
+
+    private static func nombreDelMes(_ d: Date, ingles: Bool) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: ingles ? "en_US" : "es_US")
+        f.dateFormat = "LLLL"
+        return f.string(from: d).capitalized
     }
 }
