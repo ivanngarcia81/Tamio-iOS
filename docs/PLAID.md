@@ -62,11 +62,32 @@
 > 2. **Esperar la revisión** del IPA 1.0.2 y la aprobación de Plaid.
 > 3. Con Plaid aprobado: llaves de producción, publicar la privacidad, encender el interruptor,
 >    probar con un banco real (fase 7).
-> 4. **Fuera del banco, visto de paso:** en la Mac la secretaria ve Tesorería en la barra y
->    «Acceso y áreas» y «Zona de riesgo» en Configuración (el iPad no).
-> 5. Desde el 1-oct la bandeja abre en octubre y las líneas de sandbox son de septiembre: las
->    pruebas que buscan líneas (`testBandejaIPhone`, `testEstadosIPhone`…) tienen que elegir
->    «Todos los meses», como `testColoresBandejaIPhone`.
+> 4. **Hecho (1-oct, noche, sin commitear): la Mac reparte por rol como el iPad.**
+>    `SeccionMac.visible` filtra la barra con `Permisos.ve` (la secretaria: Reportes y
+>    Secretaría, y abre en Membresía; el tesorero: sin Secretaría salvo el padrón), y si lo
+>    elegido no le toca (⌘1, «Nueva acta…») vuelve a `seccionInicial`. Configuración esconde la
+>    Zona de riesgo a quien no es administrador, y los interruptores de «Acceso y áreas» solo los
+>    mueve él. «Nueva acta…» y «Nueva carta…» apagadas sin Secretaría. Visto en la Mac de prueba
+>    con `-rolForzado` secretaria, tesorero y sin él.
+> 5. **Hecho (1-oct, noche, sin commitear):** las pruebas de la bandeja eligen «Todos los meses»
+>    con `bandejaEnTodosLosMeses()` (o el mes de antes con `bandejaEnElMes`). En el simulador con
+>    «Mi Iglesia»: pasan `testColoresBandejaIPhone`, `testEstadosIPhone` y
+>    `testOscuroEnInglesIPhone`, y **`testBandejaIPhone`** con los gastos resembrados (abajo).
+>    `testPagoTarjetaIPhone` pide un pago de tarjeta emparejado, que «Mi Iglesia» (Chase desde
+>    el 30-sep) no tiene. Las del iPad, sin correr (piden la Iglesia de prueba y su contraseña).
+>
+>    **Los gastos `e2e-f5i-*` de «Mi Iglesia» se quedan puestos** (1-oct, para poder repetir
+>    `testBandejaIPhone`, que empareja y deshace): `e2e-f5i-500` ($5.00, 11-sep, «Difiere» del
+>    Uber de $5.40) y `e2e-f5i-633` ($6.33, 24-sep, «Mismo monto»), los dos «Varios · Uber»,
+>    registrados por «Claude (prueba)». Se sembraron con `insert into public.transactions`
+>    (monto en céntimos, positivo, `tipo = 'gasto'`, `folio = ''`). Quitarlos:
+>    `update public.transactions set deleted = true where uid like 'e2e-f5i-%';`
+> 6. **Hecho (2-oct, sin commitear): los iconos de las líneas también en la Mac.** `BancoIcono`
+>    (logo del comercio, o el símbolo de su categoría, o la flecha) se mudó de `BancoView.swift` a
+>    `BancoRepository.swift`, junto a `BancoTextos`, porque la Mac no compila `Tamio/Views`. En la
+>    Mac va delante del comercio en Sin apuntar y en Emparejados, y en la cabecera del detalle.
+>    Visto en la Mac de prueba con «Mi Iglesia» (septiembre); el iPhone, igual
+>    (`testColoresBandejaIPhone` pasa).
 >
 > **Cómo se prueba (lo que no está escrito en otro sitio):**
 > - Iglesia de prueba (`ig07644+prueba@gmail.com`, contraseña: pedírsela a Iván): **tres**
