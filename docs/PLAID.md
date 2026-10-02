@@ -53,15 +53,17 @@
 > desconecta; cheques, ahorro y tarjeta; «Según Tamio» = conciliación clásica; la tarjeta se
 > asigna a un método de pago; el banco trae desde el día 1 del mes; mosaico Banco con billete y
 > azul; la secretaria no ve el banco; la app va a la tienda con el banco apagado por el
-> interruptor; el enlace de pago de la Mac se quitó también del DMG.
+> interruptor; el enlace de pago de la Mac se quitó también del DMG; **la 1.0.3 sale cuando Plaid
+> apruebe producción** (2-oct), con todo lo de abajo.
 >
 > **Sigue:**
-> 1. **Mac a la tienda:** cuando Iván tenga las capturas (las de 1.0.1 están en
->    `docs/capturas-tienda/mac{,-en}`, fuera de git), subir `Tamio.pkg` con Transporter y añadir
->    macOS en la ficha. Si cambió algo, rehacer con build > 2026100102.
-> 2. **Esperar la revisión** del IPA 1.0.2 y la aprobación de Plaid.
+> 1. **La tienda (2-oct):** la **1.0.2 del iPhone está PUBLICADA**. La Mac 1.0.2 se rehizo como
+>    **2026100201** de `736dded` (con los puntos 4 y 6) para cambiarla por la 2026100104 que
+>    esperaba en la cola; `~/Desktop/Tamio-mac/Tamio.pkg`, lo sube Iván. Siguiente build >
+>    2026100201.
+> 2. **Esperar la aprobación de Plaid.**
 > 3. Con Plaid aprobado: llaves de producción, publicar la privacidad, encender el interruptor,
->    probar con un banco real (fase 7).
+>    probar con un banco real (fase 7), y **sacar la 1.0.3** (iPhone y Mac) desde mac-target.
 > 4. **Hecho (1-oct, noche, sin commitear): la Mac reparte por rol como el iPad.**
 >    `SeccionMac.visible` filtra la barra con `Permisos.ve` (la secretaria: Reportes y
 >    Secretaría, y abre en Membresía; el tesorero: sin Secretaría salvo el padrón), y si lo
@@ -88,6 +90,10 @@
 >    Mac va delante del comercio en Sin apuntar y en Emparejados, y en la cabecera del detalle.
 >    Visto en la Mac de prueba con «Mi Iglesia» (septiembre); el iPhone, igual
 >    (`testColoresBandejaIPhone` pasa).
+> 7. **Hecho (2-oct, para la 1.0.3): el icono también en la hoja de la línea del iPhone**
+>    (`HojaLineaBanco`, que arma su propia cabecera y no lo llevaba: «United Airlines» salía sin
+>    logo), y en el detalle de la Mac aunque la línea no traiga comercio. Visto en el simulador
+>    con `testBandejaIPhone` (la hoja del Uber de $5.40, con su logo). No va en la Mac 2026100201.
 >
 > **Cómo se prueba (lo que no está escrito en otro sitio):**
 > - Iglesia de prueba (`ig07644+prueba@gmail.com`, contraseña: pedírsela a Iván): **tres**

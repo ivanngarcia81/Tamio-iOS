@@ -813,10 +813,19 @@ struct HojaLineaBanco: View {
                 Text([Fechas.diaLegibleCorto(linea.fecha), cuenta.map(BancoTextos.nombre)]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
-                if !linea.comercio.isEmpty {
-                    Text(linea.comercio).font(.body.weight(.medium))
+                // El icono de la lista también aquí (2-oct: en la hoja salía
+                // «United Airlines» sin su logo).
+                HStack(spacing: 8) {
+                    BancoIcono(linea: linea, esPagoTarjeta: linea.emparejadoTipo == "linea", tamano: 24)
+                    if linea.comercio.isEmpty {
+                        Text(linea.nombre).font(.system(.subheadline, design: .monospaced))
+                    } else {
+                        Text(linea.comercio).font(.body.weight(.medium))
+                    }
                 }
-                Text(linea.nombre).font(.system(.subheadline, design: .monospaced))
+                if !linea.comercio.isEmpty {
+                    Text(linea.nombre).font(.system(.subheadline, design: .monospaced))
+                }
             }
             Spacer(minLength: 8)
             Text(BancoTextos.monto(linea.monto))
