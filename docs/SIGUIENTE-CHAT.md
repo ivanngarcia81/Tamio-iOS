@@ -19,12 +19,19 @@ sigamos».
 > - **La 1.0.2 (2026100102, de `6847014`) · el IPA EN REVISIÓN desde el 1-oct** (lo subió Iván;
 >   «What's New» en español e inglés). Lleva la carta del salario, los arreglos de cartas,
 >   Aportantes e Ingresos por categoría, y **Plaid dentro y apagado** por el interruptor del
->   servidor (`docs/PLAID.md`). **La Mac, sin subir**: Iván espera las capturas; el `.pkg` está en
+>   servidor (`docs/PLAID.md`). **La Mac, sin subir, es otro build: 2026100103, de `77975a5`**
+>   (1-oct, noche): lo mismo más el Inicio del Mac sin «vs vs septiembre». `.pkg` en
 >   `~/Desktop/Tamio-mac/Tamio.pkg` y el DMG notarizado al lado (para tamio.church, no para la
->   tienda). **Un build nuevo necesita un número mayor que 2026100102.**
+>   tienda; SHA-256 `3fc5d599…a6c4`, Gatekeeper «Notarized Developer ID», universal). Los
+>   2026100102 del Mac, en `anterior-2026100102/`. **Un build nuevo necesita un número mayor que
+>   2026100103.**
+> - **Capturas del Mac: se quedan las del 29-sep.** Las del 1-oct salieron con el mes casi vacío
+>   (la maqueta fecha «hace N días» y el día 1 todo cae en el mes anterior). Si se rehacen, a
+>   mitad de mes. El guion pide la Debug en `/Applications`, pero ahí está la del `.pkg` (de
+>   root): se corre con una copia del guion que apunte a otra ruta.
 > - **Las plantillas de Cartas las siembra el servidor** desde el 30-sep (migración APLICADA): cada
 >   iglesia nueva nace con las 11 en español; la Pentecostal las tiene en los dos idiomas.
-> - **El Mac está LISTO PARA LA TIENDA, SIN SUBIR:** ahora es el paquete 1.0.2 de arriba (el 1.0.1
+> - **El Mac está LISTO PARA LA TIENDA, SIN SUBIR:** ahora es el paquete 1.0.2 (2026100103) de arriba (el 1.0.1
 >   quedó en `anterior-2026092903/`). Las veinte capturas en `docs/capturas-tienda/mac` y `mac-en`
 >   son de la 1.0.1 y siguen valiendo. Para subirlo (Iván): App Store Connect → Tamio Church →
 >   añadir la plataforma macOS → el paquete con Transporter → las capturas.
