@@ -1212,13 +1212,15 @@ struct InspectorLineaMac: View {
             Text(L.t("LÍNEA DEL BANCO", "BANK LINE")).font(.system(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
             Text(BancoTextos.monto(linea.monto)).font(.system(size: 24, weight: .bold)).monospacedDigit()
                 .foregroundStyle(linea.monto > 0 ? Paleta.brand : Paleta.negativo)
-            if !linea.comercio.isEmpty {
-                HStack(spacing: 6) {
-                    BancoIcono(linea: linea, tamano: 20)
+            HStack(spacing: 6) {
+                BancoIcono(linea: linea, esPagoTarjeta: linea.emparejadoTipo == "linea", tamano: 20)
+                if linea.comercio.isEmpty {
+                    Text(linea.nombre).font(.system(size: 12, design: .monospaced))
+                } else {
                     Text(linea.comercio).font(.system(size: 13, weight: .semibold))
                 }
             }
-            if linea.comercio.caseInsensitiveCompare(linea.nombre) != .orderedSame {
+            if !linea.comercio.isEmpty, linea.comercio.caseInsensitiveCompare(linea.nombre) != .orderedSame {
                 Text(linea.nombre).font(.system(size: 12, design: .monospaced))
             }
             HStack(spacing: 5) {
