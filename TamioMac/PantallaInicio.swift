@@ -303,7 +303,10 @@ struct TarjetaKPI: View {
     let rotulo: String
     let valor: String
     var delta: Double? = nil
-    /// "vs agosto". El handoff lo escribe y sin ello un "▲ 4,2 %" no dice
+    /// "vs agosto", ya con el "vs": `periodoAnteriorLegible` lo trae puesto, y
+    /// añadirlo aquí también daba "vs vs septiembre" (1-oct, el primer día en
+    /// que la maqueta tuvo mes anterior con que comparar).
+    /// El handoff lo escribe y sin ello un "▲ 4,2 %" no dice
     /// respecto a qué: el mismo número significa cosas distintas comparado
     /// con el mes pasado o con el año pasado.
     var contra: String? = nil
@@ -315,6 +318,28 @@ struct TarjetaKPI: View {
     var accion: (() -> Void)? = nil
 
     private func flecha(_ d: Double) -> String { d >= 0 ? "▲" : "▼" }
+
+    private func lineaNota(conContra: Bool) -> some View {
+        HStack(spacing: 6) {
+            if let nota {
+                Text(nota).foregroundStyle(.secondary)
+            }
+            // **La variación solo si HAY con qué comparar.** En el primer
+            // mes de una iglesia no hay periodo anterior, y un "▲ 0 %"
+            // inventado es peor que no decir nada.
+            if let delta {
+                // Se arma como String y no con `specifier:` dentro del
+                // literal: eso lo convierte en `LocalizedStringKey`, que no
+                // se puede concatenar con el " vs agosto" de detrás.
+                Text(flecha(delta) + " " + String(format: "%.1f", abs(delta * 100)) + "%"
+                     + (conContra ? contra.map { " \($0)" } ?? "" : ""))
+                    .fontWeight(.semibold)
+                    .foregroundStyle(tintaDelta)
+                    .lineLimit(1)
+            }
+        }
+        .fixedSize(horizontal: conContra, vertical: false)
+    }
 
     private var tintaDelta: Color {
         guard let delta else { return .secondary }
@@ -331,23 +356,13 @@ struct TarjetaKPI: View {
                 .font(.system(size: 25, weight: .bold))
                 .monospacedDigit()
                 .padding(.top, 6)
-            HStack(spacing: 6) {
-                if let nota {
-                    Text(nota).foregroundStyle(.secondary)
-                }
-                // **La variación solo si HAY con qué comparar.** En el primer
-                // mes de una iglesia no hay periodo anterior, y un "▲ 0 %"
-                // inventado es peor que no decir nada.
-                if let delta {
-                    // Se arma como String y no con `specifier:` dentro del
-                    // literal: eso lo convierte en `LocalizedStringKey`, que no
-                    // se puede concatenar con el " vs agosto" de detrás.
-                    Text(flecha(delta) + " " + String(format: "%.1f", abs(delta * 100)) + "%"
-                         + (contra.map { " \(L.t("vs", "vs")) \($0)" } ?? ""))
-                        .fontWeight(.semibold)
-                        .foregroundStyle(tintaDelta)
-                        .lineLimit(1)
-                }
+            // **Si "vs septiembre" no cabe, se cae él y no la cifra.** A 1440
+            // de ancho la tarjeta mide unos 195 puntos y "3 registros ▼ 75.4%
+            // vs septiembre" salía "vs se…". Es lo mismo que decidió el
+            // iPhone (`DashboardView`): el porcentaje solo se entiende igual.
+            ViewThatFits(in: .horizontal) {
+                lineaNota(conContra: true)
+                lineaNota(conContra: false)
             }
             .font(.system(size: 12))
             .padding(.top, 5)
