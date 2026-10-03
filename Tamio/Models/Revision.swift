@@ -51,6 +51,37 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         }
     }
 
+    /// **«3 aportantes sin vincular», con el número delante y el plural bien
+    /// puesto.** El resumen de la bandeja del Mac pegaba el número a
+    /// `etiqueta` en minúsculas y salía «10 aportante sin vincular» y «2
+    /// miembro archivado» (QA, 3-oct).
+    func contado(_ n: Int) -> String {
+        let uno = n == 1
+        switch self {
+        case .vistoBueno:
+            return uno ? L.t("1 espera visto bueno", "1 awaiting approval")
+                       : L.t("\(n) esperan visto bueno", "\(n) awaiting approval")
+        case .sinComprobante:
+            return uno ? L.t("1 gasto sin comprobante", "1 expense without receipt")
+                       : L.t("\(n) gastos sin comprobante", "\(n) expenses without receipt")
+        case .duplicado:
+            return uno ? L.t("1 duplicado probable", "1 likely duplicate")
+                       : L.t("\(n) duplicados probables", "\(n) likely duplicates")
+        case .categoriaVacia:
+            return uno ? L.t("1 sin categoría", "1 with no category")
+                       : L.t("\(n) sin categoría", "\(n) with no category")
+        case .sinVincular:
+            return uno ? L.t("1 aportante sin vincular", "1 unlinked giver")
+                       : L.t("\(n) aportantes sin vincular", "\(n) unlinked givers")
+        case .faltaFirma:
+            return uno ? L.t("1 sin la segunda firma", "1 missing second signature")
+                       : L.t("\(n) sin la segunda firma", "\(n) missing second signature")
+        case .archivado:
+            return uno ? L.t("1 miembro archivado", "1 archived member")
+                       : L.t("\(n) miembros archivados", "\(n) archived members")
+        }
+    }
+
     var estadoVisual: Paleta.Estado {
         // Todo lo que está en la bandeja espera algo de ti; lo archivado ya no.
         self == .archivado ? .terminal : .pendiente

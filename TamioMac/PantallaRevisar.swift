@@ -65,26 +65,8 @@ struct PantallaRevisar: View {
     /// QUÉ espera cambia por dónde se empieza.
     private var resumenDeTipos: String {
         vm.tiposPresentes
-            .map { conteo($0, vm.count($0)) }
+            .map { $0.contado(vm.count($0)) }
             .joined(separator: " · ")
-    }
-
-    /// La etiqueta es de chip («Aportante sin vincular (10)») y con número
-    /// delante hay que concordar: salía «10 aportante sin vincular · 2 miembro
-    /// archivado».
-    private func conteo(_ t: RevisionTipo, _ n: Int) -> String {
-        guard n != 1 else { return "1 \(t.etiqueta.lowercased())" }
-        let plural: String
-        switch t {
-        case .vistoBueno:     plural = L.t("esperan visto bueno", "awaiting approval")
-        case .sinComprobante: plural = L.t("gastos sin comprobante", "expenses without receipt")
-        case .duplicado:      plural = L.t("duplicados probables", "likely duplicates")
-        case .categoriaVacia: plural = L.t("sin categoría", "without category")
-        case .sinVincular:    plural = L.t("aportantes sin vincular", "unlinked givers")
-        case .faltaFirma:     plural = L.t("sin la segunda firma", "missing the second signature")
-        case .archivado:      plural = L.t("miembros archivados", "archived members")
-        }
-        return "\(n) \(plural)"
     }
 
     private var filtros: some View {

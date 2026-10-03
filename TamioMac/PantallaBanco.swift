@@ -776,11 +776,8 @@ struct PantallaBanco: View {
                     .frame(height: ventana.altoDeFila)
                 }
                 .width(min: 64, ideal: 78, max: 110)
-                TableColumn(L.t("Como lo escribe el banco", "As the bank writes it")) { l in
-                    Text(l.nombre).font(.system(size: 12, design: .monospaced)).lineLimit(1)
-                        .foregroundStyle(l.pendiente ? .tertiary : .primary)
-                }
-                .width(min: 150, ideal: 230)
+                // Fecha, comercio y después como lo escribe el banco (Iván, 3-oct):
+                // el nombre limpio con su logo es lo que se busca con la vista.
                 TableColumn(L.t("Comercio", "Merchant")) { l in
                     HStack(spacing: 6) {
                         // El mismo icono que en el iPhone (2-oct).
@@ -797,6 +794,11 @@ struct PantallaBanco: View {
                     .foregroundStyle(l.pendiente ? .tertiary : .primary)
                 }
                 .width(min: 110, ideal: 170)
+                TableColumn(L.t("Como lo escribe el banco", "As the bank writes it")) { l in
+                    Text(l.nombre).font(.system(size: 12, design: .monospaced)).lineLimit(1)
+                        .foregroundStyle(l.pendiente ? .tertiary : .primary)
+                }
+                .width(min: 150, ideal: 230)
                 TableColumn(L.t("Cuenta", "Account")) { l in etiquetaCuenta(l) }
                     .width(min: 70, ideal: 100, max: 140)
                 TableColumn(L.t("Importe", "Amount")) { l in

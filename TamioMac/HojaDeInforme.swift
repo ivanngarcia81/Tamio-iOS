@@ -144,12 +144,17 @@ struct RenglonInforme: View {
     /// parte del texto dividía 500 entre 60 000 —la barra de un 83 % salía
     /// como una rayita en el PDF—.
     var parte: Int? = nil
+    /// El color de la barra: verde lo que entra, rojo lo que sale, como en la
+    /// pantalla de Reportes.
+    var tinta: Color = Paleta.brand
 
-    init(_ rotulo: String, _ valor: String, total: Int? = nil, parte: Int? = nil) {
+    init(_ rotulo: String, _ valor: String, total: Int? = nil, parte: Int? = nil,
+         tinta: Color = Paleta.brand) {
         self.rotulo = rotulo
         self.valor = valor
         self.total = total
         self.parte = parte
+        self.tinta = tinta
     }
 
     /// **Se lee del valor solo si es un número.** En Reportes el valor es
@@ -172,7 +177,7 @@ struct RenglonInforme: View {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color(white: 0.92))
-                        Capsule().fill(Paleta.brand).frame(width: g.size.width * fraccion)
+                        Capsule().fill(tinta).frame(width: g.size.width * fraccion)
                     }
                 }
                 .frame(width: 110, height: 5)
