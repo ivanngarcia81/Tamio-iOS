@@ -142,18 +142,18 @@ struct Apunte: Identifiable, Hashable {
             let n = d("movimientos")
             return n == "1"
                 ? L.t("Salió de la caja el corte «\(d("corte"))», con 1 movimiento",
-                      "The «\(d("corte"))» cut left the cash box, with 1 entry")
+                      "The «\(d("corte"))» batch left the cash box, with 1 entry")
                 : L.t("Salió de la caja el corte «\(d("corte"))», con \(n) movimientos",
-                      "The «\(d("corte"))» cut left the cash box, with \(n) entries")
+                      "The «\(d("corte"))» batch left the cash box, with \(n) entries")
         case .corteDepositado:
             return L.t("El corte «\(d("corte"))» llegó al banco",
-                       "The «\(d("corte"))» cut reached the bank")
+                       "The «\(d("corte"))» batch reached the bank")
         case .segundaFirma:
             return L.t("\(d("firmante", "quien")) dio la segunda firma del corte «\(d("corte"))»\(modoEntreParentesis)",
-                       "\(d("firmante", "quien")) gave the second signature of the «\(d("corte"))» cut\(modoEntreParentesis)")
+                       "\(d("firmante", "quien")) gave the second signature of the «\(d("corte"))» batch\(modoEntreParentesis)")
         case .descuadre:
             return L.t("El corte «\(d("corte"))» NO cuadró: se contaron \(d("contado")) y no coincide con lo registrado",
-                       "The «\(d("corte"))» cut did NOT match: \(d("contado")) counted, which differs from what was recorded")
+                       "The «\(d("corte"))» batch did NOT match: \(d("contado")) counted, which differs from what was recorded")
         case .estadoMiembro:
             return L.t("\(d("nombre")) pasó de \(d("de")) a \(d("a"))",
                        "\(d("nombre")) went from \(d("de")) to \(d("a"))")

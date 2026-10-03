@@ -232,7 +232,7 @@ struct CorteHojaPDF: View {
         if corte.dobleFirmaPedida {
             return L.t("Sin segundo conteo todavía.", "No second count yet.")
         }
-        return L.t("Este corte no pidió segundo conteo.", "This cut did not ask for a second count.")
+        return L.t("Este corte no pidió segundo conteo.", "This batch did not ask for a second count.")
     }
 
     /// **Una diferencia nunca va en verde**: el verde se lee como "bien", y
@@ -260,7 +260,7 @@ struct CorteHojaPDF: View {
 
     private var movimientos: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(L.t("Movimientos que agrupa", "Transactions in this cut"))
+            Text(L.t("Movimientos que agrupa", "Transactions in this batch"))
                 .font(.system(size: 12.5, weight: .semibold)).padding(.bottom, 4)
 
             filaMovimiento(L.t("FOLIO", "FOLIO"), L.t("Concepto", "Description"),
@@ -269,7 +269,7 @@ struct CorteHojaPDF: View {
 
             if corte.movimientos.isEmpty {
                 Text(L.t("Este corte no agrupa ningún movimiento.",
-                         "This cut has no transactions."))
+                         "This batch has no transactions."))
                     .font(.system(size: 11)).foregroundStyle(tinta2).padding(.vertical, 6)
             }
             ForEach(corte.movimientos) { m in

@@ -31,7 +31,7 @@ struct DepositosView: View {
                         detalle(c)
                     } else {
                         ContentUnavailableView(
-                            L.t("Selecciona un corte", "Select a cut"),
+                            L.t("Selecciona un corte", "Select a batch"),
                             systemImage: "banknote"
                         )
                     }
@@ -268,7 +268,7 @@ struct DepositosView: View {
     private var subtituloBarra: String {
         let n = vm.pendientesCount
         let cortes = L.t("\(n) corte\(n == 1 ? "" : "s") pendiente\(n == 1 ? "" : "s")",
-                         "\(n) pending cut\(n == 1 ? "" : "s")")
+                         "\(n) pending batch\(n == 1 ? "" : "es")")
         guard let cuenta = vm.cuentaResumen else { return cortes }
         return "\(cortes) · \(cuenta)"
     }
@@ -313,7 +313,7 @@ struct DepositosView: View {
             // avisar.
             HStack {
                 Text(L.t("\(vm.pendientesCount) corte\(vm.pendientesCount == 1 ? "" : "s") pendiente\(vm.pendientesCount == 1 ? "" : "s")",
-                         "\(vm.pendientesCount) pending cut\(vm.pendientesCount == 1 ? "" : "s")"))
+                         "\(vm.pendientesCount) pending batch\(vm.pendientesCount == 1 ? "" : "es")"))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text(Money.fmt(vm.pendientesMonto))
@@ -352,7 +352,7 @@ struct DepositosView: View {
             if vm.estado == .pendiente {
                 Section {
                     Text(L.t("Un corte queda pendiente hasta que registres la ficha del banco.",
-                             "A cut stays pending until you record the bank slip."))
+                             "A batch stays pending until you record the bank slip."))
                         .font(.caption).foregroundStyle(.secondary)
                         .listRowBackground(Color(.clear))
                 }
@@ -368,14 +368,14 @@ struct DepositosView: View {
             if vm.items.isEmpty {
                 ContentUnavailableView(
                     vm.estado == .pendiente
-                        ? L.t("Sin cortes pendientes", "No pending cuts")
+                        ? L.t("Sin cortes pendientes", "No pending batches")
                         : L.t("Sin depósitos registrados", "No deposits recorded"),
                     systemImage: "banknote",
                     description: Text(vm.estado == .pendiente
                         ? L.t("Crea un corte con «Nuevo» para juntar el dinero en caja de un culto.",
-                              "Create a cut with “New” to gather a service's cash.")
+                              "Create a batch with “New” to gather a service's cash.")
                         : L.t("Los cortes aparecen aquí al marcarlos como depositados.",
-                              "Cuts show up here once you mark them deposited."))
+                              "Batches show up here once you mark them deposited."))
                 )
             }
         }

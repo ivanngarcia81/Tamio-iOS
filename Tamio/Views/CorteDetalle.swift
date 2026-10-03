@@ -83,7 +83,7 @@ struct CorteDetalle: View {
             Button(L.t("Cancelar", "Cancel"), role: .cancel) { nombreCuenta = "" }
         } message: {
             Text(L.t("Por ejemplo «Chase ··7730». Se asigna a este corte.",
-                     "For example “Chase ··7730”. It will be assigned to this cut."))
+                     "For example “Chase ··7730”. It will be assigned to this batch."))
         }
         .sheet(isPresented: $mostrarRegistro) {
             RegistrarDepositoView(corte: corte) { deposito in
@@ -121,7 +121,7 @@ struct CorteDetalle: View {
                 // leían igual de muertos. Pesa menos que la acción principal
                 // por la tipografía y por no ocupar el ancho, no por el gris.
                 Button { onNuevoCorte?() } label: {
-                    Label(L.t("Nuevo corte", "New cut"), systemImage: "plus").font(.subheadline)
+                    Label(L.t("Nuevo corte", "New batch"), systemImage: "plus").font(.subheadline)
                 }
                 .buttonStyle(.glass)
                 .tint(Color.secondary)
@@ -217,7 +217,7 @@ struct CorteDetalle: View {
                     }
                     if corte.movimientos.isEmpty {
                         Text(L.t("Este corte todavía no agrupa nada.",
-                                 "This cut doesn't group anything yet."))
+                                 "This batch doesn't group anything yet."))
                             .font(.subheadline).foregroundStyle(.secondary)
                             .padding(.vertical, 4)
                     } else {
@@ -277,7 +277,7 @@ struct CorteDetalle: View {
         .contextMenu {
             if corte.sinDepositar {
                 Button(role: .destructive) { onQuitarDelCorte?(m.id) } label: {
-                    Label(L.t("Sacar del corte", "Remove from cut"), systemImage: "minus.circle")
+                    Label(L.t("Sacar del corte", "Remove from batch"), systemImage: "minus.circle")
                 }
             }
         }
@@ -458,13 +458,13 @@ struct CorteDetalle: View {
                         avisoFirma(.aviso,
                                    L.t("No cuadra", "It does not add up"),
                                    L.t("Se contó \(Money.fmt(contado)) y el corte dice \(Money.fmt(corte.montoTotal)). Quedó sin firmar.",
-                                       "\(Money.fmt(contado)) was counted and the cut says \(Money.fmt(corte.montoTotal)). It was left unsigned."))
+                                       "\(Money.fmt(contado)) was counted and the batch says \(Money.fmt(corte.montoTotal)). It was left unsigned."))
                         botonFirmar
                     } else {
                         avisoFirma(.aviso,
                                    L.t("Falta la segunda firma", "Second signature missing"),
                                    L.t("Este corte pidió que otra persona contara el dinero, y todavía nadie lo ha hecho.",
-                                       "This cut asked for someone else to count the money, and nobody has yet."))
+                                       "This batch asked for someone else to count the money, and nobody has yet."))
                         botonFirmar
                     }
                 }

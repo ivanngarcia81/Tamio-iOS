@@ -298,7 +298,7 @@ struct MockDepositosRepository: DepositosRepository {
                 id: "3",
                 titulo: L.t("Culto especial y fondo de construcción", "Special service and building fund"),
                 descripcion: L.t("Corte grande · tres cheques y el efectivo del culto especial",
-                                 "Large cut · three checks plus the special service cash"),
+                                 "Large batch · three checks plus the special service cash"),
                 estado: .pendiente,
                 movimientos: [],
                 registro: RegistroDeposito(cuenta: L.t("Banorte ··4821", "Chase ··4821"),
@@ -312,7 +312,7 @@ struct MockDepositosRepository: DepositosRepository {
         [
             Corte(
                 id: "10",
-                titulo: L.t("Corte del domingo 16 de agosto", "Sunday, August 16 cut"),
+                titulo: L.t("Corte del domingo 16 de agosto", "Sunday, August 16 batch"),
                 descripcion: L.t("Depositado el lunes 17 de agosto", "Deposited Monday, Aug 17"),
                 estado: .depositado,
                 movimientos: [],

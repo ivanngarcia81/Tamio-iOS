@@ -636,13 +636,13 @@ final class PDFConSusBotonesUITests: XCTestCase {
             let pend = app.buttons["Pending"]
             if pend.exists && pend.isHittable { pend.tap(); sleep(2) }
             foto("corte-1-depositos\(maqueta ? "-maqueta" : "")")
-            if app.staticTexts["No pending cuts"].exists { return false }
+            if app.staticTexts["No pending batches"].exists { return false }
             // En el iPad la lista es la columna izquierda: la primera celda
             // tocable de ahí. En el iPhone, la primera de la pantalla.
             let celdas = app.cells.allElementsBoundByIndex.filter { $0.isHittable }
             guard let c = celdas.first else { return false }
             c.tap(); sleep(3)
-            return app.buttons["New cut"].waitForExistence(timeout: 5)
+            return app.buttons["New batch"].waitForExistence(timeout: 5)
         }
         if !alCorte() {
             guard !maqueta else { foto("corte-sin-camino"); return XCTFail("ni con la maqueta llegué a un corte") }

@@ -261,14 +261,14 @@ struct Corte: Identifiable, Hashable {
 
         if movimientos.isEmpty {
             lista.append(Chequeo(id: 3, tipo: .duda,
-                                 titulo: L.t("Corte sin movimientos", "Empty cut"),
+                                 titulo: L.t("Corte sin movimientos", "Empty batch"),
                                  detalle: L.t("Agrega el dinero en caja que va en este depósito. Mientras esté vacío no hay nada que llevar al banco.",
                                               "Add the cash entries this deposit covers. While it's empty there's nothing to take to the bank.")))
         } else if chequesCount == 0 {
             lista.append(Chequeo(id: 3, tipo: .ok,
                                  titulo: L.t("Todo en efectivo", "All cash"),
                                  detalle: L.t("Los \(cuantos) movimientos del corte son en efectivo y suman \(Money.fmt(efectivoSeleccionado)).",
-                                              "All \(cuantos) entries in this cut are cash, totaling \(Money.fmt(efectivoSeleccionado)).")))
+                                              "All \(cuantos) entries in this batch are cash, totaling \(Money.fmt(efectivoSeleccionado)).")))
         } else {
             lista.append(Chequeo(id: 3, tipo: .ok,
                                  titulo: L.t("Efectivo y cheques", "Cash and checks"),
@@ -288,7 +288,7 @@ struct Corte: Identifiable, Hashable {
         // estás dejando atrás.
         if efectivoFuera > 0 {
             lista.append(Chequeo(id: 4, tipo: .duda,
-                                 titulo: L.t("Queda efectivo fuera de este corte", "Cash left out of this cut"),
+                                 titulo: L.t("Queda efectivo fuera de este corte", "Cash left out of this batch"),
                                  detalle: L.t("Hay \(Money.fmt(efectivoFuera)) más en efectivo sin depositar que no están aquí. Si va todo al banco de una vez, agrégalo.",
                                               "There's \(Money.fmt(efectivoFuera)) more in undeposited cash that isn't here. If it all goes to the bank at once, add it.")))
         }

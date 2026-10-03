@@ -555,7 +555,7 @@ struct VentanaPrincipal: View {
         }
         if estado.seccion == .depositos {
             let n = depositos.items.count
-            let c = n == 1 ? L.t("corte", "cut") : L.t("cortes", "cuts")
+            let c = n == 1 ? L.t("corte", "batch") : L.t("cortes", "batches")
             let pend = depositos.pendientesCount
             // El handoff encabeza con lo DEPOSITADO ("$58,965.55 banked this
             // month"), que es la cifra que se busca aquí; lo que sigue en caja

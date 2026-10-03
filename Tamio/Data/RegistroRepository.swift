@@ -58,7 +58,7 @@ struct MockRegistroRepository: RegistroRepository {
             // Hoy
             hace(1,  .nota, [:], autor: "Rocío Ibarra",
                  cuerpo: L.t("El pastor pidió que el corte del domingo se deposite el lunes temprano: en la tarde cierran la sucursal.",
-                             "The pastor asked to deposit Sunday's cut early Monday: the branch closes in the afternoon.")),
+                             "The pastor asked to deposit Sunday's batch early Monday: the branch closes in the afternoon.")),
             hace(3,  .corteDepositado, ["corte": L.t("Domingo 23 de agosto", "Sunday Aug 23")]),
             hace(4,  .segundaFirma,    ["corte": L.t("Domingo 23 de agosto", "Sunday Aug 23"),
                                         "quien": "Marta Solís"]),

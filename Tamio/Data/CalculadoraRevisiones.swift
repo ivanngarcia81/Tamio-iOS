@@ -287,9 +287,9 @@ extension CalculadoraRevisiones {
             detalleLista: [Money.fmt(c.montoTotal), c.registro.cuenta].filter { !$0.isEmpty }.joined(separator: " · "),
             descripcion: c.conteoDescuadra
                 ? L.t("Alguien contó este corte y NO cuadró: contó \(Money.fmt(c.segundaConteo ?? 0)) y el corte suma \(Money.fmt(c.montoTotal)). La cifra quedó anotada sin firma.",
-                      "Someone counted this cut and it did NOT add up: they counted \(Money.fmt(c.segundaConteo ?? 0)) and the cut totals \(Money.fmt(c.montoTotal)). The figure was recorded unsigned.")
+                      "Someone counted this batch and it did NOT add up: they counted \(Money.fmt(c.segundaConteo ?? 0)) and the batch totals \(Money.fmt(c.montoTotal)). The figure was recorded unsigned.")
                 : L.t("Este corte pidió que una segunda persona contara el dinero, y todavía nadie lo ha hecho.",
-                      "This cut asked for a second person to count the money, and nobody has yet."),
+                      "This batch asked for a second person to count the money, and nobody has yet."),
             seccionTitulo: L.t("EL CORTE", "THE CUT"),
             campos: [
                 .init(label: L.t("Movimientos", "Entries"), valor: "\(c.cuantos)"),
@@ -301,8 +301,8 @@ extension CalculadoraRevisiones {
                       valor: c.segundaConteo.map(Money.fmt) ?? L.t("Sin contar", "Not counted"),
                       resalte: c.conteoDescuadra ? .rojo : .ninguno),
             ],
-            acciones: [navegar("Ir al corte", "Go to the cut", .irAlCorte)],
-            toastResuelto: L.t("Corte firmado.", "Cut signed."))
+            acciones: [navegar("Ir al corte", "Go to the batch", .irAlCorte)],
+            toastResuelto: L.t("Corte firmado.", "Batch signed."))
     }
 
     static func archivado(_ a: Aportante) -> Revision {

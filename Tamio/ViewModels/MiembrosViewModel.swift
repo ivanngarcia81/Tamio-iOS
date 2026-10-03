@@ -93,7 +93,7 @@ final class MiembrosViewModel {
                 titulo: archivo.isEmpty ? L.t("Aportes importados", "Imported gifts")
                                         : L.t("Aportes importados · \(archivo)", "Imported gifts · \(archivo)"),
                 descripcion: L.t("Aportes de años anteriores, importados el \(Fechas.diaLegible(Fechas.claveDia(hoy))). No pasaron por la caja de hoy: este corte los da por depositados.",
-                                 "Gifts from past years, imported on \(Fechas.diaLegible(Fechas.claveDia(hoy))). They never went through today’s cash box: this cut counts them as deposited."),
+                                 "Gifts from past years, imported on \(Fechas.diaLegible(Fechas.claveDia(hoy))). They never went through today’s cash box: this batch counts them as deposited."),
                 estado: .depositado,
                 movimientos: [],
                 registro: RegistroDeposito(cuenta: Corte.sinAsignar,

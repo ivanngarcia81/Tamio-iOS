@@ -31,14 +31,14 @@ struct NuevoCorteView: View {
     /// Se enciende al intentar guardar, no al abrir.
     @State private var mostrarFaltan = false
     private var faltan: [String] {
-        tituloLimpio.isEmpty ? [L.t("el título del corte", "the cut title")] : []
+        tituloLimpio.isEmpty ? [L.t("el título del corte", "the batch title")] : []
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(L.t("Título del corte", "Cut title"), text: $titulo)
+                    TextField(L.t("Título del corte", "Batch title"), text: $titulo)
                         .focused($tituloEnfocado)
                     Picker(L.t("Cuenta", "Account"), selection: $cuenta) {
                         ForEach(cuentas, id: \.self) { Text($0).tag($0) }
@@ -48,7 +48,7 @@ struct NuevoCorteView: View {
                              "For example: “Sunday, September 6 service”."))
                 }
             }
-            .navigationTitle(L.t("Nuevo corte", "New cut"))
+            .navigationTitle(L.t("Nuevo corte", "New batch"))
             .navigationBarTitleDisplayMode(.inline)
             .avisoDeFaltantes(faltan, visible: mostrarFaltan)
             .toolbar {
@@ -106,7 +106,7 @@ struct ElegirMovimientosView: View {
                         L.t("No queda dinero sin depositar", "Nothing left undeposited"),
                         systemImage: "checkmark.circle",
                         description: Text(L.t("Todos los ingresos registrados ya están en algún corte. Captura primero en Ingresos lo que falte.",
-                                              "Every recorded income is already in a cut. Record what's missing in Income first."))
+                                              "Every recorded income is already in a batch. Record what's missing in Income first."))
                     )
                 } else {
                     List(libres) { m in

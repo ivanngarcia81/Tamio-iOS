@@ -61,7 +61,7 @@ struct RegistrarDepositoView: View {
                     Text(L.t("SE REGISTRA ASÍ", "RECORDED AS"))
                 } footer: {
                     Text(L.t("El monto es la suma de los movimientos del corte; no se teclea.",
-                             "The amount is the sum of the cut's entries; it isn't typed."))
+                             "The amount is the sum of the batch's entries; it isn't typed."))
                 }
 
                 Section {

@@ -187,10 +187,10 @@ final class DepositosViewModel {
         let nuevo = Corte(
             id: UUID().uuidString,
             titulo: titulo.trimmingCharacters(in: .whitespaces).isEmpty
-                ? L.t("Corte sin título", "Untitled cut")
+                ? L.t("Corte sin título", "Untitled batch")
                 : titulo.trimmingCharacters(in: .whitespaces),
             descripcion: L.t("Corte creado hoy · elige qué dinero sin depositar va en él",
-                             "Cut created today · pick which undeposited money goes in it"),
+                             "Batch created today · pick which undeposited money goes in it"),
             estado: .pendiente,
             movimientos: [],
             registro: RegistroDeposito(cuenta: cuenta.isEmpty ? Corte.sinAsignar : cuenta,

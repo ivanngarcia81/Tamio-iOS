@@ -87,7 +87,7 @@ struct SegundaFirmaView: View {
                 Section {
                     Text(corte.soloRevision
                          ? L.t("Este corte ya está depositado, así que el dinero no se puede volver a contar. Lo que sí se puede es revisar el registro: los movimientos, el total y la cuenta.",
-                               "This cut is already deposited, so the money cannot be counted again. What can still be checked is the record: the entries, the total and the account.")
+                               "This batch is already deposited, so the money cannot be counted again. What can still be checked is the record: the entries, the total and the account.")
                          : L.t("Otra persona vuelve a contar el dinero y confirma que cuadra. La app le tapa el total y le pide el suyo: si no se lo tapara, contar dos veces sería copiar una cifra.",
                                "Someone else counts the money again and confirms it adds up. The app hides the total and asks for theirs: without hiding it, counting twice would just be copying a figure."))
                         .font(.footnote).foregroundStyle(.secondary)
@@ -99,7 +99,7 @@ struct SegundaFirmaView: View {
                 if modo == .conteo { seccionConteo }
 
                 Section {
-                    Text(L.t("Corte: \(corte.titulo)", "Cut: \(corte.titulo)"))
+                    Text(L.t("Corte: \(corte.titulo)", "Batch: \(corte.titulo)"))
                         .font(.caption).foregroundStyle(.secondary)
                         .listRowBackground(Color.clear)
                 }
@@ -171,7 +171,7 @@ struct SegundaFirmaView: View {
             Text(L.t("QUIÉN FIRMA", "WHO SIGNS"))
         } footer: {
             Text(L.t("No sale quien registró el corte: nadie puede firmarse a sí mismo. Si en tesorería solo hay una persona, firma el pastor.",
-                     "Whoever recorded the cut is not listed: nobody signs for themselves. If treasury is one person, the pastor signs."))
+                     "Whoever recorded the batch is not listed: nobody signs for themselves. If treasury is one person, the pastor signs."))
         }
     }
 
@@ -264,7 +264,7 @@ struct SegundaFirmaView: View {
             Text(L.t("CUÁNTO CONTASTE", "HOW MUCH DID YOU COUNT"))
         } footer: {
             Text(L.t("El total del corte no se enseña aquí a propósito. Escribe el tuyo y toca Comprobar.",
-                     "The cut's total is not shown here on purpose. Enter yours and tap Check."))
+                     "The batch's total is not shown here on purpose. Enter yours and tap Check."))
         }
     }
 
@@ -279,9 +279,9 @@ struct SegundaFirmaView: View {
                     .font(.subheadline.weight(.semibold))
                 Text(v.cuadra
                      ? L.t("Contaste \(Money.fmt(v.cifra)), lo mismo que el corte. Ya puedes firmar.",
-                           "You counted \(Money.fmt(v.cifra)), the same as the cut. You can sign now.")
+                           "You counted \(Money.fmt(v.cifra)), the same as the batch. You can sign now.")
                      : L.t("Contaste \(Money.fmt(v.cifra)) y el corte dice \(Money.fmt(corte.montoTotal)) — una diferencia de \(Money.fmt(abs(v.cifra - corte.montoTotal))).",
-                           "You counted \(Money.fmt(v.cifra)) and the cut says \(Money.fmt(corte.montoTotal)) — a difference of \(Money.fmt(abs(v.cifra - corte.montoTotal)))."))
+                           "You counted \(Money.fmt(v.cifra)) and the batch says \(Money.fmt(corte.montoTotal)) — a difference of \(Money.fmt(abs(v.cifra - corte.montoTotal)))."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
