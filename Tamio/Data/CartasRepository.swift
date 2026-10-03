@@ -572,19 +572,82 @@ extension PlantillasRepository {
     func yaSeIntentoBajarlas() async -> Bool { false }
 }
 
-/// La maqueta las deriva del `enum`, que es de donde salían antes: sin sesión
-/// no hay base de la que leerlas y la pantalla tiene que enseñar algo.
+/// **La maqueta, con las mismas plantillas que recibe una iglesia de verdad**:
+/// las once que siembra el servidor (`sembrar_plantillas`, migración
+/// `20260930`), con sus textos, en el idioma de la app, y la del salario.
+///
+/// Antes las derivaba del `enum`: diecisiete tipos con el nombre y nada más,
+/// así que el revisor de Apple —que entra en la maqueta— veía «Sin asunto» en
+/// todas y «Nueva carta» abría con el cuerpo en blanco (QA de la Mac, 3-oct).
+/// Los textos se copiaron de la migración con un guion, no a mano: si el
+/// servidor los cambia, cambiarlos también aquí.
 ///
 /// **No se marcan de respaldo aquí.** En modo revisión son las únicas que hay
 /// y son las que toca enseñar; lo de respaldo lo decide quien cae en ellas
 /// teniendo una base detrás, que es `PlantillasConRespaldo`.
 struct MockPlantillasRepository: PlantillasRepository {
     func catalogo() async -> CatalogoPlantillas {
-        CatalogoPlantillas(lista: TipoPlantilla.allCases.map {
-            $0 == .salarioPastoral ? .salarioPastoral
-                                   : Plantilla(id: $0.rawValue, nombre: $0.titulo, tipo: $0)
-        })
+        let deFabrica = Self.semilla.map { tipo, asuntoEs, asuntoEn, cuerpoEs, cuerpoEn in
+            Plantilla(id: "maqueta-\(tipo.rawValue)",
+                      nombre: Plantilla.nombresDeFabrica[tipo].map { L.t($0.es, $0.en) } ?? tipo.titulo,
+                      tipo: tipo,
+                      asunto: L.t(asuntoEs, asuntoEn),
+                      saludo: L.t("A quien corresponda:", "To whom it may concern:"),
+                      cuerpoHtml: L.t(cuerpoEs, cuerpoEn),
+                      despedida: L.t("Atentamente, en el amor de Cristo,", "Sincerely, in the love of Christ,"),
+                      predeterminada: true)
+        }
+        return CatalogoPlantillas(lista: deFabrica + [.salarioPastoral])
     }
+
+    /// (tipo, asunto es, asunto en, cuerpo es, cuerpo en), en el orden de la
+    /// migración.
+    private static let semilla: [(TipoPlantilla, String, String, String, String)] = [
+        (.traslado,
+         "Carta de traslado — {{miembro_nombre}}", "Transfer letter — {{miembro_nombre}}",
+         "<p>Por medio de la presente hacemos constar que <b>{{miembro_nombre}}</b> es miembro de <b>{{iglesia_nombre}}</b> desde el {{fecha_membresia}} y ha solicitado su traslado.</p><p>Lo(a) encomendamos a la comunión de <b>{{iglesia_destino}}</b>, agradeciendo el recibimiento que le brinden.</p>",
+         "<p>We hereby certify that <b>{{miembro_nombre}}</b> has been a member of <b>{{iglesia_nombre}}</b> since {{fecha_membresia}} and has requested their transfer.</p><p>We commend them to the fellowship of <b>{{iglesia_destino}}</b>, and we thank you for the welcome you extend to them.</p>"),
+        (.recomendacion,
+         "Carta de recomendación — {{miembro_nombre}}", "Recommendation letter — {{miembro_nombre}}",
+         "<p>Hacemos constar que <b>{{miembro_nombre}}</b> es miembro de <b>{{iglesia_nombre}}</b> desde el {{fecha_membresia}}, donde ha demostrado fidelidad, buen testimonio y disposición para servir.</p><p>Lo(a) recomendamos sin reserva alguna.</p>",
+         "<p>We certify that <b>{{miembro_nombre}}</b> has been a member of <b>{{iglesia_nombre}}</b> since {{fecha_membresia}}, showing faithfulness, a good testimony, and a willingness to serve.</p><p>We recommend them without reservation.</p>"),
+        (.certificacion,
+         "Certificación de membresía — {{miembro_nombre}}", "Membership certification — {{miembro_nombre}}",
+         "<p>Certificamos que <b>{{miembro_nombre}}</b> es miembro de <b>{{iglesia_nombre}}</b> desde el {{fecha_membresia}}, con estado actual: {{estado_membresia}}.</p><p>Se extiende la presente a solicitud del interesado, en {{ciudad}}, el {{fecha_emision}}.</p>",
+         "<p>We certify that <b>{{miembro_nombre}}</b> has been a member of <b>{{iglesia_nombre}}</b> since {{fecha_membresia}}, with current status: {{estado_membresia}}.</p><p>Issued at the interested party's request, in {{ciudad}}, on {{fecha_emision}}.</p>"),
+        (.certificadoMiembro,
+         "Constancia de miembro activo — {{miembro_nombre}}", "Active member certificate — {{miembro_nombre}}",
+         "<p>Hacemos constar que <b>{{miembro_nombre}}</b> es miembro <b>activo</b> de <b>{{iglesia_nombre}}</b> y participa regularmente de nuestros servicios y actividades.</p>",
+         "<p>We certify that <b>{{miembro_nombre}}</b> is an <b>active</b> member of <b>{{iglesia_nombre}}</b> and regularly participates in our services and activities.</p>"),
+        (.buenaConducta,
+         "Carta de buena conducta — {{miembro_nombre}}", "Good conduct letter — {{miembro_nombre}}",
+         "<p>Hacemos constar que <b>{{miembro_nombre}}</b>, miembro de <b>{{iglesia_nombre}}</b>, ha mantenido una conducta íntegra y un buen testimonio dentro y fuera de nuestra congregación.</p>",
+         "<p>We certify that <b>{{miembro_nombre}}</b>, a member of <b>{{iglesia_nombre}}</b>, has maintained an upright conduct and a good testimony inside and outside our congregation.</p>"),
+        (.presentacion,
+         "Carta de presentación — {{miembro_nombre}}", "Introduction letter — {{miembro_nombre}}",
+         "<p>Presentamos a <b>{{miembro_nombre}}</b>, miembro de <b>{{iglesia_nombre}}</b>, y agradecemos la atención y las facilidades que puedan brindarle.</p>",
+         "<p>We introduce <b>{{miembro_nombre}}</b>, a member of <b>{{iglesia_nombre}}</b>, and we appreciate any attention and assistance you can extend to them.</p>"),
+        (.invitacion,
+         "Invitación", "Invitation",
+         "<p>En nombre de <b>{{iglesia_nombre}}</b> nos complace extenderle una cordial invitación a nuestra actividad, que se celebrará próximamente en {{ciudad}}.</p><p>Su presencia será de gran bendición para nosotros.</p>",
+         "<p>On behalf of <b>{{iglesia_nombre}}</b>, we are pleased to extend a cordial invitation to our upcoming event in {{ciudad}}.</p><p>Your presence will be a great blessing to us.</p>"),
+        (.agradecimiento,
+         "Agradecimiento", "Thank-you letter",
+         "<p>En nombre de <b>{{iglesia_nombre}}</b> queremos expresarle nuestro más sincero agradecimiento por su apoyo y colaboración.</p><p>Que el Señor le recompense abundantemente.</p>",
+         "<p>On behalf of <b>{{iglesia_nombre}}</b>, we wish to express our most sincere gratitude for your support and collaboration.</p><p>May the Lord reward you abundantly.</p>"),
+        (.nombramiento,
+         "Nombramiento ministerial — {{miembro_nombre}}", "Ministerial appointment — {{miembro_nombre}}",
+         "<p>Hacemos constar que <b>{{miembro_nombre}}</b> ha sido nombrado(a) para servir en <b>{{iglesia_nombre}}</b>, con vigencia a partir del {{fecha_emision}}.</p><p>Pedimos a Dios que respalde su labor.</p>",
+         "<p>We certify that <b>{{miembro_nombre}}</b> has been appointed to serve at <b>{{iglesia_nombre}}</b>, effective {{fecha_emision}}.</p><p>We pray that God blesses their labor.</p>"),
+        (.certificadoServicio,
+         "Constancia de servicio — {{miembro_nombre}}", "Certificate of service — {{miembro_nombre}}",
+         "<p>Hacemos constar que <b>{{miembro_nombre}}</b> ha servido fielmente en <b>{{iglesia_nombre}}</b>, cumpliendo sus responsabilidades con dedicación y excelencia.</p>",
+         "<p>We certify that <b>{{miembro_nombre}}</b> has served faithfully at <b>{{iglesia_nombre}}</b>, fulfilling their responsibilities with dedication and excellence.</p>"),
+        (.personalizada,
+         "", "",
+         "<p>Escribe aquí el contenido. Puedes insertar variables como {{miembro_nombre}}, {{iglesia_nombre}} o {{fecha_actual}} desde el menú de arriba.</p>",
+         "<p>Write the content here. You can insert variables such as {{miembro_nombre}}, {{iglesia_nombre}}, or {{fecha_actual}} from the menu above.</p>"),
+    ]
 }
 
 /// **Las de la iglesia.** Solo bajan: el iPhone todavía no crea ni edita
