@@ -78,7 +78,12 @@ struct MockDashboardRepository: DashboardRepository {
         // una capa más abajo: Inicio decía "$48,320.00 · 132 registros" de
         // septiembre y la lista de Ingresos, con los mismos movimientos
         // delante, sumaba $23,863.00 en 8.
-        let movimientos = MockMovimientosRepository.todos
+        //
+        // **Y solo lo aprobado**, como `DashboardCalculado`: la maqueta sumaba
+        // también el gasto que espera visto bueno, y su Inicio decía $5,518.87
+        // de gastos mientras Reportes, con la regla buena, decía $4,918.87 del
+        // mismo mes (QA de la Mac, 3-oct). Es lo que ve el revisor de Apple.
+        let movimientos = MockMovimientosRepository.todos.filter { $0.estadoRevision == .aprobado }
         let actual = CalculadoraInicio.resumen(movimientos, en: Fechas.intervalo(periodo))
         let anterior = CalculadoraInicio.resumen(movimientos, en: Fechas.intervalo(periodo, hace: 1))
 
@@ -115,23 +120,37 @@ struct MockDashboardRepository: DashboardRepository {
             // Inicio, el badge del tab y la propia bandeja responden a la misma
             // pregunta y tienen que dar el mismo número.
             pendientes: await RevisarCalculado().asuntos().filter { !$0.archivado }.count,
-            tramos: Self.seisMeses,
+            tramos: Self.seisMeses(movimientos),
             // La dona reparte EXACTAMENTE los ingresos del periodo, así que
             // su centro y la tarjeta de Ingresos no pueden discrepar.
             ingresosPorCategoria: actual.porCategoria,
             recientes: Self.recientes,
-            semana: Self.semana
+            // De la agenda de la maqueta, la misma que enseña la Agenda: iban
+            // escritos a mano con fechas de agosto («VIE 21») que en octubre
+            // caían en otro día de la semana (QA, 3-oct).
+            semana: DashboardCalculado.semana(await MockAgendaRepository().resumen())
         )
     }
 
-    private static var seisMeses: [MesResumen] {
-        let et = L.esEspanol
-            ? ["Mar", "Abr", "May", "Jun", "Jul", "Ago"]
-            : ["Mar", "Apr", "May", "Jun", "Jul", "Aug"]
-        let ing = [41_000_00, 46_200_00, 39_800_00, 52_400_00, 45_100_00, 48_320_00]
-        let gas = [28_000_00, 33_100_00, 29_500_00, 36_200_00, 30_400_00, 21_145_50]
-        return (0..<6).map { i in
-            MesResumen(clave: "m\(i)", etiqueta: et[i], ingresos: ing[i], gastos: gas[i])
+    /// **Los seis meses que acaban en el actual**, como en `DashboardCalculado`.
+    /// Iban escritos de marzo a agosto aunque la app dijera octubre (QA,
+    /// 3-oct). Donde la maqueta tiene movimientos —los dos últimos meses— la
+    /// barra es su suma, la misma que da Reportes; antes de eso, el relleno de
+    /// siempre, para que la gráfica no salga con cuatro barras vacías.
+    private static func seisMeses(_ movimientos: [Movimiento]) -> [MesResumen] {
+        let relleno = [(41_000_00, 28_000_00), (46_200_00, 33_100_00), (39_800_00, 29_500_00),
+                       (52_400_00, 36_200_00), (45_100_00, 30_400_00), (48_320_00, 21_145_50)]
+        let cal = Calendar.current
+        return (0..<6).reversed().enumerated().compactMap { i, atras in
+            guard let mes = cal.date(byAdding: .month, value: -atras, to: Date()),
+                  let rango = cal.dateInterval(of: .month, for: mes) else { return nil }
+            let delMes = movimientos.filter { rango.contains($0.fecha) }
+            let ingresos = delMes.filter(\.esIngreso).reduce(0) { $0 + $1.monto }
+            let gastos = delMes.filter { !$0.esIngreso }.reduce(0) { $0 + $1.monto }
+            return MesResumen(clave: Fechas.clavePeriodo(mes),
+                              etiqueta: L.formateador("LLL").string(from: mes).capitalized,
+                              ingresos: delMes.isEmpty ? relleno[i].0 : ingresos,
+                              gastos: delMes.isEmpty ? relleno[i].1 : gastos)
         }
     }
 
@@ -148,22 +167,6 @@ struct MockDashboardRepository: DashboardRepository {
         ]
     }
 
-    private static var semana: [AgendaItem] {
-        [
-            AgendaItem(id: "1", dia: L.t("VIE", "FRI"), num: "21",
-                       titulo: L.t("Consejo de ancianos", "Elders council"),
-                       subtitulo: L.t("19:00 · salón anexo · levantar acta", "7:00 PM · annex hall · minutes"), familia: 0),
-            AgendaItem(id: "2", dia: L.t("DOM", "SUN"), num: "23",
-                       titulo: L.t("Culto matutino", "Morning service"),
-                       subtitulo: L.t("10:00 · roster completo", "10:00 · full roster"), familia: 1),
-            AgendaItem(id: "3", dia: L.t("DOM", "SUN"), num: "23",
-                       titulo: L.t("Depósito bancario", "Bank deposit"),
-                       subtitulo: L.t("Banorte · 14 movimientos sin depositar", "Chase · 14 undeposited items"), familia: 2),
-            AgendaItem(id: "4", dia: L.t("MIÉ", "WED"), num: "26",
-                       titulo: L.t("Carta de traslado · J. Medina", "Transfer letter · J. Medina"),
-                       subtitulo: L.t("Pendiente de firma del pastor", "Awaiting pastor's signature"), familia: 3),
-        ]
-    }
 }
 
 /// **Inicio no es un dato: es una consulta**, como el estado financiero y como
@@ -279,7 +282,7 @@ struct DashboardCalculado: DashboardRepository {
     /// los calcula el propio protocolo contra la fecha de hoy. El mock traía
     /// cuatro de agosto escritos a mano, así que en septiembre anunciaba un
     /// consejo de ancianos "mañana viernes 21" estando a domingo.
-    private static func semana(_ resumen: ResumenAgenda) -> [AgendaItem] {
+    static func semana(_ resumen: ResumenAgenda) -> [AgendaItem] {
         resumen.proximos.prefix(4).map { c in
             AgendaItem(id: c.id, dia: c.diaSemana, num: c.numDia,
                        titulo: c.evento.titulo,
