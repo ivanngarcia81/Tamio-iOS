@@ -242,7 +242,10 @@ struct PantallaMembresia: View {
             if enLinea {
                 HStack(spacing: 9) { numero.fixedSize(); rotulo }
             } else {
-                VStack(alignment: .leading, spacing: 2) { numero; rotulo }
+                // El rótulo entero, sin encoger: si no, `ViewThatFits` daba la
+                // fila de ocho por buena con los rótulos cortados («Nuevos
+                // del…», «Con ausen…») en vez de pasar a 4 × 2 (QA, 3-oct).
+                VStack(alignment: .leading, spacing: 2) { numero; rotulo.fixedSize(horizontal: true, vertical: false) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
