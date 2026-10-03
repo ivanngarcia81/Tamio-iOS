@@ -310,9 +310,24 @@ struct PantallaCartas: View {
         }
     }
 
+    /// **Lo que falta, marcado, no en blanco.** En la vista previa de una
+    /// plantilla no hay persona elegida, y los datos del miembro salían como
+    /// huecos: «certifica que  ha sido miembro desde  …», que se lee como un
+    /// fallo (Iván, 3-oct). Aquí cada uno sale con su nombre entre corchetes;
+    /// la carta emitida sigue sin llaves ni corchetes.
     private func resuelto(_ t: String) -> String {
-        VariablesCarta.aplicar(t, CartaEnEdicion()
-            .contextoVariables(ConfiguracionIglesiaViewModel.compartido.config))
+        var contexto = CartaEnEdicion()
+            .contextoVariables(ConfiguracionIglesiaViewModel.compartido.config)
+        for clave in VariablesCarta.claves where (contexto[clave] ?? "").isEmpty {
+            contexto[clave] = "[\(Self.sinArticulo(VariablesCarta.rotulo(clave)))]"
+        }
+        return VariablesCarta.aplicar(t, contexto)
+    }
+
+    /// «el nombre del miembro» → «nombre del miembro»; «the city» → «city».
+    private static func sinArticulo(_ s: String) -> String {
+        for a in ["el ", "la ", "the "] where s.hasPrefix(a) { return String(s.dropFirst(a.count)) }
+        return s
     }
 
     private func bloqueDeTexto<C: View>(_ titulo: String,
