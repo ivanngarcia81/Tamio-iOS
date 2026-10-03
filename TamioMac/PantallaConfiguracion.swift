@@ -944,16 +944,18 @@ struct PantallaConfiguracion: View {
     private var seccionCategorias: some View {
         Grupo(titulo: L.t("INGRESOS", "INCOME")) {
             let filas = categorias.filas(.ingreso)
+            let colores = Paleta.coloresSinRepetir(filas.map(\.nombre))
             ForEach(Array(filas.enumerated()), id: \.offset) { i, f in
                 FilaCategoriaVista(nombre: f.nombre, valor: valorDe(f),
-                                   ultimo: i == filas.count - 1)
+                                   ultimo: i == filas.count - 1, color: colores[f.nombre])
             }
         }
         Grupo(titulo: L.t("GASTOS", "EXPENSES")) {
             let filas = categorias.filas(.gasto)
+            let colores = Paleta.coloresSinRepetir(filas.map(\.nombre))
             ForEach(Array(filas.enumerated()), id: \.offset) { i, f in
                 FilaCategoriaVista(nombre: f.nombre, valor: valorDe(f),
-                                   ultimo: i == filas.count - 1)
+                                   ultimo: i == filas.count - 1, color: colores[f.nombre])
             }
         }
         Nota(L.t("Las categorías se comparten con la app web: renombrar una aquí la renombra en todos los reportes y PDF.",
@@ -1412,11 +1414,13 @@ struct FilaCategoriaVista: View {
     let nombre: String
     var valor: String = ""
     var ultimo = false
+    /// El de `Paleta.coloresSinRepetir` de toda la pestaña; sin él, el suyo suelto.
+    var color: Color? = nil
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(Paleta.categoria(Catalogos.clave(deEtiqueta: nombre), nombre: nombre))
+                    .fill(color ?? Paleta.categoria(Catalogos.clave(deEtiqueta: nombre), nombre: nombre))
                     .frame(width: 10, height: 10)
                 Text(nombre).font(.system(size: 15.5))
                 Spacer(minLength: 0)

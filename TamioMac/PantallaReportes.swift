@@ -635,11 +635,12 @@ struct PantallaReportes: View {
                     .padding(.vertical, 26)
             } else {
                 let total = cats.reduce(0) { $0 + $1.monto }
+                // Un color por categoría, sin repetir dentro de la dona.
+                let colores = Paleta.coloresSinRepetir(cats.map(\.nombre))
                 Chart(cats) { c in
                     SectorMark(angle: .value("Importe", Double(c.monto) / 100),
                                innerRadius: .ratio(0.62), angularInset: 1.5)
-                        .foregroundStyle(Paleta.categoria(Catalogos.clave(deEtiqueta: c.nombre),
-                                                          nombre: c.nombre))
+                        .foregroundStyle(colores[c.nombre] ?? Paleta.pizarra)
                         .cornerRadius(3)
                 }
                 .chartBackground { _ in
@@ -647,6 +648,25 @@ struct PantallaReportes: View {
                         .font(.system(size: 14, weight: .bold)).monospacedDigit()
                 }
                 .frame(height: 150)
+                .padding(.top, 12)
+                // **La leyenda**, como en el Inicio: sin ella la dona dice que
+                // hay un reparto y no de qué (QA, 3-oct).
+                VStack(spacing: 7) {
+                    ForEach(cats) { c in
+                        HStack(spacing: 8) {
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(colores[c.nombre] ?? Paleta.pizarra)
+                                .frame(width: 9, height: 9)
+                            Text(c.nombre).font(.system(size: 12)).lineLimit(1)
+                            Spacer(minLength: 6)
+                            Text(Money.fmt(c.monto)).font(.system(size: 12)).monospacedDigit()
+                            Text(total > 0 ? "\(Int((Double(c.monto) / Double(total) * 100).rounded()))%" : "—")
+                                .font(.system(size: 12)).monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(width: 38, alignment: .trailing)
+                        }
+                    }
+                }
                 .padding(.top, 12)
             }
         }

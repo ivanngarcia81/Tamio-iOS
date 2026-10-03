@@ -271,6 +271,10 @@ enum Paleta {
     static let azulCielo = Color("TamioCat4")
     static let ambar    = Color("TamioCat5")
     static let pizarra  = Color("TamioCat6")
+    /// Solo para las categorías propias cuando los seis de arriba ya están
+    /// tomados en la misma gráfica (`coloresSinRepetir`). Ninguna categoría de
+    /// fábrica lo usa, así que nunca se confunde con una.
+    static let rosa     = Color.dinamico(claro: 0xDB2777, oscuro: 0xF472B6)
 
     /// Colores de la dona de INGRESOS por categoría, en orden de tamaño:
     /// Diezmos (verde) · Ofrendas (morado) · Misiones (cian) · Eventos (naranja).
@@ -354,8 +358,12 @@ enum Paleta {
     /// La paleta de las categorías propias. Son los mismos acentos que ya usa
     /// la app —no se inventan colores nuevos—, y el reparto es estable porque
     /// sale del nombre: no depende del orden de la lista ni de cuántas haya.
+    ///
+    /// El último era `morado` otra vez —ya está en `donut[1]`, el de Ofrenda—:
+    /// dos de cada siete propias salían moradas y en la dona no se distinguían
+    /// de la ofrenda (QA de la Mac, 3-oct). Ahora es `rosa`.
     private static var acentosPropios: [Color] {
-        [donut[0], donut[1], donut[2], donut[3], azulCielo, ambar, morado]
+        [donut[0], donut[1], donut[2], donut[3], azulCielo, ambar, rosa]
     }
 
     /// Los símbolos de las propias. Genéricos a propósito: no se puede acertar
@@ -381,6 +389,41 @@ enum Paleta {
 
     static func propia(_ nombre: String) -> Color {
         acentosPropios[indicePropio(nombre, acentosPropios.count)]
+    }
+
+    /// **Los colores de una gráfica, sin repetir.** `categoria(_:nombre:)` da
+    /// el color de cada una por separado, y una propia —o «Otro»— podía caer
+    /// en el mismo que una de fábrica: en la dona de la maqueta, Ofrenda, Otro
+    /// y «Fondo de construcción» salían las tres moradas (QA, 3-oct).
+    ///
+    /// Las de fábrica conservan siempre el suyo, también el gris; las propias
+    /// y «Otro» conservan el suyo si nadie de la lista lo tiene ya, y si no
+    /// toman el primero libre de la reserva. Se pide con la lista ENTERA de la gráfica
+    /// (la dona y su leyenda, o una pestaña de Ajustes), para que dentro de
+    /// ella no se repita ninguno.
+    static func coloresSinRepetir(_ nombres: [String]) -> [String: Color] {
+        var colores: [String: Color] = [:]
+        // Los grises no cuentan como «tomados»: el gris es el de todas las de
+        // fábrica sin acento, y repetirlo es lo esperado (la ley de color).
+        var usados: [Color] = []
+        var propias: [String] = []
+        for n in nombres where colores[n] == nil {
+            if let c = Catalogos.clave(deEtiqueta: n), c != .otro {
+                let color = categoria(c)
+                colores[n] = color
+                if color != pizarra { usados.append(color) }
+            } else {
+                propias.append(n)
+            }
+        }
+        let reserva = [azulCielo, ambar, rosa, cian, naranja, morado, brand]
+        for n in propias where colores[n] == nil {
+            let suyo = categoria(Catalogos.clave(deEtiqueta: n), nombre: n)
+            let color = usados.contains(suyo) ? (reserva.first { !usados.contains($0) } ?? suyo) : suyo
+            colores[n] = color
+            usados.append(color)
+        }
+        return colores
     }
 
     static func iconoPropio(_ nombre: String) -> String {
