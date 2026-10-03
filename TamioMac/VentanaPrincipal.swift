@@ -511,7 +511,10 @@ struct VentanaPrincipal: View {
             // no dice de cuándo, y esta pantalla siempre está encuadrada en un
             // mes: es el dato que le da sentido a los otros dos.
             guard let mes = vm.mes else { return cuenta }
-            return "\(mes.formatted(.dateTime.month(.wide).year())) · \(cuenta)"
+            // Con `Fechas.periodoLegible`, como Reportes y la Agenda: con el
+            // `formatted` del sistema salía «octubre de 2026» aquí y «Octubre
+            // 2026» allí, y en el idioma del Mac en vez del de la app (QA, 3-oct).
+            return "\(Fechas.periodoLegible(Fechas.clavePeriodo(mes))) · \(cuenta)"
         }
         if estado.seccion == .registro {
             let n = registro.visibles.count
@@ -560,8 +563,11 @@ struct VentanaPrincipal: View {
             let banco = depositos.items
                 .filter { $0.estado == .depositado }
                 .reduce(0) { $0 + $1.suma }
-            let base = L.t("\(n) \(c) · \(Money.fmt(banco)) en el banco",
-                           "\(n) \(c) · \(Money.fmt(banco)) banked")
+            // Sin nada depositado no se dice «$0.00 en el banco»: es ruido
+            // delante de lo que sí importa, lo que sigue en caja (QA, 3-oct).
+            let base = banco == 0 ? "\(n) \(c)"
+                : L.t("\(n) \(c) · \(Money.fmt(banco)) en el banco",
+                      "\(n) \(c) · \(Money.fmt(banco)) banked")
             return pend == 0 ? base
                 : L.t("\(base) · \(pend) en caja", "\(base) · \(pend) in the cash box")
         }
