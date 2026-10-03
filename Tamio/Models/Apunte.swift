@@ -137,8 +137,14 @@ struct Apunte: Identifiable, Hashable {
             return L.t("Se eliminó el movimiento «\(d("concepto"))» de \(d("monto")) (folio \(d("folio")))",
                        "Transaction «\(d("concepto"))» for \(d("monto")) was deleted (folio \(d("folio")))")
         case .corteEntregado:
-            return L.t("Salió de la caja el corte «\(d("corte"))», con \(d("movimientos")) movimiento(s)",
-                       "The «\(d("corte"))» cut left the cash box, with \(d("movimientos")) entries")
+            // Con su plural: «con 1 movimiento», «con 18 movimientos» (QA,
+            // 3-oct; antes «movimiento(s)»).
+            let n = d("movimientos")
+            return n == "1"
+                ? L.t("Salió de la caja el corte «\(d("corte"))», con 1 movimiento",
+                      "The «\(d("corte"))» cut left the cash box, with 1 entry")
+                : L.t("Salió de la caja el corte «\(d("corte"))», con \(n) movimientos",
+                      "The «\(d("corte"))» cut left the cash box, with \(n) entries")
         case .corteDepositado:
             return L.t("El corte «\(d("corte"))» llegó al banco",
                        "The «\(d("corte"))» cut reached the bank")

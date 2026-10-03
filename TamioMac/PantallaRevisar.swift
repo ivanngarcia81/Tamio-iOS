@@ -65,7 +65,7 @@ struct PantallaRevisar: View {
     /// QUÉ espera cambia por dónde se empieza.
     private var resumenDeTipos: String {
         vm.tiposPresentes
-            .map { "\(vm.count($0)) \($0.etiqueta.lowercased())" }
+            .map { $0.contado(vm.count($0)) }
             .joined(separator: " · ")
     }
 
