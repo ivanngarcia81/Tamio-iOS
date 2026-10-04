@@ -19,22 +19,22 @@ sigamos».
 > - **La 1.0.2 (2026100102, de `6847014`) · el IPA EN REVISIÓN desde el 1-oct** (lo subió Iván;
 >   «What's New» en español e inglés). Lleva la carta del salario, los arreglos de cartas,
 >   Aportantes e Ingresos por categoría, y **Plaid dentro y apagado** por el interruptor del
->   servidor (`docs/PLAID.md`). **La Mac, sin subir, es otro build: 2026100103, de `77975a5`**
->   (1-oct, noche): lo mismo más el Inicio del Mac sin «vs vs septiembre». `.pkg` en
->   `~/Desktop/Tamio-mac/Tamio.pkg` y el DMG notarizado al lado (para tamio.church, no para la
->   tienda; SHA-256 `3fc5d599…a6c4`, Gatekeeper «Notarized Developer ID», universal). Los
->   2026100102 del Mac, en `anterior-2026100102/`. **Un build nuevo necesita un número mayor que
->   2026100103.**
+>   servidor (`docs/PLAID.md`).
+> - **La Mac 1.0.2 (2026100104, de `77975a5`) · EN REVISIÓN desde el 2-oct** (la subió Iván,
+>   añadiendo la plataforma macOS a la ficha, con descripción propia del Mac). Es lo mismo más el
+>   Inicio del Mac sin «vs vs septiembre». El 2026100103 Apple ya lo tenía y por eso se rehízo
+>   como 104. `.pkg` en `~/Desktop/Tamio-mac/Tamio.pkg`; el DMG de al lado es el 2026100103 (mismo
+>   código; para tamio.church, no para la tienda; SHA-256 `3fc5d599…a6c4`, Gatekeeper «Notarized
+>   Developer ID», universal), SIN PUBLICAR. Los anteriores, en `anterior-2026100102/` y
+>   `anterior-2026100103/`. **Un build nuevo necesita un número mayor que 2026100104.**
 > - **Capturas del Mac: se quedan las del 29-sep.** Las del 1-oct salieron con el mes casi vacío
 >   (la maqueta fecha «hace N días» y el día 1 todo cae en el mes anterior). Si se rehacen, a
 >   mitad de mes. El guion pide la Debug en `/Applications`, pero ahí está la del `.pkg` (de
 >   root): se corre con una copia del guion que apunte a otra ruta.
 > - **Las plantillas de Cartas las siembra el servidor** desde el 30-sep (migración APLICADA): cada
 >   iglesia nueva nace con las 11 en español; la Pentecostal las tiene en los dos idiomas.
-> - **El Mac está LISTO PARA LA TIENDA, SIN SUBIR:** ahora es el paquete 1.0.2 (2026100103) de arriba (el 1.0.1
->   quedó en `anterior-2026092903/`). Las veinte capturas en `docs/capturas-tienda/mac` y `mac-en`
->   son de la 1.0.1 y siguen valiendo. Para subirlo (Iván): App Store Connect → Tamio Church →
->   añadir la plataforma macOS → el paquete con Transporter → las capturas.
+> - **El Mac ya está en la ficha** (plataforma macOS añadida el 2-oct). Las veinte capturas de
+>   `docs/capturas-tienda/mac` y `mac-en` son de la 1.0.1 y son las que se subieron.
 > - **El DMG publicado es el 2026092901, de `138f8a1`**: no lleva los arreglos visuales de `3c6e8cf`.
 > - **Repo:** `mac-target`, `main` y `liquid-glass` en `3c6e8cf` (local y GitHub); después va solo
 >   este resumen. **Tamio-iOS es PRIVADO desde el 30-sep**; Tamio-app sigue público (Pages y DMG) y
