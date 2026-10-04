@@ -1,24 +1,25 @@
 # Plaid · comprobar los libros contra el banco
 
-> ## Para seguir en un chat nuevo (1-oct-2026, noche)
+> ## Para seguir en un chat nuevo (4-oct-2026)
 >
 > Entrar con: «revisa Tamio-iOS, rama `mac-target` (`~/Desktop/Tamio-iOS`) y `plaid`
 > (`~/Desktop/Tamio-plaid`), lee el recuadro de `docs/PLAID.md` y sigamos con Plaid».
 >
 > **Dónde está todo.** Tamio-iOS `plaid` en `~/Desktop/Tamio-plaid`; Tamio-app `plaid` en
 > `~/Desktop/Tamio-app-plaid` (funciones `banco` y `borrar-cuenta`). `mac-target` lleva todo
-> Plaid. Al cerrar el 1-oct: **mac-target `6847014`** (incluye dos commits de otra sesión:
-> Aportantes e Ingresos por categoría), **plaid `4332ea2`**, Tamio-app **`f61b796`**, todo
-> empujado (lo de este recuadro va en un commit nuevo).
+> Plaid. **Desde el 3-oct `plaid` lleva también todo `mac-target`** (iba atrasada y el QA de la
+> Mac se hizo sobre ella sin saberlo): al cerrar el 4-oct las dos ramas son iguales y están
+> empujadas; Tamio-app `plaid` sigue en **`f61b796`**. El resumen del chat del 1 al 4-oct está en
+> `CONTEXTO.md` §0.-34.
 >
-> **La tienda (1-oct):** la **1.0.2 (2026100102)** de `6847014` está hecha y lleva Plaid **dentro y
-> apagado**. **El IPA ya está en revisión de Apple** (lo subió Iván). **La Mac todavía no**: Iván
-> espera a tener las capturas; el `.pkg` está en `~/Desktop/Tamio-mac/Tamio.pkg` (la Mac App
-> Store no acepta DMG). El DMG notarizado (`~/Desktop/Tamio-mac/Tamio.dmg`, universal) es para
-> la release de tamio.church y para instalar en el Mac de Iván. Los anteriores, en
-> `anterior-2026100101`. **Siguiente build: mayor que 2026100102.** Se archivó desde un worktree
-> limpio (otra sesión trabaja en `~/Desktop/Tamio-iOS`) con `-clonedSourcePackagesDirPath
-> /tmp/dd-plaid-iphone/SourcePackages` para tener LinkKit. Cuenta del revisor: «New Life
+> **La tienda (4-oct):** **iPhone 1.0.2 PUBLICADA** (2-oct), con Plaid dentro y apagado. **Mac 1.0.3
+> PUBLICADA** (4-oct). **Mac 1.0.4 (2026100302)**, de `df961bd`, con el QA de la Mac: el `.pkg` en
+> `~/Desktop/Tamio-mac/Tamio.pkg`, lo sube Iván con Transporter; el **DMG notarizado ya está
+> publicado** en la release `v1.0.0` de Tamio-app (`Tamio_universal.dmg`, lo que baja
+> tamio.church). **Siguiente build: mayor que 2026100302.** Se archiva desde un worktree limpio
+> con `MARKETING_VERSION` en la línea de comandos (el repo sigue diciendo 1.0.2 para los dos
+> targets) y `-clonedSourcePackagesDirPath` al `SourcePackages` de
+> `DerivedData/Tamio-ckzxhhdnzwnrhgdipcwebopsunqm` (ahí está LinkKit). Cuenta del revisor: «New Life
 > Church», con el banco apagado.
 >
 > **El interruptor del banco** (migración `20261001`, aplicada): `iglesias.banco_habilitado`,
@@ -57,21 +58,19 @@
 > apruebe producción** (2-oct), con todo lo de abajo.
 >
 > **Sigue:**
-> 1. **La tienda (2-oct):** la **1.0.2 del iPhone está PUBLICADA**. La Mac 1.0.2 se rehizo como
->    **2026100201** de `736dded` (con los puntos 4 y 6) para cambiarla por la 2026100104 que
->    esperaba en la cola; `~/Desktop/Tamio-mac/Tamio.pkg`, lo sube Iván. Siguiente build >
->    2026100201.
+> 1. **Subir la Mac 1.0.4** (Iván, con Transporter; ver «La tienda» arriba).
 > 2. **Esperar la aprobación de Plaid.**
 > 3. Con Plaid aprobado: llaves de producción, publicar la privacidad, encender el interruptor,
->    probar con un banco real (fase 7), y **sacar la 1.0.3** (iPhone y Mac) desde mac-target.
-> 4. **Hecho (1-oct, noche, sin commitear): la Mac reparte por rol como el iPad.**
+>    probar con un banco real (fase 7), y **sacar la 1.0.3 del iPhone** desde mac-target (la Mac
+>    ya va por la 1.0.4).
+> 4. **Hecho (1-oct, noche): la Mac reparte por rol como el iPad.**
 >    `SeccionMac.visible` filtra la barra con `Permisos.ve` (la secretaria: Reportes y
 >    Secretaría, y abre en Membresía; el tesorero: sin Secretaría salvo el padrón), y si lo
 >    elegido no le toca (⌘1, «Nueva acta…») vuelve a `seccionInicial`. Configuración esconde la
 >    Zona de riesgo a quien no es administrador, y los interruptores de «Acceso y áreas» solo los
 >    mueve él. «Nueva acta…» y «Nueva carta…» apagadas sin Secretaría. Visto en la Mac de prueba
 >    con `-rolForzado` secretaria, tesorero y sin él.
-> 5. **Hecho (1-oct, noche, sin commitear):** las pruebas de la bandeja eligen «Todos los meses»
+> 5. **Hecho (1-oct, noche):** las pruebas de la bandeja eligen «Todos los meses»
 >    con `bandejaEnTodosLosMeses()` (o el mes de antes con `bandejaEnElMes`). En el simulador con
 >    «Mi Iglesia»: pasan `testColoresBandejaIPhone`, `testEstadosIPhone` y
 >    `testOscuroEnInglesIPhone`, y **`testBandejaIPhone`** con los gastos resembrados (abajo).
@@ -84,7 +83,7 @@
 >    registrados por «Claude (prueba)». Se sembraron con `insert into public.transactions`
 >    (monto en céntimos, positivo, `tipo = 'gasto'`, `folio = ''`). Quitarlos:
 >    `update public.transactions set deleted = true where uid like 'e2e-f5i-%';`
-> 6. **Hecho (2-oct, sin commitear): los iconos de las líneas también en la Mac.** `BancoIcono`
+> 6. **Hecho (2-oct): los iconos de las líneas también en la Mac.** `BancoIcono`
 >    (logo del comercio, o el símbolo de su categoría, o la flecha) se mudó de `BancoView.swift` a
 >    `BancoRepository.swift`, junto a `BancoTextos`, porque la Mac no compila `Tamio/Views`. En la
 >    Mac va delante del comercio en Sin apuntar y en Emparejados, y en la cabecera del detalle.
@@ -94,6 +93,10 @@
 >    (`HojaLineaBanco`, que arma su propia cabecera y no lo llevaba: «United Airlines» salía sin
 >    logo), y en el detalle de la Mac aunque la línea no traiga comercio. Visto en el simulador
 >    con `testBandejaIPhone` (la hoja del Uber de $5.40, con su logo). No va en la Mac 2026100201.
+> 8. **Hecho (3-oct): el QA de la Mac** y sus arreglos (en la Mac 1.0.4): en el banco el comercio
+>    va antes que el texto del banco; el PDF del estado financiero con gastos y firmas; colores de
+>    categoría sin repetir y leyenda en Reportes; plurales; la maqueta (Inicio y plantillas) con
+>    las reglas de verdad; «batch» en vez de «cut» en inglés. Detalle en `CONTEXTO.md` §0.-34.
 >
 > **Cómo se prueba (lo que no está escrito en otro sitio):**
 > - Iglesia de prueba (`ig07644+prueba@gmail.com`, contraseña: pedírsela a Iván): **tres**

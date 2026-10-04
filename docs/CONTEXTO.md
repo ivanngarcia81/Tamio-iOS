@@ -5,7 +5,7 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
@@ -14,6 +14,75 @@ ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 QA del iPhone, del 12 al 14 (§0.-11).
 
 ---
+
+## 0.-34 Los roles e iconos de la Mac, el QA de la Mac, la 1.0.3 y la 1.0.4, y tamio.church en español · 1 al 4 de octubre
+
+**El chat en una línea:** se siguió con Plaid mientras Apple revisaba (nada de Plaid cambió:
+sigue esperando producción), y el trabajo se fue a la Mac: un QA entero de la app, sus arreglos,
+la Mac 1.0.3 publicada, la 1.0.4 hecha y su DMG en tamio.church, y la web en los dos idiomas.
+
+### Lo que se hizo
+
+- **La Mac reparte por rol como el iPad** (`b8866a3`): `SeccionMac.visible` filtra la barra con
+  `Permisos.ve`; la secretaria abre en Membresía y de Tesorería solo ve Reportes; Configuración
+  esconde la Zona de riesgo a quien no administra, y los interruptores de «Acceso y áreas» solo
+  los mueve el administrador.
+- **El banco en la Mac:** los iconos de las líneas (`BancoIcono` se mudó a `BancoRepository.swift`
+  porque la Mac no compila `Tamio/Views`), el icono también en la hoja de la línea del iPhone, y
+  en Sin apuntar el comercio va antes que el texto del banco (pedido por Iván con capturas).
+- **Las pruebas del banco** eligen «Todos los meses» (desde el 1-oct la bandeja abre en octubre y
+  las líneas de sandbox son de septiembre). En «Mi Iglesia» se resembraron los gastos `e2e-f5i-*`
+  y se quedan puestos (`docs/PLAID.md`).
+- **QA de la Mac (3-oct)**, en español claro y en inglés oscuro, todas las secciones, las hojas,
+  Configuración y los PDF. Arreglado (todo en la Mac 1.0.4):
+  - El **PDF del estado financiero** no traía los gastos por categoría ni las firmas, que el del
+    iPhone sí tiene: ahora sí (`FirmasPDF`, en claro aunque la app esté en oscuro).
+  - **Colores de categoría repetidos**: la lista de las propias llevaba el morado dos veces (el de
+    Ofrenda). `Paleta.coloresSinRepetir` reparte sin repetir dentro de cada gráfica; la dona de
+    Reportes lleva leyenda.
+  - **Plurales** («10 aportante sin vincular», «movimiento(s)»): `RevisionTipo.contado`.
+  - **La maqueta** (lo que ve el revisor de Apple): el Inicio con las reglas de verdad (solo lo
+    aprobado, los seis meses hasta el actual, «Esta semana» de la agenda) y las **plantillas
+    reales del servidor** en vez de diecisiete vacías.
+  - Subtítulos con el mes en el idioma de la app, «$0.00 en el banco» fuera, los ocho
+    indicadores de Membresía sin cortar, y la vista previa de una plantilla con «[nombre del
+    miembro]» en vez de huecos.
+  - **En inglés, «batch» y no «cut»** (decidido por Iván), en 48 textos; se queda «Cut and hand to
+    the teller», que es recortar el papel.
+- **La tienda:** iPhone 1.0.2 publicada (2-oct). Mac 1.0.2 se rehízo (2026100201) para cambiarla en
+  la cola, y Apple la aprobó; Mac 1.0.3 (2026100301) publicada el 4-oct; Mac **1.0.4
+  (2026100302)** hecha de `df961bd`, el `.pkg` para que lo suba Iván y el **DMG notarizado
+  publicado** en la release `v1.0.0` de Tamio-app (comprobado bajándolo del enlace de la web).
+- **tamio.church** (rama `pages` de Tamio-app): portada en español (`es.html`, y la inglesa manda
+  a ella a quien tiene el navegador en español), Términos y Reembolsos bilingües, fuera el aviso
+  de «borrador» de los Términos, y el **precio de lanzamiento**: $23.99/$239.99 hasta el
+  31-dic-2026, luego $39.99/$399.99, y quien se suscribe antes conserva su precio. Hay una rutina
+  en la nube que se lo recuerda a Iván el 1-ene-2027 a las 9:00 de Nueva York.
+
+### Lo que se aprendió
+
+- **`plaid` iba atrasada respecto a `mac-target`** (16 commits): el QA se hizo sobre ella y dos
+  hallazgos ya estaban arreglados en `mac-target`. Desde el 3-oct `plaid` se avanza hasta
+  `mac-target` antes de trabajar. Al unir, conflicto en `PantallaRevisar.swift` (los plurales
+  estaban arreglados dos veces); se quedó la versión compartida.
+- **La ficha en español de la App Store no está publicada**: hasta en México sale en inglés, así
+  que las palabras clave en español no cuentan. Se propuso subtítulo y palabras clave nuevos en
+  inglés y añadir «Spanish (Mexico)» (que la tienda de EE. UU. también lee). Sin aplicar.
+- `strings` no encuentra los textos de menos de 16 bytes de un binario Swift (van dentro del
+  código) ni los que llevan acentos: para comprobar un paquete, buscar uno largo y ASCII.
+- `ViewThatFits` da por buena una fila cuyos `Text` pueden encoger: para que pase a la otra
+  forma, el rótulo de la fila tiene que llevar `fixedSize`.
+- El correo de «ASO Scout» era publicidad en frío, no una estafa: lo que decía era cierto (Tamio
+  Church no sale entre los 200 primeros de «church»).
+
+### Lo que sigue
+
+- **Iván:** subir la Mac 1.0.4 con Transporter (novedades en el chat del 4-oct).
+- **Plaid:** esperar la aprobación de producción; luego la fase 7 y la 1.0.3 del iPhone
+  (`docs/PLAID.md`).
+- La ficha en español y las palabras clave nuevas (Iván decide).
+- El 1-ene-2027: subir los precios en Lemon Squeezy (solo nuevos) y quitar el aviso de la web.
+- `docs/SIGUIENTE-CHAT.md` tiene cambios sin commitear de otra sesión desde el 2-oct: no se tocó.
 
 ## 0.-33 La carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2 · 30 de septiembre, noche
 
