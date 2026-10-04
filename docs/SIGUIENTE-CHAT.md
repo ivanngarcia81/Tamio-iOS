@@ -14,47 +14,53 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 30-sep, noche:**
-> - **Tamio Church 1.0.1 está PUBLICADA** (en la tienda desde el 30-sep, 16:49 UTC). Nada en revisión.
-> - **La 1.0.2 (2026100102, de `6847014`) · el IPA EN REVISIÓN desde el 1-oct** (lo subió Iván;
->   «What's New» en español e inglés). Lleva la carta del salario, los arreglos de cartas,
->   Aportantes e Ingresos por categoría, y **Plaid dentro y apagado** por el interruptor del
->   servidor (`docs/PLAID.md`).
-> - **La Mac 1.0.2 (2026100104, de `77975a5`) · EN REVISIÓN desde el 2-oct** (la subió Iván,
->   añadiendo la plataforma macOS a la ficha, con descripción propia del Mac). Es lo mismo más el
->   Inicio del Mac sin «vs vs septiembre». El 2026100103 Apple ya lo tenía y por eso se rehízo
->   como 104. `.pkg` en `~/Desktop/Tamio-mac/Tamio.pkg`; el DMG de al lado es el 2026100103 (mismo
->   código; para tamio.church, no para la tienda; SHA-256 `3fc5d599…a6c4`, Gatekeeper «Notarized
->   Developer ID», universal), SIN PUBLICAR. Los anteriores, en `anterior-2026100102/` y
->   `anterior-2026100103/`. **Un build nuevo necesita un número mayor que 2026100104.**
-> - **Capturas del Mac: se quedan las del 29-sep.** Las del 1-oct salieron con el mes casi vacío
->   (la maqueta fecha «hace N días» y el día 1 todo cae en el mes anterior). Si se rehacen, a
->   mitad de mes. El guion pide la Debug en `/Applications`, pero ahí está la del `.pkg` (de
->   root): se corre con una copia del guion que apunte a otra ruta.
-> - **Las plantillas de Cartas las siembra el servidor** desde el 30-sep (migración APLICADA): cada
->   iglesia nueva nace con las 11 en español; la Pentecostal las tiene en los dos idiomas.
-> - **El Mac ya está en la ficha** (plataforma macOS añadida el 2-oct). Las veinte capturas de
->   `docs/capturas-tienda/mac` y `mac-en` son de la 1.0.1 y son las que se subieron.
-> - **El DMG publicado es el 2026092901, de `138f8a1`**: no lleva los arreglos visuales de `3c6e8cf`.
-> - **Repo:** `mac-target`, `main` y `liquid-glass` en `3c6e8cf` (local y GitHub); después va solo
->   este resumen. **Tamio-iOS es PRIVADO desde el 30-sep**; Tamio-app sigue público (Pages y DMG) y
->   su regla protege `main` y `pages`.
-> - **Lo que sigue:** subir la 1.0.2 (iOS y Mac); el «Promotional Text» de la app vieja (Iván);
->   el precio con Plaid (recomendado: un solo plan con el banco, más caro, solo para clientes nuevos
->   y cuando el banco esté en la tienda; antes, la cotización de Plaid — §0.-32); y Tauri para
->   Windows desde `281cce0` de Tamio-app (¿PC con Windows?, ¿Microsoft Store o descarga?).
+> **Al 4-oct** (el detalle, en `CONTEXTO.md` §0.-34 y en el recuadro de `docs/PLAID.md`):
+> - **iPhone/iPad 1.0.2 PUBLICADA** (2-oct), con la carta del salario y **Plaid dentro y apagado**
+>   por el interruptor del servidor. La **1.0.3 del iPhone sale cuando Plaid apruebe producción**
+>   (decidido por Iván), con lo que haya en `mac-target` para entonces.
+> - **Mac 1.0.3 PUBLICADA** (4-oct). **Mac 1.0.4 (2026100302)**, de `df961bd`, con el QA de la Mac
+>   (PDF del estado financiero con gastos y firmas, colores de categoría sin repetir, plurales,
+>   la maqueta con las reglas de verdad y las plantillas reales, «batch» en inglés): el `.pkg` en
+>   `~/Desktop/Tamio-mac/Tamio.pkg`, **lo sube Iván** con Transporter; el **DMG notarizado está
+>   PUBLICADO** desde el 4-oct en la release `v1.0.0` de Tamio-app (`Tamio_universal.dmg`, lo que
+>   baja tamio.church). Los anteriores, en `~/Desktop/Tamio-mac/anterior-*`. **Un build nuevo
+>   necesita un número mayor que 2026100302.**
+> - **Cómo se hace un paquete:** desde un worktree limpio de `mac-target`, `xcodebuild archive` del
+>   esquema `TamioMac` con `MARKETING_VERSION=… CURRENT_PROJECT_VERSION=…` en la línea de comandos
+>   (el repo sigue diciendo 1.0.2 para los dos targets) y `-clonedSourcePackagesDirPath` al
+>   `SourcePackages` de `DerivedData/Tamio-ckzxhhdnzwnrhgdipcwebopsunqm`; `-exportArchive` con
+>   `ExportOptions.plist` (tienda) o `ExportOptions-dmg.plist` (DMG: se sube a notarizar,
+>   `-exportNotarizedApp` cuando Apple acaba, y `hdiutil create` UDZO con la app y el enlace a
+>   Aplicaciones).
+> - **La ficha de la App Store no tiene la localización en español publicada** (hasta en México
+>   sale en inglés): las palabras clave en español no cuentan. Hay una propuesta de subtítulo y
+>   palabras clave en `CONTEXTO.md` §0.-34; Iván decide.
+> - **tamio.church** (Tamio-app `pages`, en `7abcfab`… `abbfe6e`): portada en español (`es.html`),
+>   Términos y Reembolsos bilingües, y el **precio de lanzamiento** ($23.99/$239.99 hasta el
+>   31-dic-2026; luego $39.99/$399.99, y quien entra antes conserva su precio). Una rutina en la
+>   nube se lo recuerda a Iván el 1-ene-2027.
+> - **Capturas del Mac: se quedan las del 29-sep** (las de la 1.0.1). Si se rehacen, a mitad de
+>   mes: la maqueta fecha «hace N días» y a principio de mes sale casi vacía.
+> - **Repo:** `mac-target` y `plaid` iguales y empujadas (desde el 3-oct `plaid` se avanza hasta
+>   `mac-target` antes de trabajar: iba 16 commits atrás y el QA se hizo sobre ella sin saberlo).
+>   `main` y `liquid-glass` siguen detrás a propósito. **Tamio-iOS es PRIVADO**; Tamio-app,
+>   público (Pages y DMG).
+> - **Lo que sigue:** subir la Mac 1.0.4 (Iván); esperar a Plaid (fase 7 y la 1.0.3 del iPhone,
+>   `docs/PLAID.md`); la ficha en español y las palabras clave; el 1-ene-2027, los precios; y
+>   Tauri para Windows desde `281cce0` de Tamio-app, cuando Iván lo pida.
 > - **Para probar con otra iglesia en el mismo aparato:** `ivanngarcia82+cliente1@gmail.com`
->   («Mi Iglesia»). Su contraseña está en la memoria de Claude, no aquí.
-> - **Capturas del Mac:** `pruebas/capturas-mac.sh es|en` (Debug instalada en `/Applications`,
->   maqueta, tema claro por argumento). Ya no hace falta cerrar el Tamio de los simuladores.
+>   («Mi Iglesia», con el banco de sandbox Chase). Su contraseña está en la memoria de Claude.
+> - **Para el QA de la Mac:** una Debug con `PRODUCT_BUNDLE_IDENTIFIER=church.tamio.native.plaidprueba`
+>   y `-modoRevision YES` (la maqueta, sin escribir nada); `-rolForzado secretaria|tesorero` para
+>   ver los roles. Mirar antes que ninguna otra sesión esté sacando capturas del Mac.
 >
-> Los apartados de abajo sobre la 1.0.0, la 1.0.1 y los DMG anteriores son historia.
+> Los apartados de abajo sobre la 1.0.0, la 1.0.1, la 1.0.2 de la Mac y los DMG anteriores son historia.
 
-- **Rama de trabajo:** `mac-target`. Las tres ramas están en `3c6e8cf` en GitHub (30-sep).
-  Después va solo el resumen del 30-sep; mirar `git status` y `git log`.
-- **Tamio-app:** `main` en `64769cd` (la Tauri con cuentas abandonada) y `pages` en `48a5352`
-  (la portada que lleva a Tamio Church), las dos en GitHub. El clon local de `pages` va detrás:
-  `git -C ~/Desktop/Tamio-app pull` antes de tocar el web.
+- **Rama de trabajo:** `mac-target` (y `plaid`, igual a ella, en `~/Desktop/Tamio-plaid`). Mirar
+  `git status` y `git log`: hay más de una sesión commiteando.
+- **Tamio-app:** `main` en `64769cd` (la Tauri con cuentas abandonada) y `pages` en `abbfe6e`
+  (la web en los dos idiomas y el precio de lanzamiento), las dos en GitHub; el clon local de
+  `pages` está al día al 4-oct. `plaid` en `f61b796` (las funciones `banco` y `borrar-cuenta`).
 - **El iPhone y el iPad de Iván** tienen la versión de desarrollo de `745653e` o posterior, con
   sesión de administrador en la iglesia de prueba.
 - **`main` y `liquid-glass`** avanzan en avance rápido hasta `mac-target`. **El push a `main` lo hace Iván** desde su terminal: a Claude se lo bloquea el
