@@ -18,10 +18,10 @@ sigamos».
 > - **iPhone/iPad 1.0.2 PUBLICADA** (2-oct), con la carta del salario y **Plaid dentro y apagado**
 >   por el interruptor del servidor. La **1.0.3 del iPhone sale cuando Plaid apruebe producción**
 >   (decidido por Iván), con lo que haya en `mac-target` para entonces.
-> - **Mac 1.0.3 PUBLICADA** (4-oct). **Mac 1.0.4 (2026100302)**, de `df961bd`, con el QA de la Mac
+> - **Mac 1.0.3 PUBLICADA** (4-oct). **Mac 1.0.4 (2026100302) PUBLICADA** (confirmado por Iván el 5-oct), de `df961bd`, con el QA de la Mac
 >   (PDF del estado financiero con gastos y firmas, colores de categoría sin repetir, plurales,
 >   la maqueta con las reglas de verdad y las plantillas reales, «batch» en inglés): el `.pkg` en
->   `~/Desktop/Tamio-mac/Tamio.pkg`, **lo sube Iván** con Transporter; el **DMG notarizado está
+>   `~/Desktop/Tamio-mac/Tamio.pkg`, ya subido; el **DMG notarizado está
 >   PUBLICADO** desde el 4-oct en la release `v1.0.0` de Tamio-app (`Tamio_universal.dmg`, lo que
 >   baja tamio.church). Los anteriores, en `~/Desktop/Tamio-mac/anterior-*`. **Un build nuevo
 >   necesita un número mayor que 2026100302.**
@@ -45,7 +45,7 @@ sigamos».
 >   `mac-target` antes de trabajar: iba 16 commits atrás y el QA se hizo sobre ella sin saberlo).
 >   `main` y `liquid-glass` siguen detrás a propósito. **Tamio-iOS es PRIVADO**; Tamio-app,
 >   público (Pages y DMG).
-> - **Lo que sigue:** subir la Mac 1.0.4 (Iván); esperar a Plaid (fase 7 y la 1.0.3 del iPhone,
+> - **Lo que sigue:** esperar a Plaid (fase 7 y la 1.0.3 del iPhone,
 >   `docs/PLAID.md`); la ficha en español y las palabras clave; el 1-ene-2027, los precios; y
 >   Tauri para Windows desde `281cce0` de Tamio-app, cuando Iván lo pida.
 > - **Para probar con otra iglesia en el mismo aparato:** `ivanngarcia82+cliente1@gmail.com`
