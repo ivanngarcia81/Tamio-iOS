@@ -823,6 +823,7 @@ struct BancoFilaApunte: View {
         let dias = Calendar.current.dateComponents([.day], from: apunte.dia, to: Date()).day ?? 0
         let cheque = Catalogos.clave(deMetodo: apunte.metodo) == .cheque
         HStack(spacing: 12) {
+            BancoIconoApunte(apunte: apunte)
             VStack(alignment: .leading, spacing: 2) {
                 Text(apunte.titulo).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Text(L.t("Hace \(dias) días · \(cheque ? "sin cobrar" : "sigue sin llegar")",

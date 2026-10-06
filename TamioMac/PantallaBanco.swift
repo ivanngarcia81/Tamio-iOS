@@ -816,7 +816,12 @@ struct PantallaBanco: View {
                     Text(Fechas.diaLegibleCorto(Fechas.claveDia(a.dia))).frame(height: ventana.altoDeFila)
                 }
                 .width(min: 64, ideal: 78, max: 110)
-                TableColumn(L.t("En Tamio", "In Tamio")) { a in Text(a.titulo).fontWeight(.semibold).lineLimit(1) }
+                TableColumn(L.t("En Tamio", "In Tamio")) { a in
+                    HStack(spacing: 6) {
+                        BancoIconoApunte(apunte: a, tamano: 20)
+                        Text(a.titulo).fontWeight(.semibold).lineLimit(1)
+                    }
+                }
                     .width(min: 150, ideal: 240)
                 TableColumn(L.t("Sigue sin llegar", "Still not in bank")) { a in
                     let dias = Calendar.current.dateComponents([.day], from: a.dia, to: Date()).day ?? 0

@@ -98,6 +98,8 @@ enum BancoRepository {
         let quien: String
         /// «G-0231»; vacío en un depósito o si el servidor aún no lo asignó.
         var folio: String = ""
+        /// Solo movimientos: la clave de la categoría, para su icono.
+        var categoria: String = ""
     }
 
     /// Todos los apuntes de Tamio que una línea del banco podría ser: los
@@ -134,7 +136,7 @@ enum BancoRepository {
                     .filter { !$0.isEmpty }.joined(separator: " · ")
                 return Apunte(tipo: .movimiento, id: m.id, titulo: titulo, detalle: detalle,
                               monto: gasto ? -m.monto : m.monto, dia: dia, metodo: m.metodo,
-                              esGasto: gasto, quien: quien, folio: folio)
+                              esGasto: gasto, quien: quien, folio: folio, categoria: m.categoria)
             }
         return todos
     }
@@ -918,6 +920,27 @@ struct BancoIcono: View {
                              : linea.monto > 0 ? Paleta.brand : Color.primary)
             .frame(width: tamano, height: tamano)
             .background(Color.rellenoTerciario, in: Circle())
+    }
+}
+
+/// **El icono de un apunte de Tamio** en el banco («Sigue sin llegar»): el de
+/// su categoría, el mismo que en Movimientos, y el del banco para un
+/// depósito. En el círculo gris de `BancoIcono`, para que las dos listas del
+/// banco se lean igual (5-oct: en la Mac la columna salía sin iconos).
+struct BancoIconoApunte: View {
+    let apunte: BancoRepository.Apunte
+    var tamano: CGFloat = 28
+
+    var body: some View {
+        let nombre = apunte.tipo == .deposito ? "building.columns.fill"
+            : Paleta.iconoCategoria(Catalogos.clave(deEtiqueta: apunte.categoria),
+                                    nombre: Catalogos.etiquetaDeCategoria(apunte.categoria))
+        Image(systemName: nombre)
+            .font(.system(size: tamano * 0.5, weight: .semibold))
+            .foregroundStyle(apunte.monto > 0 ? Paleta.brand : Color.primary)
+            .frame(width: tamano, height: tamano)
+            .background(Color.rellenoTerciario, in: Circle())
+            .accessibilityHidden(true)
     }
 }
 
