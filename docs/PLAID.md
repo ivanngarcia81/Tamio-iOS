@@ -59,9 +59,12 @@
 >
 > **Sigue:**
 > 1. ~~Subir la Mac 1.0.4~~ **Publicada** (Iván, 5-oct).
-> 2. **Esperar la aprobación de Plaid.** El cuestionario de seguridad se **envió el 5-oct** (ver
->    «El cuestionario de seguridad», abajo). Lo que Plaid pida corregir, hay que hacerlo: se marcó
->    la casilla que lo compromete.
+> 2. **PLAID APROBÓ PRODUCCIÓN el 6-oct** («approved to test with real data»), contra **nueve
+>    atestaciones** (ver «El cuestionario de seguridad» y «Las atestaciones», abajo). Hechos el
+>    6-oct: MFA, cuestionario y frases de uso («Track and manage your finances», «Do business
+>    accounting and tax preparation»). **Falta el registro OAuth** (Compliance Center: App profile,
+>    Company profile, Data security), sin el cual no conectan Chase, Wells Fargo ni Bank of
+>    America; algunos bancos tardan 2–4 semanas.
 > 3. Con Plaid aprobado: llaves de producción, publicar la privacidad, encender el interruptor,
 >    probar con un banco real (fase 7), y **sacar la 1.0.3 del iPhone** desde mac-target (la Mac
 >    ya va por la 1.0.4).
@@ -898,6 +901,26 @@ como mínimo TOTP para administradores (Supabase Auth lo trae; está prometido e
 **(2)** que la app enlace los Términos y la Privacidad al crear cuenta o entrar; **(3)** un SLA de
 parches escrito en la política (p. ej. críticas 7 días, altas 30) y algún escaneo (Dependabot,
 el Security Advisor de Supabase).
+
+## Las atestaciones (6-oct-2026)
+
+Al aprobar, Plaid listó en Compliance Center › Data security nueve «Required attestations», una
+por hueco del cuestionario, y quedaron todas **Attested**: Iván se comprometió a tenerlas. Plazo:
+sin ver aún (abrir la flecha de una). Estado:
+
+| Atestación | Estado |
+|---|---|
+| Tokens y certificados seguros | Ya se cumplía |
+| Política de privacidad publicada | **Hecho 6-oct:** `tamio.church/privacidad.html` habla del banco y de Plaid en los dos idiomas (Tamio-app `pages`, `41e1d7b`) |
+| Parches con SLA | **Hecho 6-oct** en la política 1.1: críticas 7 días, altas 30, el resto 90 |
+| Escaneo de vulnerabilidades | **Hecho 6-oct:** Dependabot (alertas y actualizaciones de seguridad) en Tamio-iOS y Tamio-app, sin alertas abiertas; escaneo de secretos solo en Tamio-app (en un repo privado del plan gratis no existe); Advisors de Supabase cada mes por la rutina `trig_012BSJw1nqrdHAr2N76gDC7L` |
+| Desaprovisionamiento automático | Escrito en la política 1.1 (procedimiento del mismo día); Iván es el único |
+| Zero trust | Escrito en la política 1.1 |
+| Identidad centralizada | Escrito en la política 1.1; **falta que Iván entre con una sola identidad** («Sign in with Google» donde se pueda) |
+| MFA robusto interno | Escrito en la política 1.1; **falta que Iván pase a passkeys** en Supabase, Plaid, Google y Apple (GitHub ya) |
+| **MFA en la app de los usuarios** | **Falta y es código:** TOTP opcional para administradores con Supabase Auth (MFA), en iPhone, iPad y Mac |
+
+La política 1.1 (`docs/SECURITY-POLICY.md`) y su PDF en el Escritorio, regenerado el 6-oct.
 
 ## Lo que queda por decidir
 
