@@ -916,8 +916,8 @@ sin ver aún (abrir la flecha de una). Estado:
 | Escaneo de vulnerabilidades | **Hecho 6-oct:** Dependabot (alertas y actualizaciones de seguridad) en Tamio-iOS y Tamio-app, sin alertas abiertas; escaneo de secretos solo en Tamio-app (en un repo privado del plan gratis no existe); Advisors de Supabase cada mes por la rutina `trig_012BSJw1nqrdHAr2N76gDC7L` |
 | Desaprovisionamiento automático | Escrito en la política 1.1 (procedimiento del mismo día); Iván es el único |
 | Zero trust | Escrito en la política 1.1 |
-| Identidad centralizada | Escrito en la política 1.1; **falta que Iván entre con una sola identidad** («Sign in with Google» donde se pueda) |
-| MFA robusto interno | Escrito en la política 1.1; **falta que Iván pase a passkeys** en Supabase, Plaid, Google y Apple (GitHub ya) |
+| Identidad centralizada | Escrito en la política 1.1. La cuenta principal es la de Google (passkey y YubiKey). **Falta, en 1–2 semanas y antes de la 1.0.3:** conectar GitHub, Plaid y Vercel a ella («Sign in with Google») y entrar a Supabase con GitHub. Más adelante, si crece: `ivan@tamio.church` con Google Workspace |
+| MFA robusto interno | Escrito en la política 1.1. **Google ya tiene passkey y YubiKey** (6-oct) y GitHub passkeys; faltan Supabase, Plaid y Apple donde lo permitan |
 | **MFA en la app de los usuarios** | **Falta y es código:** TOTP opcional para administradores con Supabase Auth (MFA), en iPhone, iPad y Mac |
 
 La política 1.1 (`docs/SECURITY-POLICY.md`) y su PDF en el Escritorio, regenerado el 6-oct.
