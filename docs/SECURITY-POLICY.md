@@ -1,6 +1,6 @@
 # Tamio · Information Security Policy
 
-**Version 1.0 · Effective October 5, 2026 · Owner: Ivan Garcia, Founder & Lead Developer (ig07644@gmail.com)**
+**Version 1.1 · Effective October 6, 2026 (1.0: October 5, 2026) · Owner: Ivan Garcia, Founder & Lead Developer (ig07644@gmail.com)**
 Reviewed at least once a year and whenever the system or its providers change materially.
 
 ## 1. Purpose and scope
@@ -26,11 +26,25 @@ read and accept this policy first, and gets only the access their work requires.
 
 ## 4. Access control and authentication
 
-- **Administrative accounts** (GitHub, Supabase, Plaid, Apple Developer, email) are personal,
-  never shared, and protected with strong unique passwords and **multi-factor authentication**,
-  stored in a password manager (1Password).
-- **Least privilege:** each person gets only the access their work requires. Access is removed the
-  same day it is no longer needed, and the list of who has access is reviewed every quarter.
+- **Centralized identity:** each person has one company identity (email account) with
+  multi-factor authentication. Administrative accounts (GitHub, Supabase, Plaid, Apple Developer,
+  Vercel) sign in through that identity wherever the provider supports it, and every credential
+  is kept in a single password manager (1Password). Accounts are personal and never shared.
+- **Phishing-resistant MFA:** administrative accounts use passkeys or hardware security keys where
+  the provider supports them, and authenticator-app codes only where it does not. SMS is not used.
+- **Least privilege:** each person gets only the access their work requires, and the list of who
+  has access is reviewed every quarter.
+- **Provisioning and de-provisioning:** access is granted only through the central identity and
+  the provider's team settings. When someone leaves or changes role, their identity is disabled and
+  their access to every system is removed or adjusted **the same day**, following a written
+  checklist (identity, GitHub, Supabase, Plaid, Apple, Vercel, 1Password, and rotation of any
+  shared secret they could have seen).
+- **Zero trust:** there is no trusted internal network. All production systems are cloud services
+  reached over TLS, and every access is authenticated per person with MFA and authorized by role;
+  no access is granted based on network location.
+- **Customer accounts:** sign in with email and password, with optional Face ID / Touch ID on each
+  device. An optional second factor (authenticator-app code) for church administrators, who are the
+  only users who can open Plaid Link, is being added to the apps.
 - **In the product:** every church's data is isolated by row-level security in the database. Roles
   (administrator, treasurer, secretary) are enforced on the server, not only in the app. Bank data
   is visible only to administrators and treasurers. Only an administrator can connect or disconnect
@@ -42,6 +56,8 @@ read and accept this policy first, and gets only the access their work requires.
 
 - **In transit:** all traffic between the apps, the server and Plaid uses TLS (HTTPS).
 - **At rest:** data is stored in Supabase (PostgreSQL), which encrypts it at rest.
+- **Machine authentication:** services authenticate with signed tokens (JWT) and secret keys over
+  TLS. Plaid access tokens and service keys are never sent to devices.
 - **Secrets** (Plaid client ID and secret, service keys) live only in the server's secret store,
   never in source code. The code repository is private.
 - **On devices:** the app's local database uses iOS file protection, and the app can require
@@ -58,10 +74,15 @@ read and accept this policy first, and gets only the access their work requires.
 
 ## 7. Vulnerability and patch management
 
-- Development tools, the operating systems of work devices, and third-party libraries (Supabase,
-  Plaid Link, GRDB) are kept up to date. Dependencies are reviewed at least monthly and before
-  every release, and security updates are applied promptly.
-- Database security advisories from Supabase are reviewed at least monthly and before every release.
+- **Scanning:** code repositories are scanned automatically for vulnerable dependencies (GitHub
+  Dependabot alerts and security updates), and for leaked secrets where available. The database
+  is scanned with the Supabase Security and Performance Advisors at least monthly, by a scheduled
+  job, and before every release. Work devices run current OS security updates and XProtect.
+- **Patch SLA:** confirmed vulnerabilities are fixed or mitigated within **7 days** if critical,
+  **30 days** if high, and **90 days** (or the next release) if medium or low. A leaked secret
+  is rotated immediately.
+- Development tools, operating systems and third-party libraries (Supabase, Plaid Link, GRDB) are
+  kept up to date; end-of-life software is replaced before it stops receiving security updates.
 - Work devices use full-disk encryption, a screen lock and current OS updates.
 
 ## 8. Logging and monitoring
