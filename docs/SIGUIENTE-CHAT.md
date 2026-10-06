@@ -45,6 +45,8 @@ sigamos».
 >   `mac-target` antes de trabajar: iba 16 commits atrás y el QA se hizo sobre ella sin saberlo).
 >   `main` y `liquid-glass` siguen detrás a propósito. **Tamio-iOS es PRIVADO**; Tamio-app,
 >   público (Pages y DMG).
+> - **Plaid: el cuestionario de seguridad ENVIADO el 5-oct**, con la política `docs/SECURITY-POLICY.md`;
+>   las respuestas y los huecos que pueden pedir, en `docs/PLAID.md` («El cuestionario de seguridad»).
 > - **Lo que sigue:** esperar a Plaid (fase 7 y la 1.0.3 del iPhone,
 >   `docs/PLAID.md`); la ficha en español y las palabras clave; el 1-ene-2027, los precios; y
 >   Tauri para Windows desde `281cce0` de Tamio-app, cuando Iván lo pida.

@@ -58,8 +58,10 @@
 > apruebe producción** (2-oct), con todo lo de abajo.
 >
 > **Sigue:**
-> 1. **Subir la Mac 1.0.4** (Iván, con Transporter; ver «La tienda» arriba).
-> 2. **Esperar la aprobación de Plaid.**
+> 1. ~~Subir la Mac 1.0.4~~ **Publicada** (Iván, 5-oct).
+> 2. **Esperar la aprobación de Plaid.** El cuestionario de seguridad se **envió el 5-oct** (ver
+>    «El cuestionario de seguridad», abajo). Lo que Plaid pida corregir, hay que hacerlo: se marcó
+>    la casilla que lo compromete.
 > 3. Con Plaid aprobado: llaves de producción, publicar la privacidad, encender el interruptor,
 >    probar con un banco real (fase 7), y **sacar la 1.0.3 del iPhone** desde mac-target (la Mac
 >    ya va por la 1.0.4).
@@ -864,6 +866,38 @@ día el comentario de `OtherFinancialInfo` en `Tamio/PrivacyInfo.xcprivacy` («y
 **Lo que el texto da por hecho:** que la secretaria no ve el banco en el servidor
 (`20260930e`, aplicada el 1-oct) y que borrar la cuenta lo suelta en Plaid (`borrar-cuenta`
 v6, desplegada el 1-oct). Ya se puede publicar cuando Plaid apruebe.
+
+## El cuestionario de seguridad (enviado el 5-oct-2026)
+
+Lo llenó Iván en `dashboard.plaid.com` con Claude, sección por sección, **eligiendo siempre la
+respuesta cierta aunque fuera la más floja**. Si Plaid pregunta algo, contestar con esto.
+
+**La política:** `docs/SECURITY-POLICY.md` (en inglés, 11 secciones), escrita ese día para poder
+decir que hay una. El PDF (`~/Desktop/Tamio-Information-Security-Policy.pdf`, dos páginas, de
+Chrome sin cabecera) se subió en los **tres** campos que piden documento: la política de seguridad,
+la de control de acceso (§4) y la de retención y borrado (§10). **La política compromete a:**
+revisar dependencias y los avisos de Supabase cada mes y antes de cada versión, quién tiene acceso
+cada trimestre, y la política y los proveedores cada año. Si se cambia, regenerar el PDF.
+
+| Sección | Respuesta |
+|---|---|
+| Responsable | Ivan Garcia, Founder & Lead Developer, `ig07644@gmail.com` (no hay correo de grupo) |
+| Política documentada | **Yes, documented… continuously matured** (con la política ya escrita) |
+| Controles de acceso | Política documentada, **RBAC**, revisiones periódicas. **No:** desaprovisionamiento automático, zero trust, IAM centralizado, OAuth/TLS no humano |
+| MFA para usuarios antes de Plaid Link | **No.** Se explicó: app de personal de la iglesia, Face ID opcional, solo el administrador abre Link (exigido en el servidor), solo lectura; **«planeamos TOTP opcional para administradores»** |
+| MFA en sistemas críticos | **Yes, non-phishing-resistant** (TOTP en 1Password). Capturas subidas: Supabase (dos factores TOTP, **activados el 5-oct a las 22:52**) y GitHub (Enabled) |
+| TLS 1.2+ | **Yes** |
+| Cifrado en reposo de lo de Plaid | **Yes, ALL** (Supabase AES-256; iOS con protección de archivos; Mac con FileVault, confirmado por Iván) |
+| Vulnerabilidades | Solo **EOL vigilado**. **No:** escaneos ni SLA de parches definido |
+| Política de privacidad | **Yes, will be published when we go live**, `https://tamio.church/privacidad.html`. La app **no** la enlaza dentro (por eso no «displayed within the application»); la parte del banco está en «Privacidad para producción», sin publicar |
+| Consentimiento | **Yes** (conectar es decisión explícita del administrador y Plaid Link pide el suyo) |
+| Retención y borrado | **Yes** (§10 de la política; `desconectar` y `borrar-cuenta` sueltan el Item en Plaid) |
+
+**Los huecos que Plaid puede pedir corregir**, por probabilidad: **(1) MFA para los usuarios**,
+como mínimo TOTP para administradores (Supabase Auth lo trae; está prometido en la respuesta);
+**(2)** que la app enlace los Términos y la Privacidad al crear cuenta o entrar; **(3)** un SLA de
+parches escrito en la política (p. ej. críticas 7 días, altas 30) y algún escaneo (Dependabot,
+el Security Advisor de Supabase).
 
 ## Lo que queda por decidir
 
