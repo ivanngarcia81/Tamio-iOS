@@ -459,6 +459,12 @@ struct PantallaConfiguracion: View {
                                  "Also covers the accounts when the Mac locks or the display sleeps."),
                         activo: $bloqueo.activo)
                 .disabled(!biometria.puede)
+            // La cuenta, no el Mac: viaja con ella a todos los aparatos.
+            if !ModoRevision.sinLogin {
+                Divider()
+                ControlSegundoFactor()
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+            }
         }
         Nota(pieSeguridad)
 

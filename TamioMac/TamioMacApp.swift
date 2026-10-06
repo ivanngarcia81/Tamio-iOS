@@ -172,6 +172,10 @@ struct TamioMacApp: App {
             AccesoMac(sesion: sesion)
                 .frame(minWidth: 800, minHeight: 560)
 
+        case .pideCodigo:
+            PantallaSegundoFactor(sesion: sesion)
+                .frame(minWidth: 520, minHeight: 460)
+
         case .autenticada:
             VentanaPrincipal()
                 .environment(sesion)

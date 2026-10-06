@@ -328,6 +328,8 @@ private struct AjustesCuentaView: View {
 
             Section {
                 seguridad
+                // La cuenta, no el aparato: viaja con ella a todos.
+                if !ModoRevision.sinLogin { ControlSegundoFactor().font(.subheadline) }
             } header: {
                 Text(L.t("Seguridad", "Security")).textCase(nil)
             } footer: {

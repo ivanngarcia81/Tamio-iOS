@@ -1,6 +1,8 @@
 import Foundation
 import Observation
 import Supabase
+import SwiftUI
+import CoreImage.CIFilterBuiltins
 
 /// Sesión de Supabase de la app. Las políticas RLS de `transactions` y
 /// `members` exigen `auth.uid()` resuelto contra la tabla `perfiles`, así que
@@ -14,8 +16,16 @@ final class SesionSupabase {
         /// Comprobando si hay sesión guardada del arranque anterior.
         case comprobando
         case sinSesion
+        /// La contraseña ya pasó, pero la cuenta tiene **verificación en dos
+        /// pasos** y falta el código de la app de autenticación. Hasta que
+        /// llegue no se lee el perfil ni se baja nada: la sesión es `aal1`, y
+        /// el servidor no deja abrir la ventana del banco con ella.
+        case pideCodigo
         case autenticada(churchId: String)
     }
+
+    /// El factor con el que se pide el código en `.pideCodigo`.
+    @ObservationIgnored private var factorPendiente: String?
 
     private(set) var estado: Estado = .comprobando
     /// Último fallo de autenticación, para mostrarlo en la pantalla de acceso.
@@ -119,6 +129,13 @@ final class SesionSupabase {
             let sesion = try await Self.conPlazo(segundos: 12) {
                 try await supabase.auth.session
             }
+            // Una sesión guardada a medias —se cerró la app en la pantalla del
+            // código— no vale: vuelve a pedirlo.
+            if let factor = Self.factorPorVerificar(sesion) {
+                factorPendiente = factor
+                estado = .pideCodigo
+                return
+            }
             await adoptar(uid: sesion.user.id.uuidString,
                           correo: sesion.user.email ?? "", permitirCache: true)
         } catch is PlazoAgotado {
@@ -200,6 +217,12 @@ final class SesionSupabase {
         error = nil
         do {
             let sesion = try await supabase.auth.signIn(email: correo, password: contrasena)
+            if let factor = Self.factorPorVerificar(sesion) {
+                factorPendiente = factor
+                estado = .pideCodigo
+                ocupada = false
+                return
+            }
             // En un inicio de sesión manual no se acepta la caché: el usuario
             // puede ser otro y hay que confirmar su iglesia contra el servidor.
             await adoptar(uid: sesion.user.id.uuidString,
@@ -209,6 +232,136 @@ final class SesionSupabase {
             estado = .sinSesion
         }
         ocupada = false
+    }
+
+    // MARK: - Verificación en dos pasos
+
+    /// **El factor que falta por verificar en esta sesión**, o `nil` si no
+    /// hace falta ninguno. Se decide con la sesión que ya está en la mano —sus
+    /// factores y el `aal` de su token—, sin ir a la red: en `restaurar` puede
+    /// no haberla, y entonces da igual, porque sin red no se baja nada.
+    ///
+    /// Es lo mismo que `mfa.getAuthenticatorAssuranceLevel()` de la librería
+    /// (`nextLevel == aal2` y `currentLevel != aal2`), pero sin volver a leer
+    /// el llavero, que en el Mac se ha visto colgarse (ver `conPlazo`).
+    static func factorPorVerificar(_ sesion: Session) -> String? {
+        guard let factor = sesion.user.factors?.first(where: {
+            $0.status == .verified && $0.factorType == "totp"
+        }) else { return nil }
+        return nivel(sesion.accessToken) == "aal2" ? nil : factor.id
+    }
+
+    /// El `aal` del token (`aal1`, `aal2`). El token es un JWT: tres trozos en
+    /// base64url y el del medio es el contenido.
+    static func nivel(_ token: String) -> String? {
+        let partes = token.split(separator: ".")
+        guard partes.count == 3 else { return nil }
+        var b64 = String(partes[1]).replacingOccurrences(of: "-", with: "+")
+                                   .replacingOccurrences(of: "_", with: "/")
+        while b64.count % 4 != 0 { b64 += "=" }
+        guard let datos = Data(base64Encoded: b64),
+              let json = try? JSONSerialization.jsonObject(with: datos) as? [String: Any]
+        else { return nil }
+        return json["aal"] as? String
+    }
+
+    /// Canjea el código de la pantalla `.pideCodigo` y entra. Devuelve el
+    /// mensaje de error, o `nil` si entró.
+    @MainActor
+    func verificarSegundoFactor(codigo: String) async -> String? {
+        guard !ocupada, let factor = factorPendiente else { return nil }
+        ocupada = true
+        defer { ocupada = false }
+        do {
+            try await supabase.auth.mfa.challengeAndVerify(
+                params: MFAChallengeAndVerifyParams(factorId: factor, code: codigo))
+            let sesion = try await supabase.auth.session
+            factorPendiente = nil
+            await adoptar(uid: sesion.user.id.uuidString,
+                          correo: sesion.user.email ?? "", permitirCache: true)
+            return nil
+        } catch {
+            return Self.mensajeCodigo(error)
+        }
+    }
+
+    /// «Usar otra cuenta» desde la pantalla del código: la contraseña ya
+    /// abrió una sesión `aal1`, y se cierra en este aparato.
+    @MainActor
+    func cancelarSegundoFactor() async {
+        try? await supabase.auth.signOut(scope: .local)
+        factorPendiente = nil
+        estado = .sinSesion
+    }
+
+    /// Lo que hace falta para dar de alta la app de autenticación: el enlace
+    /// `otpauth://` (el que lleva el código QR) y el secreto, por si se teclea.
+    struct AltaSegundoFactor: Equatable {
+        let factorId: String
+        let enlace: String
+        let secreto: String
+    }
+
+    /// Si esta cuenta ya tiene la verificación en dos pasos. Se pregunta al
+    /// servidor (`auth.user()`) y no a la sesión: después de quitarla, la
+    /// sesión la sigue listando hasta que se renueva el token.
+    static func tieneSegundoFactor() async throws -> Bool {
+        let usuario = try await supabase.auth.user()
+        return usuario.factors?.contains { $0.status == .verified && $0.factorType == "totp" } ?? false
+    }
+
+    /// **Paso 1 del alta.** Antes borra cualquier alta que se quedara a medias
+    /// —se cerró la hoja sin poner el código—: un factor sin verificar con el
+    /// mismo nombre hace fallar el alta nueva, y la persona no sabría por qué.
+    static func empezarAltaSegundoFactor() async throws -> AltaSegundoFactor {
+        let usuario = try await supabase.auth.user()
+        for f in usuario.factors ?? [] where f.status == .unverified {
+            _ = try? await supabase.auth.mfa.unenroll(params: MFAUnenrollParams(factorId: f.id))
+        }
+        let r = try await supabase.auth.mfa.enroll(
+            params: MFATotpEnrollParams(issuer: "Tamio", friendlyName: "Tamio"))
+        guard let totp = r.totp else {
+            throw NSError(domain: "Tamio.SegundoFactor", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: L.t("El servidor no devolvió el código para la app.",
+                                               "The server didn't return the code for the app.")])
+        }
+        return AltaSegundoFactor(factorId: r.id, enlace: totp.uri, secreto: totp.secret)
+    }
+
+    /// **Paso 2 del alta**: el primer código de la app confirma que quedó bien
+    /// puesta. Hasta entonces el factor no cuenta y no se pide al entrar.
+    /// Devuelve el mensaje de error, o `nil`.
+    static func confirmarAltaSegundoFactor(_ alta: AltaSegundoFactor, codigo: String) async -> String? {
+        do {
+            try await supabase.auth.mfa.challengeAndVerify(
+                params: MFAChallengeAndVerifyParams(factorId: alta.factorId, code: codigo))
+            return nil
+        } catch {
+            return mensajeCodigo(error)
+        }
+    }
+
+    /// Quita la verificación en dos pasos de esta cuenta. El servidor solo lo
+    /// deja con una sesión `aal2`, que es la que se tiene al haber entrado con
+    /// el código. Devuelve el mensaje de error, o `nil`.
+    static func quitarSegundoFactor() async -> String? {
+        do {
+            let usuario = try await supabase.auth.user()
+            for f in usuario.factors ?? [] where f.factorType == "totp" {
+                _ = try await supabase.auth.mfa.unenroll(params: MFAUnenrollParams(factorId: f.id))
+            }
+            return nil
+        } catch {
+            if esFalloDeRed(error) { return mensajeSinConexion }
+            return L.t("No se pudo quitar. Sal y vuelve a entrar con el código, y prueba otra vez.",
+                       "Couldn't turn it off. Sign out, sign back in with the code, and try again.")
+        }
+    }
+
+    private static func mensajeCodigo(_ error: Error) -> String {
+        if esFalloDeRed(error) { return mensajeSinConexion }
+        return L.t("Código incorrecto o vencido. Escribe el que se ve ahora en la app.",
+                   "Wrong or expired code. Enter the one the app shows now.")
     }
 
     // MARK: - Recuperar la contraseña
@@ -632,5 +785,293 @@ enum BorradoDeCuenta {
         try await SesionSupabase.borrarCuentaEnElServidor()
         try await BorradoMasivo.reinicioDeFabrica()
         await sesion?.cerrarSesion()
+    }
+}
+
+// MARK: - Verificación en dos pasos · las pantallas (iPhone, iPad y Mac)
+//
+// Viven aquí, junto a la lógica, porque la Mac no compila `Tamio/Views`. Cada
+// Ajustes las pone en su sitio con su propio marco: `ControlSegundoFactor` es
+// la fila con su botón, y las dos hojas cuelgan de ella.
+//
+// Por qué existe (6-oct-2026): Plaid aprobó producción contra la promesa de
+// MFA en la app donde se abre su ventana. La ventana del banco solo la abre un
+// administrador, así que es a él a quien se le pide; pero la puede activar
+// cualquiera, porque una contraseña robada es igual de mala en cualquier rol.
+
+/// El campo de 6 cifras. En el teléfono, teclado numérico y la sugerencia del
+/// código (`oneTimeCode`), que iOS rellena desde Contraseñas si el código vive
+/// ahí.
+struct CampoCodigo: View {
+    @Binding var codigo: String
+    var alEnviar: () -> Void
+
+    var body: some View {
+        TextField("123456", text: $codigo)
+            .font(.system(size: 28, weight: .semibold, design: .monospaced))
+            .multilineTextAlignment(.center)
+            #if os(iOS)
+            .keyboardType(.numberPad)
+            .textContentType(.oneTimeCode)
+            #endif
+            .textFieldStyle(.roundedBorder)
+            .frame(maxWidth: 220)
+            .onChange(of: codigo) { _, nuevo in
+                let solo = String(nuevo.filter(\.isNumber).prefix(6))
+                if solo != nuevo { codigo = solo }
+                if solo.count == 6 { alEnviar() }
+            }
+            .onSubmit(alEnviar)
+            .accessibilityLabel(L.t("Código de 6 cifras", "6-digit code"))
+    }
+}
+
+/// **La pantalla del código al entrar** (`SesionSupabase.Estado.pideCodigo`).
+struct PantallaSegundoFactor: View {
+    let sesion: SesionSupabase
+    @State private var codigo = ""
+    @State private var error: String?
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "lock.shield")
+                .font(.system(size: 44, weight: .regular))
+                .foregroundStyle(Paleta.brand)
+            Text(L.t("Verificación en dos pasos", "Two-step verification"))
+                .font(.title2.weight(.semibold))
+            Text(L.t("Escribe el código de 6 cifras que muestra tu app de autenticación.",
+                     "Enter the 6-digit code shown in your authenticator app."))
+                .font(.callout).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            CampoCodigo(codigo: $codigo) { enviar() }
+            if let error {
+                Text(error).font(.footnote).foregroundStyle(Paleta.negativo)
+                    .multilineTextAlignment(.center)
+            }
+            Button { enviar() } label: {
+                if sesion.ocupada { ProgressView() }
+                else { Text(L.t("Verificar", "Verify")).frame(minWidth: 160) }
+            }
+            .buttonStyle(.borderedProminent).tint(Paleta.brand)
+            .controlSize(.large)
+            .disabled(codigo.count != 6 || sesion.ocupada)
+            Button(L.t("Usar otra cuenta", "Use another account")) {
+                Task { await sesion.cancelarSegundoFactor() }
+            }
+            .buttonStyle(.borderless)
+            .font(.callout)
+        }
+        .padding(32)
+        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func enviar() {
+        guard codigo.count == 6, !sesion.ocupada else { return }
+        Task {
+            error = await sesion.verificarSegundoFactor(codigo: codigo)
+            if error != nil { codigo = "" }
+        }
+    }
+}
+
+/// El código QR del enlace `otpauth://`, pintado aquí mismo: el que trae el
+/// servidor es un SVG, y SwiftUI no pinta SVG.
+enum CodigoQR {
+    static func imagen(_ texto: String) -> CGImage? {
+        let filtro = CIFilter.qrCodeGenerator()
+        filtro.message = Data(texto.utf8)
+        filtro.correctionLevel = "M"
+        guard let salida = filtro.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+        else { return nil }
+        return CIContext().createCGImage(salida, from: salida.extent)
+    }
+}
+
+/// **La hoja para activarla**: el QR (o el secreto, o el enlace a una app de
+/// este mismo aparato) y el primer código, que confirma que quedó bien puesta.
+struct HojaAltaSegundoFactor: View {
+    /// Se llama al terminar bien, para que la fila se ponga en «Activada».
+    var alTerminar: () -> Void
+    @Environment(\.dismiss) private var cerrar
+    @State private var alta: SesionSupabase.AltaSegundoFactor?
+    @State private var codigo = ""
+    @State private var error: String?
+    @State private var ocupada = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Text(L.t("Activar la verificación en dos pasos", "Turn on two-step verification"))
+                    .font(.title3.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                if let alta {
+                    Text(L.t("1. Escanea este código con tu app de autenticación (1Password, Google Authenticator, Contraseñas…).",
+                             "1. Scan this code with your authenticator app (1Password, Google Authenticator, Passwords…)."))
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let qr = CodigoQR.imagen(alta.enlace) {
+                        Image(decorative: qr, scale: 1)
+                            .interpolation(.none).resizable().scaledToFit()
+                            .frame(width: 200, height: 200)
+                            .padding(12)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
+                            .accessibilityLabel(L.t("Código QR para la app de autenticación",
+                                                    "QR code for the authenticator app"))
+                    }
+                    #if os(iOS)
+                    // En el mismo teléfono no se puede escanear la pantalla:
+                    // el enlace abre la app que lo sepa guardar.
+                    if let url = URL(string: alta.enlace) {
+                        Link(L.t("O añádelo a una app de este iPhone", "Or add it to an app on this device"),
+                             destination: url)
+                            .font(.callout)
+                    }
+                    #endif
+                    VStack(spacing: 4) {
+                        Text(L.t("O escribe esta clave a mano:", "Or type this key by hand:"))
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Text(Self.agrupada(alta.secreto))
+                            .font(.system(.callout, design: .monospaced))
+                            .textSelection(.enabled)
+                            .multilineTextAlignment(.center)
+                    }
+                    Text(L.t("2. Escribe el código de 6 cifras que muestra la app.",
+                             "2. Enter the 6-digit code the app shows."))
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    CampoCodigo(codigo: $codigo) { confirmar() }
+                    Button { confirmar() } label: {
+                        if ocupada { ProgressView() }
+                        else { Text(L.t("Activar", "Turn on")).frame(minWidth: 140) }
+                    }
+                    .buttonStyle(.borderedProminent).tint(Paleta.brand)
+                    .disabled(codigo.count != 6 || ocupada)
+                } else if error == nil {
+                    ProgressView().padding(40)
+                }
+                if let error {
+                    Text(error).font(.footnote).foregroundStyle(Paleta.negativo)
+                        .multilineTextAlignment(.center)
+                }
+                Text(L.t("Desde ahora, al entrar en Tamio en un aparato nuevo, te pedirá la contraseña y este código. Guarda la app de autenticación con cuidado: si la pierdes, escríbenos para recuperar el acceso.",
+                         "From now on, signing in to Tamio on a new device will ask for your password and this code. Keep the authenticator app safe: if you lose it, write to us to recover access."))
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(L.t("Cancelar", "Cancel"), role: .cancel) { cerrar() }
+                    .buttonStyle(.borderless)
+            }
+            .padding(24)
+            .frame(maxWidth: 440)
+            .frame(maxWidth: .infinity)
+        }
+        #if os(macOS)
+        .frame(width: 480, height: 640)
+        #endif
+        .task { await empezar() }
+    }
+
+    /// «JBSW Y3DP EHPK 3PXP»: de cuatro en cuatro se copia sin perderse.
+    static func agrupada(_ s: String) -> String {
+        stride(from: 0, to: s.count, by: 4).map { i -> String in
+            let a = s.index(s.startIndex, offsetBy: i)
+            let b = s.index(a, offsetBy: 4, limitedBy: s.endIndex) ?? s.endIndex
+            return String(s[a..<b])
+        }.joined(separator: " ")
+    }
+
+    private func empezar() async {
+        guard alta == nil else { return }
+        do { alta = try await SesionSupabase.empezarAltaSegundoFactor() }
+        catch {
+            self.error = L.t("No se pudo empezar: \(error.localizedDescription)",
+                             "Couldn't start: \(error.localizedDescription)")
+        }
+    }
+
+    private func confirmar() {
+        guard let alta, codigo.count == 6, !ocupada else { return }
+        ocupada = true
+        Task {
+            error = await SesionSupabase.confirmarAltaSegundoFactor(alta, codigo: codigo)
+            ocupada = false
+            if error == nil { alTerminar(); cerrar() } else { codigo = "" }
+        }
+    }
+}
+
+/// **La fila de Ajustes › Seguridad**, con su estado y su botón. Cada pantalla
+/// le pone su marco (lista del iPhone, grupo del iPad, grupo del Mac).
+struct ControlSegundoFactor: View {
+    /// `nil` mientras se pregunta al servidor.
+    @State private var activa: Bool?
+    @State private var dandoDeAlta = false
+    @State private var confirmarBaja = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L.t("Verificación en dos pasos", "Two-step verification"))
+                    Text(subtitulo).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                switch activa {
+                case .none:
+                    ProgressView().controlSize(.small)
+                case .some(false):
+                    Button(L.t("Activar…", "Turn on…")) { dandoDeAlta = true }
+                        .buttonStyle(.bordered).tint(Paleta.brand)
+                case .some(true):
+                    Button(L.t("Quitar", "Turn off"), role: .destructive) { confirmarBaja = true }
+                        .buttonStyle(.bordered)
+                }
+            }
+            if let error {
+                Text(error).font(.caption).foregroundStyle(Paleta.negativo)
+            }
+        }
+        .task { await leer() }
+        .sheet(isPresented: $dandoDeAlta) {
+            HojaAltaSegundoFactor { activa = true }
+        }
+        .confirmationDialog(L.t("¿Quitar la verificación en dos pasos?", "Turn off two-step verification?"),
+                            isPresented: $confirmarBaja, titleVisibility: .visible) {
+            Button(L.t("Quitar", "Turn off"), role: .destructive) { quitar() }
+            Button(L.t("Cancelar", "Cancel"), role: .cancel) { }
+        } message: {
+            Text(L.t("Para entrar bastará la contraseña. Si conectas el banco de la iglesia, es mejor dejarla puesta.",
+                     "Signing in will only need the password. If you connect the church's bank, it's better to keep it on."))
+        }
+    }
+
+    private var subtitulo: String {
+        switch activa {
+        case .some(true):
+            return L.t("Activada: al entrar se pide también el código de tu app de autenticación.",
+                       "On: signing in also asks for the code from your authenticator app.")
+        default:
+            return L.t("Pide un código de tu app de autenticación además de la contraseña. Recomendada para quien administra el banco de la iglesia.",
+                       "Asks for a code from your authenticator app as well as the password. Recommended for whoever manages the church's bank.")
+        }
+    }
+
+    private func leer() async {
+        do { activa = try await SesionSupabase.tieneSegundoFactor(); error = nil }
+        catch {
+            activa = false
+            self.error = L.t("No se pudo consultar ahora; prueba con conexión.",
+                             "Couldn't check right now; try again when online.")
+        }
+    }
+
+    private func quitar() {
+        Task {
+            error = await SesionSupabase.quitarSegundoFactor()
+            if error == nil { activa = false }
+        }
     }
 }

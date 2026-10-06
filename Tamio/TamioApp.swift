@@ -130,6 +130,8 @@ struct TamioApp: App {
                     }
                         .transition(.opacity)
                 }
+            case .pideCodigo:
+                PantallaSegundoFactor(sesion: sesion)
             case .autenticada:
                 VStack(spacing: 0) {
                     // La base caída va PRIMERO: el modo revisión es una nota

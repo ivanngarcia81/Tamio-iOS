@@ -480,6 +480,13 @@ private struct SeccionCuenta: View {
                             .disabled(!biometria.puede)
                     }
                     .padding(.horizontal, Esp.pantalla).padding(.vertical, 14)
+                    // La cuenta, no el aparato: viaja con ella a todos.
+                    if !ModoRevision.sinLogin {
+                        Divider().padding(.leading, Esp.pantalla)
+                        ControlSegundoFactor()
+                            .font(.escalada(16, relativeTo: .body))
+                            .padding(.horizontal, Esp.pantalla).padding(.vertical, 14)
+                    }
                 }
 
                 // Cerrar sesión
