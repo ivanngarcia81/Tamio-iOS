@@ -27,6 +27,7 @@ struct SeccionBancoMac: View {
     @State private var metodoNuevo = ""
     /// M2: la sesión de Plaid abierta en el navegador.
     @State private var enNavegador: SesionNavegador?
+    @State private var pideSegundoFactor: BancoRepository.PedidoSegundoFactor?
 
     struct SesionNavegador: Identifiable {
         let linkToken: String
@@ -66,6 +67,14 @@ struct SeccionBancoMac: View {
         .task { await cargar() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
             Task { await cargar() }
+        }
+        .sheet(item: $pideSegundoFactor) { p in
+            HojaAltaSegundoFactor(motivo: BancoRepository.motivoSegundoFactor) {
+                Task {
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    await conectar(volviendo: p.volviendo)
+                }
+            }
         }
         .sheet(item: $enNavegador) { s in
             HojaNavegadorBanco(sesion: s) { resultado in
@@ -384,6 +393,10 @@ struct SeccionBancoMac: View {
 
     /// M2: pide el enlace, abre Safari y deja la hoja esperando.
     private func conectar(volviendo: BancoConexionFila? = nil) async {
+        if await BancoRepository.faltaSegundoFactor() {
+            pideSegundoFactor = .init(volviendo: volviendo)
+            return
+        }
         await hacer {
             let e = try await BancoRepository.enlaceNavegador(conexion: volviendo?.id)
             abrirEnNavegador(e.url)

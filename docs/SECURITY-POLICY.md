@@ -1,6 +1,6 @@
 # Tamio · Information Security Policy
 
-**Version 1.1 · Effective October 6, 2026 (1.0: October 5, 2026) · Owner: Ivan Garcia, Founder & Lead Developer (ig07644@gmail.com)**
+**Version 1.2 · Effective October 7, 2026 (1.1: October 6; 1.0: October 5, 2026) · Owner: Ivan Garcia, Founder & Lead Developer (ig07644@gmail.com)**
 Reviewed at least once a year and whenever the system or its providers change materially.
 
 ## 1. Purpose and scope
@@ -43,8 +43,10 @@ read and accept this policy first, and gets only the access their work requires.
   reached over TLS, and every access is authenticated per person with MFA and authorized by role;
   no access is granted based on network location.
 - **Customer accounts:** sign in with email and password, with optional Face ID / Touch ID on each
-  device. An optional second factor (authenticator-app code) for church administrators, who are the
-  only users who can open Plaid Link, is being added to the apps.
+  device, and an optional second factor (authenticator-app code, TOTP). **Church administrators,
+  the only users who can open Plaid Link, must have the second factor turned on and must have signed
+  in with it**: the app asks for it before connecting a bank, and the server refuses to create a
+  Plaid Link session otherwise.
 - **In the product:** every church's data is isolated by row-level security in the database. Roles
   (administrator, treasurer, secretary) are enforced on the server, not only in the app. Bank data
   is visible only to administrators and treasurers. Only an administrator can connect or disconnect

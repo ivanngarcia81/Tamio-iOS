@@ -29,6 +29,7 @@ struct SeccionBanco: View {
     @State private var metodoNuevo = ""
     /// iPhone · 1c: la hoja de asignar cuentas. Sale sola al volver de Plaid.
     @State private var asignando = false
+    @State private var pideSegundoFactor: BancoRepository.PedidoSegundoFactor?
     @SwiftUI.Environment(\.horizontalSizeClass) private var sizeClass
 
     /// **El iPhone tiene su diseño propio** (1b–1e): la tabla de cuentas del
@@ -67,6 +68,15 @@ struct SeccionBanco: View {
             Task { await cargar() }
         }
         .sheet(isPresented: $asignando) { hojaAsignar }
+        .sheet(item: $pideSegundoFactor) { p in
+            HojaAltaSegundoFactor(motivo: BancoRepository.motivoSegundoFactor) {
+                // Deja que la hoja se cierre antes de que Plaid abra la suya.
+                Task {
+                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    await conectar(volviendo: p.volviendo)
+                }
+            }
+        }
         // La ventana de Plaid, encima de la app (1a).
         .fullScreenCover(item: $sesionPlaid) { s in PlaidLinkSheet(s) }
         // 1e en el iPad; la hoja del iPhone cuelga de su botón.
@@ -394,6 +404,10 @@ struct SeccionBanco: View {
     /// Abre la ventana de Plaid. Con `volviendo`, el modo «volver a entrar»:
     /// Plaid no devuelve nada que cambiar, así que al terminar solo se actualiza.
     private func conectar(volviendo: BancoConexionFila? = nil) async {
+        if await BancoRepository.faltaSegundoFactor() {
+            pideSegundoFactor = .init(volviendo: volviendo)
+            return
+        }
         await hacer {
             let token = try await BancoRepository.enlace(conexion: volviendo?.id)
             let config = LinkTokenConfiguration(

@@ -755,9 +755,35 @@ enum BancoRepository {
                        "Bank connections aren’t available right now.")
         case "sin-sesion":
             return L.t("Tu sesión ha caducado. Vuelve a entrar.", "Your session expired. Please sign in again.")
+        case "segundo-factor-falta":
+            return L.t("Para conectar el banco, activa la verificación en dos pasos en Ajustes › Cuenta › Seguridad.",
+                       "To connect the bank, turn on two-step verification in Settings › Account › Security.")
+        case "segundo-factor":
+            return L.t("Para conectar el banco, sal y vuelve a entrar con el código de tu app de autenticación.",
+                       "To connect the bank, sign out and back in with the code from your authenticator app.")
         default:
             return texto ?? L.t("No se pudo hablar con el banco.", "Couldn’t reach the bank.")
         }
+    }
+
+    /// **El administrador conecta el banco solo con la verificación en dos
+    /// pasos** (6-oct-2026): Plaid aprobó producción contra la promesa de MFA
+    /// antes de abrir su ventana, y la función `banco` (v17) lo exige. Las dos
+    /// pantallas de Ajustes › Banco miran esto ANTES de pedir el enlace y, si
+    /// falta, abren la hoja del alta con este motivo; al terminar, siguen
+    /// solas. Sin red (`nil`) se sigue: el servidor tiene la última palabra.
+    struct PedidoSegundoFactor: Identifiable {
+        let id = UUID()
+        let volviendo: BancoConexionFila?
+    }
+
+    static var motivoSegundoFactor: String {
+        L.t("Para conectar el banco de la iglesia, primero activa la verificación en dos pasos. Se hace una sola vez.",
+            "To connect the church’s bank, first turn on two-step verification. You only do this once.")
+    }
+
+    static func faltaSegundoFactor() async -> Bool {
+        (try? await SesionSupabase.tieneSegundoFactor()) == false
     }
 
     /// El `link_token` para abrir la ventana de Plaid. Con `conexion`, el modo

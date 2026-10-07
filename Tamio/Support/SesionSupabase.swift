@@ -804,6 +804,10 @@ enum BorradoDeCuenta {
 /// ahí.
 struct CampoCodigo: View {
     @Binding var codigo: String
+    /// Al entrar, sí: lo único que hay que hacer es escribir. En la hoja del
+    /// alta, no: primero se escanea el QR, y el teclado abierto empujaba la
+    /// hoja hacia arriba y tapaba el motivo y el código (6-oct, simulador).
+    var enfocarAlAparecer = true
     var alEnviar: () -> Void
     /// El teclado, abierto al llegar y otra vez tras un código malo (que
     /// vacía el campo): sin esto había que volver a tocar el campo.
@@ -820,7 +824,7 @@ struct CampoCodigo: View {
             .textFieldStyle(.roundedBorder)
             .frame(maxWidth: 220)
             .focused($enfocado)
-            .onAppear { enfocado = true }
+            .onAppear { if enfocarAlAparecer { enfocado = true } }
             .onChange(of: codigo) { _, nuevo in
                 let solo = String(nuevo.filter(\.isNumber).prefix(6))
                 if solo != nuevo { codigo = solo }
@@ -898,6 +902,8 @@ enum CodigoQR {
 /// **La hoja para activarla**: el QR (o el secreto, o el enlace a una app de
 /// este mismo aparato) y el primer código, que confirma que quedó bien puesta.
 struct HojaAltaSegundoFactor: View {
+    /// Por qué se pide aquí, si no es desde Ajustes: «Para conectar el banco…».
+    var motivo: String? = nil
     /// Se llama al terminar bien, para que la fila se ponga en «Activada».
     var alTerminar: () -> Void
     @Environment(\.dismiss) private var cerrar
@@ -912,6 +918,12 @@ struct HojaAltaSegundoFactor: View {
                 Text(L.t("Activar la verificación en dos pasos", "Turn on two-step verification"))
                     .font(.title3.weight(.semibold))
                     .multilineTextAlignment(.center)
+                if let motivo {
+                    Text(motivo)
+                        .font(.callout).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let alta {
                     Text(L.t("1. Escanea este código con tu app de autenticación (1Password, Google Authenticator, Contraseñas…).",
                              "1. Scan this code with your authenticator app (1Password, Google Authenticator, Passwords…)."))
@@ -947,7 +959,7 @@ struct HojaAltaSegundoFactor: View {
                              "2. Enter the 6-digit code the app shows."))
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    CampoCodigo(codigo: $codigo) { confirmar() }
+                    CampoCodigo(codigo: $codigo, enfocarAlAparecer: false) { confirmar() }
                     Button { confirmar() } label: {
                         if ocupada { ProgressView() }
                         else { Text(L.t("Activar", "Turn on")).frame(minWidth: 140) }

@@ -57,6 +57,14 @@ final class SegundoFactorYPlaidUITests: XCTestCase {
             conectar(banco: "Platypus OAuth", nombre: "oauth")
             return
         }
+        // `TEST_RUNNER_SOLO_BANCO=1`: un administrador SIN segundo factor toca
+        // «Conectar banco»: la app le pide activarlo antes (obligatorio desde
+        // la v17 de `banco`) y después sigue sola hasta Plaid.
+        if ProcessInfo.processInfo.environment["SOLO_BANCO"] == "1" {
+            conectar(banco: "First Platypus", nombre: "obligatorio")
+            desconectar()
+            return
+        }
         activarSegundoFactor()
         guard !secreto.isEmpty else { XCTFail("no se leyó el secreto"); return }
         cerrarSesion()
@@ -199,6 +207,17 @@ final class SegundoFactorYPlaidUITests: XCTestCase {
         XCTAssertTrue(conectar.waitForExistence(timeout: 10), "no está «Conectar banco»")
         foto("\(nombre)-0-sin-banco")
         conectar.tap()
+        // Sin segundo factor, la app abre antes la hoja para activarlo.
+        let hoja = app.staticTexts["Activar la verificación en dos pasos"]
+        if hoja.waitForExistence(timeout: 8) {
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Para conectar el banco'"))
+                            .firstMatch.exists, "la hoja no dice por qué se pide")
+            let clave = app.staticTexts.matching(NSPredicate(format: "label MATCHES '^[A-Z2-7]{4}( [A-Z2-7]{1,4})+$'")).firstMatch
+            XCTAssertTrue(clave.waitForExistence(timeout: 20), "la hoja no enseñó la clave")
+            secreto = clave.label.replacingOccurrences(of: " ", with: "")
+            foto("\(nombre)-pide-segundo-factor", segundos: 0.5)
+            app.textFields.firstMatch.tap(); app.textFields.firstMatch.typeText(Self.totp(secreto))
+        }
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout: 40), "no se abrió la ventana de Plaid")
         var terminado = false
