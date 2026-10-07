@@ -918,7 +918,7 @@ sin ver aún (abrir la flecha de una). Estado:
 | Zero trust | Escrito en la política 1.1 |
 | Identidad centralizada | Escrito en la política 1.1. La cuenta principal es la de Google (passkey y YubiKey). **Falta, en 1–2 semanas y antes de la 1.0.3:** conectar GitHub, Plaid y Vercel a ella («Sign in with Google») y entrar a Supabase con GitHub. Más adelante, si crece: `ivan@tamio.church` con Google Workspace |
 | MFA robusto interno | Escrito en la política 1.1. **Google ya tiene passkey y YubiKey** (6-oct) y GitHub passkeys; faltan Supabase, Plaid y Apple donde lo permitan |
-| **MFA en la app de los usuarios** | **Falta y es código:** TOTP opcional para administradores con Supabase Auth (MFA), en iPhone, iPad y Mac |
+| **MFA en la app de los usuarios** | **Hecho 6-oct.** La app: verificación en dos pasos (TOTP) en Ajustes › Cuenta › Seguridad, y al entrar pide el código (`6f0ca79`, probado en el simulador). El servidor: `banco` v16 no abre la ventana de Plaid (`enlace`, también el navegador de la Mac, y `conectar-prueba`) a una cuenta con el factor si la sesión no es `aal2`: 403 «segundo-factor» (Tamio-app `plaid`, `b368544`; probado contra la v16 con una cuenta desechable). Sigue siendo **opcional**: hacerlo obligatorio para los administradores es una decisión pendiente de Iván. El web no pide el código (repo del otro chat) |
 
 La política 1.1 (`docs/SECURITY-POLICY.md`) y su PDF en el Escritorio, regenerado el 6-oct.
 
