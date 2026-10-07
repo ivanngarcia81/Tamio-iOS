@@ -52,6 +52,11 @@ final class SegundoFactorYPlaidUITests: XCTestCase {
     func testSegundoFactorYPlaid() throws {
         try XCTSkipIf(correo.isEmpty || clave.isEmpty, "falta TEST_RUNNER_CORREO_PRUEBA / CLAVE_PRUEBA")
         entrar(conCodigo: false)
+        // `TEST_RUNNER_SOLO_OAUTH=1`: solo el banco con OAuth (lo demás ya pasó).
+        if ProcessInfo.processInfo.environment["SOLO_OAUTH"] == "1" {
+            conectar(banco: "Platypus OAuth", nombre: "oauth")
+            return
+        }
         activarSegundoFactor()
         guard !secreto.isEmpty else { XCTFail("no se leyó el secreto"); return }
         cerrarSesion()
@@ -245,8 +250,35 @@ final class SegundoFactorYPlaidUITests: XCTestCase {
         // La página OAuth de sandbox, si se abrió en la hoja de Safari.
         let safari = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")
         if safari.state == .runningForeground {
-            for t in ["Sign in", "Submit", "Continue", "Authorize", "Allow", "Approve"] {
+            // «Hide OAuth warnings» sale si a la integración le falta algo:
+            // que salga ya es un fallo, y se deja anotado.
+            if safari.buttons["Hide OAuth warnings"].exists { print("OAUTH-AVISO: Plaid avisa de problemas en la integración") }
+            // El consentimiento del banco: con «Continue» apagado falta elegir
+            // alguna cuenta. Se toca la fila de «Plaid Checking», como haría
+            // una persona (tocar los 14 interruptores uno tras otro no los
+            // dejaba marcados). Los datos extra (titulares, número de
+            // cuenta) se dejan sin marcar: Tamio no los pide.
+            let seguirConsentimiento = safari.buttons["Continue"]
+            if seguirConsentimiento.exists && !seguirConsentimiento.isEnabled {
+                let fila = safari.staticTexts["Plaid Checking"]
+                if fila.exists { fila.tap(); return "oauth-marca-cheques" }
+                print("ARBOL-SAFARI:\n\(safari.debugDescription)")
+                return "oauth-sin-fila"
+            }
+            // La confirmación: aceptar los términos antes de «Connect account
+            // information», que hasta entonces está apagado.
+            let conectarInfo = safari.buttons["Connect account information"]
+            let terminos = safari.staticTexts["I have read and accept the Terms and Conditions"]
+            if conectarInfo.exists && !conectarInfo.isEnabled && terminos.exists {
+                terminos.tap(); return "oauth-acepta-terminos"
+            }
+            for t in ["Sign in", "Get code", "Submit", "Continue", "Connect account information",
+                      "Authorize", "Allow", "Approve", "Confirm"] {
                 let b = safari.buttons.matching(NSPredicate(format: "label ==[c] %@", t)).firstMatch
+                // El consentimiento es una página larga: «Continue» queda
+                // abajo, fuera de la pantalla, y hay que bajar hasta él.
+                var bajadas = 0
+                while b.exists && b.isEnabled && !b.isHittable && bajadas < 8 { safari.swipeUp(); bajadas += 1 }
                 if b.exists && b.isHittable { b.tap(); return "oauth-\(t)" }
             }
             print("ARBOL-SAFARI:\n\(safari.debugDescription)")

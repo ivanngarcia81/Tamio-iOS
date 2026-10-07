@@ -935,7 +935,7 @@ código, el malo se rechaza con su aviso (y el teclado sigue abierto: arreglado 
 entra; si la app se cierra a medias, al abrir vuelve a pedirlo. First Platypus se conecta desde
 el iPhone (4 cuentas, se abre «Asignar cuentas») y se desconecta.
 
-**OAuth en el iPhone NO funciona todavía.** Con «Platypus OAuth Bank» la página del banco se abre
+**OAuth en el iPhone: ARREGLADO el mismo 6-oct (ver abajo).** Lo que se vio antes: Con «Platypus OAuth Bank» la página del banco se abre
 en la hoja de Safari y la propia Plaid avisa: «There are potential problems with your Link OAuth
 integration: **redirect_uri is missing**». Así conectarán Chase, Wells Fargo y Bank of America en
 producción. La Mac (Hosted Link en el navegador) no lo necesita. Hace falta, antes de la 1.0.3:
@@ -951,6 +951,22 @@ usa la app.
 
 El guion `pruebas/aparato.sh` se cortaba en seco (exit 149, sin una línea) con un simulador sin la
 app instalada: arreglado con `|| true`, como el `cp` de debajo.
+
+### OAuth en el iPhone, arreglado y probado (6-oct, noche)
+
+- tamio.church sirve `https://tamio.church/plaid-oauth/` (página de vuelta, solo se ve sin la app)
+  y `.well-known/apple-app-site-association` lleva `applinks` para `/plaid-oauth` (Tamio-app
+  `pages`, `dc99966`). La app lleva `applinks:tamio.church` en `Config/Tamio.entitlements`.
+  LinkKit 7 completa la vuelta solo: no hizo falta código Swift.
+- Iván dio de alta `https://tamio.church/plaid-oauth` en Plaid (Developers › API › Allowed
+  redirect URIs) y el secreto `PLAID_REDIRECT_URI` en Supabase (en ese orden: al revés, Plaid
+  rechaza crear la ventana).
+- **Probado en el simulador** con otra cuenta desechable (`ig07644+oauth-prueba`, borrada después;
+  base limpia): ya no sale «redirect_uri is missing»; el sandbox de «Platypus OAuth Bank» pide
+  entrar, código, elegir cuentas y aceptar términos, **vuelve a la ventana de Plaid dentro de
+  Tamio** y queda conectado (Plaid Checking ••0000, $110.00). `TEST_RUNNER_SOLO_OAUTH=1` corre
+  solo esta parte.
+- Falta verlo en un iPhone de verdad y con un banco real en producción (fase 7).
 
 ## Lo que queda por decidir
 
