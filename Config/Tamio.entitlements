@@ -8,9 +8,15 @@
 	     ofrece al entrar. La otra mitad es
 	     `tamio.church/.well-known/apple-app-site-association` (rama `pages`
 	     de Tamio-app), que nombra a `4N9XEU7F4P.church.tamio.native`. -->
+	<!-- Y `applinks`: la vuelta de OAuth de Plaid (`redirect_uri`
+	     https://tamio.church/plaid-oauth). Los bancos con OAuth —Chase,
+	     Wells Fargo, Bank of America— mandan a su página y regresan a esa
+	     dirección; iOS la abre en Tamio y LinkKit termina la conexión. Sin
+	     esto Plaid avisa «redirect_uri is missing» (6-oct, simulador). -->
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>webcredentials:tamio.church</string>
+		<string>applinks:tamio.church</string>
 	</array>
 </dict>
 </plist>
