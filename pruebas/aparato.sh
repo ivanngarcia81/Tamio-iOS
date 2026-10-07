@@ -53,7 +53,9 @@ IGLESIA_REVISOR="809d3b50-810f-433b-a0d2-f3413ca49637"
 PREFS_APARATO="${TMPDIR:-/tmp}/tamio-aparato-prefs.plist"
 rm -f "$PREFS_APARATO"
 if xcrun simctl list devices | /usr/bin/grep -q "$UDID"; then
-  CONT=$(xcrun simctl get_app_container "$UDID" church.tamio.native data 2>/dev/null)
+  # Sin la app instalada `simctl` sale con error, y con `set -e` la asignación
+  # cortaba el guion en seco (exit 149, sin una línea): mismo caso que el `cp`.
+  CONT=$(xcrun simctl get_app_container "$UDID" church.tamio.native data 2>/dev/null) || true
   # `|| true`: un simulador sin preferencias todavía (app recién instalada) no
   # tiene el plist, y con `set -e` el `cp` fallido cortaba el guion en seco,
   # sin una línea de salida y con exit 1.

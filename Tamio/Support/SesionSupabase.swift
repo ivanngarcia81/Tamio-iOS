@@ -805,6 +805,9 @@ enum BorradoDeCuenta {
 struct CampoCodigo: View {
     @Binding var codigo: String
     var alEnviar: () -> Void
+    /// El teclado, abierto al llegar y otra vez tras un código malo (que
+    /// vacía el campo): sin esto había que volver a tocar el campo.
+    @FocusState private var enfocado: Bool
 
     var body: some View {
         TextField("123456", text: $codigo)
@@ -816,10 +819,13 @@ struct CampoCodigo: View {
             #endif
             .textFieldStyle(.roundedBorder)
             .frame(maxWidth: 220)
+            .focused($enfocado)
+            .onAppear { enfocado = true }
             .onChange(of: codigo) { _, nuevo in
                 let solo = String(nuevo.filter(\.isNumber).prefix(6))
                 if solo != nuevo { codigo = solo }
                 if solo.count == 6 { alEnviar() }
+                if solo.isEmpty { enfocado = true }
             }
             .onSubmit(alEnviar)
             .accessibilityLabel(L.t("Código de 6 cifras", "6-digit code"))
@@ -1027,7 +1033,7 @@ struct ControlSegundoFactor: View {
                         .buttonStyle(.bordered).tint(Paleta.brand)
                 case .some(true):
                     Button(L.t("Quitar", "Turn off"), role: .destructive) { confirmarBaja = true }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.bordered).tint(Paleta.negativo)
                 }
             }
             if let error {

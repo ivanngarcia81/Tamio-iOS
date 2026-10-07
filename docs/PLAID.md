@@ -922,6 +922,36 @@ sin ver aún (abrir la flecha de una). Estado:
 
 La política 1.1 (`docs/SECURITY-POLICY.md`) y su PDF en el Escritorio, regenerado el 6-oct.
 
+## El simulador del iPhone: segundo factor, Plaid y OAuth (6-oct-2026)
+
+`pruebas/SegundoFactorYPlaidUITests.swift`, en el simulador «Tamio acceso limpio»
+(`139E0B92…`), con una cuenta DESECHABLE (`ig07644+plaid-prueba@gmail.com`, iglesia puesta en
+USD y con el banco encendido por SQL), borrada al final con `borrar-cuenta` y comprobado en la base
+que no quedó usuario, iglesia, conexiones, llaves ni factores. La contraseña, solo por
+`TEST_RUNNER_CLAVE_PRUEBA`; la prueba calcula el TOTP con el secreto que enseña la hoja.
+
+**Visto con capturas:** activar, quitar y volver a activar el segundo factor; al entrar pide el
+código, el malo se rechaza con su aviso (y el teclado sigue abierto: arreglado ese día), el bueno
+entra; si la app se cierra a medias, al abrir vuelve a pedirlo. First Platypus se conecta desde
+el iPhone (4 cuentas, se abre «Asignar cuentas») y se desconecta.
+
+**OAuth en el iPhone NO funciona todavía.** Con «Platypus OAuth Bank» la página del banco se abre
+en la hoja de Safari y la propia Plaid avisa: «There are potential problems with your Link OAuth
+integration: **redirect_uri is missing**». Así conectarán Chase, Wells Fargo y Bank of America en
+producción. La Mac (Hosted Link en el navegador) no lo necesita. Hace falta, antes de la 1.0.3:
+un enlace universal en tamio.church (`apple-app-site-association` y una página de vuelta), el
+*Associated Domains* `applinks:tamio.church` en la app, la URL dada de alta en el panel de Plaid
+(Developers › API › Allowed redirect URIs) y el secreto `PLAID_REDIRECT_URI` en la función
+`banco`, que ya lo lee.
+
+**Y otra cosa que salió ahí:** la pantalla de OAuth decía «…to help you **invest your money and
+pay down debt**», no las frases elegidas el 6-oct («Track and manage your finances», «Do business
+accounting…»). Mirar en Link › Link Customization que estén publicadas en la personalización que
+usa la app.
+
+El guion `pruebas/aparato.sh` se cortaba en seco (exit 149, sin una línea) con un simulador sin la
+app instalada: arreglado con `|| true`, como el `cp` de debajo.
+
 ## Lo que queda por decidir
 
 - **Precio:** si es parte del plan completo o un extra. Depende de lo que cobre Plaid.
