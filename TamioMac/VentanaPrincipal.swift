@@ -441,10 +441,15 @@ struct VentanaPrincipal: View {
             // **El atajo NO se declara aquí.** Vive en el menú Archivo, y
             // ponerlo en los dos sitios deja a SwiftUI con dos destinos para
             // el mismo ⌥⌘N.
-            .help(L.t("\(rotuloDelBotonNuevo) (⌥⌘N)", "\(rotuloDelBotonNuevo) (⌥⌘N)"))
-            // Lo mismo que la orden del menú: solo lectura o un rol sin alta aquí.
+            .help(estado.seccion == .banco && !estado.bancoPuedeCrear
+                  ? L.t("Elige una línea en «Sin apuntar» para crear su movimiento (⌥⌘N)",
+                        "Pick a line in “Not in Tamio” to create its entry (⌥⌘N)")
+                  : L.t("\(rotuloDelBotonNuevo) (⌥⌘N)", "\(rotuloDelBotonNuevo) (⌥⌘N)"))
+            // Lo mismo que la orden del menú: solo lectura o un rol sin alta
+            // aquí; y en Banco, solo si hay una línea con la que crear.
             .disabled(!Permisos.vigentes(sesion).escribe
-                      || !estado.seccion.altaPermitida(Permisos.vigentes(sesion)))
+                      || !estado.seccion.altaPermitida(Permisos.vigentes(sesion))
+                      || (estado.seccion == .banco && !estado.bancoPuedeCrear))
         }
 
         ToolbarItem(placement: .primaryAction) {

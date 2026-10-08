@@ -53,6 +53,11 @@ final class EstadoVentana {
     /// Lo escribe la bandeja, que es quien sabe cuándo cambia la conexión.
     var subtituloBanco = ""
 
+    /// **Si «Crear movimiento…» (+ y ⌥⌘N) puede hacer algo en Banco**: solo en
+    /// «Sin apuntar», con alguna línea asentada elegida. Fuera de ahí el botón
+    /// seguía encendido y no hacía nada (Iván, 7-oct). Lo escribe la bandeja.
+    var bancoPuedeCrear = false
+
     /// La lista con la que abrir la bandeja del banco cuando se llega desde
     /// otra pantalla (Reportes, el inspector). La bandeja la consume y la vacía.
     var bancoLista: String?

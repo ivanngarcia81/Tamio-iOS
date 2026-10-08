@@ -576,6 +576,8 @@ struct PantallaBanco: View {
         .task { cargar() }
         .onChange(of: ventana.bancoLista, initial: true) { tomarLista() }
         .onChange(of: subtitulo, initial: true) { ventana.subtituloBanco = subtitulo }
+        .onChange(of: puedeCrear, initial: true) { ventana.bancoPuedeCrear = puedeCrear }
+        .onDisappear { ventana.bancoPuedeCrear = false }
         .onChange(of: ventana.recarga) { cargar() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in cargar() }
         .onChange(of: lista) { seleccion = []; resultado = nil }
@@ -640,6 +642,11 @@ struct PantallaBanco: View {
     }
 
     private var lineasElegidas: [BancoLineaFila] { seleccion.compactMap(linea) }
+
+    /// Lo mismo que mira `pidiendoAlta`: el + solo se enciende si va a crear.
+    private var puedeCrear: Bool {
+        acciones && lista == .sinApuntar && lineasElegidas.contains { !$0.pendiente }
+    }
 
     // MARK: La barra (título, segmentado, filtros, Actualizar)
 

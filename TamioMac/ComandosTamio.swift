@@ -48,7 +48,8 @@ struct ComandosTamio: Commands {
                 // Solo lectura (`SoloLectura`), o un rol al que no le toca
                 // dar de alta en esta sección.
                 .disabled(!Permisos.vigentes(sesion).escribe
-                          || !estado.seccion.altaPermitida(Permisos.vigentes(sesion)))
+                          || !estado.seccion.altaPermitida(Permisos.vigentes(sesion))
+                          || (estado.seccion == .banco && !estado.bancoPuedeCrear))
 
             // **Las dos que el handoff pone como globales**, para poder
             // levantar un acta o una carta sin salir de donde estás.
