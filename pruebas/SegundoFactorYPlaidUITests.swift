@@ -25,6 +25,14 @@ final class SegundoFactorYPlaidUITests: XCTestCase {
 
     override func setUpWithError() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        // **Desde el 7-oct-2026 el banco habla con Plaid de PRODUCCIÓN**: First
+        // Platypus y `user_good` ya no existen, y las líneas de sandbox de la
+        // Iglesia de prueba (las de $777.13, `e2e-f4-*`) se borraron al pasar.
+        // Sin sandbox estas pruebas fallarían con mensajes que no dicen eso, así
+        // que se saltan. Para correrlas hace falta volver a un entorno de
+        // sandbox y pasarles `TEST_RUNNER_BANCO_SANDBOX=1` (ver `docs/PLAID.md`).
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["BANCO_SANDBOX"] == "1",
+                          "el banco está en producción: estas pruebas piden sandbox (TEST_RUNNER_BANCO_SANDBOX=1)")
         continueAfterFailure = true
         app = XCUIApplication()
         app.launchArguments = ["-prefs.bienvenidaVista", "1", "-bloqueo.biometrico", "NO",

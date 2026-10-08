@@ -374,6 +374,52 @@ evita apoyándose en 3.1.3(c) y (f). Un nombre de gama anuncia en el título que
 son la misma app en dos niveles. «Iglesia» dice lo contrario, que es además lo
 cierto: una es de un aparato y sin cuenta, la otra es multiusuario con roles.
 
+## 5 · El segundo factor (TOTP) y el banco en producción · 8-oct
+
+**Lo que tiene que hacer el web: pedir el código al entrar.** Lo demás es para que lo sepa.
+
+### Lo que cambió en Supabase y en la app nativa (6 al 8-oct)
+
+- **Verificación en dos pasos (TOTP, Supabase Auth MFA)** en iPhone, iPad y Mac. Cualquiera
+  la activa en Ajustes › Cuenta › Seguridad, y es **obligatoria para que un administrador conecte
+  un banco** (Plaid lo exigió al aprobar producción). Iván ya la tiene puesta en
+  `ig07644@gmail.com`.
+- **Plaid en producción desde el 7-oct.** La función `banco` (v17) solo abre la ventana de Plaid a
+  una sesión `aal2`. El web no abre esa ventana, así que esto no le cambia nada.
+- **Migración `20261007_el_banco_suelta_lo_rechazado`:** al pasar un movimiento a `rechazado` o a
+  `deleted`, o borrar un depósito, las líneas del banco emparejadas con él se sueltan solas. Vale
+  también cuando lo hace el web. No hay nada que cambiar.
+- **La categoría, otra vez (§2):** la captura rápida de la Mac guardaba el nombre visible
+  («Donation») en vez de la clave (`donativo`). Arreglado en la Mac, y los tres que había en la
+  Iglesia de prueba, corregidos. Si el web guarda nombres traducidos, es el mismo problema.
+
+### El problema para el web
+
+Con el segundo factor activado, **entrar por el web solo con la contraseña da una sesión `aal1`**,
+y las políticas RLS no piden `aal2`, así que el web enseña y deja escribir todo. Para la cuenta
+de Iván, hoy el segundo factor solo protege la ventana del banco, no los libros.
+
+### Lo que hay que hacer en el web
+
+Después de `signInWithPassword`, mirar el nivel y pedir el código si hace falta:
+
+```js
+const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+if (data.nextLevel === 'aal2' && data.currentLevel !== 'aal2') {
+  // pantalla «Verificación en dos pasos»: 6 cifras de la app de autenticación
+  const { data: f } = await supabase.auth.mfa.listFactors()
+  const totp = f.totp[0]
+  await supabase.auth.mfa.challengeAndVerify({ factorId: totp.id, code })
+  // hasta que verifique, no cargar la iglesia; con «Usar otra cuenta», signOut
+}
+```
+
+Es lo que hace la app nativa (`SesionSupabase.verificarSegundoFactor`, pantalla
+`PantallaSegundoFactor`). Si además se quiere que **la base** lo exija —para que ni con la
+contraseña sola se pueda leer nada—, son políticas RLS con
+`(select auth.jwt()->>'aal') = 'aal2'` para quien tenga un factor verificado. Eso afecta a las dos
+apps y se decide juntos, no por un solo lado.
+
 ---
 
 ## Cómo se llegó a esto

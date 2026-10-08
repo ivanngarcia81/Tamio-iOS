@@ -19,6 +19,14 @@ final class BancoIPadUITests: XCTestCase {
 
     override func setUpWithError() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "solo iPad")
+        // **Desde el 7-oct-2026 el banco habla con Plaid de PRODUCCIÓN**: First
+        // Platypus y `user_good` ya no existen, y las líneas de sandbox de la
+        // Iglesia de prueba (las de $777.13, `e2e-f4-*`) se borraron al pasar.
+        // Sin sandbox estas pruebas fallarían con mensajes que no dicen eso, así
+        // que se saltan. Para correrlas hace falta volver a un entorno de
+        // sandbox y pasarles `TEST_RUNNER_BANCO_SANDBOX=1` (ver `docs/PLAID.md`).
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["BANCO_SANDBOX"] == "1",
+                          "el banco está en producción: estas pruebas piden sandbox (TEST_RUNNER_BANCO_SANDBOX=1)")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = .landscapeLeft
         app = XCUIApplication()
@@ -192,6 +200,7 @@ final class BancoIPadUITests: XCTestCase {
         XCTAssertTrue(volver.waitForExistence(timeout: 10), "no está «Volver a entrar» en Ajustes")
         parada("1c-pide-login")
         volver.tap()
+        activarSegundoFactorSiLoPide()
         XCTAssertTrue(recorrerPlaid(), "la ventana de Plaid no terminó")
         let reparado = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Actualizado'")).firstMatch
         XCTAssertTrue(reparado.waitForExistence(timeout: 40), "no volvió a «Actualizado…»")
@@ -211,6 +220,20 @@ final class BancoIPadUITests: XCTestCase {
 
     /// Ajustes › Banco › «Conectar banco» y la ventana de Plaid hasta el
     /// final. Vuelve con la conexión hecha, en Ajustes › Banco.
+    /// **El segundo factor es obligatorio para conectar** (7-oct, `banco` v17):
+    /// sin él, «Conectar banco» abre antes la hoja del alta. La prueba lee la
+    /// clave que enseña y escribe el código, y la app sigue sola hasta Plaid.
+    /// Si la cuenta ya lo tiene, no sale nada y no hace nada.
+    private func activarSegundoFactorSiLoPide() {
+        guard app.staticTexts["Activar la verificación en dos pasos"].waitForExistence(timeout: 8) else { return }
+        let clave = app.staticTexts.matching(NSPredicate(format: "label MATCHES '^[A-Z2-7]{4}( [A-Z2-7]{1,4})+$'")).firstMatch
+        XCTAssertTrue(clave.waitForExistence(timeout: 20), "la hoja no enseñó la clave")
+        let secreto = clave.label.replacingOccurrences(of: " ", with: "")
+        parada("segundo-factor", segundos: 1)
+        app.textFields.firstMatch.tap()
+        app.textFields.firstMatch.typeText(SegundoFactorYPlaidUITests.totp(secreto))
+    }
+
     private func conectarConPlaid() -> Bool {
         abrirAjustesBanco()
         let conectar = app.buttons["Conectar banco"]
@@ -219,6 +242,7 @@ final class BancoIPadUITests: XCTestCase {
         }
         parada("1a-sin-banco")
         conectar.tap()
+        activarSegundoFactorSiLoPide()
         XCTAssertTrue(recorrerPlaid(), "la ventana de Plaid no terminó")
         let desconectar = app.buttons["Desconectar banco…"]
         XCTAssertTrue(desconectar.waitForExistence(timeout: 40), "no aparece la conexión")

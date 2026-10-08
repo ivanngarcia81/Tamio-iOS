@@ -38,14 +38,19 @@
 >
 > **Sigue:**
 > 1. Iván: dos semanas con KeyBank; apuntar depósitos reales a «Key Smart Checking ••3610» para ver
->    el emparejamiento automático (hoy 0). Deshacer T-Mobile ↔ Office Depot.
+>    el emparejamiento automático (hoy 0). ~~Deshacer T-Mobile ↔ Office Depot~~ (hecho, 8-oct).
 > 2. Iván: Link › Link Customization (salía «invest your money and pay down debt»); esperar OAuth
 >    de Chase/Wells/BofA; identidad única y passkeys (lo promete la política).
 > 3. Juntos: **iPhone 1.0.3 y Mac 1.0.5** (la Mac 1.0.4 de la tienda no conecta: no sabe del
 >    segundo factor). Después, encender el banco para las iglesias en USD (SQL en el recuadro de
 >    abajo).
-> 4. Claude: `BancoIPadUITests` tiene que activar el segundo factor antes de conectar.
-> 5. El web no pide el código al entrar (repo del otro chat): avisarle.
+> 4. ~~Claude: `BancoIPadUITests` tiene que activar el segundo factor antes de conectar.~~ Hecho
+>    (8-oct), pero **las pruebas del banco ya no corren contra producción**: buscan «First Platypus
+>    Bank», «Plaid Checking» y la iglesia «Mi Iglesia» de sandbox, que se borraron. Ahora se
+>    saltan con su motivo salvo con `TEST_RUNNER_BANCO_SANDBOX=1`, que solo sirve con `banco`
+>    apuntando a sandbox. Volver a tenerlas pide un camino de sandbox en la función (p. ej.
+>    secretos `PLAID_SANDBOX_*` para las cuentas de prueba): por decidir con Iván.
+> 5. ~~El web no pide el código al entrar: avisarle.~~ Avisado en `docs/ACUERDO-CON-EL-WEB.md` §5.
 >
 > El recuadro de abajo (4-oct) es historia.
 
