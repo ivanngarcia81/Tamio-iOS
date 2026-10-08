@@ -14,6 +14,11 @@ sigamos».
 
 ## Dónde está todo
 
+> **Al 8-oct:** **Plaid en PRODUCCIÓN desde el 7-oct** y el primer banco real conectado (KeyBank de
+> Iván en la Iglesia de prueba). Segundo factor obligatorio para conectar, OAuth en el iPhone, y la
+> migración que suelta las parejas rechazadas. Todo en el recuadro de `docs/PLAID.md` (8-oct). Lo
+> que sigue: dos semanas de prueba real, y luego **iPhone 1.0.3 y Mac 1.0.5**.
+>
 > **Al 4-oct** (el detalle, en `CONTEXTO.md` §0.-34 y en el recuadro de `docs/PLAID.md`):
 > - **iPhone/iPad 1.0.2 PUBLICADA** (2-oct), con la carta del salario y **Plaid dentro y apagado**
 >   por el interruptor del servidor. La **1.0.3 del iPhone sale cuando Plaid apruebe producción**

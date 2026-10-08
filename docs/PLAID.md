@@ -1,5 +1,54 @@
 # Plaid · comprobar los libros contra el banco
 
+> ## Para seguir en un chat nuevo (8-oct-2026) · FASE 7 EN MARCHA
+>
+> Entrar con: «revisa Tamio-iOS, rama `mac-target`, lee el recuadro de `docs/PLAID.md` y sigamos».
+>
+> **Plaid aprobó producción el 6-oct y el 7-oct se pasó a producción.** La función `banco` está en
+> **v17** con `PLAID_ENV=production` y el secreto de Production (los puso Iván; ojo: el 7-oct
+> pegó el secreto también en `PLAID_ENV` y la función contestaba «no disponible» — en Supabase ›
+> Secrets se ve por la huella: `PLAID_ENV` correcto empieza por `ab8e18ef`). `PLAID_REDIRECT_URI` =
+> `https://tamio.church/plaid-oauth`, dada de alta en Plaid.
+>
+> **El primer banco real: KeyBank, la cuenta personal de Iván, en la «Iglesia de prueba».**
+> Checking ••3610 y Savings ••8564, asignadas con «Otro nombre…». Trajo 39 líneas desde el 1-oct.
+> Cuatro parejas a mano (una, T-Mobile ↔ un gasto de prueba de Office Depot, con $4 de diferencia:
+> deshacerla). **Plaid cobra por cada banco conectado al mes**: decidir tras unas dos semanas.
+> Las conexiones de sandbox (Iglesia de prueba y «Mi Iglesia») se marcaron desconectadas y sus 548
+> líneas y 69 cuentas, borradas (lógico), al pasar a producción.
+>
+> **Lo que se hizo del 6 al 8-oct** (todo empujado, `mac-target` = `main` = `liquid-glass` = `plaid`):
+> - Cuestionario, política de seguridad 1.2 (`docs/SECURITY-POLICY.md`, PDF en el Escritorio),
+>   privacidad con el banco en tamio.church, nueve atestaciones (ver «Las atestaciones»).
+> - **Segundo factor (TOTP)** en iPhone, iPad y Mac, **obligatorio para que un administrador
+>   conecte un banco** (la app abre la hoja del alta antes; `banco` v17 contesta
+>   `segundo-factor-falta` / `segundo-factor`). Iván lo tiene activado (7-oct, 1Password).
+> - **OAuth en el iPhone**: enlace universal `/plaid-oauth` (Tamio-app `pages`) + `applinks` en
+>   la app; probado en el simulador con Platypus OAuth Bank.
+> - **Migración `20261007_el_banco_suelta_lo_rechazado` (aplicada):** al rechazar o borrar un
+>   movimiento, o borrar un depósito, sus líneas vuelven a Sin apuntar.
+> - Banco en la app: «Otro nombre…» y sin el «Unassigned» repetido al asignar; iconos y
+>   diferencia de importe en Emparejados del iPhone; en la Mac, el + solo se enciende si puede
+>   crear, arranca con una línea elegida, sin el botón del inspector, y la captura rápida solo en
+>   Inicio y Tesorería y guardando la clave de la categoría (iba «Donation»).
+> - Pruebas: `pruebas/SegundoFactorYPlaidUITests.swift` con cuentas desechables
+>   (`TEST_RUNNER_SOLO_OAUTH=1`, `SOLO_BANCO=1`), borradas con `borrar-cuenta` al final.
+>   `pruebas/aparato.sh` ya no se corta con un simulador sin la app.
+> - Tamio Pruebas (Mac, `church.tamio.native.plaidprueba`) en `~/Applications`.
+>
+> **Sigue:**
+> 1. Iván: dos semanas con KeyBank; apuntar depósitos reales a «Key Smart Checking ••3610» para ver
+>    el emparejamiento automático (hoy 0). Deshacer T-Mobile ↔ Office Depot.
+> 2. Iván: Link › Link Customization (salía «invest your money and pay down debt»); esperar OAuth
+>    de Chase/Wells/BofA; identidad única y passkeys (lo promete la política).
+> 3. Juntos: **iPhone 1.0.3 y Mac 1.0.5** (la Mac 1.0.4 de la tienda no conecta: no sabe del
+>    segundo factor). Después, encender el banco para las iglesias en USD (SQL en el recuadro de
+>    abajo).
+> 4. Claude: `BancoIPadUITests` tiene que activar el segundo factor antes de conectar.
+> 5. El web no pide el código al entrar (repo del otro chat): avisarle.
+>
+> El recuadro de abajo (4-oct) es historia.
+
 > ## Para seguir en un chat nuevo (4-oct-2026)
 >
 > Entrar con: «revisa Tamio-iOS, rama `mac-target` (`~/Desktop/Tamio-iOS`) y `plaid`
