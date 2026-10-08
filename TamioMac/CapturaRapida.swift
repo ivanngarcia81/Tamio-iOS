@@ -317,7 +317,11 @@ struct CapturaRapida: View {
             // Vacío: Supabase asigna el UID real en el INSERT.
             id: "",
             tipo: tipo.movimiento,
-            categoria: categoria,
+            // **La clave, no el nombre que se ve.** El selector ofrece nombres
+            // («Donation», «Diezmo») y se guardaban tal cual: con la Mac en
+            // inglés quedaba `Donation` en vez de `donativo` (7-oct, con el
+            // banco real). Las de la iglesia, sin clave, se quedan con su nombre.
+            categoria: Catalogos.categoriaGuardable(categoria),
             // **Misma casilla para los dos**, y por eso no hay ternario: en un
             // ingreso `quien` es el aportante y en un gasto el beneficiario,
             // pero `persona` guarda al otro lado de la operación en ambos
