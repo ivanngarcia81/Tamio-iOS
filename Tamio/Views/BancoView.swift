@@ -872,6 +872,16 @@ struct BancoFilaEmparejada: View {
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                // **La diferencia, también en la lista**, como en la Mac: una
+                // pareja que no cuadra al centavo (la comisión de un depósito,
+                // o una mal hecha) se veía igual que las exactas hasta abrirla
+                // (Iván, 7-oct, T-Mobile −$60.91 con un gasto de $64.91).
+                if let p = pareja, abs(p.monto) != abs(linea.monto) {
+                    Text(L.t("Diferencia de \(Money.fmt(abs(abs(linea.monto) - abs(p.monto))))",
+                             "Difference of \(Money.fmt(abs(abs(linea.monto) - abs(p.monto))))"))
+                        .font(.caption.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(Paleta.aviso)
+                }
                 }
             }
             Spacer(minLength: 6)
