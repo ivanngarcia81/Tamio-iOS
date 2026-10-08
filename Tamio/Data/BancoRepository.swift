@@ -929,15 +929,19 @@ struct BancoIcono: View {
     var body: some View {
         Group {
             if !esPagoTarjeta, !linea.pendiente, let texto = linea.logoUrl, let url = URL(string: texto) {
+                // **Entero y con esquinas redondeadas, no recortado en círculo.**
+                // Plaid manda los logos cuadrados: con `scaledToFill` y un
+                // círculo se perdían las esquinas —McDonald's, E-ZPass— y solo
+                // se veían bien los que ya eran redondos (Iván, 8-oct).
                 AsyncImage(url: url) { fase in
                     if let imagen = fase.image {
-                        imagen.resizable().scaledToFill()
+                        imagen.resizable().scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: tamano * 0.24, style: .continuous))
                     } else {
                         simbolo
                     }
                 }
                 .frame(width: tamano, height: tamano)
-                .clipShape(Circle())
             } else {
                 simbolo
             }
