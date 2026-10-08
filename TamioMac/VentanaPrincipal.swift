@@ -452,6 +452,9 @@ struct VentanaPrincipal: View {
                       || (estado.seccion == .banco && !estado.bancoPuedeCrear))
         }
 
+        // En Banco no: la bandeja trae su propio inspector, siempre a la vista,
+        // y este botón salía apagado al lado del + (Iván, 7-oct).
+        if estado.seccion != .banco {
         ToolbarItem(placement: .primaryAction) {
             Button {
                 estado.alternarInspector()
@@ -465,6 +468,7 @@ struct VentanaPrincipal: View {
                   ? L.t("Inspector (⌘I)", "Inspector (⌘I)")
                   : L.t("Esta pantalla no tiene inspector",
                         "This screen has no inspector"))
+        }
         }
     }
 

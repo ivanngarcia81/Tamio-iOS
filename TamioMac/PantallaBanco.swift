@@ -580,7 +580,7 @@ struct PantallaBanco: View {
         .onDisappear { ventana.bancoPuedeCrear = false }
         .onChange(of: ventana.recarga) { cargar() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in cargar() }
-        .onChange(of: lista) { seleccion = []; resultado = nil }
+        .onChange(of: lista) { seleccion = []; resultado = nil; elegirPrimeraSiHaceFalta() }
         // ⌥⌘N desde el menú Archivo: crear con la línea elegida (M12).
         .onChange(of: ventana.pidiendoAlta) { _, pide in
             guard pide else { return }
@@ -618,6 +618,20 @@ struct PantallaBanco: View {
         sinLlegar = BancoRepository.sinLlegar(filtro)
         let vivos = Set((sinApuntar + pendientes + pagosTarjeta + emparejados).map(\.id) + sinLlegar.map(\.id))
         seleccion = seleccion.intersection(vivos)
+        elegirPrimeraSiHaceFalta()
+    }
+
+    /// **En «Sin apuntar» siempre hay una línea elegida**, si hay alguna
+    /// asentada: la primera al entrar y la siguiente al emparejar o crear la
+    /// que estaba. Sin elegir nada, el + estaba apagado y el inspector decía
+    /// «Elige una línea», y parecía roto (Iván, 7-oct). Con las flechas se
+    /// recorre la lista sin tocar el ratón.
+    private func elegirPrimeraSiHaceFalta() {
+        guard lista == .sinApuntar else { return }
+        let enLaLista = Set(filasSinApuntar.map(\.id))
+        if seleccion.isDisjoint(with: enLaLista), let primera = sinApuntar.first {
+            seleccion = [primera.id]
+        }
     }
 
     private func tomarLista() {
