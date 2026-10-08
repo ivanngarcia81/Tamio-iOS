@@ -851,11 +851,17 @@ struct BancoFilaEmparejada: View {
         let pareja = BancoRepository.pareja(de: linea)
         let auto = linea.emparejadoPor == "auto"
         HStack(spacing: 12) {
-            Image(systemName: auto ? "circle.fill" : "circle")
-                .font(.system(size: 9)).foregroundStyle(Paleta.brand)
-                .frame(width: 16)
+            // El icono del comercio o de su categoría, como en Sin apuntar y
+            // como en la Mac; aquí salía solo el punto de quién emparejó
+            // (Iván, 7-oct, con el banco real). El punto pasa a la segunda línea.
+            BancoIcono(linea: linea, esPagoTarjeta: linea.emparejadoTipo == "linea")
             VStack(alignment: .leading, spacing: 2) {
                 Text(BancoTextos.titulo(linea)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                HStack(spacing: 4) {
+                    Image(systemName: auto ? "circle.fill" : "circle")
+                        .font(.system(size: 7)).foregroundStyle(Paleta.brand)
+                        .accessibilityLabel(auto ? L.t("Emparejado por Tamio", "Matched by Tamio")
+                                                 : L.t("Emparejado a mano", "Matched by hand"))
                 Group {
                     if linea.ignorado {
                         Text(L.t("No es de los libros", "Not in the books") + " · " + BancoTextos.quien(linea))
@@ -866,6 +872,7 @@ struct BancoFilaEmparejada: View {
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
             Spacer(minLength: 6)
             Text(BancoTextos.monto(linea.monto))
