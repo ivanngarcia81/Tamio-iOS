@@ -123,6 +123,17 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         altaTitulo ?? L.t("Nuevo movimiento…", "New movement…")
     }
 
+    /// **La captura rápida, solo desde Inicio y Tesorería.** En Informes de
+    /// membresía y en Configuración el + abría ingresos y gastos (Iván,
+    /// 7-oct): en Secretaría no es «lo nuevo de donde estoy», y a la
+    /// secretaria le abría un formulario que el servidor no le deja guardar.
+    var abreCapturaRapida: Bool {
+        altaTitulo == nil && (grupo == .portada || grupo == .tesoreria)
+    }
+
+    /// Si el + y el ⌥⌘N hacen algo aquí: su alta propia o la captura rápida.
+    var tieneAlta: Bool { altaTitulo != nil || abreCapturaRapida }
+
     /// **Y si a quien ha entrado le toca dar de alta aquí.**
     ///
     /// El rótulo de arriba dice qué se crea; esto, quién puede. Van separados
@@ -134,6 +145,9 @@ enum SeccionMac: String, CaseIterable, Identifiable {
     /// **Esto esconde la orden; no es la barrera.** La barrera está en Supabase,
     /// como dice `Permisos`.
     func altaPermitida(_ p: Permisos) -> Bool {
+        guard tieneAlta else { return false }
+        // La captura rápida es de ingresos y gastos: no de la secretaria.
+        if abreCapturaRapida && p.rol == .secretaria { return false }
         switch self {
         case .membresia: return p.administraPadron
         // M11: la secretaria ve el banco pero no empareja ni crea desde él.

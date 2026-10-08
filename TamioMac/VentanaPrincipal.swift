@@ -441,7 +441,9 @@ struct VentanaPrincipal: View {
             // **El atajo NO se declara aquí.** Vive en el menú Archivo, y
             // ponerlo en los dos sitios deja a SwiftUI con dos destinos para
             // el mismo ⌥⌘N.
-            .help(estado.seccion == .banco && !estado.bancoPuedeCrear
+            .help(!estado.seccion.tieneAlta
+                  ? L.t("En esta pantalla no hay nada que crear", "There’s nothing to create on this screen")
+                  : estado.seccion == .banco && !estado.bancoPuedeCrear
                   ? L.t("Elige una línea en «Sin apuntar» para crear su movimiento (⌥⌘N)",
                         "Pick a line in “Not in Tamio” to create its entry (⌥⌘N)")
                   : L.t("\(rotuloDelBotonNuevo) (⌥⌘N)", "\(rotuloDelBotonNuevo) (⌥⌘N)"))
