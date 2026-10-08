@@ -26,6 +26,8 @@ struct SeccionBanco: View {
     @State private var error: String?
     @State private var aDesconectar: BancoConexionFila?
     @State private var nombrandoMetodo: BancoCuentaFila?
+    @State private var nombrandoCuenta: BancoCuentaFila?
+    @State private var cuentaNueva = ""
     @State private var metodoNuevo = ""
     /// iPhone · 1c: la hoja de asignar cuentas. Sale sola al volver de Plaid.
     @State private var asignando = false
@@ -97,6 +99,18 @@ struct SeccionBanco: View {
             Text(L.t("El nombre con el que eliges esta tarjeta en cada gasto.",
                      "The name you pick for this card on each expense."))
         }
+        .alert(L.t("Cuenta en Tamio", "Account in Tamio"),
+               isPresented: Binding(get: { nombrandoCuenta != nil }, set: { if !$0 { nombrandoCuenta = nil } })) {
+            TextField(L.t("Cuenta de cheques", "Checking account"), text: $cuentaNueva)
+            Button(L.t("Asignar", "Assign")) {
+                let n = cuentaNueva.trimmingCharacters(in: .whitespaces)
+                if let c = nombrandoCuenta, !Corte.esSinCuenta(n) { Task { await asignar(c, n) } }
+            }
+            Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(L.t("El nombre con el que eliges esta cuenta al apuntar un corte o un depósito.",
+                     "The name you pick for this account when recording a count or a deposit."))
+        }
     }
 
     // MARK: - 1e · Desconectar
@@ -122,7 +136,7 @@ struct SeccionBanco: View {
     private func cargar() async {
         estado = BancoRepository.estado()
         let deCortes = (try? await repositorioDepositos().cuentas()) ?? []
-        cuentasTamio = deCortes
+        cuentasTamio = deCortes.filter { !Corte.esSinCuenta($0) }
         metodosTarjeta = BancoRepository.metodosDeTarjeta()
     }
 
@@ -316,9 +330,16 @@ struct SeccionBanco: View {
         let actual = c.cuentaTamio?.isEmpty == false ? c.cuentaTamio! : nil
         if esAdmin {
             Menu {
-                Picker("", selection: Binding(get: { actual ?? "" },
-                                              set: { v in Task { await asignar(c, v) } })) {
+                Picker("", selection: Binding(get: { actual ?? "" }, set: { v in
+                    if v == BancoRepository.otroNombre {
+                        cuentaNueva = BancoRepository.nombrePropuesto(c)
+                        nombrandoCuenta = c
+                    } else {
+                        Task { await asignar(c, v) }
+                    }
+                })) {
                     ForEach(Array(Set(opciones + [actual].compactMap { $0 })).sorted(), id: \.self) { Text($0).tag($0) }
+                    Text(L.t("Otro nombre…", "Another name…")).tag(BancoRepository.otroNombre)
                     Text(L.t("Sin asignar", "Unassigned")).tag("")
                 }
             } label: {
@@ -655,6 +676,18 @@ struct SeccionBanco: View {
                     if let c = nombrandoMetodo { Task { await asignar(c, metodoNuevo) } }
                 }
                 Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
+            }
+            .alert(L.t("Cuenta en Tamio", "Account in Tamio"),
+                   isPresented: Binding(get: { nombrandoCuenta != nil }, set: { if !$0 { nombrandoCuenta = nil } })) {
+                TextField(L.t("Cuenta de cheques", "Checking account"), text: $cuentaNueva)
+                Button(L.t("Asignar", "Assign")) {
+                    let n = cuentaNueva.trimmingCharacters(in: .whitespaces)
+                    if let c = nombrandoCuenta, !Corte.esSinCuenta(n) { Task { await asignar(c, n) } }
+                }
+                Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
+            } message: {
+                Text(L.t("El nombre con el que eliges esta cuenta al apuntar un corte o un depósito.",
+                         "The name you pick for this account when recording a count or a deposit."))
             }
         }
     }

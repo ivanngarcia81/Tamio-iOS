@@ -68,7 +68,7 @@ final class DepositosViewModel {
     /// pendiente fuera a ella.
     var cuentaResumen: String? {
         let cuentasPendientes = Set(items.filter(\.sinDepositar).map(\.registro.cuenta))
-            .filter { $0 != Corte.sinAsignar && !$0.isEmpty }
+            .filter { !Corte.esSinCuenta($0) }
         return cuentasPendientes.count == 1 ? cuentasPendientes.first : nil
     }
 

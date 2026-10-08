@@ -214,9 +214,18 @@ struct Corte: Identifiable, Hashable {
     /// el corte ES estar seleccionado, así que los dos números eran el mismo.
     var cuantos: Int { movimientos.count }
     var sinDepositar: Bool { estado == .pendiente }
-    var sinCuenta: Bool { registro.cuenta.isEmpty || registro.cuenta == Self.sinAsignar }
+    var sinCuenta: Bool { Self.esSinCuenta(registro.cuenta) }
 
     static let sinAsignar = L.t("Sin asignar", "Unassigned")
+
+    /// **«Sin asignar» guardado como si fuera un banco.** Un corte sin cuenta
+    /// guarda la etiqueta, y en el idioma en que se creó: con la app en inglés
+    /// queda «Unassigned», que la app en español no reconocía como vacío. Salía
+    /// como opción en Ajustes › Banco, dos veces (7-oct, con el banco real).
+    static func esSinCuenta(_ cuenta: String) -> Bool {
+        let c = cuenta.trimmingCharacters(in: .whitespaces).lowercased()
+        return c.isEmpty || c == "sin asignar" || c == "unassigned"
+    }
 
     /// "3 movimientos · Banorte ··4821". Se contaba a mano.
     var subtitulo: String {

@@ -24,6 +24,8 @@ struct SeccionBancoMac: View {
     @State private var error: String?
     @State private var aDesconectar: BancoConexionFila?
     @State private var nombrandoMetodo: BancoCuentaFila?
+    @State private var nombrandoCuenta: BancoCuentaFila?
+    @State private var cuentaNueva = ""
     @State private var metodoNuevo = ""
     /// M2: la sesión de Plaid abierta en el navegador.
     @State private var enNavegador: SesionNavegador?
@@ -107,11 +109,25 @@ struct SeccionBancoMac: View {
         } message: {
             Text(L.t("El nombre con el que eliges esta tarjeta en cada gasto.", "The name you pick for this card on each expense."))
         }
+        .alert(L.t("Cuenta en Tamio", "Account in Tamio"),
+               isPresented: Binding(get: { nombrandoCuenta != nil }, set: { if !$0 { nombrandoCuenta = nil } })) {
+            TextField(L.t("Cuenta de cheques", "Checking account"), text: $cuentaNueva)
+            Button(L.t("Asignar", "Assign")) {
+                let n = cuentaNueva.trimmingCharacters(in: .whitespaces)
+                if let c = nombrandoCuenta, !Corte.esSinCuenta(n) {
+                    Task { await hacer { try await BancoRepository.asignar(c, a: n) } }
+                }
+            }
+            Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(L.t("El nombre con el que eliges esta cuenta al apuntar un corte o un depósito.",
+                     "The name you pick for this account when recording a count or a deposit."))
+        }
     }
 
     private func cargar() async {
         estado = BancoRepository.estado()
-        cuentasTamio = (try? await repositorioDepositos().cuentas()) ?? []
+        cuentasTamio = ((try? await repositorioDepositos().cuentas()) ?? []).filter { !Corte.esSinCuenta($0) }
         metodosTarjeta = BancoRepository.metodosDeTarjeta()
     }
 
@@ -338,10 +354,18 @@ struct SeccionBancoMac: View {
     private func asignacion(_ c: BancoCuentaFila) -> some View {
         let actual = c.cuentaTamio?.isEmpty == false ? c.cuentaTamio! : nil
         if esAdmin {
-            Picker("", selection: Binding(get: { actual ?? "" },
-                                          set: { v in Task { await hacer { try await BancoRepository.asignar(c, a: v.isEmpty ? nil : v) } } })) {
+            Picker("", selection: Binding(get: { actual ?? "" }, set: { v in
+                if v == BancoRepository.otroNombre {
+                    cuentaNueva = BancoRepository.nombrePropuesto(c)
+                    nombrandoCuenta = c
+                } else {
+                    Task { await hacer { try await BancoRepository.asignar(c, a: v.isEmpty ? nil : v) } }
+                }
+            })) {
                 Text(L.t("Sin asignar", "Unassigned")).tag("")
                 ForEach(Array(Set(cuentasTamio + [actual].compactMap { $0 })).sorted(), id: \.self) { Text($0).tag($0) }
+                Divider()
+                Text(L.t("Otro nombre…", "Another name…")).tag(BancoRepository.otroNombre)
             }
             .labelsHidden()
             .disabled(trabajando)

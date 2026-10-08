@@ -777,6 +777,16 @@ enum BancoRepository {
         let volviendo: BancoConexionFila?
     }
 
+    /// «Otro nombre…» al asignar una cuenta de cheques o ahorro: se propone el
+    /// nombre del banco con sus últimos dígitos, que es como la reconoce quien
+    /// apunta los depósitos.
+    static func nombrePropuesto(_ c: BancoCuentaFila) -> String {
+        c.mascara.isEmpty ? c.nombre : "\(c.nombre) ••\(c.mascara)"
+    }
+
+    /// La etiqueta especial del selector que abre «Otro nombre…».
+    static let otroNombre = "\u{1}otro"
+
     static var motivoSegundoFactor: String {
         L.t("Para conectar el banco de la iglesia, primero activa la verificación en dos pasos. Se hace una sola vez.",
             "To connect the church’s bank, first turn on two-step verification. You only do this once.")

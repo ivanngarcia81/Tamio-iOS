@@ -42,7 +42,13 @@ struct OfflineDepositosRepository: DepositosRepository {
                 select distinct cuenta from corte where cuenta <> '' and borrado = 0
                 """)
         }
-        return Self.ordenadas(Set(deCortes).union(Self.cuentasAltas))
+        // Y las que el administrador nombró al asignar una cuenta del banco
+        // («Key Smart Checking ••3610», con «Otro nombre…»): sin esto, en una
+        // iglesia nueva no habría ninguna cuenta donde apuntar el primer corte.
+        let delBanco = BancoRepository.estado().cuentasActivas
+            .filter { !$0.esTarjeta }.compactMap(\.cuentaTamio)
+        return Self.ordenadas(Set(deCortes + delBanco).union(Self.cuentasAltas)
+            .filter { !Corte.esSinCuenta($0) })
     }
 
     // MARK: - Escritura
