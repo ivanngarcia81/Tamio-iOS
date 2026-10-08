@@ -872,6 +872,7 @@ struct BancoFilaEmparejada: View {
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
                 // **La diferencia, también en la lista**, como en la Mac: una
                 // pareja que no cuadra al centavo (la comisión de un depósito,
                 // o una mal hecha) se veía igual que las exactas hasta abrirla
@@ -881,7 +882,6 @@ struct BancoFilaEmparejada: View {
                              "Difference of \(Money.fmt(abs(abs(linea.monto) - abs(p.monto))))"))
                         .font(.caption.weight(.semibold)).monospacedDigit()
                         .foregroundStyle(Paleta.aviso)
-                }
                 }
             }
             Spacer(minLength: 6)
