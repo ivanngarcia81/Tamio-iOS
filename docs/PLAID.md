@@ -46,7 +46,7 @@
 >    Navy Federal, Amex, Schwab, Merrill, PNC y U.S. Bank salen **Enabled**; Fidelity «upon
 >    request» (inversiones, no hace falta pedirla). Wells Fargo no sale en la lista, que solo
 >    enseña los que piden pasos extra: confirmarlo con la primera iglesia que lo conecte. Compliance Center (**Settings › Compliance Center**): «Up to date».
->    **Queda de Iván:** identidad única y passkeys (lo promete la política).
+>    Passkeys y 2FA de todas las cuentas de administración: hecho el 8-oct (ver «Las atestaciones»).
 > 3. Juntos: **iPhone 1.0.3 y Mac 1.0.5** (la Mac 1.0.4 de la tienda no conecta: no sabe del
 >    segundo factor). Después, encender el banco para las iglesias en USD (SQL en el recuadro de
 >    abajo).
@@ -977,7 +977,7 @@ sin ver aún (abrir la flecha de una). Estado:
 | Desaprovisionamiento automático | Escrito en la política 1.1 (procedimiento del mismo día); Iván es el único |
 | Zero trust | Escrito en la política 1.1 |
 | Identidad centralizada | Escrito en la política 1.1. La cuenta principal es la de Google (passkey y YubiKey). **Falta, en 1–2 semanas y antes de la 1.0.3:** conectar GitHub, Plaid y Vercel a ella («Sign in with Google») y entrar a Supabase con GitHub. Más adelante, si crece: `ivan@tamio.church` con Google Workspace |
-| MFA robusto interno | Escrito en la política 1.1. **Google ya tiene passkey y YubiKey** (6-oct) y GitHub passkeys; faltan Supabase, Plaid y Apple donde lo permitan |
+| MFA robusto interno | Escrito en la política 1.1. **Hecho (8-oct, según Iván):** Google con passkey y YubiKey; GitHub, Supabase y Apple con 2FA y passkey; Plaid y Vercel con 2FA (código de app); todas las claves en 1Password, que se abre con YubiKey. **Completo** |
 | **MFA en la app de los usuarios** | **Hecho 6-oct.** La app: verificación en dos pasos (TOTP) en Ajustes › Cuenta › Seguridad, y al entrar pide el código (`6f0ca79`, probado en el simulador). El servidor: `banco` v16 no abre la ventana de Plaid (`enlace`, también el navegador de la Mac, y `conectar-prueba`) a una cuenta con el factor si la sesión no es `aal2`: 403 «segundo-factor» (Tamio-app `plaid`, `b368544`; probado contra la v16 con una cuenta desechable). **Obligatorio para conectar el banco desde el 7-oct** (Iván): `banco` v17 contesta `segundo-factor-falta` a un administrador sin el factor (el rol se mira antes: un tesorero recibe `sin-permiso`), y la app lo mira antes de pedir el enlace y abre la hoja del alta con el motivo, y al terminar sigue sola hasta Plaid (probado en el simulador con una cuenta desechable, borrada). **Las iglesias de prueba también:** su administrador necesita el factor para conectar; las pruebas que conectan (`BancoIPadUITests`) tendrán que activarlo. La Mac de la tienda (1.0.4) no sabe del factor: hasta la próxima versión no conecta bancos, y hoy ninguna iglesia real tiene el banco encendido. El web no pide el código (repo del otro chat) |
 
 La política 1.1 (`docs/SECURITY-POLICY.md`) y su PDF en el Escritorio, regenerado el 6-oct.
