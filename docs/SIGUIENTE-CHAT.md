@@ -17,9 +17,9 @@ sigamos».
 > **Al 8-oct:** **Plaid en PRODUCCIÓN desde el 7-oct** y el primer banco real conectado (KeyBank de
 > Iván en la Iglesia de prueba). Segundo factor obligatorio para conectar, OAuth en el iPhone, y la
 > migración que suelta las parejas rechazadas. Todo en el recuadro de `docs/PLAID.md` (8-oct). Lo
-> que sigue: **iPhone 1.0.4** — IPA 2026100801 hecho e instalado en el iPhone de Iván el 8-oct, en
-> `~/Desktop/Tamio-ipa/Tamio.ipa`, falta que Iván lo suba con Transporter y lo mande a revisión (la
-> 1.0.3 del iPhone no existe) —; **Mac 1.0.5**; dos semanas de prueba real; y encender el banco para
+> que sigue: **iPhone 1.0.4** — 2026100801 **ENVIADA A REVISIÓN el 8-oct** (IPA en
+> `~/Desktop/Tamio-ipa/Tamio.ipa`, también instalado en el iPhone de Iván; la 1.0.3 del iPhone no
+> existe): esperar a Apple —; **Mac 1.0.5**; dos semanas de prueba real; y encender el banco para
 > las iglesias en USD. El resumen del chat, en `CONTEXTO.md` §0.-35.
 >
 > **Al 4-oct** (el detalle, en `CONTEXTO.md` §0.-34 y en el recuadro de `docs/PLAID.md`):

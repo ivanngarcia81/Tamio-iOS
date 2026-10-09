@@ -78,8 +78,9 @@ Plaid está en el recuadro de `docs/PLAID.md` (8-oct); aquí, lo que no se deduc
 
 ### Lo que sigue
 
-1. **Iván:** subir `Tamio.ipa` con Transporter, elegir el build 2026100801 en la 1.0.4 y mandarla a
-   revisión. Dos semanas con KeyBank (apuntar depósitos reales para ver el emparejamiento solo) y
+1. **iPhone 1.0.4 (2026100801) ENVIADA A REVISIÓN el 8-oct** (Iván la subió con Transporter).
+   «What's New», en inglés y español: la verificación en dos pasos (Ajustes › Cuenta › Seguridad) y
+   mejoras y correcciones; el banco NO se anuncia hasta encenderlo. Esperar a Apple. **Iván:** dos semanas con KeyBank (apuntar depósitos reales para ver el emparejamiento solo) y
    decidir si compensa lo que Plaid cobra por banco al mes.
 2. **Juntos:** la **Mac 1.0.5** (la 1.0.4 de la tienda no sabe del segundo factor y no conecta
    bancos); número de build mayor que 2026100302. Después, encender el banco para las iglesias en USD.

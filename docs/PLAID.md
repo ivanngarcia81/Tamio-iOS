@@ -49,7 +49,8 @@
 >    Passkeys y 2FA de todas las cuentas de administración: hecho el 8-oct (ver «Las atestaciones»).
 > 3. Juntos: **iPhone 1.0.4 y Mac 1.0.5** (Iván creó la versión del iPhone como 1.0.4 en App Store
 >    Connect y no se puede borrar: se usa ese número, la 1.0.3 del iPhone no existe). **El IPA 1.0.4
->    (2026100801) de `c92092e` está en `~/Desktop/Tamio-ipa/Tamio.ipa`** (8-oct, SHA-256 `b364b7ad…`;
+>    (2026100801) de `c92092e` está en `~/Desktop/Tamio-ipa/Tamio.ipa` y ENVIADO A REVISIÓN el 8-oct**
+>    (SHA-256 `b364b7ad…`;
 >    firmado «Apple Distribution», `applinks` + `webcredentials`, LinkKit dentro). Para exportarlo
 >    hizo falta iniciar la cuenta de Apple en Xcode 27 (no tenía ninguna) para rehacer el perfil de
 >    la tienda, que no llevaba Associated Domains. (la Mac 1.0.4 de la tienda no conecta: no sabe del
