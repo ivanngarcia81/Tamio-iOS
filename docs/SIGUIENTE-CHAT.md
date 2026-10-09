@@ -1,6 +1,6 @@
 # Para el siguiente chat · desde el 30 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
 el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
 **§0.-28 (27-sep, noche: el solo lectura en
 los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
@@ -17,7 +17,10 @@ sigamos».
 > **Al 8-oct:** **Plaid en PRODUCCIÓN desde el 7-oct** y el primer banco real conectado (KeyBank de
 > Iván en la Iglesia de prueba). Segundo factor obligatorio para conectar, OAuth en el iPhone, y la
 > migración que suelta las parejas rechazadas. Todo en el recuadro de `docs/PLAID.md` (8-oct). Lo
-> que sigue: dos semanas de prueba real, y **iPhone 1.0.4** (IPA hecho el 8-oct, ver `docs/PLAID.md`; la 1.0.3 del iPhone no existe) **y Mac 1.0.5**.
+> que sigue: **iPhone 1.0.4** — IPA 2026100801 hecho e instalado en el iPhone de Iván el 8-oct, en
+> `~/Desktop/Tamio-ipa/Tamio.ipa`, falta que Iván lo suba con Transporter y lo mande a revisión (la
+> 1.0.3 del iPhone no existe) —; **Mac 1.0.5**; dos semanas de prueba real; y encender el banco para
+> las iglesias en USD. El resumen del chat, en `CONTEXTO.md` §0.-35.
 >
 > **Al 4-oct** (el detalle, en `CONTEXTO.md` §0.-34 y en el recuadro de `docs/PLAID.md`):
 > - **iPhone/iPad 1.0.2 PUBLICADA** (2-oct), con la carta del salario y **Plaid dentro y apagado**

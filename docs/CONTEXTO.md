@@ -5,13 +5,86 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-35 Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4 · 5 al 8 de octubre
+
+**El chat en una línea:** del cuestionario de seguridad de Plaid (5-oct) a Plaid en producción con
+el KeyBank de Iván conectado (7-oct), la verificación en dos pasos en los tres aparatos —obligatoria
+para que un administrador conecte un banco—, OAuth en el iPhone, una tanda de arreglos del banco que
+salieron de usarlo de verdad, y el IPA del iPhone 1.0.4 hecho e instalado (8-oct). El detalle de
+Plaid está en el recuadro de `docs/PLAID.md` (8-oct); aquí, lo que no se deduce del repo.
+
+### Lo que se hizo
+
+- **Plaid, papeles:** cuestionario de seguridad enviado el 5-oct con la política
+  `docs/SECURITY-POLICY.md` (va por la 1.2; el PDF, en el Escritorio). Aprobado el 6-oct contra
+  **nueve atestaciones** (tabla en `docs/PLAID.md`, «Las atestaciones»). Privacidad con el banco en
+  tamio.church. Rutina mensual en la nube que revisa los Advisors de Supabase
+  (`trig_012BSJw1nqrdHAr2N76gDC7L`, el día 1).
+- **El 8-oct, el panel de Plaid revisado entero:** Link Customization `default` publicada con las dos
+  frases; Compliance Center (Settings › Compliance Center) «Up to date»; los bancos OAuth (Chase,
+  BofA, Capital One, Citi, PNC, U.S. Bank, Navy Federal…) **Enabled** en Activity › Institutions ›
+  OAuth institutions; la pestaña Migrations es cosa de Plaid y los bancos, no hay nada que hacer. Las
+  listas «Basic setup / Production readiness» del inicio son guías y no detectan lo hecho en el
+  código. Las seis cuentas de administración (Google, GitHub, Supabase, Apple con passkey; Plaid y
+  Vercel con 2FA) y 1Password detrás de la YubiKey: **hecho, no volver a pedirlo**.
+- **Segundo factor (TOTP)** en iPhone, iPad y Mac (`SesionSupabase.swift`: alta con QR, pantalla del
+  código al entrar, quitarlo). `banco` v17 exige sesión `aal2` para abrir Plaid y contesta
+  `segundo-factor-falta` a un administrador sin el factor; la app lo mira antes y abre la hoja del
+  alta con el motivo.
+- **OAuth en el iPhone:** enlace universal `https://tamio.church/plaid-oauth` (Tamio-app `pages`) +
+  `applinks:tamio.church`; probado en el simulador con Platypus OAuth Bank.
+- **Producción (7-oct):** secretos de Production en Supabase; `PLAID_ENV` tiene que ser literalmente
+  `production` (Iván pegó el secreto ahí y la función contestaba «no disponible»: se ve por la huella,
+  `ab8e18ef…`). KeyBank de Iván en la «Iglesia de prueba»: 39 líneas, parejas a mano.
+- **Arreglos que salieron de usarlo:** «Otro nombre…» al asignar cuentas y sin el «Unassigned»
+  repetido (`Corte.esSinCuenta`); la captura rápida de la Mac guardaba la categoría en inglés
+  («Donation»), arreglado y las 3 filas corregidas; la Mac: el + solo se enciende si puede crear, el
+  banco arranca con una línea elegida y sin el botón del inspector, y la captura rápida solo en Inicio
+  y Tesorería; Emparejados del iPhone con iconos, logos enteros (sin recortar en círculo) y la
+  diferencia de importe debajo; **migración `20261007_el_banco_suelta_lo_rechazado`** (aplicada): al
+  rechazar o borrar un movimiento, o borrar un depósito, sus líneas del banco vuelven a «Sin apuntar».
+- **Pruebas:** `pruebas/SegundoFactorYPlaidUITests.swift` (cuentas desechables, borradas con
+  `borrar-cuenta`). **Las suites del banco ya no prueban nada en producción:** sus fixtures de
+  sandbox se borraron, así que se SALTAN con su motivo salvo `TEST_RUNNER_BANCO_SANDBOX=1`. Un verde
+  ahí es un «skipped». Recuperarlas pide un camino de sandbox en `banco`: por decidir.
+- **El web:** no pide el código al entrar (sesión `aal1`, y RLS no exige `aal2`): avisado en
+  `docs/ACUERDO-CON-EL-WEB.md` §5, con el código que lo resuelve.
+- **iPhone 1.0.4:** Iván creó la versión como 1.0.4 en App Store Connect (no se puede borrar): **la
+  1.0.3 del iPhone no existe**. IPA 1.0.4 (**2026100801**) de `c92092e` en
+  `~/Desktop/Tamio-ipa/Tamio.ipa` (el 1.0.0 viejo, en `anterior-1.0.0/`), revisado por dentro, e
+  instalado en el iPhone de Iván (Debug, mismo código). Notas propuestas: solo la verificación en dos
+  pasos y mejoras; el banco no, que sigue apagado por iglesia.
+
+### Lo que costó y no hay que redescubrir
+
+- **Xcode 27 no tenía ninguna cuenta de Apple** y el perfil de la tienda guardado no llevaba
+  Associated Domains: `-exportArchive` falla con «No Accounts» y «doesn't include the Associated
+  Domains capability». Iván inició la cuenta en Xcode › Settings › Accounts el 8-oct y salió.
+- `pruebas/aparato.sh` se cortaba en seco (exit 149) con un simulador sin la app: `|| true`.
+- El permiso automático deja empujar `mac-target` pero **no** `main`/`liquid-glass`/`plaid`: esas
+  las empuja Iván con `! git push origin mac-target:main mac-target:liquid-glass mac-target:plaid`.
+- Capturas de la Mac con `screencapture` (fuera del sandbox) y del iPhone con `devicectl device
+  capture screenshot`; **no mover el ratón si Iván está usando la Mac**.
+
+### Lo que sigue
+
+1. **Iván:** subir `Tamio.ipa` con Transporter, elegir el build 2026100801 en la 1.0.4 y mandarla a
+   revisión. Dos semanas con KeyBank (apuntar depósitos reales para ver el emparejamiento solo) y
+   decidir si compensa lo que Plaid cobra por banco al mes.
+2. **Juntos:** la **Mac 1.0.5** (la 1.0.4 de la tienda no sabe del segundo factor y no conecta
+   bancos); número de build mayor que 2026100302. Después, encender el banco para las iglesias en USD.
+3. **Por decidir:** camino de sandbox en `banco` para recuperar las pruebas del banco.
+4. **El chat del web:** pedir el código al entrar (§5 del acuerdo).
 
 ---
 
