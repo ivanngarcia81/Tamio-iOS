@@ -39,8 +39,14 @@
 > **Sigue:**
 > 1. Iván: dos semanas con KeyBank; apuntar depósitos reales a «Key Smart Checking ••3610» para ver
 >    el emparejamiento automático (hoy 0). ~~Deshacer T-Mobile ↔ Office Depot~~ (hecho, 8-oct).
-> 2. Iván: Link › Link Customization (salía «invest your money and pay down debt»); esperar OAuth
->    de Chase/Wells/BofA; identidad única y passkeys (lo promete la política).
+> 2. ~~Link Customization~~: comprobado el 8-oct, la personalización `default` lleva las dos frases
+>    y está publicada (lo de «invest your money…» salió con Platypus OAuth Bank de sandbox: mirarlo
+>    otra vez la primera vez que alguien conecte un banco OAuth real). ~~OAuth~~: el 8-oct, en
+>    **Activity › Institutions › OAuth institutions**, Chase, Bank of America, Capital One, Citi,
+>    Navy Federal, Amex, Schwab, Merrill, PNC y U.S. Bank salen **Enabled**; Fidelity «upon
+>    request» (inversiones, no hace falta pedirla). Wells Fargo no sale en la lista, que solo
+>    enseña los que piden pasos extra: confirmarlo con la primera iglesia que lo conecte. Compliance Center (**Settings › Compliance Center**): «Up to date».
+>    **Queda de Iván:** identidad única y passkeys (lo promete la política).
 > 3. Juntos: **iPhone 1.0.3 y Mac 1.0.5** (la Mac 1.0.4 de la tienda no conecta: no sabe del
 >    segundo factor). Después, encender el banco para las iglesias en USD (SQL en el recuadro de
 >    abajo).
