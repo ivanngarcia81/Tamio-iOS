@@ -129,10 +129,12 @@ struct RevisarView: View {
             // bandeja está vacía ya lo dice la propia bandeja.
             EmptyView()
         } else if vm.aprobablesCount == 0 {
-            Text(L.t("0 de \(vm.porRevisarCount) listos",
-                     "0 of \(vm.porRevisarCount) ready"))
+            // Sin el «de N»: el total ya lo dice el subtítulo («2 por revisar»),
+            // y con él se cortaba a «0 of 2 re…» en el iPhone (Iván, 11-oct).
+            Text(L.t("0 listos", "0 ready"))
                 .font(.subheadline)
                 .foregroundStyle(.primary.opacity(0.7))
+                .lineLimit(1).fixedSize()
         } else {
             // El conteo dice cuántos de los pendientes va a tocar: antes decía
             // "Aprobar todo" y aprobaba también el duplicado y el gasto sin
