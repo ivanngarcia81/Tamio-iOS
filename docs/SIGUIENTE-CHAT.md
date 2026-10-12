@@ -14,6 +14,26 @@ sigamos».
 
 ## Dónde está todo
 
+> **Al 12-oct:** las cuatro ramas (`main`, `mac-target`, `liquid-glass`, `plaid`) en **`e21ee5f`**,
+> empujadas; `Tamio-iOS` y `Tamio-plaid` al día y limpias. El iPhone de Iván
+> (`00008150-0005793E3EC0401C`) tiene una Debug de `e21ee5f` instalada con `devicectl` — falta verla
+> arrancar: estaba bloqueado. Lo que entró, del QA del 11 y 12-oct:
+> - **Agenda** (`6d10c9b`): las series hechas en el web salen en cada fecha (`SerieAgenda`),
+>   «pendientes» cuenta de hoy en adelante y el selector de fecha va en el idioma de la app.
+> - **Todos los PDF por hojas carta** (`dd5dc0f`, `fab3f15`, `e21ee5f`): el reporte salía como una
+>   tira de un metro. Ahora `ArmadoHoja` (`Tamio/Support/PiezasPDF.swift`) mide cada bloque y los
+>   reparte en páginas de 792 pt: no parte renglones, repite el encabezado de las tablas, deja las
+>   firmas abajo y numera. Lo usan el estado financiero, el anual, la carta, el acta, el corte, el
+>   reporte de aportes y, en el Mac, `ArmadoInforme` (`TamioMac/HojaDeInforme.swift`). La previa
+>   del iPhone las enseña sueltas con `PaginasPrevia`. «Septiembre 2026» ya cabe en su columna.
+> - **Sueltos, sin pedir:** la app no crea series (solo enseña las del web); en el reporte del Mac
+>   la página 1 queda con hueco porque el saldo baja con las firmas; sin ver en pantalla la previa
+>   del culto de varias páginas ni las del acta y el corte en el Mac (solo compiladas).
+> - **Mover las ramas lo hace Iván** (a Claude le bloquean el push a `main`). Esta vez fue, pegado
+>   en el chat: `! git -C ~/Desktop/Tamio-plaid push origin plaid:mac-target plaid:main plaid:liquid-glass`.
+>   Al revés (`mac-target:plaid`) lo rechaza GitHub cuando `plaid` va por delante, y no pasa nada.
+> - La 1.0.5 del Mac (2026101101) sigue en revisión; el siguiente build, > 2026101101.
+>
 > **Al 8-oct:** **Plaid en PRODUCCIÓN desde el 7-oct** y el primer banco real conectado (KeyBank de
 > Iván en la Iglesia de prueba). Segundo factor obligatorio para conectar, OAuth en el iPhone, y la
 > migración que suelta las parejas rechazadas. Todo en el recuadro de `docs/PLAID.md` (8-oct). Lo
