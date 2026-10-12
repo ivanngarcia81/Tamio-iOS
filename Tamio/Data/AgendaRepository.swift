@@ -348,7 +348,11 @@ struct MockAgendaRepository: AgendaRepository {
                          recordatorios: $0.recordatorios)
         }
         let clave = Fechas.claveMes(mes)
-        return base + Self.añadidos.filter { $0.fecha.hasPrefix(clave) }
+        // Una actividad de la semilla que se editó o se borró en esta sesión
+        // deja de salir como semilla: editarla la duplicaba y borrarla no
+        // hacía nada, ahora que la agenda deja hacer las dos cosas.
+        let tocados = Set(Self.añadidos.map(\.id)).union(Self.borrados)
+        return base.filter { !tocados.contains($0.id) } + Self.añadidos.filter { $0.fecha.hasPrefix(clave) }
     }
 
     func guardar(_ e: EventoAgenda) async throws {
@@ -358,7 +362,10 @@ struct MockAgendaRepository: AgendaRepository {
 
     func eliminar(id: String) async throws {
         Self.añadidos.removeAll { $0.id == id }
+        Self.borrados.insert(id)
     }
+
+    nonisolated(unsafe) private static var borrados: Set<String> = []
 
     /// Lo dado de alta en esta sesión. Estático porque el repositorio se crea
     /// nuevo en cada llamada a `repositorioAgenda()`.

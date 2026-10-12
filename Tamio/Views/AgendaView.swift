@@ -3,6 +3,8 @@ import SwiftUI
 struct AgendaView: View {
     @State private var vm = AgendaViewModel()
     @State private var mostrarNuevo = false
+    /// La actividad que se abrió tocando su tarjeta.
+    @State private var editando: EventoAgenda?
     @State private var diaAbierto = false
     /// Página del carrusel de semanas, contada desde `anclaSemana`.
     @State private var paginaSemana = 0
@@ -65,7 +67,10 @@ struct AgendaView: View {
         //
         // En iPad se queda `.large`: allí la barra es de la pantalla entera y
         // el título no compite con ninguna cápsula.
-        .navigationBarTitleDisplayMode(compacto ? .inline : .large)
+        // En iPad, título grande DENTRO de la barra (`.inlineLarge`): con
+        // `.large` y la barra lateral abierta la barra nacía recogida y el
+        // título no se veía (12-oct, mismo arreglo que Banco y Depósitos).
+        .toolbarTitleDisplayMode(compacto ? .inline : .inlineLarge)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { mostrarNuevo = true } label: {
@@ -85,9 +90,22 @@ struct AgendaView: View {
                 diaInicial: vm.diaSeleccionado,
                 proximoId: vm.proximoId
             ) { ev in
-                Task { await vm.añadir(ev) }
+                Task { await vm.añadir(ev); await subir() }
             }
         }
+        .sheet(item: $editando) { ev in
+            NuevoEventoSheet(mesActual: vm.mesActual, diaInicial: ev.dia, proximoId: ev.id,
+                             existente: ev,
+                             onGuardar: { e in Task { await vm.añadir(e); await subir() } },
+                             onEliminar: { id in Task { await vm.eliminar(id: id); await subir() } })
+        }
+    }
+
+    /// **Lo apuntado sube en el momento.** Sin esto la actividad se quedaba
+    /// en este aparato hasta que la app volviera del fondo: en un iPad que se
+    /// queda abierto en la oficina, el pastor no la veía en el suyo en horas.
+    private func subir() async {
+        await MotorSincronizacion.compartido.sincronizar()
     }
 
     // MARK: - Columna calendario (izquierda)
@@ -323,7 +341,10 @@ struct AgendaView: View {
                         .padding(.top, 40)
                 } else {
                     VStack(spacing: 6) {
-                        ForEach(evs) { ev in tarjetaEventoCompacta(ev) }
+                        ForEach(evs) { ev in
+                            Button { editando = ev } label: { tarjetaEventoCompacta(ev) }
+                                .buttonStyle(.plain)
+                        }
                     }
                     .padding(.horizontal, Esp.pantalla).padding(.vertical, Esp.chip)
                 }
@@ -480,7 +501,7 @@ struct AgendaView: View {
                     Section {
                         VStack(spacing: 0) {
                             ForEach(Array(grupo.lista.enumerated()), id: \.element.id) { i, ev in
-                                Button { vm.diaSeleccionado = grupo.dia; diaAbierto = true } label: {
+                                Button { vm.diaSeleccionado = grupo.dia; editando = ev } label: {
                                     eventoFilaLista(ev)
                                 }
                                 .buttonStyle(.plain)
@@ -530,6 +551,7 @@ struct AgendaView: View {
             }
         }
         .padding(.horizontal, Esp.fila).padding(.vertical, 10)
+        .contentShape(Rectangle())
     }
 
     // MARK: - Columna detalle del día (derecha)
@@ -558,7 +580,10 @@ struct AgendaView: View {
                     ContentUnavailableView(L.t("Sin eventos", "No events"),
                                            systemImage: "calendar.badge.checkmark")
                 } else {
-                    ForEach(evs) { ev in tarjetaEvento(ev) }
+                    ForEach(evs) { ev in
+                        Button { editando = ev } label: { tarjetaEvento(ev) }
+                            .buttonStyle(.plain)
+                    }
                 }
             }
             .padding(Esp.panel)
@@ -589,9 +614,17 @@ struct AgendaView: View {
                     }
                 }
                 if let hora = ev.hora {
-                    Text(hora)
+                    Text(ev.horaFin.map { "\(hora) – \($0)" } ?? hora)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(ev.tipo.color)
+                }
+                // Dónde y quién: se pedían en la hoja y no salían en ningún
+                // sitio de la agenda.
+                let dondeQuien = [ev.lugar, ev.responsable].filter { !$0.isEmpty }
+                if !dondeQuien.isEmpty {
+                    Text(dondeQuien.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 if !ev.descripcion.isEmpty {
                     Text(ev.descripcion)
@@ -601,12 +634,14 @@ struct AgendaView: View {
             }
         }
         .padding(Esp.tarjeta)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground),
                     in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(Color(.separator), lineWidth: 0.75)
         )
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func tarjetaEventoCompacta(_ ev: EventoAgenda) -> some View {
@@ -637,6 +672,7 @@ struct AgendaView: View {
         .padding(.horizontal, Esp.chip).padding(.vertical, 7)
         .background(Color(.secondarySystemBackground),
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     // MARK: - Helpers
@@ -675,29 +711,45 @@ struct AgendaView: View {
     }
 }
 
-// MARK: - Sheet: Nueva actividad
+// MARK: - Sheet: Nueva actividad (y editar)
 
+/// **Alta y edición, la misma hoja.** Hasta el 12-oct la agenda del iPhone y
+/// del iPad solo sabía dar de alta: las tarjetas no se podían tocar, así que
+/// una actividad mal apuntada no se podía corregir, ni marcar como hecha, ni
+/// borrar (`AgendaViewModel.eliminar` existía y no lo llamaba nadie).
+///
+/// **Al editar se parte de la actividad entera**, no de un evento nuevo: lo que
+/// esta hoja no enseña —invitado, contacto, lo que trajo el web— viaja intacto.
 private struct NuevoEventoSheet: View {
     let mesActual: Date
     let diaInicial: Int
     let proximoId: String
+    var existente: EventoAgenda? = nil
     let onGuardar: (EventoAgenda) -> Void
+    var onEliminar: ((String) -> Void)? = nil
 
     @State private var titulo = ""
     /// Se enciende al intentar guardar, no al abrir.
     @State private var mostrarFaltan = false
     private var faltan: [String] {
-        titulo.trimmingCharacters(in: .whitespaces).isEmpty
-            // **"de la actividad", que es como la llama la pantalla.** La hoja
-            // se titula "Nueva actividad" y el botón dice "Guardar actividad".
-            // La cabecera de sección decía "EVENTO" —el único sitio— y se
-            // cambió a "ACTIVIDAD": una cosa, un nombre. Mirar solo la cabecera
-            // llevó a cambiar esto al revés, y el aviso pasó a nombrar algo que
-            // la pantalla no dice en ninguna otra parte.
-            ? [L.t("el título de la actividad", "the activity title")] : []
+        var f: [String] = []
+        // **"de la actividad", que es como la llama la pantalla.** La hoja
+        // se titula "Nueva actividad" y el botón dice "Guardar actividad".
+        if titulo.trimmingCharacters(in: .whitespaces).isEmpty {
+            f.append(L.t("el título de la actividad", "the activity title"))
+        }
+        // Una actividad que acaba antes de empezar se guardaba sin más.
+        if !todoDia, Self.fmtHora.string(from: horaFin) < Self.fmtHora.string(from: horaInicio) {
+            f.append(L.t("una hora de fin después del inicio", "an end time after the start"))
+        }
+        if responsable == Self.externo, responsableTexto.trimmingCharacters(in: .whitespaces).isEmpty {
+            f.append(L.t("el nombre de la persona responsable", "the name of the person in charge"))
+        }
+        return f
     }
 
     @State private var tipo: TipoEvento = .culto
+    @State private var tipoPersonalizado = ""
     @State private var fechaEvento: Date
     @State private var todoDia = false
     @State private var horaInicio = Date()
@@ -705,13 +757,19 @@ private struct NuevoEventoSheet: View {
     @State private var lugar = ""
     @State private var descripcion = ""
     @State private var responsable = ""
+    /// El nombre de quien responde cuando no está en el padrón. Elegir «Otra
+    /// persona (externa)» guardaba el texto literal «Otra persona», porque no
+    /// había dónde escribir el nombre.
+    @State private var responsableTexto = ""
     @State private var ministerio = ""
-    @State private var repeticion: String
-    @State private var estadoEvento: String
+    @State private var estadoEvento = "programada"
     @State private var esFechaImportante = false
     @State private var recordatorios: Set<String> = []
+    @State private var confirmarBorrado = false
 
     @Environment(\.dismiss) private var dismiss
+
+    private static let externo = "__ext__"
 
     private static let fmtHora: DateFormatter = {
         let f = DateFormatter()
@@ -724,46 +782,88 @@ private struct NuevoEventoSheet: View {
     /// coincidían con los doce de Servicios ni con los cuatro de Cartas.
     @State private var padron: [PersonaDelPadron] = []
 
-    private let opcionesRepeticion: [String]
-    private let estadosEvento: [String]
-    private let opcionesRecordatorio: [String]
+    /// **Las claves del web, no los rótulos.** Se guardaba el rótulo traducido
+    /// —«Programado», «Completado»— en la columna `estado`, que el web lee
+    /// como `programada`/`completada`: una actividad marcada «Completado» aquí
+    /// no salía hecha en ninguna parte, ni en esta misma app, porque
+    /// `completado` se escribía siempre en falso. Las mismas cinco que el Mac.
+    private static var estados: [(String, String)] {
+        [("borrador",   L.t("Borrador", "Draft")),
+         ("programada", L.t("Programada", "Scheduled")),
+         ("confirmada", L.t("Confirmada", "Confirmed")),
+         ("completada", L.t("Completada", "Done")),
+         ("cancelada",  L.t("Cancelada", "Cancelled"))]
+    }
 
-    init(mesActual: Date, diaInicial: Int, proximoId: String, onGuardar: @escaping (EventoAgenda) -> Void) {
+    private var opcionesEstado: [(String, String)] {
+        // Uno que haya venido del web y no esté en la lista se conserva.
+        Self.estados.contains { $0.0 == estadoEvento } || estadoEvento.isEmpty
+            ? Self.estados : Self.estados + [(estadoEvento, estadoEvento)]
+    }
+
+    private var opcionesRecordatorio: [String] {
+        let base = [L.t("Mismo día", "Same day"),
+                    L.t("Un día antes", "One day before"),
+                    L.t("Dos días antes", "Two days before"),
+                    L.t("Una semana antes", "One week before")]
+        // Los que ya tenía y no están entre estos (de otro idioma, del web) se
+        // enseñan para no perderlos al guardar.
+        return base + recordatorios.filter { !base.contains($0) }.sorted()
+    }
+
+    init(mesActual: Date, diaInicial: Int, proximoId: String, existente: EventoAgenda? = nil,
+         onGuardar: @escaping (EventoAgenda) -> Void,
+         onEliminar: ((String) -> Void)? = nil) {
         self.mesActual = mesActual
         self.diaInicial = diaInicial
         self.proximoId = proximoId
+        self.existente = existente
         self.onGuardar = onGuardar
+        self.onEliminar = onEliminar
 
         var comps = Calendar.current.dateComponents([.year, .month], from: mesActual)
         comps.day = diaInicial
         _fechaEvento = State(initialValue: Calendar.current.date(from: comps) ?? Date())
+        // Una hora después del inicio: las dos nacían en «ahora», y una
+        // actividad sin fin guardada antes llegaba con el fin antes del inicio.
+        _horaFin = State(initialValue: Date().addingTimeInterval(3600))
 
-        let reps = [
-            L.t("No se repite", "No repeat"),
-            L.t("Semanal", "Weekly"),
-            L.t("Cada dos semanas", "Every two weeks"),
-            L.t("Mensual", "Monthly"),
-            L.t("Anual", "Yearly"),
-            L.t("Personalizado", "Custom")
-        ]
-        opcionesRepeticion = reps
-        _repeticion = State(initialValue: reps[0])
+        guard let e = existente else { return }
+        _titulo = State(initialValue: e.titulo)
+        _tipo = State(initialValue: e.tipo)
+        _tipoPersonalizado = State(initialValue: e.tipoPersonalizado)
+        // "YYYY-MM-DD" como día LOCAL: es lo que dice la columna, y leerlo
+        // como medianoche UTC lo corre un día al oeste de Greenwich.
+        let partes = e.fecha.split(separator: "-").compactMap { Int($0) }
+        if partes.count == 3,
+           let f = Calendar.current.date(from: DateComponents(year: partes[0], month: partes[1], day: partes[2])) {
+            _fechaEvento = State(initialValue: f)
+        }
+        _todoDia = State(initialValue: e.todoDia)
+        if let h = e.hora.flatMap(Self.hoyALas) {
+            _horaInicio = State(initialValue: h)
+            _horaFin = State(initialValue: e.horaFin.flatMap(Self.hoyALas) ?? h.addingTimeInterval(3600))
+        }
+        _lugar = State(initialValue: e.lugar)
+        _descripcion = State(initialValue: e.descripcion)
+        if let id = e.responsableId {
+            _responsable = State(initialValue: id)
+        } else if !e.responsable.isEmpty {
+            _responsable = State(initialValue: Self.externo)
+            _responsableTexto = State(initialValue: e.responsable)
+        }
+        _ministerio = State(initialValue: e.ministerio)
+        _estadoEvento = State(initialValue: e.estadoEvento.isEmpty
+                              ? (e.completado ? "completada" : "programada") : e.estadoEvento)
+        _esFechaImportante = State(initialValue: e.esFechaImportante)
+        _recordatorios = State(initialValue: Set(e.recordatorios))
+    }
 
-        let estados = [
-            L.t("Programado", "Scheduled"),
-            L.t("Confirmado", "Confirmed"),
-            L.t("Cancelado", "Cancelled"),
-            L.t("Completado", "Completed")
-        ]
-        estadosEvento = estados
-        _estadoEvento = State(initialValue: estados[0])
-
-        opcionesRecordatorio = [
-            L.t("Mismo día", "Same day"),
-            L.t("Un día antes", "One day before"),
-            L.t("Dos días antes", "Two days before"),
-            L.t("Una semana antes", "One week before")
-        ]
+    /// "19:00" → hoy a las 19:00, para el `DatePicker` de hora.
+    private static func hoyALas(_ hora: String) -> Date? {
+        guard let h = fmtHora.date(from: hora) else { return nil }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: h)
+        return Calendar.current.date(bySettingHour: c.hour ?? 0, minute: c.minute ?? 0, second: 0, of: Date())
     }
 
     var body: some View {
@@ -777,6 +877,11 @@ private struct NuevoEventoSheet: View {
                             Text(t.titulo).tag(t)
                         }
                     }
+                    // Solo con «Otra», como en el Mac: es lo que el web guarda
+                    // aparte del tipo, y con otro tipo no se leería en ningún sitio.
+                    if tipo == .otro {
+                        TextField(L.t("Nombre del tipo", "Type name"), text: $tipoPersonalizado)
+                    }
                 }
 
                 Section(L.t("FECHA Y HORA", "DATE & TIME")) {
@@ -789,6 +894,10 @@ private struct NuevoEventoSheet: View {
                         DatePicker(L.t("Hora inicio", "Start time"), selection: $horaInicio,
                                    displayedComponents: .hourAndMinute)
                             .tint(Paleta.brand)
+                            // Mover el inicio más allá del fin arrastra el fin.
+                            .onChange(of: horaInicio) { _, nueva in
+                                if horaFin < nueva { horaFin = nueva.addingTimeInterval(3600) }
+                            }
                         DatePicker(L.t("Hora fin", "End time"), selection: $horaFin,
                                    displayedComponents: .hourAndMinute)
                             .tint(Paleta.brand)
@@ -814,39 +923,35 @@ private struct NuevoEventoSheet: View {
                     Picker(L.t("Responsable", "Person in charge"), selection: $responsable) {
                         Text(L.t("— Sin asignar —", "— Unassigned —")).tag("")
                         ForEach(padron) { p in Text(p.nombre).tag(p.id) }
-                        Text(L.t("— Otra persona (externa) —", "— Other person (external) —")).tag("__ext__")
+                        // Quien ya responde y no sale en el padrón (dado de
+                        // baja): sin esto el selector no podría marcarlo.
+                        if let e = existente, let id = e.responsableId, !padron.contains(where: { $0.id == id }) {
+                            Text(e.responsable.isEmpty ? id : e.responsable).tag(id)
+                        }
+                        Text(L.t("— Otra persona (externa) —", "— Other person (external) —")).tag(Self.externo)
+                    }
+                    if responsable == Self.externo {
+                        TextField(L.t("Nombre de la persona", "Person's name"), text: $responsableTexto)
                     }
                     TextField(L.t("Ministerio / departamento (opcional)", "Ministry / department (optional)"),
                               text: $ministerio)
                         // Rótulo para VoiceOver: el marcador se va en cuanto hay texto.
                         .accessibilityLabel(L.t("Ministerio / departamento (opcional)", "Ministry / department (optional)"))
                     // **Aquí había "Presupuesto o ponente" y "Nota al pie", y
-                    // se quitaron el 21-sep porque NO SE GUARDABAN.**
-                    //
-                    // `agenda` no tiene columna para ninguno de los dos. La
-                    // nota al pie parecía guardarse porque el repositorio la
-                    // metía en la columna `invitado`, que es de otra cosa —un
-                    // orador, una iglesia que visita—; al devolverle a esa
-                    // columna su significado, la nota se quedó sin sitio. El
-                    // presupuesto nunca lo tuvo: se escribía y se perdía al
-                    // cerrar.
-                    //
-                    // Medido antes de quitarlos: **ninguna fila de la iglesia
-                    // tenía nada en `invitado`**, así que no había notas al pie
-                    // guardadas que rescatar.
-                    //
-                    // Un campo que se teclea y se pierde es peor que no
-                    // tenerlo: quien lo rellena cree que quedó escrito. Vuelven
-                    // el día que el web les dé columna, y entonces también al
-                    // Mac, cuya hoja los deja fuera por lo mismo.
+                    // se quitaron el 21-sep porque NO SE GUARDABAN**: `agenda`
+                    // no tiene columna para ninguno de los dos. Vuelven el día
+                    // que el web les dé columna, y entonces también al Mac.
                 }
 
+                // **Sin «Repetición».** Se ofrecía —semanal, mensual…— y no se
+                // guardaba en ninguna parte: el JSON de `recurrencia` es del web
+                // y aquí no se conocen sus claves (ver `aFila`). Quien elegía
+                // «Semanal» creía tener el culto de todos los domingos y tenía
+                // uno. Es la misma regla por la que se quitó la nota al pie, y
+                // la que ya sigue la hoja del Mac.
                 Section {
-                    Picker(L.t("Repetición", "Repeats"), selection: $repeticion) {
-                        ForEach(opcionesRepeticion, id: \.self) { Text($0).tag($0) }
-                    }
                     Picker(L.t("Estado", "Status"), selection: $estadoEvento) {
-                        ForEach(estadosEvento, id: \.self) { Text($0).tag($0) }
+                        ForEach(opcionesEstado, id: \.0) { Text($0.1).tag($0.0) }
                     }
                     Toggle(L.t("Marcar como fecha importante", "Mark as important date"),
                            isOn: $esFechaImportante).tint(Paleta.brand)
@@ -873,8 +978,25 @@ private struct NuevoEventoSheet: View {
                     }
                     .padding(.vertical, 4)
                 }
+
+                if let e = existente, onEliminar != nil {
+                    Section {
+                        Button(L.t("Eliminar actividad", "Delete activity"), role: .destructive) {
+                            confirmarBorrado = true
+                        }
+                        .confirmationDialog(L.t("¿Eliminar «\(e.titulo)»?", "Delete “\(e.titulo)”?"),
+                                            isPresented: $confirmarBorrado, titleVisibility: .visible) {
+                            Button(L.t("Eliminar", "Delete"), role: .destructive) {
+                                onEliminar?(e.id)
+                                dismiss()
+                            }
+                            Button(L.t("Cancelar", "Cancel"), role: .cancel) { }
+                        }
+                    }
+                }
             }
-            .navigationTitle(L.t("Nueva actividad", "New activity"))
+            .navigationTitle(existente == nil ? L.t("Nueva actividad", "New activity")
+                                              : L.t("Editar actividad", "Edit activity"))
             .navigationBarTitleDisplayMode(.inline)
             .avisoDeFaltantes(faltan, visible: mostrarFaltan)
             .toolbar {
@@ -882,8 +1004,10 @@ private struct NuevoEventoSheet: View {
                     Button(L.t("Cancelar", "Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    // Responde siempre: si falta el título, lo dice.
-                    Button(L.t("Guardar actividad", "Save activity")) {
+                    // Responde siempre: si falta algo, lo dice. «Guardar» y no
+                    // «Guardar actividad»: en el iPhone el botón largo cortaba
+                    // el título a «Editar acti…». Como la hoja del Mac.
+                    Button(L.t("Guardar", "Save")) {
                         if faltan.isEmpty { guardar() }
                         else { withAnimation(.snappy) { mostrarFaltan = true } }
                     }
@@ -900,15 +1024,18 @@ private struct NuevoEventoSheet: View {
     private func guardar() {
         let horaStr: String? = todoDia ? nil : Self.fmtHora.string(from: horaInicio)
         let horaFinStr: String? = todoDia ? nil : Self.fmtHora.string(from: horaFin)
-        // Lo que lleva el selector es un id del padrón, "" o "__ext__". Los
-        // dos campos son excluyentes, como en el web: quien está en el padrón
-        // viaja como id y quien no, como texto.
+        // Lo que lleva el selector es un id del padrón, "" o el centinela de
+        // externo. Los dos campos son excluyentes, como en el web: quien está
+        // en el padrón viaja como id y quien no, como texto.
         let delPadron = padron.first { $0.id == responsable }
-        let externo = responsable == "__ext__"
-        let resp = externo ? L.t("Otra persona", "Other person") : (delPadron?.nombre ?? "")
+        let externo = responsable == Self.externo
+        // Un responsable que ya tenía y no está en el padrón se conserva.
+        let idConservado = existente?.responsableId == responsable ? responsable : nil
+        let resp = externo ? responsableTexto.trimmingCharacters(in: .whitespaces)
+                           : (delPadron?.nombre ?? (idConservado != nil ? existente?.responsable ?? "" : ""))
 
-        let ev = EventoAgenda(
-            id: proximoId,
+        var ev = EventoAgenda(
+            id: existente?.id ?? proximoId,
             // La fecha entera, no el día del mes. El selector la tenía desde
             // siempre y aquí se tiraba el mes y el año.
             fecha: Fechas.claveDia(fechaEvento),
@@ -916,18 +1043,24 @@ private struct NuevoEventoSheet: View {
             titulo: titulo.trimmingCharacters(in: .whitespaces),
             descripcion: descripcion.trimmingCharacters(in: .whitespaces),
             tipo: tipo,
-            completado: false,
+            // Lo dice el estado, como en el Mac y en el repositorio.
+            completado: estadoEvento == "completada" || estadoEvento == "cancelada",
             todoDia: todoDia,
             horaFin: horaFinStr,
             lugar: lugar.trimmingCharacters(in: .whitespaces),
             responsable: resp,
-            responsableId: delPadron?.id,
+            responsableId: delPadron?.id ?? idConservado,
             ministerio: ministerio.trimmingCharacters(in: .whitespaces),
-            repeticion: repeticion,
+            presupuesto: existente?.presupuesto ?? "",
+            notaPie: existente?.notaPie ?? "",
+            repeticion: existente?.repeticion ?? "",
             estadoEvento: estadoEvento,
             esFechaImportante: esFechaImportante,
-            recordatorios: Array(recordatorios)
+            recordatorios: opcionesRecordatorio.filter(recordatorios.contains)
         )
+        ev.tipoPersonalizado = tipo == .otro ? tipoPersonalizado.trimmingCharacters(in: .whitespaces) : ""
+        ev.invitado = existente?.invitado ?? ""
+        ev.contacto = existente?.contacto ?? ""
         onGuardar(ev)
         dismiss()
     }

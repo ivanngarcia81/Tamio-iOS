@@ -154,6 +154,8 @@ struct Sidebar: View {
         }
         .task { cargarBanco() }
         .recargaAlSincronizar { cargarBanco() }
+        // Una actividad nueva, hecha o borrada mueve el número de Agenda.
+        .recargaAlSincronizar { agenda = await repositorioAgenda().resumen() }
         .onChange(of: seleccion) { cargarBanco() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in cargarBanco() }
     }
@@ -235,8 +237,10 @@ struct Sidebar: View {
             ("servicios", L.t("Registro de servicios", "Service log"), "book", nil, false),
             ("cartas", L.t("Cartas y traslados", "Letters & transfers"), "envelope", nil, false),
             ("informes", L.t("Informes de membresía", "Membership reports"), "doc.plaintext", nil, false),
+            // Sin número con cero, como Banco y Por revisar: «Agenda 0» era
+            // ruido gris al lado de la única fila sin nada pendiente.
             ("agenda", L.t("Agenda", "Calendar"), "calendar",
-             agenda?.pendientes, false),
+             agenda.flatMap { $0.pendientes > 0 ? $0.pendientes : nil }, false),
         ]
     }
 
