@@ -91,6 +91,9 @@ struct HojaCultoPDF: View {
     }
 }
 
+/// Ya se repartía en páginas; con esto la vista previa las enseña sueltas.
+extension HojaCultoPDF: DocumentoPaginado {}
+
 // MARK: - Medidas y colores del diseño
 
 /// Lo que el diseño escribe en puntos. Todo con `.system(size:)` y no con

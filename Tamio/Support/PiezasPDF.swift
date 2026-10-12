@@ -317,68 +317,93 @@ struct MembreteHojaPDF: View {
 /// se redacta y se firma en el Mac igual que en el iPhone, y sin esta hoja no
 /// había forma de sacarla en papel. La carta sigue en `SecretariaPDF.swift`
 /// porque depende de `CartaEnEdicion`, que es de la pantalla de iOS.
-struct ActaHojaPDF: View {
+struct ActaHojaPDF: HojaPaginadaPDF {
     let acta: Acta
-    var iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config
-    var firmas: FirmasLocales = .compartidas
+    let iglesia: ConfiguracionIglesia
+    let firmas: FirmasLocales
+    /// Repartir obliga a medir, y medir es dibujar fuera de pantalla: se hace
+    /// una vez al crear la hoja y no en cada `body`.
+    private(set) var repartida = HojaRepartida(paginas: [[]], margen: 48, marca: false,
+                                               conPie: false, disponible: 0)
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .center, spacing: 4) {
-                LogoMembrete(alto: 52)
-                Text(L.t("ACTA · \(acta.tipo.etiqueta.uppercased())",
-                         "MINUTES · \(acta.tipo.etiqueta.uppercased())"))
-                    .font(.system(.title3, design: .serif).weight(.bold))
-                    .multilineTextAlignment(.center)
-                Text(L.t("\(iglesia.nombre) · Acta \(acta.folio)",
-                         "\(iglesia.nombre) · Minutes \(acta.folio)"))
+    init(acta: Acta,
+         iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config,
+         firmas: FirmasLocales = .compartidas) {
+        self.acta = acta
+        self.iglesia = iglesia
+        self.firmas = firmas
+        repartida = armar().repartir()
+    }
+
+    var body: some View { juntas }
+
+    private func armar() -> ArmadoHoja {
+        var h = ArmadoHoja(margen: 48, marca: false)
+        h.poner(VStack(alignment: .center, spacing: 4) {
+            LogoMembrete(alto: 52)
+            Text(L.t("ACTA · \(acta.tipo.etiqueta.uppercased())",
+                     "MINUTES · \(acta.tipo.etiqueta.uppercased())"))
+                .font(.system(.title3, design: .serif).weight(.bold))
+                .multilineTextAlignment(.center)
+            Text(L.t("\(iglesia.nombre) · Acta \(acta.folio)",
+                     "\(iglesia.nombre) · Minutes \(acta.folio)"))
+                .font(.caption).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            if !acta.fecha.isEmpty {
+                Text(Fechas.diaLegible(acta.fecha))
                     .font(.caption).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                if !acta.fecha.isEmpty {
-                    Text(Fechas.diaLegible(acta.fecha))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
             }
-            .frame(maxWidth: .infinity)
-            .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.center), margen: 0)
 
+        h.poner(Divider(), margen: 20)
+
+        // **El quórum, que es lo único que el cuerpo no dice.** Aquí
+        // hubo primero una tabla con lugar, hora, quién preside, presentes
+        // y ausentes: al verla impresa resultó que `Acta.cuerpo` ya narra
+        // todo eso, así que el acta salía diciendo dos veces la lista de
+        // asistentes. El cuerpo manda; esta línea completa lo que le falta.
+        if acta.quorum {
+            h.poner(Text(L.t("Se declara quórum.", "Quorum declared."))
+                .font(.caption).foregroundStyle(.secondary), margen: 20)
+        }
+
+        // El cuerpo se parte por renglones y, si hace falta, entre palabras:
+        // un acta larga sigue en la página siguiente sin perder una línea.
+        if !acta.cuerpo.isEmpty {
+            h.texto(acta.cuerpo, margen: 20, interlineado: 5) {
+                AnyView($0.font(.subheadline).lineSpacing(5)
+                    .fixedSize(horizontal: false, vertical: true))
+            }
+        }
+
+        if !acta.items.isEmpty {
+            h.poner(Text(L.t("ACUERDOS", "AGREEMENTS"))
+                .font(.caption.weight(.bold)).foregroundStyle(.secondary),
+                    margen: 20, arrastra: true)
+            // **El número cabe entero.** La columna medía 20 puntos, que dan
+            // para «9.» y no para «10.»: del décimo acuerdo en adelante salía
+            // «…» en lugar del número (QA, 12-oct).
+            let ancho: CGFloat = acta.items.count >= 10 ? 28 : 20
+            for (idx, item) in acta.items.enumerated() {
+                h.poner(HStack(alignment: .top, spacing: 10) {
+                    Text("\(idx + 1).")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Paleta.brand)
+                        .frame(width: ancho, alignment: .trailing)
+                    Text(item.texto).font(.subheadline).lineSpacing(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                }, margen: 10)
+            }
+        }
+
+        // Las firmas y el pie, al fondo de la última página. Lo último del
+        // acta baja con ellas: una hoja con firmas y nada encima no dice qué
+        // se firmó.
+        h.arrastrarUltimo()
+        h.poner(VStack(alignment: .leading, spacing: 20) {
             Divider()
-
-            // **El quórum, que es lo único que el cuerpo no dice.** Aquí
-            // hubo primero una tabla con lugar, hora, quién preside, presentes
-            // y ausentes: al verla impresa resultó que `Acta.cuerpo` ya narra
-            // todo eso, así que el acta salía diciendo dos veces la lista de
-            // asistentes. El cuerpo manda; esta línea completa lo que le falta.
-            if acta.quorum {
-                Text(L.t("Se declara quórum.", "Quorum declared."))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-
-            if !acta.cuerpo.isEmpty {
-                Text(acta.cuerpo).font(.subheadline).lineSpacing(5)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if !acta.items.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(L.t("ACUERDOS", "AGREEMENTS"))
-                        .font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    ForEach(Array(acta.items.enumerated()), id: \.element.id) { idx, item in
-                        HStack(alignment: .top, spacing: 10) {
-                            Text("\(idx + 1).")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Paleta.brand)
-                                .frame(width: 20, alignment: .trailing)
-                            Text(item.texto).font(.subheadline).lineSpacing(4)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-            }
-
-            Spacer(minLength: 24)
-            Divider()
-
             HStack(alignment: .top, spacing: 32) {
                 ForEach(RolFirmaActa.allCases) { rol in
                     FirmaEnLinea(nombre: nombre(rol), cargo: rol.etiqueta,
@@ -386,15 +411,9 @@ struct ActaHojaPDF: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-
             PieInstitucionalPDF(iglesia: iglesia)
-        }
-        .padding(48)
-        // **El ancho de la página, explícito.** Es el contrato que documenta
-        // `HojaCartaEscalada` y que cumplen las otras cuatro hojas. Sin él,
-        // nadie propone un ancho: cada `Text` se mide a UNA línea, y el acta
-        // salía con todo cortado en "…" y la hoja dibujada estrecha.
-        .frame(width: PDFExport.anchoCarta, alignment: .leading)
+        }, margen: 44, alFondo: true)
+        return h
     }
 
     /// Quién ocupa cada rol. Del acta, no de Ajustes: quien presidió esa
@@ -425,5 +444,355 @@ struct ActaHojaPDF: View {
 
     private func fechaFirma(_ rol: RolFirmaActa) -> String? {
         acta.firmas.first { $0.rol == rol && $0.firmado }?.fecha
+    }
+}
+
+// MARK: - Páginas
+
+/// **Un documento que sabe en qué páginas se reparte.** La vista previa las
+/// enseña sueltas, como un visor de PDF, y no como una tira pegada: sin eso no
+/// se ve dónde acaba una hoja y empieza la siguiente.
+protocol DocumentoPaginado: View {
+    associatedtype Pagina: View
+    var numeroDePaginas: Int { get }
+    func pagina(_ i: Int) -> Pagina
+}
+
+/// Un trozo de hoja que no se parte entre dos páginas: el membrete, una
+/// tarjeta de cifras, un título, una fila de tabla.
+struct BloqueHoja {
+    let vista: AnyView
+    let alto: CGFloat
+    /// El aire encima. Se pierde cuando el bloque abre página: arriba ya está
+    /// el margen del papel.
+    var margen: CGFloat
+    /// La tabla a la que pertenece la fila, si esa tabla tiene cabecera de
+    /// columnas: la cabecera se repite arriba cuando la tabla sigue en la
+    /// página siguiente. Una tabla que continúa sin decir qué columna es cada
+    /// cifra no se lee.
+    var tabla: String? = nil
+    /// No se queda solo al pie de una página: baja con lo que lo sigue. Lo
+    /// llevan los títulos, las cabeceras de columnas y el último párrafo de
+    /// una carta, que no deja la firma sola en la hoja siguiente.
+    var arrastra = false
+    /// Va al fondo de la página y no detrás de lo anterior: las firmas y el
+    /// pie institucional de un acta o de una carta.
+    var alFondo = false
+    /// Para lo que sí se puede partir —un párrafo, una tabla que va dentro de
+    /// otra pieza—: con el alto que queda en la página, la parte que cabe y
+    /// el resto. `nil` si no cabe ni la primera pieza.
+    var partir: (@MainActor (CGFloat) -> (BloqueHoja, BloqueHoja)?)? = nil
+}
+
+/// **Las hojas se reparten en páginas carta, y se reparten sabiendo qué hay
+/// en ellas.**
+///
+/// Antes cada hoja era UNA vista larga, y `PDFExport.render` la cortaba cada
+/// 792 puntos sin mirar: la segunda página arrancaba pegada al borde, sin
+/// margen, y el corte caía donde cayera —en mitad de una fila de cifras, de un
+/// acuerdo del acta, de un renglón de una carta—. La vista previa ni siquiera
+/// cortaba: enseñaba la tira entera (Iván, 12-oct).
+///
+/// Ahora la hoja se describe como bloques que se miden con `ImageRenderer` —el
+/// mismo motor que hace el PDF— y se llenan las páginas de arriba abajo con lo
+/// que quepa. Cada página mide 792 exactos, así que el corte de `PDFExport` cae
+/// siempre en la junta entre dos y no hay que tocarlo. Es lo que ya hacía la
+/// hoja de culto, escrito una vez para todas las demás.
+@MainActor
+struct ArmadoHoja {
+    /// El aire entre secciones de los reportes, el de su `VStack` de antes.
+    static let aire: CGFloat = 22
+    /// Lo mínimo entre lo último de la página y el pie.
+    static let aireAntesDelPie: CGFloat = 16
+    /// Menos de esto al pie no merece empezar un párrafo: se baja entero.
+    static let minimoParaPartir: CGFloat = 40
+
+    let margenPapel: CGFloat
+    /// «Generado por Tamio» al pie. Lo llevan los reportes; una carta o un
+    /// acta, que firma la iglesia, no.
+    let marca: Bool
+    /// El ancho útil: la página menos sus dos márgenes.
+    let util: CGFloat
+
+    private(set) var bloques: [BloqueHoja] = []
+    private var cabeceras: [String: BloqueHoja] = [:]
+
+    init(margen: CGFloat = Esp.hoja, marca: Bool = true) {
+        margenPapel = margen
+        self.marca = marca
+        util = PDFExport.anchoCarta - 2 * margen
+    }
+
+    mutating func poner(_ v: some View, margen: CGFloat = aire, tabla: String? = nil,
+                        arrastra: Bool = false, alFondo: Bool = false) {
+        let alto = Self.medir(v, ancho: util)
+        // **Lo que no dibuja nada no se pone.** El pie institucional de una
+        // iglesia sin dirección ni teléfono mide cero, pero su aire de encima
+        // seguía contando: a la carta le faltaban seis puntos para cerrar en
+        // la segunda hoja y abría una tercera en blanco solo para él (QA,
+        // 12-oct).
+        guard alto > 0 else { return }
+        bloques.append(BloqueHoja(vista: AnyView(v), alto: alto, margen: margen,
+                                  tabla: tabla, arrastra: arrastra, alFondo: alFondo))
+    }
+
+    /// La cabecera de columnas de `tabla`: va en su sitio y se guarda para
+    /// repetirla en cada página donde la tabla siga.
+    mutating func cabecera(_ v: some View, de tabla: String, margen: CGFloat = aire) {
+        let antes = bloques.count
+        poner(v, margen: margen, arrastra: true)
+        guard bloques.count > antes else { return }
+        cabeceras[tabla] = BloqueHoja(vista: AnyView(v), alto: bloques[bloques.count - 1].alto,
+                                      margen: 0, arrastra: true)
+    }
+
+    /// Algo hecho de `n` piezas que no se parten y que sí se puede partir
+    /// entre ellas. `vista` dibuja un tramo de piezas.
+    mutating func partible(_ n: Int, margen: CGFloat, arrastra: Bool = false,
+                           vista: @escaping @MainActor (Range<Int>) -> AnyView) {
+        guard n > 0 else { return }
+        var b = Self.trozo(0..<n, margen: margen, ancho: util, vista: vista)
+        b.arrastra = arrastra
+        bloques.append(b)
+    }
+
+    /// **Un párrafo que se parte entre palabras y no a media línea.** Se busca
+    /// cuántas palabras caben en lo que queda de página, midiendo: con el
+    /// mismo ancho, las primeras N palabras se acomodan en renglones igual que
+    /// dentro del párrafo entero, así que el corte cae al final de un renglón
+    /// y en la página siguiente el párrafo sigue como si nada.
+    mutating func parrafo(_ texto: String, margen: CGFloat, arrastra: Bool = false,
+                          estilo: @escaping @MainActor (Text) -> AnyView) {
+        let palabras = texto.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        partible(palabras.count, margen: margen, arrastra: arrastra) { r in
+            estilo(Text(palabras[r].joined(separator: " ")))
+        }
+    }
+
+    /// Un texto de varios renglones: cada renglón es un párrafo que se puede
+    /// partir, y un renglón vacío deja el hueco de una línea. Es como se
+    /// escriben el cuerpo de una carta y el de un acta.
+    mutating func texto(_ s: String, margen: CGFloat, interlineado: CGFloat,
+                        estilo: @escaping @MainActor (Text) -> AnyView) {
+        let hueco = Self.medir(estilo(Text(" ")), ancho: util) + interlineado
+        var siguiente = margen
+        var primero = true
+        for renglon in s.components(separatedBy: "\n") {
+            if renglon.trimmingCharacters(in: .whitespaces).isEmpty {
+                if !primero { siguiente += hueco }
+                continue
+            }
+            parrafo(renglon, margen: siguiente, estilo: estilo)
+            primero = false
+            siguiente = interlineado
+        }
+    }
+
+    /// Marca el último bloque puesto para que no se quede solo al pie.
+    mutating func arrastrarUltimo() {
+        if !bloques.isEmpty { bloques[bloques.count - 1].arrastra = true }
+    }
+
+    private static func trozo(_ r: Range<Int>, margen: CGFloat, ancho: CGFloat,
+                              vista: @escaping @MainActor (Range<Int>) -> AnyView) -> BloqueHoja {
+        let v = vista(r)
+        var b = BloqueHoja(vista: v, alto: medir(v, ancho: ancho), margen: margen)
+        guard r.count > 1 else { return b }
+        b.partir = { espacio in
+            var bajo = r.lowerBound + 1, alto = r.upperBound - 1
+            var mejor: Int?
+            while bajo <= alto {
+                let medio = (bajo + alto) / 2
+                if medir(vista(r.lowerBound..<medio), ancho: ancho) <= espacio {
+                    mejor = medio; bajo = medio + 1
+                } else {
+                    alto = medio - 1
+                }
+            }
+            guard let k = mejor else { return nil }
+            return (trozo(r.lowerBound..<k, margen: margen, ancho: ancho, vista: vista),
+                    trozo(k..<r.upperBound, margen: 0, ancho: ancho, vista: vista))
+        }
+        return b
+    }
+
+    /// Llena las páginas de arriba abajo.
+    func repartir() -> HojaRepartida {
+        let total = PDFExport.altoCarta - 2 * margenPapel
+        // Sin marca, una hoja que cabe en una página no lleva pie: ni «Página
+        // 1 de 1» ni un hueco reservado para él. Una carta que antes cabía
+        // justa tiene que seguir cabiendo.
+        if !marca {
+            let una = llenar(total)
+            if una.count == 1 {
+                return HojaRepartida(paginas: una, margen: margenPapel, marca: marca,
+                                     conPie: false, disponible: total)
+            }
+        }
+        let disponible = total - Self.aireAntesDelPie
+            - Self.medir(PieHoja(numero: 9, de: 9, marca: true), ancho: util)
+        return HojaRepartida(paginas: llenar(disponible), margen: margenPapel, marca: marca,
+                             conPie: true, disponible: disponible)
+    }
+
+    private func llenar(_ disponible: CGFloat) -> [[BloqueHoja]] {
+        func alto(_ p: [BloqueHoja]) -> CGFloat {
+            p.enumerated().reduce(0) { $0 + $1.element.alto + ($1.offset == 0 ? 0 : $1.element.margen) }
+        }
+        var paginas: [[BloqueHoja]] = [[]]
+        var usado: CGFloat = 0
+        var cola = bloques
+        var i = 0
+        // Recién abierta por este mismo bloque: si tampoco cabe aquí, se queda
+        // y se recorta. Sin esto, un bloque más alto que una hoja abriría
+        // páginas para siempre.
+        var abierta = false
+        while i < cola.count {
+            let b = cola[i]
+            let actual = paginas[paginas.count - 1]
+            let aire = actual.isEmpty ? 0 : b.margen
+            if usado + aire + b.alto <= disponible {
+                paginas[paginas.count - 1].append(b)
+                usado += aire + b.alto
+                i += 1; abierta = false
+                continue
+            }
+            let resto = disponible - usado - aire
+            if let partir = b.partir, resto >= Self.minimoParaPartir, let (cabeza, cola2) = partir(resto) {
+                var cabeza = cabeza; cabeza.margen = b.margen
+                var resto = cola2; resto.tabla = b.tabla; resto.arrastra = b.arrastra; resto.alFondo = b.alFondo
+                paginas[paginas.count - 1].append(cabeza)
+                paginas.append([])
+                usado = 0
+                cola[i] = resto
+                abierta = false
+                continue
+            }
+            if actual.isEmpty || abierta {
+                paginas[paginas.count - 1].append(b)
+                usado += aire + b.alto
+                i += 1; abierta = false
+                continue
+            }
+            // Lo que arrastra baja con el bloque: un «Resumen mensual» solo
+            // al pie, con la tabla en la página siguiente, se lee como una
+            // sección vacía.
+            var pagina = actual
+            var bajan: [BloqueHoja] = []
+            while let ultimo = pagina.last, ultimo.arrastra, pagina.count > 1 {
+                bajan.insert(pagina.removeLast(), at: 0)
+            }
+            paginas[paginas.count - 1] = pagina
+            var nueva = bajan
+            if bajan.isEmpty, let t = b.tabla, let c = cabeceras[t] { nueva.append(c) }
+            paginas.append(nueva)
+            usado = alto(nueva)
+            abierta = true
+        }
+        return paginas
+    }
+
+    /// El alto con el ancho útil ya fijado y el tamaño de letra de serie: el
+    /// papel no crece con el texto grande de quien lo mira, y la página que se
+    /// enseña tiene que medir lo mismo que la que se midió.
+    static func medir(_ vista: some View, ancho: CGFloat) -> CGFloat {
+        let r = ImageRenderer(content: vista
+            .frame(width: ancho, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .environment(\.colorScheme, .light)
+            .dynamicTypeSize(.large))
+        r.proposedSize = .init(width: ancho, height: nil)
+        var alto: CGFloat = 0
+        // Solo se lee el tamaño; no se dibuja nada.
+        r.render { tam, _ in alto = tam.height }
+        return ceil(alto)
+    }
+}
+
+/// Las páginas ya repartidas de una hoja.
+struct HojaRepartida {
+    let paginas: [[BloqueHoja]]
+    let margen: CGFloat
+    let marca: Bool
+    let conPie: Bool
+    /// El alto para el contenido, ya sin el pie.
+    let disponible: CGFloat
+}
+
+/// El pie de cada página: «Generado por Tamio» si la hoja lo lleva, y el
+/// número cuando hay más de una.
+struct PieHoja: View {
+    let numero: Int
+    let de: Int
+    let marca: Bool
+    var body: some View {
+        HStack {
+            if marca { Text(L.t("Generado por Tamio", "Generated by Tamio")) }
+            Spacer()
+            // «Página 1 de 1» no dice nada.
+            if de > 1 { Text(L.t("Página \(numero) de \(de)", "Page \(numero) of \(de)")) }
+        }
+        .font(.caption2).foregroundStyle(.tertiary)
+    }
+}
+
+/// Una página suelta, a tamaño carta exacto.
+struct PaginaHoja: View {
+    let hoja: HojaRepartida
+    let indice: Int
+
+    var body: some View {
+        let bloques = hoja.paginas[indice]
+        let util = PDFExport.anchoCarta - 2 * hoja.margen
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(bloques.indices.filter { !bloques[$0].alFondo }, id: \.self) { j in
+                    bloque(bloques, j, util)
+                }
+                Spacer(minLength: 0)
+                ForEach(bloques.indices.filter { bloques[$0].alFondo }, id: \.self) { j in
+                    bloque(bloques, j, util)
+                }
+            }
+            .frame(width: util, height: hoja.disponible, alignment: .top)
+            if hoja.conPie {
+                Spacer(minLength: 0)
+                PieHoja(numero: indice + 1, de: hoja.paginas.count, marca: hoja.marca)
+            }
+        }
+        .padding(hoja.margen)
+        // **792 exactos, pase lo que pase.** Si una página midiera 792,4 por
+        // un redondeo, `PDFExport` cortaría la siguiente a media línea.
+        .frame(width: PDFExport.anchoCarta, height: PDFExport.altoCarta, alignment: .top)
+        .background(Color.white)
+        .clipped()
+        .environment(\.colorScheme, .light)   // el papel siempre en claro
+        .dynamicTypeSize(.large)
+    }
+
+    private func bloque(_ bloques: [BloqueHoja], _ j: Int, _ util: CGFloat) -> some View {
+        bloques[j].vista
+            .frame(width: util, alignment: .leading)
+            .padding(.top, j == 0 ? 0 : bloques[j].margen)
+    }
+}
+
+/// Una hoja hecha con `ArmadoHoja`: sus páginas, sueltas o juntas.
+protocol HojaPaginadaPDF: DocumentoPaginado where Pagina == PaginaHoja {
+    var repartida: HojaRepartida { get }
+}
+
+extension HojaPaginadaPDF {
+    var numeroDePaginas: Int { repartida.paginas.count }
+
+    func pagina(_ i: Int) -> PaginaHoja { PaginaHoja(hoja: repartida, indice: i) }
+
+    /// Las páginas una encima de otra y sin hueco: es lo que `PDFExport`
+    /// corta de 792 en 792. Es el `body` de cada hoja.
+    var juntas: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<numeroDePaginas, id: \.self) { i in pagina(i) }
+        }
+        .frame(width: PDFExport.anchoCarta)
     }
 }

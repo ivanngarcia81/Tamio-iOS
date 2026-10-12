@@ -66,7 +66,6 @@ struct DocumentoAportanteView: View {
                         avisoDatosFaltantes
                     }
                     previa
-                        .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
                 }
                 .padding(Esp.panel)
             }
@@ -224,16 +223,21 @@ struct DocumentoAportanteView: View {
         .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 12))
     }
 
+    /// El reporte va por páginas sueltas, como el estado financiero: un año
+    /// de aportes no cabe en una hoja. La constancia es de una.
+    @ViewBuilder
     private var previa: some View {
-        HojaCartaEscalada {
-            switch tipo {
-            case .reporte:
-                ReporteAportesHojaPDF(aportante: aportante, aportes: aportesDelPeriodo,
-                                      periodoLegible: periodoLegible, iglesia: iglesia)
-            case .constancia:
+        switch tipo {
+        case .reporte:
+            PaginasPrevia(hoja: ReporteAportesHojaPDF(aportante: aportante, aportes: aportesDelPeriodo,
+                                                      periodoLegible: periodoLegible, iglesia: iglesia),
+                          margen: 0)
+        case .constancia:
+            HojaCartaEscalada {
                 ConstanciaHojaPDF(aportante: aportante, aportes: aportesDelAnio,
                                   anio: anio, iglesia: iglesia)
             }
+            .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
         }
     }
 

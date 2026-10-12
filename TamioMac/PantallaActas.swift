@@ -449,11 +449,19 @@ private struct VistaPreviaActaMac: View {
             .overlay(alignment: .bottom) { Divider() }
 
             ScrollView {
-                PantallaActas.hojaImprimible(acta, iglesia: iglesia)
-                    .compositingGroup()  // una sombra para el papel, no una por texto
-                    .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
-                    .padding(28)
-                    .frame(maxWidth: .infinity)
+                // **Una hoja por página, con aire entre ellas**, como la hoja
+                // de culto: la hoja ya viene repartida en páginas carta, y
+                // pegadas una debajo de otra no se veía dónde cortaba.
+                let hoja = ActaHojaPDF(acta: acta, iglesia: iglesia)
+                VStack(spacing: 20) {
+                    ForEach(0..<hoja.numeroDePaginas, id: \.self) { i in
+                        hoja.pagina(i)
+                            .compositingGroup()  // una sombra para el papel, no una por texto
+                            .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+                    }
+                }
+                .padding(28)
+                .frame(maxWidth: .infinity)
             }
             .background(Color.suelo)
         }

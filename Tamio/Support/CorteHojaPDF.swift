@@ -26,10 +26,24 @@ import SwiftUI
 /// `ImagenPlataforma` a través de `FirmaEnLinea`.
 ///
 /// Solo LEE el corte. No marca nada, no mueve dinero.
-struct CorteHojaPDF: View {
+struct CorteHojaPDF: HojaPaginadaPDF {
     let corte: Corte
-    var iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config
-    var firmas: FirmasLocales = .compartidas
+    let iglesia: ConfiguracionIglesia
+    let firmas: FirmasLocales
+    /// Repartir obliga a medir: se hace una vez al crear la hoja. Un corte de
+    /// cuarenta movimientos no cabe en una página, y la segunda empezaba
+    /// pegada al borde con la tabla sin cabecera (QA, 12-oct).
+    private(set) var repartida = HojaRepartida(paginas: [[]], margen: 48, marca: false,
+                                               conPie: false, disponible: 0)
+
+    init(corte: Corte,
+         iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config,
+         firmas: FirmasLocales = .compartidas) {
+        self.corte = corte
+        self.iglesia = iglesia
+        self.firmas = firmas
+        repartida = armar().repartir()
+    }
 
     /// **El nombre del archivo, uno solo para el iPhone y el Mac.** La fecha
     /// del corte y no su título: ordena bien en una carpeta y no cambia con el
@@ -57,18 +71,33 @@ struct CorteHojaPDF: View {
     /// nunca sale el verde aclarado del modo oscuro.
     private let verde = Paleta.brand
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            membrete
-            Rectangle().fill(filete).frame(height: 0.75).padding(.vertical, 14)
-            cifras
-            HStack(alignment: .top, spacing: 18) {
-                dobleConteo.frame(width: 168, alignment: .topLeading)
-                movimientos.frame(maxWidth: .infinity, alignment: .topLeading)
-            }
-            .padding(.top, 16)
-            firmasCorte.padding(.top, 24)
-            Spacer(minLength: 20)
+    var body: some View { juntas }
+
+    private func armar() -> ArmadoHoja {
+        // «Generado por Tamio» va en el bloque de la ficha, como estaba: el
+        // pie de página solo numera.
+        var h = ArmadoHoja(margen: 48, marca: false)
+        func tinta(_ v: some View) -> some View { v.foregroundStyle(.black) }
+        h.poner(tinta(membrete), margen: 0)
+        h.poner(Rectangle().fill(filete).frame(height: 0.75), margen: 14)
+        h.poner(tinta(cifras), margen: 14)
+        // **La tabla va al lado del doble conteo y se parte por filas.** La
+        // primera página lleva las dos columnas; si los movimientos siguen,
+        // continúan en la siguiente bajo la misma columna, con su cabecera.
+        // La última pieza es el total y la nota.
+        let n = corte.movimientos.count
+        h.partible(n + 1, margen: 16) { r in
+            AnyView(tinta(HStack(alignment: .top, spacing: 18) {
+                if r.lowerBound == 0 {
+                    dobleConteo.frame(width: 168, alignment: .topLeading)
+                } else {
+                    Color.clear.frame(width: 168, height: 0)
+                }
+                movimientos(r).frame(maxWidth: .infinity, alignment: .topLeading)
+            }))
+        }
+        h.poner(tinta(firmasCorte), margen: 24)
+        h.poner(tinta(VStack(alignment: .leading, spacing: 0) {
             lineaDeCorte
             ficha
             VStack(alignment: .leading, spacing: 3) {
@@ -77,14 +106,8 @@ struct CorteHojaPDF: View {
                     .font(.system(size: 8.5)).foregroundStyle(Color.black.opacity(0.4))
             }
             .padding(.top, 10)
-        }
-        .foregroundStyle(.black)
-        .padding(48)
-        // El ancho de la página, explícito: es el contrato de todas las hojas.
-        // Sin él cada `Text` se mide a una línea y lo largo sale cortado en "…".
-        .frame(width: PDFExport.anchoCarta, alignment: .leading)
-        .background(.white)
-        .environment(\.colorScheme, .light)   // el papel siempre en claro
+        }), margen: 20, alFondo: true)
+        return h
     }
 
     // MARK: - Membrete
@@ -258,10 +281,16 @@ struct CorteHojaPDF: View {
 
     // MARK: - Los movimientos
 
-    private var movimientos: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(L.t("Movimientos que agrupa", "Transactions in this batch"))
-                .font(.system(size: 12.5, weight: .semibold)).padding(.bottom, 4)
+    /// Un tramo de la tabla: las filas de `r`, y si `r` llega al final, el
+    /// total y la nota. El título solo en el primero; la cabecera de columnas
+    /// en todos, para que la tabla se lea también en la segunda página.
+    private func movimientos(_ r: Range<Int>) -> some View {
+        let n = corte.movimientos.count
+        return VStack(alignment: .leading, spacing: 0) {
+            if r.lowerBound == 0 {
+                Text(L.t("Movimientos que agrupa", "Transactions in this batch"))
+                    .font(.system(size: 12.5, weight: .semibold)).padding(.bottom, 4)
+            }
 
             filaMovimiento(L.t("FOLIO", "FOLIO"), L.t("Concepto", "Description"),
                            L.t("Método", "Method"), L.t("Importe", "Amount"), cabecera: true)
@@ -272,25 +301,27 @@ struct CorteHojaPDF: View {
                          "This batch has no transactions."))
                     .font(.system(size: 11)).foregroundStyle(tinta2).padding(.vertical, 6)
             }
-            ForEach(corte.movimientos) { m in
+            ForEach(Array(corte.movimientos[r.clamped(to: 0..<n)])) { m in
                 filaMovimiento(m.folio, m.titular, metodo(m), Money.fmt(m.monto))
                     .overlay(alignment: .bottom) { Rectangle().fill(fileteSuave).frame(height: 0.5) }
             }
 
-            // La suma de las filas de arriba, tal cual: es lo que se coteja
-            // contra el talonario.
-            HStack {
-                Text(L.t("Total registrado", "Total recorded"))
-                Spacer()
-                Text(Money.fmt(totalRegistrado)).monospacedDigit().lineLimit(1)
-            }
-            .font(.system(size: 11, weight: .semibold))
-            .padding(.vertical, 5)
+            if r.upperBound > n {
+                // La suma de las filas de arriba, tal cual: es lo que se coteja
+                // contra el talonario.
+                HStack {
+                    Text(L.t("Total registrado", "Total recorded"))
+                    Spacer()
+                    Text(Money.fmt(totalRegistrado)).monospacedDigit().lineLimit(1)
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .padding(.vertical, 5)
 
-            Text(nota)
-                .font(.system(size: 9.5)).foregroundStyle(tinta2).lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 4)
+                Text(nota)
+                    .font(.system(size: 9.5)).foregroundStyle(tinta2).lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+            }
         }
     }
 

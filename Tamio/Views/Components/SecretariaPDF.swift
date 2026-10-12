@@ -24,12 +24,29 @@ import SwiftUI
 // MARK: - Carta
 
 /// La hoja de una carta o constancia de Secretaría.
-struct CartaHojaPDF: View {
+struct CartaHojaPDF: HojaPaginadaPDF {
     let carta: CartaEnEdicion
     let tipo: TipoPlantilla
     let cuerpo: String
-    var iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config
-    var firmas: FirmasLocales = .compartidas
+    let iglesia: ConfiguracionIglesia
+    let firmas: FirmasLocales
+    /// Repartir obliga a medir, y medir es dibujar fuera de pantalla: se hace
+    /// una vez al crear la hoja y no en cada `body`.
+    private(set) var repartida = HojaRepartida(paginas: [[]], margen: 48, marca: false,
+                                               conPie: false, disponible: 0)
+
+    init(carta: CartaEnEdicion, tipo: TipoPlantilla, cuerpo: String,
+         iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config,
+         firmas: FirmasLocales = .compartidas) {
+        self.carta = carta
+        self.tipo = tipo
+        self.cuerpo = cuerpo
+        self.iglesia = iglesia
+        self.firmas = firmas
+        repartida = armar().repartir()
+    }
+
+    var body: some View { juntas }
 
     /// **La fecha de EMISIÓN, no la de hoy.** La vista previa llevaba
     /// `"20 de agosto de 2026"` escrita a mano, y la hoja larga usaba la fecha
@@ -73,95 +90,91 @@ struct CartaHojaPDF: View {
             ?? Catalogos.Cargos.cargo(iglesia.pastorCargo, o: .pastor)
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Membrete centrado, como en la pantalla: una carta encabeza
-            // centrada, al contrario que los reportes.
-            // **`.multilineTextAlignment(.center)` va en el CONTENEDOR, y falta
-            // en dos de los tres membretes centrados.** Un `VStack(alignment:
-            // .center)` centra las VISTAS, no las LÍNEAS de dentro: un `Text`
-            // que envuelve ocupa todo el ancho y pinta su texto alineado a la
-            // izquierda. Con un nombre de iglesia corto no se nota —cabe en una
-            // línea y parece centrado—, y con uno que envuelve el nombre sale
-            // en bandera a la izquierda mientras la ciudad, debajo y de una
-            // línea, sigue centrada: dos alineaciones en el mismo membrete.
-            //
-            // Medido el 12-sep en el PDF impreso con un nombre de 500
-            // caracteres (`pruebas/TextoBrutoEnElMembreteTests.swift`). En
-            // pantalla no se ve: el nombre de prueba cabe.
-            //
-            // Va en el contenedor y no `Text` a `Text` —como estaba en el
-            // acta— para que el siguiente renglón que se añada aquí no vuelva
-            // a quedarse fuera.
-            VStack(alignment: .center, spacing: 4) {
-                LogoMembrete(alto: 60)
-                if !iglesia.nombre.isEmpty {
-                    Text(iglesia.nombre).font(.system(.title3, design: .serif).weight(.bold))
-                }
-                if !iglesia.ubicacionLegible.isEmpty {
-                    Text(iglesia.ubicacionLegible).font(.caption).foregroundStyle(.secondary)
-                }
-                Text(fecha).font(.caption).foregroundStyle(.secondary)
+    private func armar() -> ArmadoHoja {
+        var h = ArmadoHoja(margen: 48, marca: false)
+        // Membrete centrado, como en la pantalla: una carta encabeza
+        // centrada, al contrario que los reportes.
+        // **`.multilineTextAlignment(.center)` va en el CONTENEDOR, y falta
+        // en dos de los tres membretes centrados.** Un `VStack(alignment:
+        // .center)` centra las VISTAS, no las LÍNEAS de dentro: un `Text`
+        // que envuelve ocupa todo el ancho y pinta su texto alineado a la
+        // izquierda. Con un nombre de iglesia corto no se nota —cabe en una
+        // línea y parece centrado—, y con uno que envuelve el nombre sale
+        // en bandera a la izquierda mientras la ciudad, debajo y de una
+        // línea, sigue centrada: dos alineaciones en el mismo membrete.
+        //
+        // Medido el 12-sep en el PDF impreso con un nombre de 500
+        // caracteres (`pruebas/TextoBrutoEnElMembreteTests.swift`). En
+        // pantalla no se ve: el nombre de prueba cabe.
+        //
+        // Va en el contenedor y no `Text` a `Text` —como estaba en el
+        // acta— para que el siguiente renglón que se añada aquí no vuelva
+        // a quedarse fuera.
+        h.poner(VStack(alignment: .center, spacing: 4) {
+            LogoMembrete(alto: 60)
+            if !iglesia.nombre.isEmpty {
+                Text(iglesia.nombre).font(.system(.title3, design: .serif).weight(.bold))
             }
-            .frame(maxWidth: .infinity)
-            .multilineTextAlignment(.center)
-            .padding(.bottom, 20)
-
-            Divider().padding(.bottom, 20)
-
-            Text(tipo.titulo.uppercased())
-                .font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                .padding(.bottom, 12)
-
-            if !carta.direccionDestinatario.trimmingCharacters(in: .whitespaces).isEmpty {
-                Text(carta.direccionDestinatario)
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 12)
+            if !iglesia.ubicacionLegible.isEmpty {
+                Text(iglesia.ubicacionLegible).font(.caption).foregroundStyle(.secondary)
             }
-
-            // **`fixedSize` vertical en todo lo que puede ser largo.** Sin
-            // él, un `Text` dentro de una hoja de ancho fijo se mide a su
-            // ancho IDEAL —una sola línea— y lo que sobra se corta en "…".
-            // Se vio en el acta: el cuerpo, los acuerdos y la lista de
-            // presentes salían todos truncados.
-            // **El saludo y la despedida, como en el Mac.** La hoja del iPhone
-            // imprimía solo el cuerpo, y la plantilla trae los tres: la carta
-            // del salario salía sin su "A quien corresponda:", que es lo
-            // primero que lee quien la recibe. Van resueltos con el mismo
-            // contexto que el cuerpo.
-            if !saludo.isEmpty {
-                Text(saludo).font(.subheadline).padding(.bottom, 12)
-            }
-            Text(cuerpo)
-                .font(.subheadline)
-                .lineSpacing(6)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, despedida.isEmpty ? 40 : 16)
-            if !despedida.isEmpty {
-                Text(despedida).font(.subheadline).padding(.bottom, 32)
-            }
-
-            // La firma a la izquierda y con el ancho de una rúbrica, no del
-            // folio: una raya de 612 puntos de ancho no parece un renglón de
-            // firma, parece un separador.
-            FirmaEnLinea(nombre: carta.firma, cargo: cargoFirma, imagen: imagenFirma)
-                .frame(width: 220)
-
-            if tipo == .salarioPastoral {
-                BloqueNotarioPDF(anio: String(Calendar.current.component(.year, from: carta.fechaEmision)))
-                    .padding(.top, 32)
-            }
-
-            Spacer(minLength: 28)
-            PieInstitucionalPDF(iglesia: iglesia)
+            Text(fecha).font(.caption).foregroundStyle(.secondary)
         }
-        .padding(48)
-        // **El ancho de la página, explícito.** Es el contrato que documenta
-        // `HojaCartaEscalada` y que cumplen las otras cuatro hojas. Sin él,
-        // nadie propone un ancho: cada `Text` se mide a UNA línea, y el acta
-        // salía con todo cortado en "…" y la hoja dibujada estrecha.
-        .frame(width: PDFExport.anchoCarta, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.center), margen: 0)
+
+        h.poner(Divider(), margen: 20)
+
+        h.poner(Text(tipo.titulo.uppercased())
+            .font(.caption.weight(.bold)).foregroundStyle(.secondary), margen: 20)
+
+        if !carta.direccionDestinatario.trimmingCharacters(in: .whitespaces).isEmpty {
+            h.poner(Text(carta.direccionDestinatario)
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true), margen: 12)
+        }
+
+        // **`fixedSize` vertical en todo lo que puede ser largo.** Sin
+        // él, un `Text` dentro de una hoja de ancho fijo se mide a su
+        // ancho IDEAL —una sola línea— y lo que sobra se corta en "…".
+        // Se vio en el acta: el cuerpo, los acuerdos y la lista de
+        // presentes salían todos truncados.
+        // **El saludo y la despedida, como en el Mac.** La hoja del iPhone
+        // imprimía solo el cuerpo, y la plantilla trae los tres: la carta
+        // del salario salía sin su "A quien corresponda:", que es lo
+        // primero que lee quien la recibe. Van resueltos con el mismo
+        // contexto que el cuerpo.
+        if !saludo.isEmpty {
+            h.poner(Text(saludo).font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true), margen: 12)
+        }
+        // El cuerpo se parte por renglones y, si no cabe, entre palabras: una
+        // carta larga sigue en la segunda hoja sin perder una línea.
+        h.texto(cuerpo, margen: 12, interlineado: 6) {
+            AnyView($0.font(.subheadline).lineSpacing(6)
+                .fixedSize(horizontal: false, vertical: true))
+        }
+        // El último párrafo baja con la firma: una firma sola en la segunda
+        // hoja no se sabe a qué carta pertenece.
+        h.arrastrarUltimo()
+        if !despedida.isEmpty {
+            h.poner(Text(despedida).font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true), margen: 16, arrastra: true)
+        }
+
+        // La firma a la izquierda y con el ancho de una rúbrica, no del
+        // folio: una raya de 612 puntos de ancho no parece un renglón de
+        // firma, parece un separador.
+        h.poner(FirmaEnLinea(nombre: carta.firma, cargo: cargoFirma, imagen: imagenFirma)
+            .frame(width: 220), margen: despedida.isEmpty ? 40 : 32)
+
+        if tipo == .salarioPastoral {
+            h.poner(BloqueNotarioPDF(anio: String(Calendar.current.component(.year, from: carta.fechaEmision))),
+                    margen: 32)
+        }
+
+        h.poner(PieInstitucionalPDF(iglesia: iglesia), margen: 28, alFondo: true)
+        return h
     }
 }
 
@@ -199,8 +212,7 @@ struct DocumentoPDFSheet<Hoja: View>: View {
             ScrollView {
                 // La marca de agua en un `overlay` y no en un `ZStack`: no
                 // tiene que empujar el layout de la hoja que va debajo.
-                HojaCartaEscalada { hoja }
-                    .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+                previa
                     .overlay {
                         if let marcaDeAgua {
                             Text(marcaDeAgua)
@@ -217,7 +229,6 @@ struct DocumentoPDFSheet<Hoja: View>: View {
                                 .allowsHitTesting(false)
                         }
                     }
-                    .padding(Esp.panel)
             }
             .background(Color(.systemGroupedBackground))
             .scrollEdgeEffectStyle(.soft, for: .all)
@@ -258,5 +269,23 @@ struct DocumentoPDFSheet<Hoja: View>: View {
             if puedeCompartir { pdfURL = PDFExport.render(hoja, nombre: nombreArchivo) }
         }
         .hojaDocumento()
+    }
+
+    /// **Las hojas repartidas se enseñan sueltas**, una por página, como las
+    /// del estado financiero. Las demás —el membrete, que es de una página—
+    /// siguen como estaban.
+    @ViewBuilder
+    private var previa: some View {
+        if let paginada = hoja as? any DocumentoPaginado {
+            sueltas(paginada)
+        } else {
+            HojaCartaEscalada { hoja }
+                .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+                .padding(Esp.panel)
+        }
+    }
+
+    private func sueltas<D: DocumentoPaginado>(_ d: D) -> AnyView {
+        AnyView(PaginasPrevia(hoja: d))
     }
 }

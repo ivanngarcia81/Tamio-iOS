@@ -62,191 +62,18 @@ extension View {
     }
 }
 
-// MARK: - Páginas
+// MARK: - Vista previa por páginas
 
-/// Un trozo de hoja que no se parte entre dos páginas: el membrete, una
-/// tarjeta de cifras, un título, una fila de tabla.
-struct BloqueHoja {
-    let vista: AnyView
-    let alto: CGFloat
-    /// El aire encima. Se pierde cuando el bloque abre página: arriba ya está
-    /// el margen del papel.
-    let margen: CGFloat
-    /// La tabla a la que pertenece la fila, si esa tabla tiene cabecera de
-    /// columnas: la cabecera se repite arriba cuando la tabla sigue en la
-    /// página siguiente. Una tabla que continúa sin decir qué columna es cada
-    /// cifra no se lee.
-    var tabla: String? = nil
-    /// Un título o una cabecera de columnas: no se queda solo al pie de una
-    /// página, baja con lo que lo sigue.
-    var arrastra = false
-}
-
-/// **Las hojas del reporte se reparten en páginas carta, y se reparten
-/// sabiendo qué hay en ellas.**
-///
-/// Antes la hoja era UNA vista larga, y `PDFExport.render` la cortaba cada 792
-/// puntos sin mirar: la segunda página arrancaba pegada al borde, sin margen,
-/// y el corte podía caer en mitad de una fila de cifras. La vista previa ni
-/// siquiera cortaba: enseñaba la tira entera, de metro y medio, y no se
-/// parecía a ningún papel (Iván, 12-oct).
-///
-/// Ahora la hoja se describe como bloques que se miden con `ImageRenderer` —el
-/// mismo motor que hace el PDF— y se llenan las páginas de arriba abajo con
-/// lo que quepa. Cada página mide 792 exactos, así que el corte de
-/// `PDFExport` cae siempre en la junta entre dos y no hay que tocarlo. Es lo
-/// mismo que ya hacía la hoja de culto, en pequeño: aquí no hay párrafos
-/// largos que partir, solo tablas.
-@MainActor
-struct ArmadoHoja {
-    /// El ancho útil: la página menos sus dos márgenes.
-    static let util = PDFExport.anchoCarta - 2 * Esp.hoja
-    /// El aire entre secciones, el que tenía el `VStack` de la hoja larga.
-    static let aire: CGFloat = 22
-    /// Lo mínimo entre lo último de la página y el pie.
-    static let aireAntesDelPie: CGFloat = 16
-
-    private(set) var bloques: [BloqueHoja] = []
-    private var cabeceras: [String: BloqueHoja] = [:]
-
-    mutating func poner(_ v: some View, margen: CGFloat = aire,
-                        tabla: String? = nil, arrastra: Bool = false) {
-        bloques.append(BloqueHoja(vista: AnyView(v), alto: Self.medir(v), margen: margen,
-                                  tabla: tabla, arrastra: arrastra))
-    }
-
-    /// La cabecera de columnas de `tabla`: va en su sitio y se guarda para
-    /// repetirla en cada página donde la tabla siga.
-    mutating func cabecera(_ v: some View, de tabla: String, margen: CGFloat = aire) {
-        poner(v, margen: margen, arrastra: true)
-        cabeceras[tabla] = BloqueHoja(vista: AnyView(v), alto: bloques[bloques.count - 1].alto,
-                                      margen: 0, arrastra: true)
-    }
-
-    /// Llena las páginas de arriba abajo. Un bloque más alto que una página
-    /// entera se queda en la suya y se recorta: con lo que llevan estas hojas
-    /// no pasa, y abrir páginas en blanco para siempre sería peor.
-    func repartir() -> [[BloqueHoja]] {
-        let disponible = PDFExport.altoCarta - 2 * Esp.hoja
-            - Self.medir(PieHoja(numero: 9, de: 9)) - Self.aireAntesDelPie
-        func alto(_ p: [BloqueHoja]) -> CGFloat {
-            p.enumerated().reduce(0) { $0 + $1.element.alto + ($1.offset == 0 ? 0 : $1.element.margen) }
-        }
-        var paginas: [[BloqueHoja]] = [[]]
-        var usado: CGFloat = 0
-        for b in bloques {
-            var actual = paginas[paginas.count - 1]
-            let coste = actual.isEmpty ? b.alto : b.margen + b.alto
-            guard usado + coste > disponible, !actual.isEmpty else {
-                paginas[paginas.count - 1].append(b)
-                usado += coste
-                continue
-            }
-            // El título y la cabecera de columnas bajan con su primera fila:
-            // un «Resumen mensual» solo al pie, con la tabla en la página
-            // siguiente, se lee como una sección vacía.
-            var bajan: [BloqueHoja] = []
-            while let ultimo = actual.last, ultimo.arrastra, actual.count > 1 {
-                bajan.insert(actual.removeLast(), at: 0)
-            }
-            paginas[paginas.count - 1] = actual
-            var nueva = bajan
-            if bajan.isEmpty, let t = b.tabla, let c = cabeceras[t] { nueva.append(c) }
-            nueva.append(b)
-            paginas.append(nueva)
-            usado = alto(nueva)
-        }
-        return paginas
-    }
-
-    /// El alto con el ancho útil ya fijado y el tamaño de letra de serie: el
-    /// papel no crece con el texto grande de quien lo mira, y la página que se
-    /// enseña tiene que medir lo mismo que la que se midió.
-    static func medir(_ vista: some View) -> CGFloat {
-        let r = ImageRenderer(content: vista
-            .frame(width: util, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .environment(\.colorScheme, .light)
-            .dynamicTypeSize(.large))
-        r.proposedSize = .init(width: util, height: nil)
-        var alto: CGFloat = 0
-        // Solo se lee el tamaño; no se dibuja nada.
-        r.render { tam, _ in alto = tam.height }
-        return ceil(alto)
-    }
-}
-
-/// El pie de cada página. «Generado por Tamio» iba al final de la tira; ahora
-/// va en todas, con el número cuando hay más de una.
-private struct PieHoja: View {
-    let numero: Int
-    let de: Int
-    var body: some View {
-        HStack {
-            Text(L.t("Generado por Tamio", "Generated by Tamio"))
-            Spacer()
-            // «Página 1 de 1» no dice nada.
-            if de > 1 { Text(L.t("Página \(numero) de \(de)", "Page \(numero) of \(de)")) }
-        }
-        .font(.caption2).foregroundStyle(.tertiary)
-    }
-}
-
-/// Una página suelta, a tamaño carta exacto.
-struct PaginaHoja: View {
-    let bloques: [BloqueHoja]
-    let numero: Int
-    let de: Int
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(bloques.indices, id: \.self) { j in
-                bloques[j].vista
-                    .frame(width: ArmadoHoja.util, alignment: .leading)
-                    .padding(.top, j == 0 ? 0 : bloques[j].margen)
-            }
-            Spacer(minLength: ArmadoHoja.aireAntesDelPie)
-            PieHoja(numero: numero, de: de)
-        }
-        .padding(Esp.hoja)
-        // **792 exactos, pase lo que pase.** Si una página midiera 792,4 por
-        // un redondeo, `PDFExport` cortaría la siguiente a media línea.
-        .frame(width: PDFExport.anchoCarta, height: PDFExport.altoCarta, alignment: .top)
-        .background(.white)
-        .clipped()
-        .environment(\.colorScheme, .light)   // el PDF siempre en claro
-        .dynamicTypeSize(.large)
-    }
-}
-
-/// Lo que comparten las dos hojas: las páginas ya repartidas, y cómo se
-/// enseñan juntas (para el PDF) o sueltas (para la vista previa).
-protocol HojaPaginadaPDF: View {
-    var paginas: [[BloqueHoja]] { get }
-}
-
-extension HojaPaginadaPDF {
-    var numeroDePaginas: Int { paginas.count }
-
-    func pagina(_ i: Int) -> PaginaHoja {
-        PaginaHoja(bloques: paginas[i], numero: i + 1, de: paginas.count)
-    }
-
-    /// Las páginas una encima de otra y sin hueco: es lo que `PDFExport`
-    /// corta de 792 en 792. Es el `body` de las dos hojas.
-    var juntas: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<paginas.count, id: \.self) { i in pagina(i) }
-        }
-        .frame(width: PDFExport.anchoCarta)
-    }
-}
+// `ArmadoHoja`, `PaginaHoja` y compañía viven en `Support/PiezasPDF.swift`:
+// reparten también el acta y el corte, que el Mac imprime.
 
 /// **La vista previa enseña hojas, no una tira.** Cada página va suelta, con
 /// su sombra y aire entre una y otra, como en cualquier visor de PDF: así se
 /// ve dónde acaba la primera y qué pasa a la segunda.
-private struct PaginasPrevia<Hoja: HojaPaginadaPDF>: View {
+struct PaginasPrevia<Hoja: DocumentoPaginado>: View {
     let hoja: Hoja
+    /// El aire alrededor. Cero cuando la pantalla ya pone el suyo.
+    var margen: CGFloat = Esp.panel
     var body: some View {
         VStack(spacing: Esp.panel) {
             ForEach(0..<hoja.numeroDePaginas, id: \.self) { i in
@@ -254,7 +81,7 @@ private struct PaginasPrevia<Hoja: HojaPaginadaPDF>: View {
                     .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
             }
         }
-        .padding(Esp.panel)
+        .padding(margen)
     }
 }
 
@@ -271,13 +98,13 @@ struct ReporteHojaPDF: HojaPaginadaPDF {
     let iglesia: ConfiguracionIglesia
     /// Repartir obliga a medir, y medir es dibujar fuera de pantalla: se hace
     /// una vez al crear la hoja y no en cada `body`.
-    let paginas: [[BloqueHoja]]
+    let repartida: HojaRepartida
 
     init(e: EstadoFinanciero,
          iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config) {
         self.e = e
         self.iglesia = iglesia
-        self.paginas = Self.armar(e, iglesia).repartir()
+        self.repartida = Self.armar(e, iglesia).repartir()
     }
 
     var body: some View { juntas }
@@ -606,13 +433,13 @@ struct ReportePDFSheet: View {
 struct ReporteAnualHojaPDF: HojaPaginadaPDF {
     let a: ReporteAnual
     let iglesia: ConfiguracionIglesia
-    let paginas: [[BloqueHoja]]
+    let repartida: HojaRepartida
 
     init(a: ReporteAnual,
          iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config) {
         self.a = a
         self.iglesia = iglesia
-        self.paginas = Self.armar(a, iglesia).repartir()
+        self.repartida = Self.armar(a, iglesia).repartir()
     }
 
     var body: some View { juntas }
