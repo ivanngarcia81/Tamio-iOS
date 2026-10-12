@@ -611,6 +611,13 @@ struct PantallaReportes: View {
                 (L.t("Gastos", "Expenses"), Money.fmt(a.totalGastos)),
                 (L.t("Balance", "Balance"), Money.fmt(a.balance)),
             ])
+            if a.pendientes > 0 {
+                h.aviso(a.pendientes == 1
+                    ? L.t("No incluye 1 movimiento del año que espera visto bueno.",
+                          "Excludes 1 transaction from this year awaiting approval.")
+                    : L.t("No incluye \(a.pendientes) movimientos del año que esperan visto bueno.",
+                          "Excludes \(a.pendientes) transactions from this year awaiting approval."))
+            }
             h.bloque(L.t("Ingresos por categoría", "Income by category"),
                      a.ingresosPorCategoria.map {
                          RenglonInforme($0.nombre, Money.fmt($0.monto),
@@ -628,11 +635,25 @@ struct PantallaReportes: View {
             }
             h.firmas()
         } else if let e = vm.estado {
+            // **El saldo al cierre, cuarta cifra de arriba** y no un bloque al
+            // final: la hoja se lee como la cuenta (anterior + ingresos −
+            // gastos = cierre), igual que el resumen en pantalla. Abajo, el
+            // bloque más las firmas no cabían y bajaban juntos: un mes de
+            // pocas categorías salía en dos hojas, la segunda casi en blanco
+            // (QA, 12-oct).
             h.cifras([
                 (L.t("Saldo anterior", "Opening balance"), Money.fmt(e.saldoAnterior)),
                 (L.t("Ingresos", "Income"), Money.fmt(e.ingresosMes)),
                 (L.t("Gastos", "Expenses"), Money.fmt(e.gastosMes)),
+                (L.t("Saldo al cierre", "Ending balance"), Money.fmt(e.saldoFinal)),
             ])
+            if e.pendientes > 0 {
+                h.aviso(e.pendientes == 1
+                    ? L.t("No incluye 1 movimiento del periodo que espera visto bueno.",
+                          "Excludes 1 transaction from this period awaiting approval.")
+                    : L.t("No incluye \(e.pendientes) movimientos del periodo que esperan visto bueno.",
+                          "Excludes \(e.pendientes) transactions from this period awaiting approval."))
+            }
             h.bloque(L.t("Ingresos por categoría", "Income by category"),
                      e.composicion.map {
                          RenglonInforme($0.nombre, Money.fmt($0.monto),
@@ -646,11 +667,6 @@ struct PantallaReportes: View {
                                             tinta: Paleta.negativo)
                          })
             }
-            h.bloque(L.t("Saldo al cierre", "Ending balance"), [
-                RenglonInforme(L.t("Saldo anterior más lo del mes",
-                                   "Opening balance plus this month"),
-                               Money.fmt(e.saldoFinal))
-            ])
             // **Las firmas al pie**, las mismas del PDF del iPhone
             // (`FirmasPDF`): el texto de Acceso promete «firma del tesorero»
             // y el papel del Mac salía sin raya donde firmar (QA, 3-oct).

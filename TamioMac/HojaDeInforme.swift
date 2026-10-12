@@ -45,7 +45,15 @@ struct ArmadoInforme {
     }
 
     mutating func cifras(_ valores: [(String, String)]) {
-        poner(TresCifras(valores: valores), margen: 22)
+        poner(CifrasDeCabecera(valores: valores), margen: 22)
+    }
+
+    /// **Lo que el papel deja fuera, dicho en el papel**, como en el PDF del
+    /// iPhone: la pantalla avisaba de los movimientos sin visto bueno y la hoja
+    /// que se firma se lo callaba, así que sus cifras no cuadraban con
+    /// Ingresos sin explicar por qué (QA, 12-oct).
+    mutating func aviso(_ texto: String) {
+        poner(Text(texto).font(.system(size: 11)).foregroundStyle(Self.gris), margen: 10)
     }
 
     /// Un bloque con título y sus renglones. El título baja con el primero.
@@ -109,8 +117,9 @@ struct HojaInforme: HojaPaginadaPDF {
     var body: some View { juntas }
 }
 
-/// Las tres cifras de cabecera de una hoja.
-struct TresCifras: View {
+/// Las cifras de cabecera de una hoja: tres en el anual, cuatro en el
+/// mensual, que se leen de izquierda a derecha como la cuenta del mes.
+struct CifrasDeCabecera: View {
     let valores: [(String, String)]
 
     var body: some View {
