@@ -794,9 +794,9 @@ final class BaseLocal {
         // `completada`. Guardar los dos habría dejado que se contradijeran.
         //
         // `recurrencia`, `excepciones` y `recordatorios` viajan como el JSON
-        // que son, sin interpretarlos: el iOS todavía no repite series, y
-        // parsear para volver a serializar solo añade sitios donde perder
-        // datos que el web sí sabe leer.
+        // que son, sin pasarlos a columnas: el iOS los lee para poner cada
+        // fecha de una serie (`SerieAgenda`) y toca solo lo que entiende, para
+        // no perder en el viaje datos que el web sí sabe leer.
         m.registerMigration("v18_agenda") { db in
             try db.create(table: "agenda") { t in
                 t.primaryKey("id", .text)

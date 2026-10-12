@@ -75,6 +75,13 @@ struct TamioApp: App {
                 // ajuste de accesibilidad del sistema. Solo se sustituye
                 // cuando alguien ha pedido otro tamaño expresamente.
                 .modifier(TamanoTexto(tamano: prefs.tamano.dynamicType))
+                // **Los selectores de fecha, en el idioma de la app.** Un
+                // `DatePicker` escribe la fecha con el locale del entorno, que
+                // por defecto es el del teléfono: con el iPhone en inglés y la
+                // app en español, la hoja de la Agenda decía «Oct 29, 2026»
+                // debajo de «Fecha». `L.locale` conserva la región del teléfono
+                // cuando el idioma coincide.
+                .environment(\.locale, L.locale)
                 // Cambiar de idioma reconstruye el árbol. `L.t` son funciones
                 // estáticas que cientos de vistas llaman dentro de su `body`:
                 // SwiftUI no tiene forma de saber que su resultado cambió, así

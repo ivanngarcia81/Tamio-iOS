@@ -135,7 +135,16 @@ final class AgendaViewModel {
         return grupos.keys.sorted().map { d in (dia: d, lista: grupos[d]!) }
     }
 
-    var pendientesMes: Int { eventos.filter { !$0.completado }.count }
+    /// Sin completar de hoy en adelante: lo que de verdad queda por hacer este
+    /// mes. Contaba también los días ya pasados, así que el culto del domingo
+    /// anterior que nadie marcó como hecho seguía sumando para siempre. Mismo
+    /// criterio que `ResumenAgenda.pendientes` y que las «Próximas» del web.
+    /// Se compara el texto "YYYY-MM-DD": hoy en el calendario del aparato
+    /// contra la fecha guardada, sin parsear y sin husos.
+    var pendientesMes: Int {
+        let hoy = Fechas.claveDia(Date())
+        return eventos.filter { !$0.completado && $0.fecha >= hoy }.count
+    }
 
     var proximoId: String { UUID().uuidString }
 
@@ -150,6 +159,9 @@ final class AgendaViewModel {
     /// antes de recargar y otra después.
     func añadir(_ ev: EventoAgenda) async {
         try? await repo.guardar(ev)
+        // La serie entera se queda donde se estaba mirando: su fecha es la
+        // del primer culto, y saltar a enero por cambiar el lugar despista.
+        if ev.esMaestraDeSerie { return await cargar() }
         // Dar de alta algo de otro mes lleva a ese mes: si no, se guarda bien
         // y parece que no se guardó nada. Se comparan los "YYYY-MM" y no dos
         // `Date`: la fecha guardada se parsea en UTC y el mes en curso es
@@ -166,6 +178,17 @@ final class AgendaViewModel {
     func eliminar(id: String) async {
         try? await repo.eliminar(id: id)
         await cargar()
+    }
+
+    func eliminar(_ e: EventoAgenda, alcance: AlcanceSerie) async {
+        try? await repo.eliminar(e, alcance: alcance)
+        await cargar()
+    }
+
+    /// La maestra de la serie, para «Toda la serie».
+    func maestra(de e: EventoAgenda) async -> EventoAgenda? {
+        guard let id = e.serieId else { return nil }
+        return try? await repo.evento(id: id)
     }
 
     func cargar() async {

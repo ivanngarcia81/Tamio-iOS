@@ -1002,6 +1002,19 @@ struct EventoAgenda: Identifiable {
     var estadoEvento: String = ""
     var esFechaImportante: Bool = false
     var recordatorios: [String] = []
+    /// **Si es una fecha de una serie que se repite, de qué serie y qué fecha.**
+    /// El web guarda la serie como UNA fila —la maestra, con su regla en
+    /// `recurrencia`— y no como copias, así que cada culto del domingo que se
+    /// ve en la rejilla es esa fila puesta en otra fecha. `id` lleva entonces
+    /// `serie@fecha` para que dos domingos no se pisen en una lista, y estos
+    /// dos dicen a qué fila y a qué fecha original hay que escribir.
+    var serieId: String? = nil
+    var fechaOriginal: String? = nil
+
+    var esDeSerie: Bool { serieId != nil }
+    /// La maestra de una serie, abierta desde «Toda la serie». Guardarla no
+    /// lleva al mes en que empezó la serie, y la hoja lo dice en su título.
+    var esMaestraDeSerie = false
 
     /// El día del mes, para la rejilla. **Se calcula de `fecha`**: el mes lo
     /// filtra el repositorio, así que dentro de una pantalla de agenda dos

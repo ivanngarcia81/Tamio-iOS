@@ -5,6 +5,9 @@ struct AgendaView: View {
     @State private var mostrarNuevo = false
     /// La actividad que se abrió tocando su tarjeta.
     @State private var editando: EventoAgenda?
+    /// La fecha de una serie que se acaba de tocar, mientras se pregunta si
+    /// se edita esa fecha sola o la serie entera.
+    @State private var preguntarSerie: EventoAgenda?
     @State private var diaAbierto = false
     /// Página del carrusel de semanas, contada desde `anclaSemana`.
     @State private var paginaSemana = 0
@@ -97,13 +100,29 @@ struct AgendaView: View {
             NuevoEventoSheet(mesActual: vm.mesActual, diaInicial: ev.dia, proximoId: ev.id,
                              existente: ev,
                              onGuardar: { e in Task { await vm.añadir(e); await subir() } },
-                             onEliminar: { id in Task { await vm.eliminar(id: id); await subir() } })
+                             onEliminar: { e, alcance in
+                                 Task { await vm.eliminar(e, alcance: alcance); await subir() }
+                             })
         }
     }
 
     /// **Lo apuntado sube en el momento.** Sin esto la actividad se quedaba
     /// en este aparato hasta que la app volviera del fondo: en un iPad que se
     /// queda abierto en la oficina, el pastor no la veía en el suyo en horas.
+    /// **El diálogo cuelga de la tarjeta tocada, no de la pantalla.** En el
+    /// iPad es un globo y, puesto en la pantalla entera, apuntaba a la barra
+    /// lateral; en el teléfono el día abierto es una pantalla empujada, y un
+    /// diálogo colgado de la de debajo no llegaba a salir. Solo se enciende el
+    /// de la actividad que se tocó.
+    private func globoSerie(_ ev: EventoAgenda) -> DialogoSerie {
+        DialogoSerie(activo: preguntarSerie?.id == ev.id,
+                     pregunta: $preguntarSerie, editando: $editando, vm: vm)
+    }
+
+    private func abrir(_ ev: EventoAgenda) {
+        if ev.esDeSerie { preguntarSerie = ev } else { editando = ev }
+    }
+
     private func subir() async {
         await MotorSincronizacion.compartido.sincronizar()
     }
@@ -342,7 +361,8 @@ struct AgendaView: View {
                 } else {
                     VStack(spacing: 6) {
                         ForEach(evs) { ev in
-                            Button { editando = ev } label: { tarjetaEventoCompacta(ev) }
+                            Button { abrir(ev) } label: { tarjetaEventoCompacta(ev) }
+                                .modifier(globoSerie(ev))
                                 .buttonStyle(.plain)
                         }
                     }
@@ -501,10 +521,11 @@ struct AgendaView: View {
                     Section {
                         VStack(spacing: 0) {
                             ForEach(Array(grupo.lista.enumerated()), id: \.element.id) { i, ev in
-                                Button { vm.diaSeleccionado = grupo.dia; editando = ev } label: {
+                                Button { vm.diaSeleccionado = grupo.dia; abrir(ev) } label: {
                                     eventoFilaLista(ev)
                                 }
                                 .buttonStyle(.plain)
+                                .modifier(globoSerie(ev))
                                 if i < grupo.lista.count - 1 { Divider().padding(.leading, 12) }
                             }
                         }
@@ -581,7 +602,8 @@ struct AgendaView: View {
                                            systemImage: "calendar.badge.checkmark")
                 } else {
                     ForEach(evs) { ev in
-                        Button { editando = ev } label: { tarjetaEvento(ev) }
+                        Button { abrir(ev) } label: { tarjetaEvento(ev) }
+                            .modifier(globoSerie(ev))
                             .buttonStyle(.plain)
                     }
                 }
@@ -607,6 +629,11 @@ struct AgendaView: View {
                         .foregroundStyle(ev.completado ? .secondary : .primary)
                         .strikethrough(ev.completado)
                         .lineLimit(1)
+                    if ev.esDeSerie {
+                        Image(systemName: "repeat")
+                            .font(.caption2).foregroundStyle(.secondary)
+                            .accessibilityLabel(L.t("Se repite", "Repeats"))
+                    }
                     Spacer()
                     if ev.completado {
                         Image(systemName: "checkmark.circle.fill")
@@ -726,7 +753,7 @@ private struct NuevoEventoSheet: View {
     let proximoId: String
     var existente: EventoAgenda? = nil
     let onGuardar: (EventoAgenda) -> Void
-    var onEliminar: ((String) -> Void)? = nil
+    var onEliminar: ((EventoAgenda, AlcanceSerie) -> Void)? = nil
 
     @State private var titulo = ""
     /// Se enciende al intentar guardar, no al abrir.
@@ -813,7 +840,7 @@ private struct NuevoEventoSheet: View {
 
     init(mesActual: Date, diaInicial: Int, proximoId: String, existente: EventoAgenda? = nil,
          onGuardar: @escaping (EventoAgenda) -> Void,
-         onEliminar: ((String) -> Void)? = nil) {
+         onEliminar: ((EventoAgenda, AlcanceSerie) -> Void)? = nil) {
         self.mesActual = mesActual
         self.diaInicial = diaInicial
         self.proximoId = proximoId
@@ -981,14 +1008,30 @@ private struct NuevoEventoSheet: View {
 
                 if let e = existente, onEliminar != nil {
                     Section {
-                        Button(L.t("Eliminar actividad", "Delete activity"), role: .destructive) {
+                        Button(e.esMaestraDeSerie ? L.t("Eliminar toda la serie", "Delete whole series")
+                                                  : L.t("Eliminar actividad", "Delete activity"),
+                               role: .destructive) {
                             confirmarBorrado = true
                         }
                         .confirmationDialog(L.t("¿Eliminar «\(e.titulo)»?", "Delete “\(e.titulo)”?"),
                                             isPresented: $confirmarBorrado, titleVisibility: .visible) {
-                            Button(L.t("Eliminar", "Delete"), role: .destructive) {
-                                onEliminar?(e.id)
-                                dismiss()
+                            // Una fecha de una serie se puede quitar sola, con
+                            // las que siguen o con la serie entera: las tres
+                            // del web. Lo suelto se borra sin más.
+                            if e.esDeSerie {
+                                Button(L.t("Solo esta fecha", "This date only"), role: .destructive) {
+                                    onEliminar?(e, .soloEsta); dismiss()
+                                }
+                                Button(L.t("Esta y las siguientes", "This and following"), role: .destructive) {
+                                    onEliminar?(e, .estaYSiguientes); dismiss()
+                                }
+                                Button(L.t("Toda la serie", "The whole series"), role: .destructive) {
+                                    onEliminar?(e, .todaLaSerie); dismiss()
+                                }
+                            } else {
+                                Button(L.t("Eliminar", "Delete"), role: .destructive) {
+                                    onEliminar?(e, .todaLaSerie); dismiss()
+                                }
                             }
                             Button(L.t("Cancelar", "Cancel"), role: .cancel) { }
                         }
@@ -996,7 +1039,8 @@ private struct NuevoEventoSheet: View {
                 }
             }
             .navigationTitle(existente == nil ? L.t("Nueva actividad", "New activity")
-                                              : L.t("Editar actividad", "Edit activity"))
+                             : existente?.esMaestraDeSerie == true ? L.t("Editar serie", "Edit series")
+                             : L.t("Editar actividad", "Edit activity"))
             .navigationBarTitleDisplayMode(.inline)
             .avisoDeFaltantes(faltan, visible: mostrarFaltan)
             .toolbar {
@@ -1061,7 +1105,37 @@ private struct NuevoEventoSheet: View {
         ev.tipoPersonalizado = tipo == .otro ? tipoPersonalizado.trimmingCharacters(in: .whitespaces) : ""
         ev.invitado = existente?.invitado ?? ""
         ev.contacto = existente?.contacto ?? ""
+        // Una fecha de una serie se guarda como excepción de su maestra; sin
+        // esto el repositorio la daría de alta como actividad suelta.
+        ev.serieId = existente?.serieId
+        ev.fechaOriginal = existente?.fechaOriginal
+        ev.esMaestraDeSerie = existente?.esMaestraDeSerie ?? false
         onGuardar(ev)
         dismiss()
+    }
+}
+
+/// **Una fecha de una serie no es la serie.** Como en el web: tocar el culto de
+/// este domingo pregunta si el cambio es para ese día o para todos. «Toda la
+/// serie» abre la maestra, con su fecha de inicio. Es un modificador para
+/// poder colgarlo de cada tarjeta (ver `globoSerie`).
+private struct DialogoSerie: ViewModifier {
+    let activo: Bool
+    @Binding var pregunta: EventoAgenda?
+    @Binding var editando: EventoAgenda?
+    let vm: AgendaViewModel
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            L.t("Esta actividad se repite", "This activity repeats"),
+            isPresented: Binding(get: { activo && pregunta != nil },
+                                 set: { if !$0 { pregunta = nil } }),
+            titleVisibility: .visible, presenting: pregunta) { ev in
+            Button(L.t("Solo esta fecha", "This date only")) { editando = ev }
+            Button(L.t("Toda la serie", "The whole series")) {
+                Task { editando = await vm.maestra(de: ev) }
+            }
+            Button(L.t("Cancelar", "Cancel"), role: .cancel) { }
+        }
     }
 }

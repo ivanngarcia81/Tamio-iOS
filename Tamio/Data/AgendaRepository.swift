@@ -12,6 +12,26 @@ protocol AgendaRepository {
     func guardar(_ e: EventoAgenda) async throws
     /// Borra de verdad para quien mira, lápida para quien sincroniza.
     func eliminar(id: String) async throws
+    /// Borrar una fecha de una serie que se repite: solo esa, esa y las que
+    /// siguen, o la serie entera. Lo que no es de serie se borra sin más.
+    func eliminar(_ e: EventoAgenda, alcance: AlcanceSerie) async throws
+    /// La fila tal cual está guardada, sin expandir. Para «Toda la serie»: se
+    /// edita la maestra, con su fecha de inicio, y no la fecha que se tocó.
+    func evento(id: String) async throws -> EventoAgenda?
+}
+
+/// Hasta dónde llega un cambio hecho sobre una fecha de una serie. Los mismos
+/// tres que ofrece el web al borrar (`Agenda.tsx`, `elegirEliminar`).
+enum AlcanceSerie {
+    case soloEsta, estaYSiguientes, todaLaSerie
+}
+
+extension AgendaRepository {
+    // La maqueta no tiene series: borrar es borrar y no hay maestra que leer.
+    func eliminar(_ e: EventoAgenda, alcance: AlcanceSerie) async throws {
+        try await eliminar(id: e.serieId ?? e.id)
+    }
+    func evento(id: String) async throws -> EventoAgenda? { nil }
 }
 
 /// **El hub de Secretaría necesita más que la lista: necesita las cuentas.**
@@ -29,10 +49,14 @@ struct ResumenAgenda {
     /// Los que vienen, del más cercano al más lejano. Solo sin completar: un
     /// compromiso ya hecho no es un compromiso.
     let proximos: [CompromisoProximo]
-    /// Sin completar del mes. Es el número que el hub anuncia en su fila de
-    /// Agenda y el que resume la tarjeta.
+    /// Sin completar de hoy en adelante, dentro del mes. Es el número que el
+    /// hub anuncia en su fila de Agenda y el que resume la tarjeta.
+    ///
+    /// **De hoy en adelante**, como las «Próximas» del web: contaba también el
+    /// culto del domingo pasado que nadie marcó como hecho, así que el número
+    /// solo crecía y dejaba de decir cuánto queda por hacer.
     let pendientes: Int
-    /// Sin completar que caen en la semana en curso.
+    /// Sin completar que caen en lo que queda de la semana en curso.
     let estaSemana: Int
 
     var proximo: CompromisoProximo? { proximos.first }
@@ -123,9 +147,12 @@ extension AgendaRepository {
             proximos: conFecha
                 .filter { $0.enDias >= 0 }
                 .sorted { ($0.enDias, $0.evento.hora ?? "") < ($1.enDias, $1.evento.hora ?? "") },
-            pendientes: pendientes.count,
+            pendientes: conFecha.filter { $0.enDias >= 0 }.count,
+            // También de hoy en adelante: el domingo pasado cae en la semana
+            // en curso y la tarjeta decía «1 esta semana» con el próximo
+            // compromiso a trece días.
             estaSemana: conFecha.filter {
-                cal.isDate($0.fecha, equalTo: hoy, toGranularity: .weekOfYear)
+                $0.enDias >= 0 && cal.isDate($0.fecha, equalTo: hoy, toGranularity: .weekOfYear)
             }.count)
     }
 }
@@ -143,31 +170,105 @@ struct OfflineAgendaRepository: AgendaRepository {
 
     private var cola: DatabaseQueue { BaseLocal.compartida.cola }
 
+    /// **Las del mes, con las series ya puestas en cada fecha.**
+    ///
+    /// Antes era un `like "2026-10%"` y nada más, así que una serie creada en
+    /// el web —«Culto dominical, cada domingo» desde enero— salía UNA vez, el
+    /// día que empezó, y en octubre no salía ninguna. El web guarda la serie
+    /// como una fila con su regla y la expande al pintar; aquí se hace lo
+    /// mismo, con la misma regla (`SerieAgenda`).
+    ///
+    /// Por eso se leen también las filas de meses anteriores: una serie que
+    /// empezó en enero tiene fechas en octubre. Las sueltas siguen acotadas
+    /// por texto, "YYYY-MM-DD" contra "YYYY-MM-DD", sin husos.
     func eventos(mes: Date) async throws -> [EventoAgenda] {
-        // Por prefijo de texto y no por rango de fechas: `fecha` es
-        // "YYYY-MM-DD" y está indexada, así que "2026-09" acota el mes sin
-        // convertir nada y sin que un huso horario pueda correr el borde.
         let clave = Fechas.claveMes(mes)
+        let desde = "\(clave)-01", hasta = "\(clave)-31"
         return try await cola.read { db in
             // Los nombres del padrón, para poner el de quien responde. Se leen
             // de una vez y no uno por fila: son las mismas cinco personas
             // repitiéndose en las actividades del mes.
             let nombres = try Self.nombresDelPadron(db)
-            return try EventoAgendaFila
+            let filas = try EventoAgendaFila
                 .filter(Column("borrado") == false)
-                .filter(Column("fecha").like("\(clave)%"))
-                .order(Column("fecha").asc, Column("horaInicio").asc)
+                .filter(Column("fecha") <= hasta)
                 .fetchAll(db)
-                .map { Self.aEvento($0, nombres: nombres) }
+            var lista: [EventoAgenda] = []
+            for f in filas {
+                guard SerieAgenda.repite(f.recurrencia) else {
+                    if f.fecha >= desde { lista.append(Self.aEvento(f, nombres: nombres)) }
+                    continue
+                }
+                for (fila, fechaOriginal) in SerieAgenda.fechas(de: f, desde: desde, hasta: hasta) {
+                    var e = Self.aEvento(fila, nombres: nombres)
+                    e.serieId = f.id
+                    e.fechaOriginal = fechaOriginal
+                    lista.append(e)
+                }
+            }
+            // Por fecha y, dentro del día, las de todo el día primero: el
+            // mismo orden que daba el `order by fecha, horaInicio` de antes.
+            return lista.sorted { ($0.fecha, $0.hora ?? "") < ($1.fecha, $1.hora ?? "") }
+        }
+    }
+
+    func evento(id: String) async throws -> EventoAgenda? {
+        try await cola.read { db in
+            guard let f = try EventoAgendaFila.fetchOne(db, key: id) else { return nil }
+            var e = Self.aEvento(f, nombres: try Self.nombresDelPadron(db))
+            e.esMaestraDeSerie = SerieAgenda.repite(f.recurrencia)
+            return e
         }
     }
 
     func guardar(_ e: EventoAgenda) async throws {
         try await cola.write { db in
+            // **Una fecha de una serie se guarda como excepción de la maestra**,
+            // que es como lo hace el web con «Solo esta». Guardarla por su id
+            // (`serie@fecha`) habría creado una fila suelta nueva y dejado la
+            // fecha original en la serie: el culto saldría dos veces.
+            if let serie = e.serieId, let fechaOriginal = e.fechaOriginal {
+                guard var maestra = try EventoAgendaFila.fetchOne(db, key: serie) else { return }
+                let editada = Self.aFila(e, previa: maestra)
+                var enSuFecha = maestra
+                enSuFecha.fecha = fechaOriginal
+                maestra.excepciones = SerieAgenda.conCambios(
+                    maestra.excepciones, fechaOriginal: fechaOriginal,
+                    cambios: SerieAgenda.diferencias(editada, respectoDe: enSuFecha,
+                                                     nombreResponsable: e.responsable))
+                try maestra.update(db)
+                try Self.encolar(db, id: serie, operacion: .actualizar)
+                return
+            }
             let previa = try EventoAgendaFila.fetchOne(db, key: e.id)
             try Self.aFila(e, previa: previa).save(db)
             try Self.encolar(db, id: e.id, operacion: previa == nil ? .crear : .actualizar)
         }
+    }
+
+    func eliminar(_ e: EventoAgenda, alcance: AlcanceSerie) async throws {
+        guard let serie = e.serieId, let fechaOriginal = e.fechaOriginal else {
+            return try await eliminar(id: e.id)
+        }
+        let todaLaSerie: Bool = try await cola.write { db in
+            guard var maestra = try EventoAgendaFila.fetchOne(db, key: serie) else { return false }
+            switch alcance {
+            case .todaLaSerie:
+                return true
+            case .estaYSiguientes:
+                // Cortar en la primera fecha es borrar la serie entera, y una
+                // regla que termina antes de empezar no la entiende nadie.
+                if fechaOriginal <= maestra.fecha { return true }
+                (maestra.recurrencia, maestra.excepciones) =
+                    SerieAgenda.cortada(maestra.recurrencia, maestra.excepciones, desde: fechaOriginal)
+            case .soloEsta:
+                maestra.excepciones = SerieAgenda.sinFecha(maestra.excepciones, fechaOriginal: fechaOriginal)
+            }
+            try maestra.update(db)
+            try Self.encolar(db, id: serie, operacion: .actualizar)
+            return false
+        }
+        if todaLaSerie { try await eliminar(id: serie) }
     }
 
     func eliminar(id: String) async throws {
@@ -319,6 +420,258 @@ struct OfflineAgendaRepository: AgendaRepository {
                                        creadoEn: previa?.creadoEn ?? Date().timeIntervalSince1970,
                                        intentos: 0, ultimoError: nil)
         try nueva.insert(db)
+    }
+}
+
+/// **La repetición del web, leída y escrita con sus propias claves.**
+///
+/// Una serie es UNA fila de `agenda`: la maestra, con su primera fecha en
+/// `fecha`, su regla en `recurrencia` y lo que cambia en fechas concretas en
+/// `excepciones`. Es un port de `services/agenda/recurrencia.ts` del web, regla
+/// por regla, para que el iPhone y el web pongan los cultos en los mismos
+/// días; si allí cambia, aquí tiene que cambiar igual.
+///
+/// - `recurrencia`: `{"tipo": "semanal", "intervalo": 1, "diasSemana": [0],
+///   "fin": {"tipo": "nunca"}}`. Tipos: ninguna, semanal, quincenal, mensual,
+///   anual, personalizada. `diasSemana` va de 0 = domingo a 6 = sábado. `fin`
+///   es nunca, `hasta` (fecha incluida) o `conteo` (cuántas fechas).
+/// - `excepciones`: `[{"fechaOriginal": "2026-10-18", "eliminada": true}]` o
+///   `{"fechaOriginal": …, "cambios": {"hora_inicio": "11:00", …}}`, con los
+///   nombres de columna del web.
+///
+/// Se lee y se escribe como diccionario y no con un `Codable`: lo que esta app
+/// no conoce tiene que volver al servidor igual que llegó.
+enum SerieAgenda {
+
+    /// Si la fila es una serie. Un JSON roto cuenta como suelta, como en el web.
+    static func repite(_ recurrencia: String) -> Bool {
+        let tipo = (objeto(recurrencia) as? [String: Any])?["tipo"] as? String ?? "ninguna"
+        return tipo != "ninguna"
+    }
+
+    /// Las fechas de la serie que caen entre `desde` y `hasta`, cada una con
+    /// su fila ya lista —la maestra en esa fecha, con sus cambios aplicados— y
+    /// su fecha original, que es la que identifica la excepción.
+    static func fechas(de maestra: EventoAgendaFila, desde: String,
+                       hasta: String) -> [(EventoAgendaFila, String)] {
+        let regla = (objeto(maestra.recurrencia) as? [String: Any]) ?? [:]
+        let fin = regla["fin"] as? [String: Any]
+        let finHasta = fin?["tipo"] as? String == "hasta" ? fin?["hasta"] as? String : nil
+        let finConteo = fin?["tipo"] as? String == "conteo" ? (fin?["conteo"] as? NSNumber)?.intValue : nil
+        var porFecha: [String: [String: Any]] = [:]
+        for e in lista(maestra.excepciones) {
+            if let f = e["fechaOriginal"] as? String { porFecha[f] = e }
+        }
+        // Margen de un mes, como el web: una fecha de noviembre movida a
+        // octubre con un cambio tiene que salir en octubre.
+        let tope = dia(hasta).flatMap { cal.date(byAdding: .day, value: 31, to: $0) }.map(texto) ?? hasta
+
+        var salida: [(EventoAgendaFila, String)] = []
+        var cuenta = 0
+        recorrer(regla, ancla: maestra.fecha) { fechaOriginal in
+            if let finHasta, fechaOriginal > finHasta { return false }
+            cuenta += 1
+            if let finConteo, cuenta > finConteo { return false }
+            if fechaOriginal > tope { return false }
+            let exc = porFecha[fechaOriginal]
+            if (exc?["eliminada"] as? Bool) == true { return true }
+            var fila = maestra
+            fila.id = "\(maestra.id)@\(fechaOriginal)"
+            fila.fecha = fechaOriginal
+            if let cambios = exc?["cambios"] as? [String: Any] { aplicar(cambios, a: &fila) }
+            if fila.fecha >= desde && fila.fecha <= hasta { salida.append((fila, fechaOriginal)) }
+            return true
+        }
+        return salida
+    }
+
+    /// `fechasSerie` del web: las fechas en orden, hasta que `siguiente` diga
+    /// basta. Con un tope duro por si una regla rara no terminara nunca.
+    private static func recorrer(_ regla: [String: Any], ancla: String,
+                                 siguiente: (String) -> Bool) {
+        guard let inicio = dia(ancla) else { return }
+        let tipo = regla["tipo"] as? String ?? "ninguna"
+        let crudo = (regla["intervalo"] as? NSNumber)?.intValue ?? 0
+        let intervalo = crudo > 0 ? crudo : (tipo == "quincenal" ? 2 : 1)
+        let topeDuro = 3000
+
+        if tipo == "mensual" || tipo == "anual" {
+            let paso = tipo == "mensual" ? intervalo : intervalo * 12
+            let c = cal.dateComponents([.year, .month, .day], from: inicio)
+            for k in 0..<topeDuro {
+                let meses = (c.month! - 1) + k * paso
+                var d = DateComponents(year: c.year! + meses / 12, month: meses % 12 + 1, day: 1)
+                guard let primero = cal.date(from: d),
+                      let largo = cal.range(of: .day, in: .month, for: primero)?.count else { return }
+                // El 31 cae en el último día de los meses que no lo tienen.
+                d.day = min(c.day!, largo)
+                guard let f = cal.date(from: d), siguiente(texto(f)) else { return }
+            }
+            return
+        }
+
+        // Familia semanal: semanal (1), quincenal (2), personalizada (la suya).
+        let cada = tipo == "quincenal" ? 2 : tipo == "semanal" ? 1 : intervalo
+        let diaDeAncla = cal.component(.weekday, from: inicio) - 1
+        let marcados = ((regla["diasSemana"] as? [NSNumber])?.map(\.intValue) ?? [])
+            .filter { (0...6).contains($0) }
+        let dias = (marcados.isEmpty ? [diaDeAncla] : marcados).sorted()
+        guard let domingo = cal.date(byAdding: .day, value: -diaDeAncla, to: inicio) else { return }
+        var dadas = 0
+        var semana = 0
+        while dadas < topeDuro {
+            defer { semana += cada }
+            for d in dias {
+                guard let f = cal.date(byAdding: .day, value: semana * 7 + d, to: domingo) else { return }
+                guard f >= inicio else { continue }
+                dadas += 1
+                if !siguiente(texto(f)) { return }
+            }
+        }
+    }
+
+    /// Aplica los cambios de una excepción. `responsable_member_id` solo se
+    /// toma si es un uid: el web guarda ahí su id LOCAL, un número que en otro
+    /// aparato no señala a nadie, y entonces se deja el de la maestra.
+    static func aplicar(_ c: [String: Any], a f: inout EventoAgendaFila) {
+        func txt(_ k: String) -> String?? {
+            guard let v = c[k] else { return nil }
+            return .some(v as? String)
+        }
+        func bool(_ k: String) -> Bool? {
+            (c[k] as? NSNumber)?.boolValue
+        }
+        if let v = txt("nombre") { f.nombre = v ?? "" }
+        if let v = txt("tipo"), let v { f.tipo = v }
+        if let v = txt("tipo_personalizado") { f.tipoPersonalizado = v ?? "" }
+        if let v = txt("fecha"), let v, !v.isEmpty { f.fecha = v }
+        if let v = txt("hora_inicio") { f.horaInicio = v }
+        if let v = txt("hora_fin") { f.horaFin = v }
+        if let v = bool("dia_completo") { f.diaCompleto = v }
+        if let v = txt("lugar") { f.lugar = v ?? "" }
+        if let v = txt("descripcion") { f.descripcion = v ?? "" }
+        if let v = c["responsable_member_id"] {
+            if v is NSNull { f.miembroId = nil } else if let uid = v as? String { f.miembroId = uid }
+        }
+        if let v = txt("responsable_persona") { f.responsablePersona = v ?? "" }
+        if let v = txt("responsable_ministerio") { f.responsableMinisterio = v ?? "" }
+        if let v = txt("invitado") { f.invitado = v ?? "" }
+        if let v = txt("contacto") { f.contacto = v ?? "" }
+        if let v = txt("estado"), let v { f.estado = v }
+        if let v = bool("es_fecha_importante") { f.esFechaImportante = v }
+    }
+
+    /// Lo que cambió en esa fecha respecto de la serie, en el formato de
+    /// `payloadACambios` del web: vacíos como `null`, booleanos como 0/1.
+    ///
+    /// Solo lo que cambió, no la ficha entera como hace el web: así, si luego
+    /// se cambia el lugar de toda la serie, esta fecha lo sigue.
+    ///
+    /// **El responsable del padrón viaja como texto**: el web lee en
+    /// `responsable_member_id` su id local, no el uid, y un uid ahí lo dejaría
+    /// sin nombre. Con el nombre en `responsable_persona` se ve igual en los dos.
+    static func diferencias(_ a: EventoAgendaFila, respectoDe b: EventoAgendaFila,
+                            nombreResponsable: String) -> [String: Any] {
+        func nulo(_ s: String?) -> Any { (s?.isEmpty ?? true) ? NSNull() : s! }
+        var c: [String: Any] = [:]
+        if a.nombre != b.nombre { c["nombre"] = a.nombre }
+        if a.tipo != b.tipo { c["tipo"] = a.tipo }
+        if a.tipoPersonalizado != b.tipoPersonalizado { c["tipo_personalizado"] = nulo(a.tipoPersonalizado) }
+        if a.fecha != b.fecha { c["fecha"] = a.fecha }
+        if a.horaInicio != b.horaInicio { c["hora_inicio"] = nulo(a.horaInicio) }
+        if a.horaFin != b.horaFin { c["hora_fin"] = nulo(a.horaFin) }
+        if a.diaCompleto != b.diaCompleto { c["dia_completo"] = a.diaCompleto ? 1 : 0 }
+        if a.lugar != b.lugar { c["lugar"] = nulo(a.lugar) }
+        if a.descripcion != b.descripcion { c["descripcion"] = nulo(a.descripcion) }
+        if a.miembroId != b.miembroId || a.responsablePersona != b.responsablePersona {
+            c["responsable_member_id"] = NSNull()
+            c["responsable_persona"] = nulo(a.miembroId == nil ? a.responsablePersona : nombreResponsable)
+        }
+        if a.responsableMinisterio != b.responsableMinisterio {
+            c["responsable_ministerio"] = nulo(a.responsableMinisterio)
+        }
+        if a.invitado != b.invitado { c["invitado"] = nulo(a.invitado) }
+        if a.contacto != b.contacto { c["contacto"] = nulo(a.contacto) }
+        if a.estado != b.estado { c["estado"] = a.estado }
+        if a.esFechaImportante != b.esFechaImportante { c["es_fecha_importante"] = a.esFechaImportante ? 1 : 0 }
+        return c
+    }
+
+    /// Pone los cambios de una fecha, sustituyendo los que hubiera. Si la
+    /// excepción anterior traía un responsable con id local del web y ahora
+    /// no se tocó el responsable, ese se conserva: aquí no se sabe leer, pero
+    /// el web sí.
+    static func conCambios(_ excepciones: String, fechaOriginal: String,
+                           cambios: [String: Any]) -> String {
+        var todas = lista(excepciones)
+        let previa = todas.first { $0["fechaOriginal"] as? String == fechaOriginal }
+        todas.removeAll { $0["fechaOriginal"] as? String == fechaOriginal }
+        var finales = cambios
+        if let antes = previa?["cambios"] as? [String: Any],
+           let id = antes["responsable_member_id"], id is NSNumber,
+           cambios["responsable_member_id"] == nil {
+            finales["responsable_member_id"] = id
+            if let p = antes["responsable_persona"] { finales["responsable_persona"] = p }
+        }
+        if !finales.isEmpty {
+            todas.append(["fechaOriginal": fechaOriginal, "cambios": finales])
+        }
+        return json(todas, siFalla: excepciones)
+    }
+
+    /// «Solo esta»: la fecha sale de la serie.
+    static func sinFecha(_ excepciones: String, fechaOriginal: String) -> String {
+        var todas = lista(excepciones)
+        todas.removeAll { $0["fechaOriginal"] as? String == fechaOriginal }
+        todas.append(["fechaOriginal": fechaOriginal, "eliminada": true])
+        return json(todas, siFalla: excepciones)
+    }
+
+    /// «Esta y las siguientes»: la serie termina el día antes, y las
+    /// excepciones de ahí en adelante se van con ella. `truncarSerieAgenda`.
+    static func cortada(_ recurrencia: String, _ excepciones: String,
+                        desde: String) -> (String, String) {
+        guard var regla = objeto(recurrencia) as? [String: Any],
+              let d = dia(desde), let antes = cal.date(byAdding: .day, value: -1, to: d)
+        else { return (recurrencia, excepciones) }
+        regla["fin"] = ["tipo": "hasta", "hasta": texto(antes)]
+        let quedan = lista(excepciones).filter { ($0["fechaOriginal"] as? String ?? "") < desde }
+        return (json(regla, siFalla: recurrencia), json(quedan, siFalla: excepciones))
+    }
+
+    // MARK: - Fechas y JSON
+
+    /// Gregoriano en UTC: aquí se cuentan días de calendario, y en un huso con
+    /// horario de verano sumar 7 días a medianoche puede caer en el día de antes.
+    private static let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
+
+    private static func dia(_ s: String) -> Date? {
+        let p = s.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3 else { return nil }
+        return cal.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+    }
+
+    private static func texto(_ d: Date) -> String {
+        let c = cal.dateComponents([.year, .month, .day], from: d)
+        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+
+    private static func objeto(_ s: String) -> Any? {
+        s.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) }
+    }
+
+    private static func lista(_ s: String) -> [[String: Any]] {
+        (objeto(s) as? [Any])?.compactMap { $0 as? [String: Any] } ?? []
+    }
+
+    private static func json(_ v: Any, siFalla: String) -> String {
+        guard let d = try? JSONSerialization.data(withJSONObject: v, options: [.sortedKeys]),
+              let s = String(data: d, encoding: .utf8) else { return siFalla }
+        return s
     }
 }
 
