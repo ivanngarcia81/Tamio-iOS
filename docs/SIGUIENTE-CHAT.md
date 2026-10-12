@@ -17,9 +17,9 @@ sigamos».
 > **Al 8-oct:** **Plaid en PRODUCCIÓN desde el 7-oct** y el primer banco real conectado (KeyBank de
 > Iván en la Iglesia de prueba). Segundo factor obligatorio para conectar, OAuth en el iPhone, y la
 > migración que suelta las parejas rechazadas. Todo en el recuadro de `docs/PLAID.md` (8-oct). Lo
-> que sigue: **iPhone 1.0.4** — 2026100801 **ENVIADA A REVISIÓN el 8-oct** (IPA en
+> que sigue: **iPhone 1.0.4** — 2026100801 **PUBLICADA en la App Store** (enviada el 8-oct, confirmado por Iván el 11-oct; IPA en
 > `~/Desktop/Tamio-ipa/Tamio.ipa`, también instalado en el iPhone de Iván; la 1.0.3 del iPhone no
-> existe): esperar a Apple —; **Mac 1.0.5**; dos semanas de prueba real; y encender el banco para
+> existe) —; **Mac 1.0.5 (2026101101) de `d74d6cd` HECHA y ENVIADA A REVISIÓN el 11-oct**: `~/Desktop/Tamio-mac/Tamio.pkg` (SHA `ef379c24…30ee`, universal, con el segundo factor) y DMG notarizado `Tamio.dmg` (SHA `99a77ba4…db64`, PUBLICADO en tamio.church el 11-oct, release `v1.0.0` de Tamio-app); los 2026100302 en `anterior-2026100302`. Siguiente build > 2026101101; dos semanas de prueba real; y encender el banco para
 > las iglesias en USD. El resumen del chat, en `CONTEXTO.md` §0.-35.
 >
 > **Al 4-oct** (el detalle, en `CONTEXTO.md` §0.-34 y en el recuadro de `docs/PLAID.md`):
