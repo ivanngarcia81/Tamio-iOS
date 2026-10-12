@@ -1047,6 +1047,20 @@ enum BancoTextos {
         return l.nombre.capitalized
     }
 
+    /// Si el texto del banco no dice nada que no diga ya el título: «McDonald's»
+    /// y «McDonald's», «NJ E-ZPass» y «NJ EZPASS», «Dunkin'» y «Dunkin' Donuts»
+    /// (Iván, 11-oct: salía dos veces lo mismo). Sin mayúsculas, acentos,
+    /// signos ni espacios, el uno empieza por el otro.
+    static func repiteTitulo(_ l: BancoLineaFila) -> Bool {
+        func limpio(_ s: String) -> String {
+            String(s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init))
+        }
+        let t = limpio(titulo(l)), n = limpio(l.nombre)
+        guard !t.isEmpty, !n.isEmpty else { return false }
+        return t.hasPrefix(n) || n.hasPrefix(t)
+    }
+
     static func monto(_ c: Centavos) -> String {
         (c > 0 ? "+" : c < 0 ? "−" : "") + Money.fmt(abs(c))
     }

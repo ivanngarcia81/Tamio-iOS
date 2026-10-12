@@ -786,9 +786,12 @@ struct BancoFilaLinea: View {
                             .background(Paleta.bancoTarjeta.opacity(0.12), in: Capsule())
                     }
                 }
-                Text(linea.pendiente ? L.t("Pendiente · aún no se asienta", "Pending · not posted yet") : linea.nombre)
-                    .font(linea.pendiente ? .caption : .caption.monospaced())
-                    .foregroundStyle(.secondary).lineLimit(1)
+                if linea.pendiente {
+                    Text(L.t("Pendiente · aún no se asienta", "Pending · not posted yet"))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                } else if esPagoTarjeta || !BancoTextos.repiteTitulo(linea) {
+                    Text(linea.nombre).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 2) {

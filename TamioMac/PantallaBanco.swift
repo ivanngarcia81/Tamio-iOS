@@ -1285,7 +1285,7 @@ struct InspectorLineaMac: View {
                     Text(linea.comercio).font(.system(size: 13, weight: .semibold))
                 }
             }
-            if !linea.comercio.isEmpty, linea.comercio.caseInsensitiveCompare(linea.nombre) != .orderedSame {
+            if !linea.comercio.isEmpty, !BancoTextos.repiteTitulo(linea) {
                 Text(linea.nombre).font(.system(size: 12, design: .monospaced))
             }
             HStack(spacing: 5) {
