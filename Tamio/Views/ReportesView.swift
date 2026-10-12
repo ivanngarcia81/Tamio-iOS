@@ -302,14 +302,15 @@ struct ReportesView: View {
     /// La hoja del PDF encogida al ancho del teléfono, que es exactamente lo
     /// que enseña "Vista previa PDF". No se dibuja un reporte aparte para la
     /// ventana: es la misma pieza (`ReporteHojaPDF` dentro de
-    /// `HojaCartaEscalada`) que usa la hoja de verdad.
+    /// `HojaCartaEscalada`) que usa la hoja de verdad. Solo la primera
+    /// página: es una ojeada, no el documento entero.
     @ViewBuilder
     private func hojaPrevia(_ t: ReporteTipo) -> some View {
         if t.id == "anual", let a = vm.anual {
-            HojaCartaEscalada { ReporteAnualHojaPDF(a: a) }
+            HojaCartaEscalada { ReporteAnualHojaPDF(a: a).pagina(0) }
                 .frame(width: 320)
         } else if t.id != "anual", let e = vm.estado {
-            HojaCartaEscalada { ReporteHojaPDF(e: e) }
+            HojaCartaEscalada { ReporteHojaPDF(e: e).pagina(0) }
                 .frame(width: 320)
         } else {
             VStack(spacing: 10) {

@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Página imprimible del "Estado financiero". Blanco y negro con verde de marca
-/// solo en las cifras, según la ley de color. Es lo que se renderiza al PDF y lo
-/// que se ve en la vista previa. Ancho fijo tamaño carta (lo envuelve PDFExport).
 /// La columna de porcentaje de una tabla de categorías, ya en texto y en el
 /// orden de las filas. La comparten las dos hojas —la del reporte mensual y la
 /// del anual—, que es por lo que vive fuera de las dos.
@@ -65,193 +62,372 @@ extension View {
     }
 }
 
-struct ReporteHojaPDF: View {
+// MARK: - Páginas
+
+/// Un trozo de hoja que no se parte entre dos páginas: el membrete, una
+/// tarjeta de cifras, un título, una fila de tabla.
+struct BloqueHoja {
+    let vista: AnyView
+    let alto: CGFloat
+    /// El aire encima. Se pierde cuando el bloque abre página: arriba ya está
+    /// el margen del papel.
+    let margen: CGFloat
+    /// La tabla a la que pertenece la fila, si esa tabla tiene cabecera de
+    /// columnas: la cabecera se repite arriba cuando la tabla sigue en la
+    /// página siguiente. Una tabla que continúa sin decir qué columna es cada
+    /// cifra no se lee.
+    var tabla: String? = nil
+    /// Un título o una cabecera de columnas: no se queda solo al pie de una
+    /// página, baja con lo que lo sigue.
+    var arrastra = false
+}
+
+/// **Las hojas del reporte se reparten en páginas carta, y se reparten
+/// sabiendo qué hay en ellas.**
+///
+/// Antes la hoja era UNA vista larga, y `PDFExport.render` la cortaba cada 792
+/// puntos sin mirar: la segunda página arrancaba pegada al borde, sin margen,
+/// y el corte podía caer en mitad de una fila de cifras. La vista previa ni
+/// siquiera cortaba: enseñaba la tira entera, de metro y medio, y no se
+/// parecía a ningún papel (Iván, 12-oct).
+///
+/// Ahora la hoja se describe como bloques que se miden con `ImageRenderer` —el
+/// mismo motor que hace el PDF— y se llenan las páginas de arriba abajo con
+/// lo que quepa. Cada página mide 792 exactos, así que el corte de
+/// `PDFExport` cae siempre en la junta entre dos y no hay que tocarlo. Es lo
+/// mismo que ya hacía la hoja de culto, en pequeño: aquí no hay párrafos
+/// largos que partir, solo tablas.
+@MainActor
+struct ArmadoHoja {
+    /// El ancho útil: la página menos sus dos márgenes.
+    static let util = PDFExport.anchoCarta - 2 * Esp.hoja
+    /// El aire entre secciones, el que tenía el `VStack` de la hoja larga.
+    static let aire: CGFloat = 22
+    /// Lo mínimo entre lo último de la página y el pie.
+    static let aireAntesDelPie: CGFloat = 16
+
+    private(set) var bloques: [BloqueHoja] = []
+    private var cabeceras: [String: BloqueHoja] = [:]
+
+    mutating func poner(_ v: some View, margen: CGFloat = aire,
+                        tabla: String? = nil, arrastra: Bool = false) {
+        bloques.append(BloqueHoja(vista: AnyView(v), alto: Self.medir(v), margen: margen,
+                                  tabla: tabla, arrastra: arrastra))
+    }
+
+    /// La cabecera de columnas de `tabla`: va en su sitio y se guarda para
+    /// repetirla en cada página donde la tabla siga.
+    mutating func cabecera(_ v: some View, de tabla: String, margen: CGFloat = aire) {
+        poner(v, margen: margen, arrastra: true)
+        cabeceras[tabla] = BloqueHoja(vista: AnyView(v), alto: bloques[bloques.count - 1].alto,
+                                      margen: 0, arrastra: true)
+    }
+
+    /// Llena las páginas de arriba abajo. Un bloque más alto que una página
+    /// entera se queda en la suya y se recorta: con lo que llevan estas hojas
+    /// no pasa, y abrir páginas en blanco para siempre sería peor.
+    func repartir() -> [[BloqueHoja]] {
+        let disponible = PDFExport.altoCarta - 2 * Esp.hoja
+            - Self.medir(PieHoja(numero: 9, de: 9)) - Self.aireAntesDelPie
+        func alto(_ p: [BloqueHoja]) -> CGFloat {
+            p.enumerated().reduce(0) { $0 + $1.element.alto + ($1.offset == 0 ? 0 : $1.element.margen) }
+        }
+        var paginas: [[BloqueHoja]] = [[]]
+        var usado: CGFloat = 0
+        for b in bloques {
+            var actual = paginas[paginas.count - 1]
+            let coste = actual.isEmpty ? b.alto : b.margen + b.alto
+            guard usado + coste > disponible, !actual.isEmpty else {
+                paginas[paginas.count - 1].append(b)
+                usado += coste
+                continue
+            }
+            // El título y la cabecera de columnas bajan con su primera fila:
+            // un «Resumen mensual» solo al pie, con la tabla en la página
+            // siguiente, se lee como una sección vacía.
+            var bajan: [BloqueHoja] = []
+            while let ultimo = actual.last, ultimo.arrastra, actual.count > 1 {
+                bajan.insert(actual.removeLast(), at: 0)
+            }
+            paginas[paginas.count - 1] = actual
+            var nueva = bajan
+            if bajan.isEmpty, let t = b.tabla, let c = cabeceras[t] { nueva.append(c) }
+            nueva.append(b)
+            paginas.append(nueva)
+            usado = alto(nueva)
+        }
+        return paginas
+    }
+
+    /// El alto con el ancho útil ya fijado y el tamaño de letra de serie: el
+    /// papel no crece con el texto grande de quien lo mira, y la página que se
+    /// enseña tiene que medir lo mismo que la que se midió.
+    static func medir(_ vista: some View) -> CGFloat {
+        let r = ImageRenderer(content: vista
+            .frame(width: util, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .environment(\.colorScheme, .light)
+            .dynamicTypeSize(.large))
+        r.proposedSize = .init(width: util, height: nil)
+        var alto: CGFloat = 0
+        // Solo se lee el tamaño; no se dibuja nada.
+        r.render { tam, _ in alto = tam.height }
+        return ceil(alto)
+    }
+}
+
+/// El pie de cada página. «Generado por Tamio» iba al final de la tira; ahora
+/// va en todas, con el número cuando hay más de una.
+private struct PieHoja: View {
+    let numero: Int
+    let de: Int
+    var body: some View {
+        HStack {
+            Text(L.t("Generado por Tamio", "Generated by Tamio"))
+            Spacer()
+            // «Página 1 de 1» no dice nada.
+            if de > 1 { Text(L.t("Página \(numero) de \(de)", "Page \(numero) of \(de)")) }
+        }
+        .font(.caption2).foregroundStyle(.tertiary)
+    }
+}
+
+/// Una página suelta, a tamaño carta exacto.
+struct PaginaHoja: View {
+    let bloques: [BloqueHoja]
+    let numero: Int
+    let de: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(bloques.indices, id: \.self) { j in
+                bloques[j].vista
+                    .frame(width: ArmadoHoja.util, alignment: .leading)
+                    .padding(.top, j == 0 ? 0 : bloques[j].margen)
+            }
+            Spacer(minLength: ArmadoHoja.aireAntesDelPie)
+            PieHoja(numero: numero, de: de)
+        }
+        .padding(Esp.hoja)
+        // **792 exactos, pase lo que pase.** Si una página midiera 792,4 por
+        // un redondeo, `PDFExport` cortaría la siguiente a media línea.
+        .frame(width: PDFExport.anchoCarta, height: PDFExport.altoCarta, alignment: .top)
+        .background(.white)
+        .clipped()
+        .environment(\.colorScheme, .light)   // el PDF siempre en claro
+        .dynamicTypeSize(.large)
+    }
+}
+
+/// Lo que comparten las dos hojas: las páginas ya repartidas, y cómo se
+/// enseñan juntas (para el PDF) o sueltas (para la vista previa).
+protocol HojaPaginadaPDF: View {
+    var paginas: [[BloqueHoja]] { get }
+}
+
+extension HojaPaginadaPDF {
+    var numeroDePaginas: Int { paginas.count }
+
+    func pagina(_ i: Int) -> PaginaHoja {
+        PaginaHoja(bloques: paginas[i], numero: i + 1, de: paginas.count)
+    }
+
+    /// Las páginas una encima de otra y sin hueco: es lo que `PDFExport`
+    /// corta de 792 en 792. Es el `body` de las dos hojas.
+    var juntas: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<paginas.count, id: \.self) { i in pagina(i) }
+        }
+        .frame(width: PDFExport.anchoCarta)
+    }
+}
+
+/// **La vista previa enseña hojas, no una tira.** Cada página va suelta, con
+/// su sombra y aire entre una y otra, como en cualquier visor de PDF: así se
+/// ve dónde acaba la primera y qué pasa a la segunda.
+private struct PaginasPrevia<Hoja: HojaPaginadaPDF>: View {
+    let hoja: Hoja
+    var body: some View {
+        VStack(spacing: Esp.panel) {
+            ForEach(0..<hoja.numeroDePaginas, id: \.self) { i in
+                HojaCartaEscalada { hoja.pagina(i) }
+                    .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+            }
+        }
+        .padding(Esp.panel)
+    }
+}
+
+// MARK: - Estado financiero
+
+/// Página imprimible del "Estado financiero". Blanco y negro con verde de marca
+/// solo en las cifras, según la ley de color. Es lo que se renderiza al PDF y lo
+/// que se ve en la vista previa.
+struct ReporteHojaPDF: HojaPaginadaPDF {
     let e: EstadoFinanciero
-    /// El periodo sale del propio reporte. Venía por parámetro y era la clave
-    /// cruda del filtro, así que la hoja podía encabezar un mes distinto del
-    /// que traían las cifras.
-    var periodo: String { e.periodo.etiqueta }
     /// El membrete sale de Ajustes. Antes el nombre de la iglesia estaba
     /// escrito dentro de esta vista, así que el documento no tenía forma de
     /// coincidir con lo que el tesorero había configurado.
-    var iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config
+    let iglesia: ConfiguracionIglesia
+    /// Repartir obliga a medir, y medir es dibujar fuera de pantalla: se hace
+    /// una vez al crear la hoja y no en cada `body`.
+    let paginas: [[BloqueHoja]]
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            // Membrete
-            // El logo a la izquierda del membrete y no encima: estos tres
-            // documentos encabezan alineados a la izquierda, y un logo
-            // centrado sobre un bloque de texto que no lo está se lee como
-            // dos encabezados distintos.
-            HStack(alignment: .top, spacing: 14) {
-                LogoMembrete()
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L.t("Estado financiero", "Financial statement"))
-                        .font(.system(.title, design: .serif).weight(.bold))
-                    Text(periodo).font(.headline).foregroundStyle(.secondary)
-                    if !iglesia.membrete.isEmpty {
-                        Text(iglesia.membrete).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-                // Sin esto el bloque se centra en la página: el HStack ocupa
-                // todo el ancho y su contenido se reparte el sobrante.
-                Spacer(minLength: 0)
-            }
+    init(e: EstadoFinanciero,
+         iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config) {
+        self.e = e
+        self.iglesia = iglesia
+        self.paginas = Self.armar(e, iglesia).repartir()
+    }
 
+    var body: some View { juntas }
+
+    private static func armar(_ e: EstadoFinanciero, _ iglesia: ConfiguracionIglesia) -> ArmadoHoja {
+        var h = ArmadoHoja()
+        // El periodo sale del propio reporte. Venía por parámetro y era la
+        // clave cruda del filtro, así que la hoja podía encabezar un mes
+        // distinto del que traían las cifras.
+        h.poner(membrete(L.t("Estado financiero", "Financial statement"),
+                         e.periodo.etiqueta, iglesia), margen: 0)
+        h.poner(Divider())
+
+        // Resumen del mes
+        h.poner(tarjeta {
+            filaResumen(L.t("Ingresos del mes", "Income this month"), e.ingresosMes, Paleta.brand)
             Divider()
+            filaResumen(L.t("Gastos del mes", "Expenses this month"), e.gastosMes, Paleta.negativo)
+            Divider()
+            filaResumen(L.t("Balance neto", "Net balance"), e.balanceNeto, .primary, negrita: true)
+        })
 
-            // Resumen del mes
-            VStack(spacing: 0) {
-                filaResumen(L.t("Ingresos del mes", "Income this month"), e.ingresosMes, Paleta.brand)
-                Divider()
-                filaResumen(L.t("Gastos del mes", "Expenses this month"), e.gastosMes, Paleta.negativo)
-                Divider()
-                filaResumen(L.t("Balance neto", "Net balance"), e.balanceNeto, .primary, negrita: true)
-            }
-            .padding(Esp.tarjeta)
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.secondary.opacity(0.3)))
+        // **Lo que el documento deja fuera, dicho en el documento.** Solo
+        // entra lo aprobado; un reporte que se firma no puede callar que
+        // hay movimientos del mes esperando visto bueno.
+        if e.pendientes > 0 {
+            h.poner(Text(e.pendientes == 1
+                 ? L.t("No incluye 1 movimiento del periodo que espera visto bueno.",
+                       "Excludes 1 transaction from this period awaiting approval.")
+                 : L.t("No incluye \(e.pendientes) movimientos del periodo que esperan visto bueno.",
+                       "Excludes \(e.pendientes) transactions from this period awaiting approval."))
+                .font(.caption).foregroundStyle(.secondary))
+        }
 
-            // **Lo que el documento deja fuera, dicho en el documento.** Solo
-            // entra lo aprobado; un reporte que se firma no puede callar que
-            // hay movimientos del mes esperando visto bueno.
-            if e.pendientes > 0 {
-                Text(e.pendientes == 1
-                     ? L.t("No incluye 1 movimiento del periodo que espera visto bueno.",
-                           "Excludes 1 transaction from this period awaiting approval.")
-                     : L.t("No incluye \(e.pendientes) movimientos del periodo que esperan visto bueno.",
-                           "Excludes \(e.pendientes) transactions from this period awaiting approval."))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+        // Ingresos y egresos por categoría. El % se mide contra el INGRESO
+        // del periodo en las dos tablas: "los servicios fueron el 13% de lo
+        // que entró" informa; "% de lo que gastamos" no dice nada nuevo. Es
+        // la regla de la app web, escrita en su propio export.
+        tablaCategorias(&h, L.t("Ingresos del periodo", "Period income"),
+                        e.composicion, total: e.ingresosMes, color: Paleta.brand, base: nil,
+                        vacia: L.t("Sin ingresos registrados", "No income recorded"))
+        tablaCategorias(&h, L.t("Gastos del periodo", "Period expenses"),
+                        e.gastosPorCategoria, total: e.gastosMes, color: Paleta.negativo,
+                        base: e.ingresosMes,
+                        vacia: L.t("Sin gastos registrados", "No expenses recorded"))
 
-            // Ingresos y egresos por categoría. El % se mide contra el INGRESO
-            // del periodo en las dos tablas: "los servicios fueron el 13% de lo
-            // que entró" informa; "% de lo que gastamos" no dice nada nuevo. Es
-            // la regla de la app web, escrita en su propio export.
-            tablaCategorias(L.t("Ingresos del periodo", "Period income"),
-                            e.composicion, total: e.ingresosMes, color: Paleta.brand,
-                            vacia: L.t("Sin ingresos registrados", "No income recorded"))
-            tablaCategorias(L.t("Gastos del periodo", "Period expenses"),
-                            e.gastosPorCategoria, total: e.gastosMes, color: Paleta.negativo,
-                            base: e.ingresosMes,
-                            vacia: L.t("Sin gastos registrados", "No expenses recorded"))
+        // **La ecuación contable**: saldo anterior + ingresos − egresos =
+        // saldo final. Sin ella el documento daba el resultado suelto de un
+        // mes y lo llamaba estado financiero, y el saldo de apertura que se
+        // teclea en Ajustes no aparecía en ningún papel.
+        h.poner(titulo(L.t("Saldo de tesorería", "Treasury balance")), arrastra: true)
+        h.poner(tarjeta {
+            filaSaldo(L.t("Saldo anterior", "Previous balance"), e.saldoAnterior)
+            Divider()
+            filaSaldo(L.t("Total de ingresos", "Total income"), e.ingresosMes)
+            Divider()
+            // **El rótulo ya dice "Menos": la cifra no repite el signo.**
+            // Salía "Menos egresos  $-850.00", que se lee como un doble
+            // negativo justo en el papel que va a la junta. El resto de la
+            // tabla enseña la cantidad, no el operando, y esta fila estaba
+            // sola en pasar el importe en negativo.
+            filaSaldo(L.t("Menos egresos", "Less expenses"), e.gastosMes)
+            Divider()
+            filaSaldo(L.t("Saldo final", "Ending balance"), e.saldoFinal, negrita: true,
+                      color: e.saldoFinal < 0 ? Paleta.negativo : Paleta.brand)
+        })
 
-            // **La ecuación contable**: saldo anterior + ingresos − egresos =
-            // saldo final. Sin ella el documento daba el resultado suelto de un
-            // mes y lo llamaba estado financiero, y el saldo de apertura que se
-            // teclea en Ajustes no aparecía en ningún papel.
-            Text(L.t("Saldo de tesorería", "Treasury balance")).font(.headline)
-            VStack(spacing: 0) {
-                filaSaldo(L.t("Saldo anterior", "Previous balance"), e.saldoAnterior)
-                Divider()
-                filaSaldo(L.t("Total de ingresos", "Total income"), e.ingresosMes)
-                Divider()
-                // **El rótulo ya dice "Menos": la cifra no repite el signo.**
-                // Salía "Menos egresos  $-850.00", que se lee como un doble
-                // negativo justo en el papel que va a la junta. El resto de la
-                // tabla enseña la cantidad, no el operando, y esta fila estaba
-                // sola en pasar el importe en negativo.
-                filaSaldo(L.t("Menos egresos", "Less expenses"), e.gastosMes)
-                Divider()
-                filaSaldo(L.t("Saldo final", "Ending balance"), e.saldoFinal, negrita: true,
-                          color: e.saldoFinal < 0 ? Paleta.negativo : Paleta.brand)
-            }
-            .padding(Esp.tarjeta)
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.secondary.opacity(0.3)))
-
-            // Depósitos bancarios del periodo.
-            if !e.depositos.isEmpty {
-                Text(L.t("Depósitos bancarios", "Bank deposits")).font(.headline)
-                VStack(spacing: 0) {
-                    HStack {
-                        Text(L.t("FECHA", "DATE")).frame(width: 120, alignment: .leading)
-                        Text(L.t("BANCO", "BANK")).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(L.t("IMPORTE", "AMOUNT")).frame(width: 130, alignment: .trailing)
-                    }
-                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    .padding(.vertical, 8)
-                    Divider()
-                    ForEach(e.depositos) { d in
-                        HStack {
-                            Text(Fechas.diaLegible(d.fecha))
-                                .frame(width: 120, alignment: .leading)
-                            Text(d.referencia.isEmpty ? d.cuenta : "\(d.cuenta) · \(d.referencia)")
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(Money.fmt(d.monto)).cifraDeColumna().frame(width: 130, alignment: .trailing)
-                        }
-                        .font(.subheadline).monospacedDigit()
-                        .padding(.vertical, 7)
-                        Divider()
-                    }
-                    HStack {
-                        Text(L.t("Total depositado", "Total deposited")).fontWeight(.semibold)
-                        Spacer()
-                        Text(Money.fmt(e.depositosTotal)).fontWeight(.semibold).monospacedDigit()
-                    }
-                    .font(.subheadline).padding(.vertical, 7)
-                }
-                // Sin esta línea, un total de depósitos mayor que el ingreso del
-                // mes se lee como un descuadre. No lo es: un depósito puede
-                // llevar al banco efectivo que se recibió en meses anteriores.
-                Text(L.t("Los depósitos mueven efectivo de la caja al banco: no son ingresos y no entran en el saldo. Pueden incluir dinero recibido en periodos anteriores.",
-                         "Deposits move cash from the box to the bank: they are not income and are not part of the balance. They may include money received in earlier periods."))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-
-            // Tabla mensual
-            Text(L.t("Resumen mensual", "Monthly summary")).font(.headline)
-            VStack(spacing: 0) {
+        // Depósitos bancarios del periodo.
+        if !e.depositos.isEmpty {
+            h.poner(titulo(L.t("Depósitos bancarios", "Bank deposits")), arrastra: true)
+            h.cabecera(VStack(spacing: 0) {
                 HStack {
-                    Text(L.t("MES", "MONTH")).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(L.t("INGRESOS", "INCOME")).frame(width: 130, alignment: .trailing)
-                    Text(L.t("GASTOS", "EXPENSES")).frame(width: 130, alignment: .trailing)
-                    Text(L.t("BALANCE", "BALANCE")).frame(width: 130, alignment: .trailing)
+                    Text(L.t("FECHA", "DATE")).frame(width: 120, alignment: .leading)
+                    Text(L.t("BANCO", "BANK")).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(L.t("IMPORTE", "AMOUNT")).frame(width: 130, alignment: .trailing)
                 }
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 .padding(.vertical, 8)
                 Divider()
-                ForEach(e.mensual) { f in
+            }, de: "depositos")
+            for d in e.depositos {
+                h.poner(VStack(spacing: 0) {
                     HStack {
-                        Text(f.mes).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).cifraDeColumna().frame(width: 130, alignment: .trailing)
-                        Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).cifraDeColumna().frame(width: 130, alignment: .trailing)
-                        Text(Money.fmt(f.balance)).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
+                        Text(Fechas.diaLegible(d.fecha))
+                            .frame(width: 120, alignment: .leading)
+                        Text(d.referencia.isEmpty ? d.cuenta : "\(d.cuenta) · \(d.referencia)")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(Money.fmt(d.monto)).cifraDeColumna().frame(width: 130, alignment: .trailing)
                     }
                     .font(.subheadline).monospacedDigit()
                     .padding(.vertical, 7)
-                    if f.id != e.mensual.last?.id { Divider() }
-                }
+                    Divider()
+                }, margen: 0, tabla: "depositos")
             }
-
-            FirmasPDF(iglesia: iglesia)
-            PieInstitucionalPDF(iglesia: iglesia)
-
-            Text(L.t("Generado por Tamio", "Generated by Tamio"))
-                .font(.caption2).foregroundStyle(.tertiary)
+            h.poner(HStack {
+                Text(L.t("Total depositado", "Total deposited")).fontWeight(.semibold)
+                Spacer()
+                Text(Money.fmt(e.depositosTotal)).fontWeight(.semibold).monospacedDigit()
+            }
+            .font(.subheadline).padding(.vertical, 7), margen: 0, tabla: "depositos")
+            // Sin esta línea, un total de depósitos mayor que el ingreso del
+            // mes se lee como un descuadre. No lo es: un depósito puede
+            // llevar al banco efectivo que se recibió en meses anteriores.
+            h.poner(Text(L.t("Los depósitos mueven efectivo de la caja al banco: no son ingresos y no entran en el saldo. Pueden incluir dinero recibido en periodos anteriores.",
+                             "Deposits move cash from the box to the bank: they are not income and are not part of the balance. They may include money received in earlier periods."))
+                .font(.caption).foregroundStyle(.secondary))
         }
-        .padding(Esp.hoja)
-        .frame(width: PDFExport.anchoCarta, alignment: .leading)
-        .background(.white)
-        .environment(\.colorScheme, .light)   // el PDF siempre en claro
+
+        // Tabla mensual
+        h.poner(titulo(L.t("Resumen mensual", "Monthly summary")), arrastra: true)
+        cabeceraMeses(&h, de: "mensual")
+        for f in e.mensual {
+            h.poner(VStack(spacing: 0) {
+                HStack {
+                    Text(f.mes).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).cifraDeColumna().frame(width: 130, alignment: .trailing)
+                    Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).cifraDeColumna().frame(width: 130, alignment: .trailing)
+                    Text(Money.fmt(f.balance)).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
+                }
+                .font(.subheadline).monospacedDigit()
+                .padding(.vertical, 7)
+                if f.id != e.mensual.last?.id { Divider() }
+            }, margen: 0, tabla: "mensual")
+        }
+
+        h.poner(FirmasPDF(iglesia: iglesia))
+        h.poner(PieInstitucionalPDF(iglesia: iglesia))
+        return h
     }
 
     /// Una tabla de categorías con su porcentaje. `base` es contra qué se mide
-    /// el %: por omisión el propio total, y el ingreso del periodo en la tabla
+    /// el %: el propio total con `nil`, y el ingreso del periodo en la tabla
     /// de gastos.
-    @ViewBuilder
-    private func tablaCategorias(_ titulo: String, _ filas: [CategoriaMonto],
-                                 total: Centavos, color: Color,
-                                 base: Centavos? = nil, vacia: String) -> some View {
+    private static func tablaCategorias(_ h: inout ArmadoHoja, _ texto: String,
+                                        _ filas: [CategoriaMonto], total: Centavos, color: Color,
+                                        base: Centavos?, vacia: String) {
         let porcentajes = columnaPct(filas, total: total, base: base)
-        Text(titulo).font(.headline)
-        VStack(spacing: 0) {
-            if filas.isEmpty {
-                HStack {
-                    Text(vacia).font(.subheadline).foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .padding(.vertical, 7)
+        h.poner(titulo(texto), arrastra: true)
+        // La primera fila lleva el aire que separa la tabla de su título.
+        var margen = ArmadoHoja.aire
+        if filas.isEmpty {
+            h.poner(HStack {
+                Text(vacia).font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
             }
-            ForEach(Array(filas.enumerated()), id: \.element.id) { i, c in
+            .padding(.vertical, 7), margen: margen)
+            margen = 0
+        }
+        for (i, c) in filas.enumerated() {
+            h.poner(VStack(spacing: 0) {
                 HStack {
                     Text(c.nombre).frame(maxWidth: .infinity, alignment: .leading)
                     Text(Money.fmt(c.monto)).foregroundStyle(color).cifraDeColumna().frame(width: 130, alignment: .trailing)
@@ -261,23 +437,24 @@ struct ReporteHojaPDF: View {
                 .font(.subheadline).monospacedDigit()
                 .padding(.vertical, 7)
                 Divider()
-            }
-            HStack {
-                // "Total", no el título de la tabla otra vez: la fila de cierre
-                // dice cuánto suma, no de qué tabla es.
-                Text(L.t("Total", "Total")).fontWeight(.semibold)
-                Spacer()
-                Text(Money.fmt(total))
-                    .fontWeight(.semibold).cifraDeColumna()
-                    .frame(width: 130, alignment: .trailing)
-                Text("").frame(width: 60)
-            }
-            .font(.subheadline).padding(.vertical, 7)
+            }, margen: margen)
+            margen = 0
         }
+        h.poner(HStack {
+            // "Total", no el título de la tabla otra vez: la fila de cierre
+            // dice cuánto suma, no de qué tabla es.
+            Text(L.t("Total", "Total")).fontWeight(.semibold)
+            Spacer()
+            Text(Money.fmt(total))
+                .fontWeight(.semibold).cifraDeColumna()
+                .frame(width: 130, alignment: .trailing)
+            Text("").frame(width: 60)
+        }
+        .font(.subheadline).padding(.vertical, 7), margen: margen)
     }
 
-    private func filaSaldo(_ label: String, _ monto: Centavos,
-                           negrita: Bool = false, color: Color = .primary) -> some View {
+    private static func filaSaldo(_ label: String, _ monto: Centavos,
+                                  negrita: Bool = false, color: Color = .primary) -> some View {
         HStack {
             Text(label).font(negrita ? .body.weight(.semibold) : .body)
             Spacer()
@@ -288,7 +465,8 @@ struct ReporteHojaPDF: View {
         .padding(.vertical, 8)
     }
 
-    private func filaResumen(_ label: String, _ monto: Centavos, _ color: Color, negrita: Bool = false) -> some View {
+    private static func filaResumen(_ label: String, _ monto: Centavos, _ color: Color,
+                                    negrita: Bool = false) -> some View {
         HStack {
             Text(label).font(negrita ? .body.weight(.semibold) : .body)
             Spacer()
@@ -300,11 +478,61 @@ struct ReporteHojaPDF: View {
     }
 }
 
+// MARK: - Piezas de las dos hojas
+
+/// El membrete. El logo a la izquierda y no encima: estos documentos
+/// encabezan alineados a la izquierda, y un logo centrado sobre un bloque de
+/// texto que no lo está se lee como dos encabezados distintos.
+private func membrete(_ titulo: String, _ periodo: String,
+                      _ iglesia: ConfiguracionIglesia) -> some View {
+    HStack(alignment: .top, spacing: 14) {
+        LogoMembrete()
+        VStack(alignment: .leading, spacing: 4) {
+            Text(titulo)
+                .font(.system(.title, design: .serif).weight(.bold))
+            Text(periodo).font(.headline).foregroundStyle(.secondary)
+            if !iglesia.membrete.isEmpty {
+                Text(iglesia.membrete).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        // Sin esto el bloque se centra en la página: el HStack ocupa
+        // todo el ancho y su contenido se reparte el sobrante.
+        Spacer(minLength: 0)
+    }
+}
+
+private func titulo(_ texto: String) -> some View {
+    Text(texto).font(.headline)
+}
+
+private func tarjeta(@ViewBuilder _ filas: () -> some View) -> some View {
+    VStack(spacing: 0, content: filas)
+        .padding(Esp.tarjeta)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.secondary.opacity(0.3)))
+}
+
+/// La cabecera MES · INGRESOS · GASTOS · BALANCE, que llevan las dos hojas.
+@MainActor
+private func cabeceraMeses(_ h: inout ArmadoHoja, de tabla: String) {
+    h.cabecera(VStack(spacing: 0) {
+        HStack {
+            Text(L.t("MES", "MONTH")).frame(maxWidth: .infinity, alignment: .leading)
+            Text(L.t("INGRESOS", "INCOME")).frame(width: 130, alignment: .trailing)
+            Text(L.t("GASTOS", "EXPENSES")).frame(width: 130, alignment: .trailing)
+            Text(L.t("BALANCE", "BALANCE")).frame(width: 130, alignment: .trailing)
+        }
+        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        .padding(.vertical, 8)
+        Divider()
+    }, de: tabla)
+}
+
 /// Hoja modal de "Vista previa PDF": muestra la página imprimible y permite
 /// compartir/exportar el PDF real generado con ImageRenderer.
 struct ReportePDFSheet: View {
     let e: EstadoFinanciero
     @Environment(\.dismiss) private var dismiss
+    @State private var hoja: ReporteHojaPDF?
     @State private var pdfURL: URL?
 
     var body: some View {
@@ -313,9 +541,7 @@ struct ReportePDFSheet: View {
             // llegar a la mitad derecha de una hoja que no cabía. Escalada,
             // cabe entera.
             ScrollView {
-                HojaCartaEscalada { ReporteHojaPDF(e: e) }
-                    .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
-                    .padding(Esp.panel)
+                if let hoja { PaginasPrevia(hoja: hoja) }
             }
             .background(Color(.systemGroupedBackground))
             .scrollEdgeEffectStyle(.soft, for: .all)
@@ -331,10 +557,6 @@ struct ReportePDFSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if let pdfURL {
-                        // `.glass` con el verde de marca, no el relleno
-                        // prominente que el sistema pone por omisión en una
-                        // acción de confirmación: un símbolo blanco sobre
-                        // Paleta.brand da ~2.4:1 en oscuro.
                         ShareLink(item: pdfURL) {
                             Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up")
                         }
@@ -358,7 +580,11 @@ struct ReportePDFSheet: View {
             }
         }
         .onAppear {
-            pdfURL = PDFExport.render(ReporteHojaPDF(e: e),
+            // La misma hoja para la previa y para el PDF: se reparte una vez y
+            // lo que se ve es exactamente lo que sale.
+            let h = ReporteHojaPDF(e: e)
+            hoja = h
+            pdfURL = PDFExport.render(h,
                                       // La clave del periodo y no el mes escrito:
                                       // el nombre del archivo ordena bien y no
                                       // cambia según el idioma del aparato.
@@ -373,134 +599,113 @@ struct ReportePDFSheet: View {
 // las usan todos los documentos, y el Mac —que no compila esta carpeta—
 // también tiene que poder imprimirlas.
 
-/// Página imprimible del "Reporte anual": los doce meses en una hoja. Es el
-/// segundo documento del dominio, y hasta ahora la lista de Reportes lo
-/// prometía con un "Próximamente".
-struct ReporteAnualHojaPDF: View {
+// MARK: - Reporte anual
+
+/// Página imprimible del "Reporte anual": los doce meses, repartidos en
+/// páginas carta como el estado financiero.
+struct ReporteAnualHojaPDF: HojaPaginadaPDF {
     let a: ReporteAnual
-    var iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config
+    let iglesia: ConfiguracionIglesia
+    let paginas: [[BloqueHoja]]
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            // El logo a la izquierda del membrete y no encima: estos tres
-            // documentos encabezan alineados a la izquierda, y un logo
-            // centrado sobre un bloque de texto que no lo está se lee como
-            // dos encabezados distintos.
-            HStack(alignment: .top, spacing: 14) {
-                LogoMembrete()
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L.t("Reporte anual", "Annual report"))
-                        .font(.system(.title, design: .serif).weight(.bold))
-                    Text(a.anio).font(.headline).foregroundStyle(.secondary)
-                    if !iglesia.membrete.isEmpty {
-                        Text(iglesia.membrete).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-                // Sin esto el bloque se centra en la página: el HStack ocupa
-                // todo el ancho y su contenido se reparte el sobrante.
-                Spacer(minLength: 0)
-            }
-
-            Divider()
-
-            // Resumen por mes, con el total del año cerrando la tabla.
-            Text(L.t("Resumen por mes", "Summary by month")).font(.headline)
-            VStack(spacing: 0) {
-                HStack {
-                    Text(L.t("MES", "MONTH")).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(L.t("INGRESOS", "INCOME")).frame(width: 130, alignment: .trailing)
-                    Text(L.t("GASTOS", "EXPENSES")).frame(width: 130, alignment: .trailing)
-                    Text(L.t("BALANCE", "BALANCE")).frame(width: 130, alignment: .trailing)
-                }
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                .padding(.vertical, 8)
-                Divider()
-                if a.meses.isEmpty {
-                    HStack {
-                        Text(L.t("Sin movimientos en \(a.anio)", "No activity in \(a.anio)"))
-                            .font(.subheadline).foregroundStyle(.secondary)
-                        Spacer()
-                    }
-                    .padding(.vertical, 7)
-                }
-                ForEach(a.meses) { f in
-                    HStack {
-                        Text(f.mes).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).cifraDeColumna().frame(width: 130, alignment: .trailing)
-                        Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).cifraDeColumna().frame(width: 130, alignment: .trailing)
-                        Text(Money.fmt(f.balance)).cifraDeColumna().frame(width: 130, alignment: .trailing)
-                    }
-                    .font(.subheadline).monospacedDigit()
-                    .padding(.vertical, 7)
-                    Divider()
-                }
-                HStack {
-                    Text(L.t("Total \(a.anio)", "Total \(a.anio)")).fontWeight(.semibold)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(Money.fmt(a.totalIngresos)).foregroundStyle(Paleta.brand).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
-                    Text(Money.fmt(a.totalGastos)).foregroundStyle(Paleta.negativo).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
-                    Text(Money.fmt(a.balance)).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
-                }
-                .font(.subheadline.weight(.semibold)).monospacedDigit()
-                .padding(.vertical, 8)
-            }
-
-            if a.pendientes > 0 {
-                Text(a.pendientes == 1
-                     ? L.t("No incluye 1 movimiento del año que espera visto bueno.",
-                           "Excludes 1 transaction from this year awaiting approval.")
-                     : L.t("No incluye \(a.pendientes) movimientos del año que esperan visto bueno.",
-                           "Excludes \(a.pendientes) transactions from this year awaiting approval."))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-
-            // El % de ingreso va contra el ingreso del año y el de gasto contra
-            // el gasto del año: en el anual la pregunta es cómo se repartió
-            // cada lado, no qué proporción del ingreso se gastó. Es la regla de
-            // la app web, y difiere a propósito del reporte mensual.
-            tabla(L.t("Ingresos por categoría", "Income by category"),
-                  a.ingresosPorCategoria, total: a.totalIngresos, color: Paleta.brand)
-            tabla(L.t("Gastos por categoría", "Expenses by category"),
-                  a.gastosPorCategoria, total: a.totalGastos, color: Paleta.negativo)
-
-            HStack {
-                Text(L.t("Depositado en el banco durante el año", "Deposited to the bank during the year"))
-                Spacer()
-                Text(Money.fmt(a.depositosTotal)).fontWeight(.semibold).monospacedDigit()
-            }
-            .font(.subheadline)
-            .padding(Esp.tarjeta)
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.secondary.opacity(0.3)))
-
-            FirmasPDF(iglesia: iglesia)
-            PieInstitucionalPDF(iglesia: iglesia)
-
-            Text(L.t("Generado por Tamio", "Generated by Tamio"))
-                .font(.caption2).foregroundStyle(.tertiary)
-        }
-        .padding(Esp.hoja)
-        .frame(width: PDFExport.anchoCarta, alignment: .leading)
-        .background(.white)
-        .environment(\.colorScheme, .light)
+    init(a: ReporteAnual,
+         iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config) {
+        self.a = a
+        self.iglesia = iglesia
+        self.paginas = Self.armar(a, iglesia).repartir()
     }
 
-    @ViewBuilder
-    private func tabla(_ titulo: String, _ filas: [CategoriaMonto],
-                       total: Centavos, color: Color) -> some View {
+    var body: some View { juntas }
+
+    private static func armar(_ a: ReporteAnual, _ iglesia: ConfiguracionIglesia) -> ArmadoHoja {
+        var h = ArmadoHoja()
+        h.poner(membrete(L.t("Reporte anual", "Annual report"), a.anio, iglesia), margen: 0)
+        h.poner(Divider())
+
+        // Resumen por mes, con el total del año cerrando la tabla.
+        h.poner(titulo(L.t("Resumen por mes", "Summary by month")), arrastra: true)
+        cabeceraMeses(&h, de: "meses")
+        if a.meses.isEmpty {
+            h.poner(HStack {
+                Text(L.t("Sin movimientos en \(a.anio)", "No activity in \(a.anio)"))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.vertical, 7), margen: 0, tabla: "meses")
+        }
+        for f in a.meses {
+            h.poner(VStack(spacing: 0) {
+                HStack {
+                    Text(f.mes).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).cifraDeColumna().frame(width: 130, alignment: .trailing)
+                    Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).cifraDeColumna().frame(width: 130, alignment: .trailing)
+                    Text(Money.fmt(f.balance)).cifraDeColumna().frame(width: 130, alignment: .trailing)
+                }
+                .font(.subheadline).monospacedDigit()
+                .padding(.vertical, 7)
+                Divider()
+            }, margen: 0, tabla: "meses")
+        }
+        h.poner(HStack {
+            Text(L.t("Total \(a.anio)", "Total \(a.anio)")).fontWeight(.semibold)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(Money.fmt(a.totalIngresos)).foregroundStyle(Paleta.brand).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
+            Text(Money.fmt(a.totalGastos)).foregroundStyle(Paleta.negativo).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
+            Text(Money.fmt(a.balance)).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
+        }
+        .font(.subheadline.weight(.semibold)).monospacedDigit()
+        .padding(.vertical, 8), margen: 0, tabla: "meses")
+
+        if a.pendientes > 0 {
+            h.poner(Text(a.pendientes == 1
+                 ? L.t("No incluye 1 movimiento del año que espera visto bueno.",
+                       "Excludes 1 transaction from this year awaiting approval.")
+                 : L.t("No incluye \(a.pendientes) movimientos del año que esperan visto bueno.",
+                       "Excludes \(a.pendientes) transactions from this year awaiting approval."))
+                .font(.caption).foregroundStyle(.secondary))
+        }
+
+        // El % de ingreso va contra el ingreso del año y el de gasto contra
+        // el gasto del año: en el anual la pregunta es cómo se repartió
+        // cada lado, no qué proporción del ingreso se gastó. Es la regla de
+        // la app web, y difiere a propósito del reporte mensual.
+        tabla(&h, L.t("Ingresos por categoría", "Income by category"),
+              a.ingresosPorCategoria, total: a.totalIngresos, color: Paleta.brand)
+        tabla(&h, L.t("Gastos por categoría", "Expenses by category"),
+              a.gastosPorCategoria, total: a.totalGastos, color: Paleta.negativo)
+
+        h.poner(HStack {
+            Text(L.t("Depositado en el banco durante el año", "Deposited to the bank during the year"))
+            Spacer()
+            Text(Money.fmt(a.depositosTotal)).fontWeight(.semibold).monospacedDigit()
+        }
+        .font(.subheadline)
+        .padding(Esp.tarjeta)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.secondary.opacity(0.3))))
+
+        h.poner(FirmasPDF(iglesia: iglesia))
+        h.poner(PieInstitucionalPDF(iglesia: iglesia))
+        return h
+    }
+
+    private static func tabla(_ h: inout ArmadoHoja, _ texto: String, _ filas: [CategoriaMonto],
+                              total: Centavos, color: Color) {
         // El anual mide cada lado contra sí mismo, así que la columna es un
         // reparto y cierra en el 100 % que ya escribe la fila de total.
         let porcentajes = columnaPct(filas, total: total, base: nil)
-        Text(titulo).font(.headline)
-        VStack(spacing: 0) {
-            if filas.isEmpty {
-                HStack {
-                    Text(L.t("Sin movimientos en el año", "No activity this year"))
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .padding(.vertical, 7)
+        h.poner(titulo(texto), arrastra: true)
+        var margen = ArmadoHoja.aire
+        if filas.isEmpty {
+            h.poner(HStack {
+                Text(L.t("Sin movimientos en el año", "No activity this year"))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
             }
-            ForEach(Array(filas.enumerated()), id: \.element.id) { i, c in
+            .padding(.vertical, 7), margen: margen)
+            margen = 0
+        }
+        for (i, c) in filas.enumerated() {
+            h.poner(VStack(spacing: 0) {
                 HStack {
                     Text(c.nombre).frame(maxWidth: .infinity, alignment: .leading)
                     Text(Money.fmt(c.monto)).foregroundStyle(color).cifraDeColumna().frame(width: 130, alignment: .trailing)
@@ -510,17 +715,18 @@ struct ReporteAnualHojaPDF: View {
                 .font(.subheadline).monospacedDigit()
                 .padding(.vertical, 7)
                 Divider()
-            }
-            HStack {
-                Text(L.t("Total", "Total")).fontWeight(.semibold)
-                Spacer()
-                Text(Money.fmt(total))
-                    .fontWeight(.semibold).cifraDeColumna()
-                    .frame(width: 130, alignment: .trailing)
-                Text(total > 0 ? "100%" : "").foregroundStyle(.secondary).frame(width: 60, alignment: .trailing)
-            }
-            .font(.subheadline).padding(.vertical, 7)
+            }, margen: margen)
+            margen = 0
         }
+        h.poner(HStack {
+            Text(L.t("Total", "Total")).fontWeight(.semibold)
+            Spacer()
+            Text(Money.fmt(total))
+                .fontWeight(.semibold).cifraDeColumna()
+                .frame(width: 130, alignment: .trailing)
+            Text(total > 0 ? "100%" : "").foregroundStyle(.secondary).frame(width: 60, alignment: .trailing)
+        }
+        .font(.subheadline).padding(.vertical, 7), margen: margen)
     }
 }
 
@@ -528,14 +734,13 @@ struct ReporteAnualHojaPDF: View {
 struct ReporteAnualPDFSheet: View {
     let a: ReporteAnual
     @Environment(\.dismiss) private var dismiss
+    @State private var hoja: ReporteAnualHojaPDF?
     @State private var pdfURL: URL?
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                HojaCartaEscalada { ReporteAnualHojaPDF(a: a) }
-                    .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
-                    .padding(Esp.panel)
+                if let hoja { PaginasPrevia(hoja: hoja) }
             }
             .background(Color(.systemGroupedBackground))
             .scrollEdgeEffectStyle(.soft, for: .all)
@@ -551,10 +756,6 @@ struct ReporteAnualPDFSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if let pdfURL {
-                        // `.glass` con el verde de marca, no el relleno
-                        // prominente que el sistema pone por omisión en una
-                        // acción de confirmación: un símbolo blanco sobre
-                        // Paleta.brand da ~2.4:1 en oscuro.
                         ShareLink(item: pdfURL) {
                             Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up")
                         }
@@ -565,8 +766,9 @@ struct ReporteAnualPDFSheet: View {
             }
         }
         .onAppear {
-            pdfURL = PDFExport.render(ReporteAnualHojaPDF(a: a),
-                                      nombre: "Reporte-anual-\(a.anio)")
+            let h = ReporteAnualHojaPDF(a: a)
+            hoja = h
+            pdfURL = PDFExport.render(h, nombre: "Reporte-anual-\(a.anio)")
         }
         .hojaDocumento()
     }
