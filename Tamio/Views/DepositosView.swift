@@ -445,7 +445,9 @@ private struct EncabezadoDepositos: ViewModifier {
         } else {
             content
                 .encabezadoNav(L.t("Depósitos", "Deposits"), subtitulo)
-                .navigationBarTitleDisplayMode(.large)
+                // En la barra y no debajo: con `.large` y la barra lateral
+                // abierta el título no se veía (12-oct, ver `BancoView`).
+                .toolbarTitleDisplayMode(.inlineLarge)
         }
     }
 }

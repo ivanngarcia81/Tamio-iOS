@@ -45,9 +45,12 @@ struct RevisarView: View {
             }
         }
         .encabezadoNav(L.t("Por revisar", "To review"), subtituloBarra)
-        // `.large` solo en iPad, igual que en Depósitos: en el teléfono la raíz
-        // no scrollea y el título grande dejaba una franja vacía.
-        .navigationBarTitleDisplayMode(sizeClass == .compact ? .inline : .large)
+        // Grande solo en iPad, igual que en Depósitos: en el teléfono la raíz
+        // no scrollea y el título grande dejaba una franja vacía. **En la
+        // barra (`.inlineLarge`), no debajo**: con `.large` y la barra lateral
+        // abierta la barra nacía recogida y el título no se veía (12-oct, el
+        // mismo fallo y el mismo arreglo que `BancoView`).
+        .toolbarTitleDisplayMode(sizeClass == .compact ? .inline : .inlineLarge)
         .toolbar {
             // **Sin cápsula cuando no es un botón.** Con cero aprobables esto
             // es un texto —lo dice `aprobarTodo`—, pero el sistema le pone su
