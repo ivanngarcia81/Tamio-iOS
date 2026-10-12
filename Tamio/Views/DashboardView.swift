@@ -376,7 +376,11 @@ struct DashboardView: View {
                     Text("\(d.pendientes)")
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                    Text(L.t("movimientos", "items")).font(.subheadline).foregroundStyle(.secondary)
+                    // «asuntos», como la tarjeta del iPhone: la bandeja suma
+                    // también cortes sin firma y miembros archivados, y decía
+                    // «2 movimientos» con uno de ellos un corte (QA, 12-oct).
+                    Text(d.pendientes == 1 ? L.t("asunto", "item") : L.t("asuntos", "items"))
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
             } pie: {
                 Text(L.t("Abrir bandeja →", "Open tray →")).foregroundStyle(Paleta.enlace)
@@ -454,8 +458,9 @@ struct DashboardView: View {
                     // lo mismo y el que estaba bien era el que menos se lee
                     // aquí. En el resto de la app —`RevisarView`, y el comentario
                     // de `DashboardRepository:227`— se llaman «asuntos».
-                    Text(hay ? L.t("\(d.pendientes) asuntos pendientes", "\(d.pendientes) items pending")
-                             : L.t("Nada pendiente", "Nothing pending"))
+                    Text(!hay ? L.t("Nada pendiente", "Nothing pending")
+                         : d.pendientes == 1 ? L.t("1 asunto pendiente", "1 item pending")
+                         : L.t("\(d.pendientes) asuntos pendientes", "\(d.pendientes) items pending"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

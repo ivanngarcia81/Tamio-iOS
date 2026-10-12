@@ -17,6 +17,12 @@ struct IPhoneTesoreriaView: View {
     /// banco pide volver a entrar. La misma cuenta que la barra del iPad.
     @State private var banco: (hay: Bool, pendientes: Int?, pideLogin: Bool) = (false, nil, false)
     @SwiftUI.Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @SwiftUI.Environment(Navegacion.self) private var nav: Navegacion?
+    /// **«Ir al corte» de Por revisar entra hasta Depósitos.** En el iPhone
+    /// solo cambiaba a esta pestaña y se quedaba en el hub: Depósitos no estaba
+    /// en la pila, así que nadie leía el corte señalado (QA del 12-oct). Ahora
+    /// se empuja Depósitos, y Depósitos abre el corte.
+    @State private var abrirDepositos = false
 
     /// **Solo iglesias en dólares**: Plaid solo cubre Estados Unidos. Es la
     /// misma regla que enseña Banco en Ajustes.
@@ -85,6 +91,9 @@ struct IPhoneTesoreriaView: View {
         .task { await depositos.cargar() }
         .task { cargarBanco() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in cargarBanco() }
+        .navigationDestination(isPresented: $abrirDepositos) { DepositosView() }
+        .onChange(of: nav?.corteDestacado) { _, id in if id != nil { abrirDepositos = true } }
+        .onAppear { if nav?.corteDestacado != nil { abrirDepositos = true } }
     }
 
     private func cargarBanco() {

@@ -63,6 +63,27 @@ final class DepositosViewModel {
     /// Corte por id (para el detalle en la ruta compacta, siempre fresco).
     func corte(_ id: String) -> Corte? { items.first { $0.id == id } }
 
+    /// **El corte que pide «Ir al corte» de Por revisar, esté en la pestaña
+    /// que esté.** Se buscaba solo en `items`, que al aparecer la pantalla aún
+    /// no se había cargado y que además es solo la pestaña abierta: un corte ya
+    /// depositado que espera la segunda firma no se encontraba nunca, y la
+    /// pantalla abría el primero de la lista como si fuera ese (QA del 12-oct).
+    @MainActor
+    func destacar(_ id: String) async -> Corte? {
+        if corte(id) == nil {
+            for e in [EstadoDeposito.pendiente, .depositado] {
+                if let lista = try? await repo.cortes(estado: e), lista.contains(where: { $0.id == id }) {
+                    if estado != e { estado = e }
+                    break
+                }
+            }
+            await cargar()
+        }
+        guard let c = corte(id) else { return nil }
+        seleccionId = id
+        return c
+    }
+
     /// La cuenta que enseña el subtítulo de la barra. Era "Banorte ··4821"
     /// escrito a mano: la barra nombraba una cuenta aunque ningún corte
     /// pendiente fuera a ella.

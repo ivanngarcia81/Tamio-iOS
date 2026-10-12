@@ -14,8 +14,13 @@ protocol RevisarRepository {
     func aprobarPendientes() async
     /// Reactiva a un aportante dado de baja.
     func reactivarMiembro(id: String) async
-    /// Deshace lo último: el movimiento vuelve a esperar visto bueno.
-    func revertir(_ r: Revision) async
+    /// En qué punto de la revisión está el movimiento de un asunto: lo que
+    /// hay que devolverle al deshacer.
+    func estado(de id: String) async -> EstadoRevision?
+    /// Deshace: el movimiento vuelve al estado que tenía antes de la acción.
+    func revertir(id: String, a estado: EstadoRevision) async
+    /// Deja en el movimiento la ruta del comprobante ya subido al almacén.
+    func adjuntarComprobante(id: String, ruta: String) async
     func actualizar(_ r: Revision) async
 }
 
@@ -54,7 +59,20 @@ struct RevisarCalculado: RevisarRepository {
     /// mientras el hueco siga ahí, el aviso vuelve — que es el punto.
     func aprobar(id: String) async { await cambiar(id, a: .aprobado) }
     func devolver(id: String) async { await cambiar(id, a: .rechazado) }
-    func revertir(_ r: Revision) async { await cambiar(r.id, a: .pendiente) }
+    /// **Al estado de antes, no siempre a «pendiente».** Devolver al tesorero
+    /// un gasto sin comprobante —que ya estaba aprobado— y deshacerlo lo
+    /// dejaba esperando visto bueno: un asunto nuevo que nadie había creado.
+    func revertir(id: String, a estado: EstadoRevision) async { await cambiar(id, a: estado) }
+
+    func estado(de id: String) async -> EstadoRevision? {
+        await movimiento(de: id)?.estadoRevision
+    }
+
+    func adjuntarComprobante(id: String, ruta: String) async {
+        guard var m = await movimiento(de: id) else { return }
+        m.comprobante = ruta
+        try? await movimientos.actualizar(m)
+    }
 
     private func cambiar(_ asuntoId: String, a estado: EstadoRevision) async {
         guard var m = await movimiento(de: asuntoId) else { return }
@@ -112,9 +130,19 @@ struct RevisarCalculado: RevisarRepository {
         if let f = r.editFecha { m.fecha = f }
         // El aportante solo aplica a un ingreso, y `sinAsignar` significa
         // quitarlo. En un gasto la hoja ni enseña el campo.
+        //
+        // **Con la ficha, no solo el nombre.** Aquí se escribía el nombre y
+        // nunca `memberUid`, que es lo único que mira «aportante sin vincular»
+        // y lo que lleva el diezmo a la constancia: vincular desde la bandeja
+        // cambiaba el nombre y el aviso seguía ahí (QA del 12-oct). Ficha y
+        // nombre suelto son excluyentes, como en la hoja de alta.
         if m.esIngreso, let quien = r.editAportante {
-            m.persona = quien.isEmpty ? nil : quien
-            m.miembro = quien.isEmpty ? nil : quien
+            if quien.isEmpty {
+                m.persona = nil; m.miembro = nil; m.memberUid = nil; m.aportanteNombre = nil
+            } else if let uid = r.editMemberUid {
+                m.persona = quien; m.miembro = quien; m.memberUid = uid; m.aportanteNombre = nil
+            }
+            // Un nombre suelto sin ficha es el que ya tenía: no se toca.
         }
         try? await movimientos.actualizar(m)
     }

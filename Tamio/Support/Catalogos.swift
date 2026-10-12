@@ -387,6 +387,24 @@ enum Catalogos {
         return raicesMetodo.first { _, formas in formas.contains { n.contains($0) } }?.0
     }
 
+    /// **El método en el idioma de ahora, si es uno del catálogo tal cual.**
+    /// Se guarda la etiqueta del idioma en que se capturó, así que con la app
+    /// en español la bandeja decía «Método de pago: Cash», y la hoja de editar
+    /// ofrecía «Cash» y «Efectivo» como si fueran dos métodos. Solo se traduce
+    /// lo que es exactamente una raíz («cash», «tarjeta»…): «Cheque 8823» o
+    /// «Transferencia SPEI» llevan algo más y se enseñan como se escribieron.
+    static func etiquetaDeMetodo(_ metodo: String) -> String {
+        let n = normalizar(metodo)
+        guard let (clave, _) = raicesMetodo.first(where: { $0.1.contains(n) }) else { return metodo }
+        switch clave {
+        case .efectivo:      return L.t("Efectivo", "Cash")
+        case .transferencia: return L.t("Transferencia", "Transfer")
+        case .cheque:        return L.t("Cheque", "Check")
+        case .tarjeta:       return L.t("Tarjeta", "Card")
+        case .domiciliado:   return L.t("Domiciliado", "Direct debit")
+        }
+    }
+
     /// El número que viaja pegado al método: "Cheque 8823" → "8823". Es lo que
     /// el banco pide en la ficha, y hasta ahora solo se podía leer a ojo.
     static func numeroDeCheque(_ metodo: String) -> String? {

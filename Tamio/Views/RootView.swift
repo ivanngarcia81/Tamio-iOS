@@ -461,6 +461,9 @@ private struct IPhoneRootView: View {
         // al píxel: un arrastre sostenido no cae dos veces en la misma
         // posición, así que un `pixdiff` global aquí no diría nada.
         .task { await revisarVM.cargar() }
+        // Lo que llega de otro aparato —un visto bueno dado en el web— mueve
+        // el badge sin relanzar la app.
+        .recargaAlSincronizar { await revisarVM.cargar() }
     }
 
     private func corregirPestana() {

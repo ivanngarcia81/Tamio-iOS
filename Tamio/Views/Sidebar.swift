@@ -146,6 +146,8 @@ struct Sidebar: View {
         .background(.clear)
         .task { await cfg.cargar() }
         .task { await revisarVM.cargar() }
+        // Lo que llega de otro aparato mueve el badge sin relanzar la app.
+        .recargaAlSincronizar { await revisarVM.cargar() }
         .task {
             aportantesActivos = (try? await repositorioMiembros().lista(filtro: .activos))?.count
             agenda = await repositorioAgenda().resumen()

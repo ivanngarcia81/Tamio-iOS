@@ -61,8 +61,14 @@ struct MovimientoDetalle: View {
         .fileImporter(isPresented: $mostrarImportador,
                       allowedContentTypes: [.image, .pdf],
                       allowsMultipleSelection: false) { resultado in
+            // **Se sube, no solo se apunta el nombre.** Se guardaba
+            // `lastPathComponent` sin subir nada al almacén, así que el
+            // movimiento decía tener comprobante y «Ver comprobante» no
+            // encontraba ningún archivo — y el aviso de Por revisar se apagaba
+            // con un papel que no existe (QA del 12-oct). Lo mismo que hace la
+            // hoja de alta: si la subida falla, se dice y no se escribe nada.
             if case .success(let urls) = resultado, let url = urls.first {
-                onComprobante?(url.lastPathComponent)
+                Task { await subirComprobante(url) }
             }
         }
     }
@@ -166,6 +172,19 @@ struct MovimientoDetalle: View {
         // hace falta. Ver la nota larga en `botonNuevo`.
         .tint(Color.secondary)
         .disabled(abriendoComprobante)
+    }
+
+    private func subirComprobante(_ url: URL) async {
+        if SoloLectura.activo { SoloLectura.avisar(); return }
+        abriendoComprobante = true
+        errorComprobante = nil
+        do {
+            onComprobante?(try await almacenComprobantes().subir(url))
+        } catch {
+            errorComprobante = L.t("No se pudo subir el comprobante: \(error.localizedDescription)",
+                                   "Couldn't upload the receipt: \(error.localizedDescription)")
+        }
+        abriendoComprobante = false
     }
 
     private var botonCompartir: some View {

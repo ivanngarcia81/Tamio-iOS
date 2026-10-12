@@ -109,6 +109,10 @@ enum AccionKind: Equatable {
     case devolver
     /// Lleva al corte que espera la segunda firma.
     case irAlCorte
+    /// Sube el comprobante que falta y lo deja en el movimiento. Es lo único
+    /// que apaga «gasto sin comprobante»: antes ese botón abría la hoja de
+    /// editar, que no tiene dónde adjuntar nada (QA del 12-oct).
+    case adjuntar
     /// Reactiva a un aportante dado de baja.
     case restaurar
 }
@@ -159,6 +163,10 @@ struct Revision: Identifiable {
     var editCategoria: String? = nil
     var editMetodo: String? = nil
     var editAportante: String? = nil
+    /// La ficha del padrón del aportante (`members.uid`). Es lo que mira la
+    /// regla de «aportante sin vincular»: con solo el nombre, vincular desde la
+    /// bandeja no apagaba nunca el aviso.
+    var editMemberUid: String? = nil
     /// **La nota del movimiento, que es lo que la hoja llama "Concepto".**
     /// Va aparte de `concepto` a propósito: ese es el TITULAR de la lista y sale
     /// compuesto de categoría y persona (`Movimiento.titular`), o sea que no es
@@ -210,6 +218,7 @@ extension Revision: Equatable {
             && l.acciones == r.acciones && l.esGasto == r.esGasto
             && l.editImporte == r.editImporte && l.editCategoria == r.editCategoria
             && l.editMetodo == r.editMetodo && l.editAportante == r.editAportante
+            && l.editMemberUid == r.editMemberUid
             && l.editNota == r.editNota && l.editFecha == r.editFecha
             && l.toastResuelto == r.toastResuelto
     }

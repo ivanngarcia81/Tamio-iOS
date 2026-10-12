@@ -672,7 +672,12 @@ struct NuevoMovimientoView: View {
             pagadoA: tipo == .gasto ? (pagadoA.isEmpty ? nil : pagadoA) : nil,
             rfc: rfc.isEmpty ? nil : rfc,
             notasAuditoria: notas.isEmpty ? nil : notas,
-            estadoRevision: (tipo == .gasto && marcadoPendiente) ? .pendiente : .aprobado,
+            // **Sin mirar el tipo.** Decía `tipo == .gasto &&`, porque el
+            // interruptor solo sale en los gastos; pero un INGRESO creado desde
+            // una línea del banco nace marcado —la hoja dice que «pasa por Por
+            // revisar»— y se guardaba aprobado. Y editar un ingreso pendiente
+            // lo aprobaba sin que nadie lo decidiera (QA del 12-oct).
+            estadoRevision: marcadoPendiente ? .pendiente : .aprobado,
             incluidoEnCorte: incluidoEnCorte,
             darConstanciaAnual: tipo == .ingreso && darConstanciaAnual,
             repiteMensual: repiteMensual,

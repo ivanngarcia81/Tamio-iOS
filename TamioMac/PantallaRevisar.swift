@@ -203,14 +203,16 @@ struct PantallaRevisar: View {
                 Text(t.mensaje)
                     .font(.system(size: 12.5))
                     .lineLimit(2)
-                Button(L.t("Deshacer", "Undo")) {
-                    Task {
-                        await vm.deshacer()
-                        await MotorSincronizacion.compartido.sincronizar()
+                if t.deshacible {
+                    Button(L.t("Deshacer", "Undo")) {
+                        Task {
+                            await vm.deshacer()
+                            await MotorSincronizacion.compartido.sincronizar()
+                        }
                     }
+                    .buttonStyle(.link)
+                    .font(.system(size: 12.5, weight: .semibold))
                 }
-                .buttonStyle(.link)
-                .font(.system(size: 12.5, weight: .semibold))
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
             .background(.regularMaterial, in: Capsule())

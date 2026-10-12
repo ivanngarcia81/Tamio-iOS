@@ -248,10 +248,11 @@ struct DepositosView: View {
     }
 
     private func abrirDestacado(_ id: String?) {
-        guard let id, vm.corte(id) != nil else { return }
-        vm.seleccionId = id
-        if sizeClass == .compact { abierto = vm.corte(id) }
+        guard let id else { return }
         nav?.corteDestacado = nil   // se consume: no debe reabrirse al volver
+        Task {
+            if let c = await vm.destacar(id), sizeClass == .compact { abierto = c }
+        }
     }
 
     /// Mueve la sidebar en iPad y la pestaña en iPhone. Poner solo `seccion`

@@ -7,7 +7,13 @@ import SwiftUI
 struct RevisarView: View {
     @Environment(Navegacion.self) private var nav: Navegacion?
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
-    @State private var vm = RevisarViewModel()
+    /// **La misma bandeja que cuenta los badges.** Con un ViewModel propio,
+    /// aprobar aquí no movía el número de la pestaña ni el de la barra lateral
+    /// hasta relanzar la app (QA del 12-oct). Es lo que ya hace el Mac.
+    @State private var vm = RevisarViewModel.compartido
+    /// El asunto al que se le está buscando el comprobante.
+    @State private var adjuntando: Revision?
+    @State private var eligiendoArchivo = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var abierto: Revision?
     @State private var editando: Revision?
@@ -68,10 +74,22 @@ struct RevisarView: View {
         .overlay(alignment: .bottom) { toastView }
         .animation(.snappy, value: vm.toast?.id)
         .sheet(item: $editando) { a in
-            EditarAsuntoView(r: a) { concepto, importe, categoria, metodo, aportante, fecha in
-                Task { await vm.editar(id: a.id, concepto: concepto, importe: importe,
-                                       categoria: categoria, metodo: metodo,
-                                       aportante: aportante, fecha: fecha) }
+            EditarAsuntoView(r: a) { concepto, importe, categoria, metodo, aportante, uid, fecha in
+                Task {
+                    await vm.editar(id: a.id, concepto: concepto, importe: importe,
+                                    categoria: categoria, metodo: metodo,
+                                    aportante: aportante, aportanteUid: uid, fecha: fecha)
+                    await subir()
+                }
+            }
+        }
+        .fileImporter(isPresented: $eligiendoArchivo,
+                      allowedContentTypes: [.image, .pdf],
+                      allowsMultipleSelection: false) { resultado in
+            guard let a = adjuntando else { return }
+            adjuntando = nil
+            if case .success(let urls) = resultado, let url = urls.first {
+                Task { await adjuntar(url, a) }
             }
         }
         .task { await vm.cargar() }
@@ -142,7 +160,7 @@ struct RevisarView: View {
             // El conteo dice cuántos de los pendientes va a tocar: antes decía
             // "Aprobar todo" y aprobaba también el duplicado y el gasto sin
             // comprobante que había en la lista.
-            Button { Task { await vm.aprobarTodo() } } label: {
+            Button { Task { await vm.aprobarTodo(); await subir() } } label: {
                 Text(vm.aprobablesCount == vm.porRevisarCount
                      ? L.t("Aprobar todo", "Approve all")
                      : L.t("Aprobar \(vm.aprobablesCount) de \(vm.porRevisarCount)",
@@ -159,8 +177,10 @@ struct RevisarView: View {
             HStack(spacing: 14) {
                 Text(t.mensaje).font(.subheadline).lineLimit(2)
                 Spacer(minLength: 8)
-                Button(L.t("Deshacer", "Undo")) { Task { await vm.deshacer() } }
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Paleta.brand)
+                if t.deshacible {
+                    Button(L.t("Deshacer", "Undo")) { Task { await vm.deshacer(); await subir() } }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Paleta.brand)
+                }
             }
             .padding(.horizontal, Esp.tarjeta).padding(.vertical, 12)
             // **Cristal, no material opaco con filete y sombra.** Era
@@ -331,6 +351,9 @@ struct RevisarView: View {
             Button { activar(prim, a) } label: {
                 Text(prim.label)
                     .font(.subheadline.weight(.semibold))
+                    // En un renglón: «Adjuntar comprobante» se partía en dos y
+                    // la tarjeta crecía solo por ese botón.
+                    .lineLimit(1).minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)
@@ -358,7 +381,9 @@ struct RevisarView: View {
             LazyVStack(spacing: Esp.hueco) {
                 ForEach(vm.visibles) { filaCompacta($0) }
                 HStack {
-                    Text(L.t("\(vm.totalCount) por revisar", "\(vm.totalCount) to review"))
+                    // Sin los archivados, que van contados al lado: decía «14
+                    // por revisar» bajo un título de «13 asuntos por revisar».
+                    Text(L.t("\(vm.porRevisarCount) por revisar", "\(vm.porRevisarCount) to review"))
                     Spacer()
                     Text(L.t("\(vm.archivadosCount) archivados", "\(vm.archivadosCount) archived"))
                 }
@@ -518,17 +543,45 @@ struct RevisarView: View {
         switch ac.kind {
         case .editar: editando = a
         case .irAlCorte: irAlCorte(a)
+        case .adjuntar:
+            if SoloLectura.activo { SoloLectura.avisar(); return }
+            adjuntando = a
+            eligiendoArchivo = true
         case .aprobar, .devolver, .restaurar:
-            Task { await vm.resolver(a, kind: ac.kind) }
+            Task { await vm.resolver(a, kind: ac.kind); await subir() }
+        }
+    }
+
+    /// **Lo decidido sube en el momento**, como en el Mac. Sin esto el visto
+    /// bueno se quedaba en este aparato hasta que la app volviera del fondo,
+    /// y en un iPad que se queda abierto en la mesa eso son horas en que el web
+    /// y los demás siguen viendo el asunto sin resolver.
+    private func subir() async {
+        await MotorSincronizacion.compartido.sincronizar()
+    }
+
+    /// Sube el archivo al almacén y deja la ruta en el movimiento. Si la
+    /// subida falla se dice y no se escribe nada: un movimiento que dice tener
+    /// comprobante y apunta a un archivo que no existe es peor que el aviso.
+    private func adjuntar(_ url: URL, _ a: Revision) async {
+        do {
+            let ruta = try await almacenComprobantes().subir(url)
+            await vm.adjuntar(a, ruta: ruta)
+            await subir()
+        } catch {
+            vm.avisar(L.t("No se pudo subir el comprobante: \(error.localizedDescription)",
+                          "Couldn't upload the receipt: \(error.localizedDescription)"))
         }
     }
 
     /// **Lleva al corte concreto**, no a la lista. El id del asunto es
-    /// "co-<id del corte>-firma": de ahí sale a cuál abrir.
+    /// "co-<id del corte>-firma": de ahí sale a cuál abrir. **Con el id
+    /// entero**: se partía por guiones y se quedaba con el primer trozo, que
+    /// con los ids de verdad (UUID, cuatro guiones) no es ningún corte. El
+    /// mismo fallo que ya se arregló en `RevisarCalculado.idDelRegistro`.
     private func irAlCorte(_ a: Revision) {
-        let partes = a.id.split(separator: "-").map(String.init)
-        guard partes.count >= 2, partes[0] == "co" else { return }
-        nav?.corteDestacado = partes[1]
+        guard let id = RevisarCalculado.idDelRegistro(a.id, prefijo: "co") else { return }
+        nav?.corteDestacado = id
         nav?.seccion = "depositos"
         nav?.pestana = .tesoreria
     }

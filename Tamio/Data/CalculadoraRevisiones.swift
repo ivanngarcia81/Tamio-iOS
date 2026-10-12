@@ -183,7 +183,7 @@ extension CalculadoraRevisiones {
                                              : Catalogos.etiquetaDeCategoria(m.categoria),
                   resalte: m.categoria.isEmpty ? .rojo : .ninguno),
             .init(label: L.t("Fecha", "Date"), valor: fecha(m)),
-            .init(label: L.t("Método de pago", "Payment method"), valor: m.metodo),
+            .init(label: L.t("Método de pago", "Payment method"), valor: Catalogos.etiquetaDeMetodo(m.metodo)),
             .init(label: L.t("Comprobante", "Receipt"),
                   valor: m.comprobante ?? L.t("Sin comprobante", "No receipt"),
                   resalte: m.comprobante == nil ? .rojo : .ninguno),
@@ -214,7 +214,10 @@ extension CalculadoraRevisiones {
             editImporte: Money.fmt(m.monto).replacingOccurrences(of: Money.moneda.simbolo, with: ""),
             editCategoria: m.categoria,
             editMetodo: m.metodo,
-            editAportante: m.miembro,
+            // El nombre que ya tenga, de ficha o suelto, y la ficha aparte:
+            // la hoja la necesita para marcar la opción y para guardar el uid.
+            editAportante: m.miembro ?? m.aportanteNombre,
+            editMemberUid: m.memberUid,
             // La nota, no el titular: el titular sale compuesto de categoría y
             // persona y no es un campo que se escriba. Ver `Revision.editNota`.
             editNota: m.nota,
@@ -234,13 +237,21 @@ extension CalculadoraRevisiones {
 
     static func sinComprobante(_ m: Movimiento) -> Revision {
         base(m, tipo: .sinComprobante,
-             descripcion: L.t("Este gasto de \(Money.fmt(m.monto)) no tiene comprobante, y pasa de \(Money.fmt(umbralComprobante)). Sin él no se puede justificar en una auditoría ni ante la asamblea.",
-                              "This \(Money.fmt(m.monto)) expense has no receipt, and it's over \(Money.fmt(umbralComprobante)). Without one it can't be justified in an audit or before the assembly."),
+             // «De $1,000 o más», que es la regla (`>=`): decía «y pasa de
+             // $1,000.00» de un gasto de justo $1,000.00 (QA, 12-oct).
+             descripcion: L.t("Este gasto de \(Money.fmt(m.monto)) no tiene comprobante, y los de \(Money.fmt(umbralComprobante)) o más lo necesitan. Sin él no se puede justificar en una auditoría ni ante la asamblea.",
+                              "This \(Money.fmt(m.monto)) expense has no receipt, and expenses of \(Money.fmt(umbralComprobante)) or more need one. Without it, it can't be justified in an audit or before the assembly."),
              // Aquí NO va "Aprobar": esta alerta habla de un movimiento que YA
              // está aprobado, y no cuelga del estado sino de que falte el
              // archivo. Aprobar dejaría la lista idéntica y el usuario volvería
              // a pulsar. Lo único que la apaga es subir el comprobante.
-             acciones: [editar("Adjuntar y aprobar", "Attach and approve"), devolver],
+             //
+             // **Y se sube aquí mismo.** Decía «Adjuntar y aprobar» y abría la
+             // hoja de editar, que no tiene dónde adjuntar: el aviso no se
+             // podía apagar desde la bandeja (QA del 12-oct). Tampoco aprueba
+             // nada, porque ya estaba aprobado; el nombre ya no lo promete.
+             acciones: [.init(label: L.t("Adjuntar comprobante", "Attach receipt"), kind: .adjuntar, prominente: true),
+                        devolver],
              toast: L.t("Comprobante adjuntado.", "Receipt attached."))
     }
 
@@ -319,7 +330,10 @@ extension CalculadoraRevisiones {
                 .init(label: L.t("Nombre", "Name"), valor: a.nombre),
                 .init(label: L.t("Estado", "Status"), valor: a.estado.etiqueta),
             ],
-            acciones: [navegar("Restaurar", "Restore", .restaurar)],
+            // Sin chevron: restaurar no lleva a ninguna parte, devuelve a la
+            // persona al padrón aquí mismo. Con el aspecto de «Ir al corte»
+            // parecía que abría su ficha.
+            acciones: [.init(label: L.t("Restaurar", "Restore"), kind: .restaurar)],
             toastResuelto: L.t("Aportante restaurado.", "Contributor restored."))
     }
 }

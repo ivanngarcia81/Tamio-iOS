@@ -12,14 +12,19 @@ struct EditarAsuntoView: View {
     @Environment(\.dismiss) private var dismiss
 
     let r: Revision
+    /// El aportante viaja con su ficha (`members.uid`) además del nombre: es
+    /// la ficha lo que apaga «aportante sin vincular».
     let onGuardar: (_ concepto: String, _ importe: String, _ categoria: String,
-                    _ metodo: String, _ aportante: String?, _ fecha: Date) -> Void
+                    _ metodo: String, _ aportante: String?, _ aportanteUid: String?,
+                    _ fecha: Date) -> Void
 
     @State private var concepto: String
     @State private var importe: String
     @State private var categoria: String
     @State private var metodo: String
-    @State private var aportante: String?
+    /// Lo elegido en el selector: la ficha del padrón, «sin asignar», o el
+    /// nombre suelto que ya traía el movimiento (un visitante sin ficha).
+    @State private var eleccion: String
     @State private var fecha: Date
     @FocusState private var importeEnfocado: Bool
 
@@ -31,11 +36,12 @@ struct EditarAsuntoView: View {
     /// padrón, y eso rompe la constancia anual y el total del aportante.
     @State private var aportantes: [PersonaDelPadron] = []
 
-    /// Centinela de "sin aportante" en el Picker, como en la hoja de alta.
-    private static let sinAsignar = L.t("Sin asignar", "Unassigned")
+    /// Centinelas del Picker: sin aportante, y el nombre suelto que ya traía.
+    private static let sinAsignar = "∅"
+    private static let suelto = "~"
 
     init(r: Revision,
-         onGuardar: @escaping (String, String, String, String, String?, Date) -> Void) {
+         onGuardar: @escaping (String, String, String, String, String?, String?, Date) -> Void) {
         self.r = r
         self.onGuardar = onGuardar
         // **La nota, no el titular.** El titular sale compuesto de categoría y
@@ -53,8 +59,12 @@ struct EditarAsuntoView: View {
         let cats = Catalogos.clavesDeCategoria(r.esGasto ? .gasto : .ingreso)
         _categoria = State(initialValue: r.editCategoria.map(Catalogos.categoriaGuardable)
                            ?? (cats.first ?? ""))
-        _metodo = State(initialValue: r.editMetodo ?? (Catalogos.metodos.first ?? ""))
-        _aportante = State(initialValue: r.editAportante)
+        // En el idioma de ahora: un «Cash» guardado en inglés sale marcado
+        // como «Efectivo» y no como una opción más al lado.
+        _metodo = State(initialValue: r.editMetodo.map(Catalogos.etiquetaDeMetodo)
+                        ?? (Catalogos.metodos.first ?? ""))
+        _eleccion = State(initialValue: r.editMemberUid
+                          ?? ((r.editAportante ?? "").isEmpty ? Self.sinAsignar : Self.suelto))
         // La fecha viene ya hecha del movimiento. Antes se recomponía leyendo
         // el TEXTO del campo "Fecha" del asunto con `desdeSemilla`, que es un
         // parseador de la maqueta: con un formato que no reconociera caía en
@@ -115,9 +125,17 @@ struct EditarAsuntoView: View {
 
                 if !r.esGasto {
                     Section(header: Text(L.t("APORTANTE", "CONTRIBUTOR"))) {
-                        Picker(L.t("Aportante", "Contributor"), selection: aportanteBinding) {
-                            Text(Self.sinAsignar).tag(Self.sinAsignar)
-                            ForEach(opcionesAportante, id: \.self) { Text($0).tag($0) }
+                        Picker(L.t("Aportante", "Contributor"), selection: $eleccion) {
+                            Text(L.t("Sin asignar", "Unassigned")).tag(Self.sinAsignar)
+                            // «sin ficha»: el nombre suelto y la ficha del padrón
+                            // con el mismo nombre salían como dos opciones iguales.
+                            if r.editMemberUid == nil, let nombre = r.editAportante, !nombre.isEmpty {
+                                Text(L.t("\(nombre) (sin ficha)", "\(nombre) (no record)")).tag(Self.suelto)
+                            }
+                            if let uid = r.editMemberUid, !aportantes.contains(where: { $0.id == uid }) {
+                                Text(r.editAportante ?? uid).tag(uid)
+                            }
+                            ForEach(aportantes) { Text($0.nombre).tag($0.id) }
                         }
                         .pickerStyle(.menu)
                         .task { if aportantes.isEmpty { aportantes = await padronParaSelector() } }
@@ -140,8 +158,9 @@ struct EditarAsuntoView: View {
                         guard faltan.isEmpty else {
                             withAnimation(.snappy) { mostrarFaltan = true }; return
                         }
+                        let (nombre, uid) = aportanteElegido
                         onGuardar(concepto, importe, categoria, metodo,
-                                  r.esGasto ? nil : aportante, fecha)
+                                  r.esGasto ? nil : nombre, r.esGasto ? nil : uid, fecha)
                         dismiss()
                     }
                     .fontWeight(.semibold).tint(Paleta.brand)
@@ -155,7 +174,10 @@ struct EditarAsuntoView: View {
         }
         // Formulario corto: media pantalla basta, y se puede expandir. Antes
         // ocupaba la pantalla completa y dejaba medio lienzo vacío.
-        .hojaEleccion()
+        // El ingreso entra entera: lo que se viene a hacer en «Vincular
+        // aportante» es su última sección, y a media pantalla quedaba debajo
+        // del borde sin nada que dijera que estaba ahí (QA, 12-oct).
+        .hojaEleccion(grande: !r.esGasto)
         .presentationDragIndicator(.visible)
     }
 
@@ -182,20 +204,18 @@ struct EditarAsuntoView: View {
         }
     }
 
-    /// El Picker trabaja con String; el modelo guarda `nil` cuando no hay
-    /// aportante asignado.
-    private var aportanteBinding: Binding<String> {
-        Binding(get: { aportante ?? Self.sinAsignar },
-                set: { aportante = $0 == Self.sinAsignar ? nil : $0 })
-    }
-
-    /// El padrón, más el aportante que ya tuviera el movimiento si no está en
-    /// él: un `Picker` no puede marcar una opción que no exista entre las
-    /// suyas, y el que hay puede ser un nombre suelto de un visitante o de
-    /// alguien dado de baja. Es la misma regla que `NuevoMovimientoView`.
-    private var opcionesAportante: [String] {
-        let nombres = aportantes.map(\.nombre)
-        guard let aportante, !aportante.isEmpty, !nombres.contains(aportante) else { return nombres }
-        return [aportante] + nombres
+    /// Lo que se guarda: `("", nil)` quita el aportante; el nombre suelto se
+    /// devuelve sin ficha y el repositorio lo deja como estaba; una ficha va
+    /// con su uid. El padrón más lo que ya tuviera el movimiento, porque un
+    /// `Picker` no puede marcar una opción que no esté entre las suyas — la
+    /// misma regla que `NuevoMovimientoView`.
+    private var aportanteElegido: (String, String?) {
+        switch eleccion {
+        case Self.sinAsignar: return ("", nil)
+        case Self.suelto: return (r.editAportante ?? "", nil)
+        default:
+            let nombre = aportantes.first { $0.id == eleccion }?.nombre ?? r.editAportante ?? ""
+            return (nombre, eleccion)
+        }
     }
 }

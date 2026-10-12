@@ -5,6 +5,10 @@ import Observation
 struct ToastRevisar: Equatable {
     let id: Int
     let mensaje: String
+    /// Sin «Deshacer» cuando no hay qué deshacer: restaurar a un aportante o
+    /// adjuntar un comprobante no tienen vuelta desde aquí, y el botón
+    /// prometía una que no hacía nada.
+    var deshacible: Bool = true
 }
 
 @Observable
@@ -23,7 +27,11 @@ final class RevisarViewModel {
     var seleccionId: String?
     var toast: ToastRevisar?
 
-    private var ultimoResuelto: Revision?
+    /// Lo que «Deshacer» tiene que devolver: cada asunto con el estado que
+    /// tenía ANTES. Una lista porque «Aprobar todo» toca varios; antes se
+    /// guardaba solo el último asunto suelto, así que deshacer un «Aprobar
+    /// todo» revertía otro asunto anterior, o ninguno.
+    private var paraDeshacer: [(id: String, estado: EstadoRevision)] = []
     private var toastSeq = 0
 
     init(repo: RevisarRepository = repositorioRevisar()) {
@@ -71,17 +79,37 @@ final class RevisarViewModel {
 
     @MainActor
     func resolver(_ r: Revision, kind: AccionKind) async {
-        ultimoResuelto = r
         let sig = siguienteA(r.id)
+        paraDeshacer = []
         switch kind {
-        case .aprobar: await repo.aprobar(id: r.id)
-        case .devolver: await repo.devolver(id: r.id)
+        case .aprobar, .devolver:
+            if let antes = await repo.estado(de: r.id) { paraDeshacer = [(r.id, antes)] }
+            if kind == .aprobar { await repo.aprobar(id: r.id) } else { await repo.devolver(id: r.id) }
         case .restaurar: await repo.reactivarMiembro(id: r.id)
-        case .editar, .irAlCorte: return   // los resuelve otra pantalla
+        case .editar, .irAlCorte, .adjuntar: return   // los resuelve otra pantalla o `adjuntar`
         }
         await cargar()
         if seleccionId == r.id || seleccion == nil { seleccionId = sig ?? visibles.first?.id }
-        mostrarToast(mensaje(r, kind))
+        mostrarToast(mensaje(r, kind), deshacible: !paraDeshacer.isEmpty)
+    }
+
+    /// El comprobante ya está subido; esto lo deja en el movimiento y el
+    /// aviso deja de calcularse.
+    @MainActor
+    func adjuntar(_ r: Revision, ruta: String) async {
+        let sig = siguienteA(r.id)
+        paraDeshacer = []
+        await repo.adjuntarComprobante(id: r.id, ruta: ruta)
+        await cargar()
+        if seleccionId == r.id || seleccion == nil { seleccionId = sig ?? visibles.first?.id }
+        mostrarToast(L.t("Comprobante adjuntado a «\(r.concepto)».", "Receipt attached to «\(r.concepto)»."),
+                     deshacible: false)
+    }
+
+    /// Un aviso sin acción detrás: un fallo al subir, por ejemplo.
+    @MainActor
+    func avisar(_ mensaje: String) {
+        mostrarToast(mensaje, deshacible: false)
     }
 
     /// Lo que "Aprobar todo" puede aprobar. Solo el visto bueno: un duplicado
@@ -97,21 +125,29 @@ final class RevisarViewModel {
     @MainActor
     func aprobarTodo() async {
         let cuantos = aprobablesCount
+        // Todos esperaban visto bueno: deshacer los devuelve ahí.
+        paraDeshacer = todos.filter { !$0.archivado && Self.aprobablesEnBloque.contains($0.tipo) }
+            .map { ($0.id, EstadoRevision.pendiente) }
         await repo.aprobarPendientes()
         await cargar()
         seleccionId = visibles.first?.id
-        mostrarToast(L.t("Se aprobaron \(cuantos) asuntos que esperaban visto bueno.",
-                         "\(cuantos) items awaiting approval were approved."))
+        // Con uno decía «Se aprobaron 1 asuntos» (QA, 12-oct).
+        mostrarToast(cuantos == 1
+                     ? L.t("Se aprobó 1 asunto que esperaba visto bueno.",
+                           "1 item awaiting approval was approved.")
+                     : L.t("Se aprobaron \(cuantos) asuntos que esperaban visto bueno.",
+                           "\(cuantos) items awaiting approval were approved."))
     }
 
     @MainActor
     func deshacer() async {
-        guard let r = ultimoResuelto else { return }
-        await repo.revertir(r)
-        ultimoResuelto = nil
+        let lista = paraDeshacer
+        guard !lista.isEmpty else { return }
+        for (id, estado) in lista { await repo.revertir(id: id, a: estado) }
+        paraDeshacer = []
         toast = nil
         await cargar()
-        seleccionId = r.id
+        if let primero = lista.first?.id, todos.contains(where: { $0.id == primero }) { seleccionId = primero }
     }
 
     /// Guarda los cambios del formulario "Editar"; el asunto sigue en la bandeja.
@@ -127,12 +163,13 @@ final class RevisarViewModel {
     /// entrado durante un instante.
     @MainActor
     func editar(id: String, concepto: String, importe: String, categoria: String,
-                metodo: String, aportante: String?, fecha: Date) async {
+                metodo: String, aportante: String?, aportanteUid: String? = nil, fecha: Date) async {
         guard var r = todos.first(where: { $0.id == id }) else { return }
         r.editImporte = importe
         r.editCategoria = categoria
         r.editMetodo = metodo
         r.editAportante = aportante
+        r.editMemberUid = aportanteUid
         r.editNota = concepto
         r.editFecha = fecha
         await repo.actualizar(r)
@@ -153,15 +190,15 @@ final class RevisarViewModel {
                        "«\(r.concepto)» was returned to the treasurer and no longer counts this month.")
         case .restaurar:
             return L.t("«\(r.concepto)» volvió al padrón.", "«\(r.concepto)» is back in the directory.")
-        case .editar, .irAlCorte:
+        case .editar, .irAlCorte, .adjuntar:
             return ""
         }
     }
 
     @MainActor
-    private func mostrarToast(_ mensaje: String) {
+    private func mostrarToast(_ mensaje: String, deshacible: Bool = true) {
         toastSeq += 1
-        toast = ToastRevisar(id: toastSeq, mensaje: mensaje)
+        toast = ToastRevisar(id: toastSeq, mensaje: mensaje, deshacible: deshacible)
     }
 
     private func siguienteA(_ id: String) -> String? {
