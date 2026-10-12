@@ -422,16 +422,21 @@ struct DashboardView: View {
     }
 
     /// Fila naranja de advertencia que navega a la bandeja "Por revisar".
+    ///
+    /// **Con cero asuntos no avisa**: el icono, el borde naranja y «0 asuntos
+    /// pendientes» pedían atención por nada (visto en el iPhone el 12-oct). Sigue
+    /// llevando a la bandeja, pero tranquila: check y borde de separador.
     private func porRevisarBanner(_ d: DashboardData) -> some View {
+        let hay = d.pendientes > 0
         // Con chevron: medido, su barra usa una sola cápsula ("Approve N of
         // M") y no pierde nada. Ojo al medirlo: la pestaña se llama igual que
         // este aviso, y una prueba que toque la pestaña abre Revisar como
         // raíz —sin chevron posible— y miente.
-        NavigationLink { RevisarView() } label: {
+        return NavigationLink { RevisarView() } label: {
             HStack(spacing: 14) {
-                Image(systemName: "exclamationmark.circle.fill")
+                Image(systemName: hay ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
                     .font(.title2)
-                    .foregroundStyle(Paleta.aviso)
+                    .foregroundStyle(hay ? Paleta.aviso : Paleta.brand)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L.t("Por revisar", "To review"))
                         .font(.subheadline.weight(.semibold))
@@ -449,8 +454,8 @@ struct DashboardView: View {
                     // lo mismo y el que estaba bien era el que menos se lee
                     // aquí. En el resto de la app —`RevisarView`, y el comentario
                     // de `DashboardRepository:227`— se llaman «asuntos».
-                    Text(L.t("\(d.pendientes) asuntos pendientes",
-                             "\(d.pendientes) items pending"))
+                    Text(hay ? L.t("\(d.pendientes) asuntos pendientes", "\(d.pendientes) items pending")
+                             : L.t("Nada pendiente", "Nothing pending"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -463,7 +468,7 @@ struct DashboardView: View {
             .background(Color(.secondarySystemGroupedBackground),
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Paleta.avisoStroke, lineWidth: 1))
+                .stroke(hay ? Paleta.avisoStroke : Color(.separator), lineWidth: hay ? 1 : 0.75))
         }
         .buttonStyle(.plain)
     }

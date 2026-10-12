@@ -912,7 +912,27 @@ struct HojaAltaSegundoFactor: View {
     @State private var error: String?
     @State private var ocupada = false
 
+    /// **En iPhone y iPad, «Cancelar» arriba**, donde lo tienen las demás
+    /// hojas. Abajo del todo solo se encontraba deslizando hasta el final, y en
+    /// el iPhone parecía que no había forma de salir sin activarla (visto en el
+    /// simulador el 12-oct). En el Mac la hoja cabe entera y se queda abajo.
     var body: some View {
+        #if os(iOS)
+        NavigationStack {
+            contenido
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L.t("Cancelar", "Cancel"), role: .cancel) { cerrar() }
+                    }
+                }
+        }
+        #else
+        contenido
+        #endif
+    }
+
+    private var contenido: some View {
         ScrollView {
             VStack(spacing: 16) {
                 Text(L.t("Activar la verificación en dos pasos", "Turn on two-step verification"))
@@ -977,8 +997,10 @@ struct HojaAltaSegundoFactor: View {
                          "From now on, signing in to Tamio on a new device will ask for your password and this code. Keep the authenticator app safe: if you lose it, write to us to recover access."))
                     .font(.footnote).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                #if os(macOS)
                 Button(L.t("Cancelar", "Cancel"), role: .cancel) { cerrar() }
                     .buttonStyle(.borderless)
+                #endif
             }
             .padding(24)
             .frame(maxWidth: 440)

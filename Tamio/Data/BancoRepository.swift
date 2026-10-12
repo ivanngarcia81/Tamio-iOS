@@ -386,20 +386,31 @@ enum BancoRepository {
 
     /// «Buscar otro en Tamio»: cualquier apunte libre del mismo sentido cuyo
     /// título, folio o monto contenga el texto.
+    ///
+    /// **El monto se compara solo con cifras y punto**, sin «$» ni comas: antes
+    /// se buscaba el texto tal cual dentro de «$1,000.00», y «1000» no
+    /// encontraba el gasto de mil — había que escribir la coma.
     static func buscar(_ texto: String, para l: BancoLineaFila) -> [Candidato] {
         let q = Catalogos.normalizar(texto)
         guard !q.isEmpty else { return [] }
+        let cifras = soloCifras(texto)
         return (try? cola.read { db -> [Candidato] in
             let usados = try ocupados(db)
             return try apuntes(db)
                 .filter { a in
                     !usados.contains(a.id) && (a.monto > 0) == (l.monto > 0)
                         && (Catalogos.normalizar(a.titulo + " " + a.detalle + " " + a.quien).contains(q)
-                            || Money.fmt(abs(a.monto)).contains(texto))
+                            || (!cifras.isEmpty && soloCifras(Money.fmt(abs(a.monto))).contains(cifras)))
                 }
                 .sorted { $0.dia > $1.dia }.prefix(30)
                 .map { Candidato(apunte: $0, diferencia: abs($0.monto) - abs(l.monto)) }
         }) ?? []
+    }
+
+    /// «$1,000.00» → «1000.00». Vacío si el texto no trae ninguna cifra.
+    private static func soloCifras(_ s: String) -> String {
+        guard s.contains(where: \.isNumber) else { return "" }
+        return String(s.filter { $0.isNumber || $0 == "." })
     }
 
     /// El gasto se pagó con esta tarjeta: su método es el asignado a ella o,
@@ -999,6 +1010,13 @@ private extension Color {
 // MARK: - Textos compartidos (iPhone, iPad y Mac)
 
 enum BancoTextos {
+    /// La búsqueda de «Buscar otro en Tamio» no dio nada. Dice también por qué
+    /// puede faltar algo que sí está: lo ya emparejado no sale.
+    static func sinResultados(_ texto: String) -> String {
+        L.t("Nada libre en Tamio con «\(texto)». Lo que ya está emparejado no sale aquí.",
+            "Nothing free in Tamio matching “\(texto)”. Entries already matched don’t show here.")
+    }
+
     /// «Checking ••1234».
     static func nombre(_ c: BancoCuentaFila) -> String {
         c.mascara.isEmpty ? c.nombre : "\(c.nombre) ••\(c.mascara)"

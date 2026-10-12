@@ -75,7 +75,12 @@ struct BancoView: View {
             if esTelefono { telefono } else { tableta }
         }
         .encabezadoNav(L.t("Banco", "Bank"), subtitulo)
-        .navigationBarTitleDisplayMode(esTelefono ? .inline : .large)
+        // **En iPad, título grande EN la barra, no debajo.** Con `.large` y la
+        // barra lateral abierta la barra nacía recogida (54 pt en vez de 106)
+        // y el título se quedaba invisible: no se veía «Banco» ni «KeyBank ·
+        // actualizado hace…», la única forma de saber cuándo se actualizó.
+        // Ocultando la barra lateral sí salía. Visto en el simulador el 12-oct.
+        .toolbarTitleDisplayMode(esTelefono ? .inline : .inlineLarge)
         .toolbar { if esTelefono { barraTelefono } else { barra } }
         .task { cargar() }
         .sincronizable { cargar() }
@@ -371,9 +376,11 @@ struct BancoView: View {
             selectorLista.padding(.horizontal, Esp.pantalla).padding(.vertical, Esp.chip)
         }
         .overlay {
+            // Sin descripción: la explicación de la lista ya está arriba, en
+            // su primera fila, y aquí salía repetida (como el iPhone, solo
+            // «Nada aquí»).
             if listaVacia {
-                ContentUnavailableView(L.t("Nada aquí", "Nothing here"), systemImage: "checkmark.circle",
-                                       description: Text(explicacionLista))
+                ContentUnavailableView(L.t("Nada aquí", "Nothing here"), systemImage: "checkmark.circle")
             }
         }
         .onChange(of: lista) { elegida = primeraDeLaLista }

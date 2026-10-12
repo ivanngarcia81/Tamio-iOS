@@ -121,32 +121,27 @@ struct Sidebar: View {
             cabeceraIglesia
             buscador
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    // Inicio va con Tesorería: enseña el saldo en caja, los
-                    // ingresos y los gastos. No es una portada neutra.
-                    if permisos.ve(.inicio) {
-                        SidebarRow(titulo: L.t("Inicio", "Home"), icono: "house",
-                                   seleccionado: seleccion == "inicio") { seleccion = "inicio" }
-                    }
-
-                    // Un título de sección sobre una lista vacía es un hueco
-                    // que da a entender que algo no cargó.
-                    if !tesoreria.isEmpty {
-                        SidebarSectionTitle(texto: L.t("TESORERÍA", "TREASURY"))
-                        grupo(tesoreria)
-                    }
-
-                    if !secretaria.isEmpty {
-                        SidebarSectionTitle(texto: L.t("SECRETARÍA", "SECRETARY"))
-                        grupo(secretaria)
+            // **El pie fijo abajo solo si todo cabe.** En el iPad horizontal
+            // y en español («Informes de membresía» en dos renglones) la lista
+            // no cabía sobre el pie, y Agenda quedaba escondida debajo de
+            // Registro y Configuración sin nada que dijera que había más
+            // (visto en el simulador el 11-oct). Si no cabe, el pie va al final
+            // de la misma lista y se llega a todo desplazando.
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: 0) {
+                    secciones
+                    Spacer(minLength: 0)
+                    Divider()
+                    piePagina
+                }
+                ScrollView {
+                    VStack(spacing: 0) {
+                        secciones
+                        Divider().padding(.top, 8)
+                        piePagina
                     }
                 }
-                .padding(.horizontal, Esp.hueco)
             }
-
-            Divider()
-            piePagina
         }
         .background(.clear)
         .task { await cfg.cargar() }
@@ -159,6 +154,30 @@ struct Sidebar: View {
         .recargaAlSincronizar { cargarBanco() }
         .onChange(of: seleccion) { cargarBanco() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in cargarBanco() }
+    }
+
+    private var secciones: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // Inicio va con Tesorería: enseña el saldo en caja, los
+            // ingresos y los gastos. No es una portada neutra.
+            if permisos.ve(.inicio) {
+                SidebarRow(titulo: L.t("Inicio", "Home"), icono: "house",
+                           seleccionado: seleccion == "inicio") { seleccion = "inicio" }
+            }
+
+            // Un título de sección sobre una lista vacía es un hueco
+            // que da a entender que algo no cargó.
+            if !tesoreria.isEmpty {
+                SidebarSectionTitle(texto: L.t("TESORERÍA", "TREASURY"))
+                grupo(tesoreria)
+            }
+
+            if !secretaria.isEmpty {
+                SidebarSectionTitle(texto: L.t("SECRETARÍA", "SECRETARY"))
+                grupo(secretaria)
+            }
+        }
+        .padding(.horizontal, Esp.hueco)
     }
 
     private func cargarBanco() {

@@ -217,9 +217,14 @@ struct BancoDetalleLinea: View {
                           text: $texto)
                     .textFieldStyle(.roundedBorder)
                     .padding(.top, 8)
-                ForEach(BancoRepository.buscar(texto, para: linea)) { c in
+                let hallados = BancoRepository.buscar(texto, para: linea)
+                ForEach(hallados) { c in
                     Divider()
                     filaCandidato(c)
+                }
+                if hallados.isEmpty && !texto.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Text(BancoTextos.sinResultados(texto))
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
         } else {
@@ -876,7 +881,12 @@ struct HojaLineaBanco: View {
         Section {
             TextField(L.t("Buscar otro en Tamio", "Find another in Tamio"), text: $texto)
                 .autocorrectionDisabled()
-            ForEach(BancoRepository.buscar(texto, para: linea)) { c in filaCandidato(c) }
+            let hallados = BancoRepository.buscar(texto, para: linea)
+            ForEach(hallados) { c in filaCandidato(c) }
+            if hallados.isEmpty && !texto.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(BancoTextos.sinResultados(texto))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
         }
     }
 
