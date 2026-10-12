@@ -32,8 +32,7 @@ struct CartaHojaPDF: HojaPaginadaPDF {
     let firmas: FirmasLocales
     /// Repartir obliga a medir, y medir es dibujar fuera de pantalla: se hace
     /// una vez al crear la hoja y no en cada `body`.
-    private(set) var repartida = HojaRepartida(paginas: [[]], margen: 48, marca: false,
-                                               conPie: false, disponible: 0)
+    private(set) var repartida = HojaRepartida.vacia
 
     init(carta: CartaEnEdicion, tipo: TipoPlantilla, cuerpo: String,
          iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config,

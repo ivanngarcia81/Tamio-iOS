@@ -220,8 +220,8 @@ struct ReporteHojaPDF: HojaPaginadaPDF {
             h.poner(VStack(spacing: 0) {
                 HStack {
                     Text(f.mes).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).cifraDeColumna().frame(width: 130, alignment: .trailing)
-                    Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).cifraDeColumna().frame(width: 130, alignment: .trailing)
+                    Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
+                    Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
                     Text(Money.fmt(f.balance)).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
                 }
                 .font(.subheadline).monospacedDigit()
@@ -338,14 +338,22 @@ private func tarjeta(@ViewBuilder _ filas: () -> some View) -> some View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(.secondary.opacity(0.3)))
 }
 
+/// **El ancho de INGRESOS y GASTOS en las tablas por mes: 120, no 130.** Con
+/// las tres cifras a 130, al mes le quedaban 118 puntos y «Septiembre 2026»
+/// mide 120: se partía en dos renglones (Iván, 12-oct). Medido en el
+/// simulador: la cifra más ancha que cae aquí —siete dígitos en negrita, el
+/// total del anual— mide 111, y el mes más largo, 120. BALANCE se queda en
+/// 130 porque puede ser negativo: «$-2,421,585.50» en negrita mide 118.
+private let anchoMovimiento: CGFloat = 120
+
 /// La cabecera MES · INGRESOS · GASTOS · BALANCE, que llevan las dos hojas.
 @MainActor
 private func cabeceraMeses(_ h: inout ArmadoHoja, de tabla: String) {
     h.cabecera(VStack(spacing: 0) {
         HStack {
             Text(L.t("MES", "MONTH")).frame(maxWidth: .infinity, alignment: .leading)
-            Text(L.t("INGRESOS", "INCOME")).frame(width: 130, alignment: .trailing)
-            Text(L.t("GASTOS", "EXPENSES")).frame(width: 130, alignment: .trailing)
+            Text(L.t("INGRESOS", "INCOME")).frame(width: anchoMovimiento, alignment: .trailing)
+            Text(L.t("GASTOS", "EXPENSES")).frame(width: anchoMovimiento, alignment: .trailing)
             Text(L.t("BALANCE", "BALANCE")).frame(width: 130, alignment: .trailing)
         }
         .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
@@ -464,8 +472,8 @@ struct ReporteAnualHojaPDF: HojaPaginadaPDF {
             h.poner(VStack(spacing: 0) {
                 HStack {
                     Text(f.mes).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).cifraDeColumna().frame(width: 130, alignment: .trailing)
-                    Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).cifraDeColumna().frame(width: 130, alignment: .trailing)
+                    Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
+                    Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
                     Text(Money.fmt(f.balance)).cifraDeColumna().frame(width: 130, alignment: .trailing)
                 }
                 .font(.subheadline).monospacedDigit()
@@ -476,8 +484,8 @@ struct ReporteAnualHojaPDF: HojaPaginadaPDF {
         h.poner(HStack {
             Text(L.t("Total \(a.anio)", "Total \(a.anio)")).fontWeight(.semibold)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(Money.fmt(a.totalIngresos)).foregroundStyle(Paleta.brand).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
-            Text(Money.fmt(a.totalGastos)).foregroundStyle(Paleta.negativo).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
+            Text(Money.fmt(a.totalIngresos)).foregroundStyle(Paleta.brand).fontWeight(.semibold).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
+            Text(Money.fmt(a.totalGastos)).foregroundStyle(Paleta.negativo).fontWeight(.semibold).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
             Text(Money.fmt(a.balance)).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
         }
         .font(.subheadline.weight(.semibold)).monospacedDigit()

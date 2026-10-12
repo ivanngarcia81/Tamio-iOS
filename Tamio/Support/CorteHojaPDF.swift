@@ -33,8 +33,7 @@ struct CorteHojaPDF: HojaPaginadaPDF {
     /// Repartir obliga a medir: se hace una vez al crear la hoja. Un corte de
     /// cuarenta movimientos no cabe en una página, y la segunda empezaba
     /// pegada al borde con la tabla sin cabecera (QA, 12-oct).
-    private(set) var repartida = HojaRepartida(paginas: [[]], margen: 48, marca: false,
-                                               conPie: false, disponible: 0)
+    private(set) var repartida = HojaRepartida.vacia
 
     init(corte: Corte,
          iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config,

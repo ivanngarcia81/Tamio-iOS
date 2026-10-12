@@ -323,8 +323,7 @@ struct ActaHojaPDF: HojaPaginadaPDF {
     let firmas: FirmasLocales
     /// Repartir obliga a medir, y medir es dibujar fuera de pantalla: se hace
     /// una vez al crear la hoja y no en cada `body`.
-    private(set) var repartida = HojaRepartida(paginas: [[]], margen: 48, marca: false,
-                                               conPie: false, disponible: 0)
+    private(set) var repartida = HojaRepartida.vacia
 
     init(acta: Acta,
          iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config,
@@ -508,6 +507,9 @@ struct ArmadoHoja {
     static let minimoParaPartir: CGFloat = 40
 
     let margenPapel: CGFloat
+    /// El margen de los lados, si no es el mismo que el de arriba y abajo: la
+    /// hoja de reportes del Mac lleva 52 a los lados y 48 arriba.
+    let lateral: CGFloat
     /// «Generado por Tamio» al pie. Lo llevan los reportes; una carta o un
     /// acta, que firma la iglesia, no.
     let marca: Bool
@@ -517,10 +519,11 @@ struct ArmadoHoja {
     private(set) var bloques: [BloqueHoja] = []
     private var cabeceras: [String: BloqueHoja] = [:]
 
-    init(margen: CGFloat = Esp.hoja, marca: Bool = true) {
+    init(margen: CGFloat = Esp.hoja, lateral: CGFloat? = nil, marca: Bool = true) {
         margenPapel = margen
+        self.lateral = lateral ?? margen
         self.marca = marca
-        util = PDFExport.anchoCarta - 2 * margen
+        util = PDFExport.anchoCarta - 2 * (lateral ?? margen)
     }
 
     mutating func poner(_ v: some View, margen: CGFloat = aire, tabla: String? = nil,
@@ -625,14 +628,14 @@ struct ArmadoHoja {
         if !marca {
             let una = llenar(total)
             if una.count == 1 {
-                return HojaRepartida(paginas: una, margen: margenPapel, marca: marca,
-                                     conPie: false, disponible: total)
+                return HojaRepartida(paginas: una, margen: margenPapel, lateral: lateral,
+                                     marca: marca, conPie: false, disponible: total)
             }
         }
         let disponible = total - Self.aireAntesDelPie
             - Self.medir(PieHoja(numero: 9, de: 9, marca: true), ancho: util)
-        return HojaRepartida(paginas: llenar(disponible), margen: margenPapel, marca: marca,
-                             conPie: true, disponible: disponible)
+        return HojaRepartida(paginas: llenar(disponible), margen: margenPapel, lateral: lateral,
+                             marca: marca, conPie: true, disponible: disponible)
     }
 
     private func llenar(_ disponible: CGFloat) -> [[BloqueHoja]] {
@@ -713,10 +716,15 @@ struct ArmadoHoja {
 struct HojaRepartida {
     let paginas: [[BloqueHoja]]
     let margen: CGFloat
+    var lateral: CGFloat
     let marca: Bool
     let conPie: Bool
     /// El alto para el contenido, ya sin el pie.
     let disponible: CGFloat
+
+    /// Lo que lleva una hoja mientras se arma, antes de repartirla.
+    static let vacia = HojaRepartida(paginas: [[]], margen: 0, lateral: 0, marca: false,
+                                     conPie: false, disponible: 0)
 }
 
 /// El pie de cada página: «Generado por Tamio» si la hoja lo lleva, y el
@@ -743,7 +751,7 @@ struct PaginaHoja: View {
 
     var body: some View {
         let bloques = hoja.paginas[indice]
-        let util = PDFExport.anchoCarta - 2 * hoja.margen
+        let util = PDFExport.anchoCarta - 2 * hoja.lateral
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(bloques.indices.filter { !bloques[$0].alFondo }, id: \.self) { j in
@@ -760,7 +768,8 @@ struct PaginaHoja: View {
                 PieHoja(numero: indice + 1, de: hoja.paginas.count, marca: hoja.marca)
             }
         }
-        .padding(hoja.margen)
+        .padding(.vertical, hoja.margen)
+        .padding(.horizontal, hoja.lateral)
         // **792 exactos, pase lo que pase.** Si una página midiera 792,4 por
         // un redondeo, `PDFExport` cortaría la siguiente a media línea.
         .frame(width: PDFExport.anchoCarta, height: PDFExport.altoCarta, alignment: .top)

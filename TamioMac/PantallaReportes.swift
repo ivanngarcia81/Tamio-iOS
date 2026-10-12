@@ -157,13 +157,19 @@ struct PantallaReportes: View {
             }
             .frame(maxHeight: .infinity)
         } else if verHoja {
-            // La sombra, aquí y no en la hoja (que es la que se imprime).
-            // `compositingGroup` para que sombree el papel entero y no
-            // cada texto por separado.
+            // Una hoja por página, con aire entre ellas: así se ve dónde corta
+            // el papel. La sombra, aquí y no en la hoja (que es la que se
+            // imprime); `compositingGroup` para que sombree el papel entero y
+            // no cada texto por separado.
             ScrollView {
-                hoja.compositingGroup()
-                    .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
-                    .padding(28)
+                let h = hoja
+                VStack(spacing: 20) {
+                    ForEach(0..<h.numeroDePaginas, id: \.self) { i in
+                        h.pagina(i).compositingGroup()
+                            .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+                    }
+                }
+                .padding(28)
             }
                 .background(Color.suelo)
         } else {
@@ -592,74 +598,65 @@ struct PantallaReportes: View {
 
     // MARK: - La hoja
 
-    private var hoja: some View {
-        HojaInforme(titulo: vm.esAnual
-                    ? L.t("Reporte anual de tesorería", "Annual treasury report")
-                    : L.t("Estado financiero mensual", "Monthly treasury statement"),
-                    periodo: vm.esAnual ? vm.anioSel : vm.periodoEtiqueta) {
-            if vm.esAnual, let a = vm.anual {
-                TresCifras(valores: [
-                    (L.t("Ingresos", "Income"), Money.fmt(a.totalIngresos)),
-                    (L.t("Gastos", "Expenses"), Money.fmt(a.totalGastos)),
-                    (L.t("Balance", "Balance"), Money.fmt(a.balance)),
-                ])
-                BloqueInforme(L.t("Ingresos por categoría", "Income by category")) {
-                    ForEach(a.ingresosPorCategoria) { c in
-                        RenglonInforme(c.nombre, Money.fmt(c.monto),
-                                       total: Int(a.totalIngresos), parte: Int(c.monto))
-                    }
-                }
-                // Los gastos, que la pantalla enseña y el papel callaba (QA,
-                // 3-oct): un reporte para la asamblea sin en qué se gastó.
-                if !a.gastosPorCategoria.isEmpty {
-                    BloqueInforme(L.t("Gastos por categoría", "Expenses by category")) {
-                        ForEach(a.gastosPorCategoria) { c in
-                            RenglonInforme(c.nombre, Money.fmt(c.monto),
-                                           total: Int(a.totalGastos), parte: Int(c.monto),
-                                           tinta: Paleta.negativo)
-                        }
-                    }
-                }
-                firmas
-            } else if let e = vm.estado {
-                TresCifras(valores: [
-                    (L.t("Saldo anterior", "Opening balance"), Money.fmt(e.saldoAnterior)),
-                    (L.t("Ingresos", "Income"), Money.fmt(e.ingresosMes)),
-                    (L.t("Gastos", "Expenses"), Money.fmt(e.gastosMes)),
-                ])
-                BloqueInforme(L.t("Ingresos por categoría", "Income by category")) {
-                    ForEach(e.composicion) { c in
-                        RenglonInforme(c.nombre, Money.fmt(c.monto),
-                                       total: Int(e.ingresosMes), parte: Int(c.monto))
-                    }
-                }
-                if !e.gastosPorCategoria.isEmpty {
-                    BloqueInforme(L.t("Gastos por categoría", "Expenses by category")) {
-                        ForEach(e.gastosPorCategoria) { c in
-                            RenglonInforme(c.nombre, Money.fmt(c.monto),
-                                           total: Int(e.gastosMes), parte: Int(c.monto),
-                                           tinta: Paleta.negativo)
-                        }
-                    }
-                }
-                BloqueInforme(L.t("Saldo al cierre", "Ending balance")) {
-                    RenglonInforme(L.t("Saldo anterior más lo del mes",
-                                       "Opening balance plus this month"),
-                                   Money.fmt(e.saldoFinal))
-                }
-                firmas
+    /// La hoja ya repartida en páginas carta. Se arma al pedirla: el periodo o
+    /// el año pueden cambiar con la pantalla abierta.
+    private var hoja: HojaInforme {
+        var h = ArmadoInforme(titulo: vm.esAnual
+                              ? L.t("Reporte anual de tesorería", "Annual treasury report")
+                              : L.t("Estado financiero mensual", "Monthly treasury statement"),
+                              periodo: vm.esAnual ? vm.anioSel : vm.periodoEtiqueta)
+        if vm.esAnual, let a = vm.anual {
+            h.cifras([
+                (L.t("Ingresos", "Income"), Money.fmt(a.totalIngresos)),
+                (L.t("Gastos", "Expenses"), Money.fmt(a.totalGastos)),
+                (L.t("Balance", "Balance"), Money.fmt(a.balance)),
+            ])
+            h.bloque(L.t("Ingresos por categoría", "Income by category"),
+                     a.ingresosPorCategoria.map {
+                         RenglonInforme($0.nombre, Money.fmt($0.monto),
+                                        total: Int(a.totalIngresos), parte: Int($0.monto))
+                     })
+            // Los gastos, que la pantalla enseña y el papel callaba (QA,
+            // 3-oct): un reporte para la asamblea sin en qué se gastó.
+            if !a.gastosPorCategoria.isEmpty {
+                h.bloque(L.t("Gastos por categoría", "Expenses by category"),
+                         a.gastosPorCategoria.map {
+                             RenglonInforme($0.nombre, Money.fmt($0.monto),
+                                            total: Int(a.totalGastos), parte: Int($0.monto),
+                                            tinta: Paleta.negativo)
+                         })
             }
+            h.firmas()
+        } else if let e = vm.estado {
+            h.cifras([
+                (L.t("Saldo anterior", "Opening balance"), Money.fmt(e.saldoAnterior)),
+                (L.t("Ingresos", "Income"), Money.fmt(e.ingresosMes)),
+                (L.t("Gastos", "Expenses"), Money.fmt(e.gastosMes)),
+            ])
+            h.bloque(L.t("Ingresos por categoría", "Income by category"),
+                     e.composicion.map {
+                         RenglonInforme($0.nombre, Money.fmt($0.monto),
+                                        total: Int(e.ingresosMes), parte: Int($0.monto))
+                     })
+            if !e.gastosPorCategoria.isEmpty {
+                h.bloque(L.t("Gastos por categoría", "Expenses by category"),
+                         e.gastosPorCategoria.map {
+                             RenglonInforme($0.nombre, Money.fmt($0.monto),
+                                            total: Int(e.gastosMes), parte: Int($0.monto),
+                                            tinta: Paleta.negativo)
+                         })
+            }
+            h.bloque(L.t("Saldo al cierre", "Ending balance"), [
+                RenglonInforme(L.t("Saldo anterior más lo del mes",
+                                   "Opening balance plus this month"),
+                               Money.fmt(e.saldoFinal))
+            ])
+            // **Las firmas al pie**, las mismas del PDF del iPhone
+            // (`FirmasPDF`): el texto de Acceso promete «firma del tesorero»
+            // y el papel del Mac salía sin raya donde firmar (QA, 3-oct).
+            h.firmas()
         }
-    }
-
-    /// **Las firmas al pie**, las mismas del PDF del iPhone (`FirmasPDF`): el
-    /// texto de Acceso promete «firma del tesorero» y el papel del Mac salía
-    /// sin raya donde firmar (QA, 3-oct). En claro siempre: el papel es blanco
-    /// aunque la app esté en oscuro.
-    private var firmas: some View {
-        FirmasPDF(iglesia: ConfiguracionIglesiaViewModel.compartido.config)
-            .padding(.top, 30)
-            .environment(\.colorScheme, .light)
+        return h.hoja()
     }
 
     // MARK: - Piezas

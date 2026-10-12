@@ -50,8 +50,7 @@ struct ReporteAportesHojaPDF: HojaPaginadaPDF {
     /// aportes semanales son cincuenta filas, y antes la segunda y la tercera
     /// página empezaban pegadas al borde y sin decir qué columna era cada
     /// cifra (QA, 12-oct).
-    private(set) var repartida = HojaRepartida(paginas: [[]], margen: Esp.hoja, marca: true,
-                                               conPie: false, disponible: 0)
+    private(set) var repartida = HojaRepartida.vacia
 
     init(aportante: Aportante, aportes: [Aporte], periodoLegible: String,
          iglesia: ConfiguracionIglesia) {

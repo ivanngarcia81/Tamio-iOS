@@ -12,56 +12,71 @@ import SwiftUI
 /// blanco. Pintarla de gris en oscuro enseñaría algo que no se corresponde con
 /// lo que va a salir de la impresora. Por eso los colores de dentro van
 /// escritos y no salen de la paleta del tema.
-struct HojaInforme<C: View>: View {
-    let titulo: String
-    let periodo: String
-    @ViewBuilder let cuerpo: () -> C
-    @State private var iglesia = ConfiguracionIglesiaViewModel.compartido
+///
+/// **Se reparte en páginas carta.** Era una vista larga que `PDFExport`
+/// cortaba cada 792 puntos sin mirar: con muchas categorías, la segunda página
+/// empezaba pegada al borde y el corte podía partir un renglón (QA, 12-oct).
+/// Ahora se arma con `ArmadoHoja`, igual que los papeles del iPhone: cada
+/// renglón es un bloque, un título no se queda solo al pie y las firmas van al
+/// fondo de la última hoja.
+@MainActor
+struct ArmadoInforme {
+    private var h = ArmadoHoja(margen: 48, lateral: 52, marca: false)
 
-    /// Carta en puntos: 8,5" × 72, la misma que usa `PDFExport`.
-    private let ancho: CGFloat = 612
-    private let tinta = Color(red: 0.11, green: 0.11, blue: 0.12)
-    private let gris = Color(red: 0.41, green: 0.41, blue: 0.43)
+    private static let tinta = Color(red: 0.11, green: 0.11, blue: 0.12)
+    private static let gris = Color(red: 0.41, green: 0.41, blue: 0.43)
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            membrete
-            Text(titulo)
-                .font(.system(size: 19, weight: .bold))
-                .padding(.top, 26)
-            if !periodo.isEmpty {
-                Text(periodo)
-                    .font(.system(size: 12))
-                    .foregroundStyle(gris)
-                    .padding(.top, 2)
-            }
-            cuerpo()
-            Spacer(minLength: 30)
+    init(titulo: String, periodo: String,
+         iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config) {
+        poner(Self.membrete(iglesia), margen: 0)
+        poner(Text(titulo).font(.system(size: 19, weight: .bold)), margen: 26, arrastra: true)
+        if !periodo.isEmpty {
+            poner(Text(periodo).font(.system(size: 12)).foregroundStyle(Self.gris),
+                  margen: 2, arrastra: true)
         }
-        .padding(.horizontal, 52)
-        .padding(.vertical, 48)
-        .frame(width: ancho, alignment: .leading)
-        .foregroundStyle(tinta)
-        .background(.white)
-        // **Sin sombra aquí.** Esta misma vista es la que `PDFExport.render`
-        // imprime al compartir, y la sombra salía en el papel: un halo gris
-        // detrás de cada texto. La pone la vista previa, por fuera.
     }
 
-    private var membrete: some View {
+    /// Todo con la tinta de la hoja: el papel es blanco aunque la app esté en
+    /// oscuro, y el negro del sistema se aclararía.
+    mutating func poner(_ v: some View, margen: CGFloat, arrastra: Bool = false,
+                        alFondo: Bool = false) {
+        h.poner(v.foregroundStyle(Self.tinta).environment(\.colorScheme, .light),
+                margen: margen, arrastra: arrastra, alFondo: alFondo)
+    }
+
+    mutating func cifras(_ valores: [(String, String)]) {
+        poner(TresCifras(valores: valores), margen: 22)
+    }
+
+    /// Un bloque con título y sus renglones. El título baja con el primero.
+    mutating func bloque(_ titulo: String, _ renglones: [RenglonInforme]) {
+        poner(Text(titulo).font(.system(size: 12.5, weight: .bold)), margen: 26, arrastra: true)
+        for (i, r) in renglones.enumerated() { poner(r, margen: i == 0 ? 4 : 0) }
+    }
+
+    /// Las firmas, al fondo de la última hoja; el último renglón baja con
+    /// ellas para que no queden solas en una página.
+    mutating func firmas(_ iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config) {
+        h.arrastrarUltimo()
+        poner(FirmasPDF(iglesia: iglesia), margen: 30, alFondo: true)
+    }
+
+    func hoja() -> HojaInforme { HojaInforme(repartida: h.repartir()) }
+
+    private static func membrete(_ iglesia: ConfiguracionIglesia) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            Text(iglesia.config.iniciales)
+            Text(iglesia.iniciales)
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 42, height: 42)
                 .background(Paleta.brand,
                             in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(iglesia.config.nombre.isEmpty
-                     ? L.t("Tu iglesia", "Your church") : iglesia.config.nombre)
+                Text(iglesia.nombre.isEmpty
+                     ? L.t("Tu iglesia", "Your church") : iglesia.nombre)
                     .font(.system(size: 16, weight: .bold))
-                if !lineaDeDireccion.isEmpty {
-                    Text(lineaDeDireccion).font(.system(size: 11)).foregroundStyle(gris)
+                if !lineaDeDireccion(iglesia).isEmpty {
+                    Text(lineaDeDireccion(iglesia)).font(.system(size: 11)).foregroundStyle(gris)
                 }
             }
             Spacer(minLength: 0)
@@ -78,13 +93,20 @@ struct HojaInforme<C: View>: View {
     /// **Las piezas vacías no se imprimen**, que es la misma regla que ya
     /// documenta Configuración para el membrete: se cierra sin renglones en
     /// blanco.
-    private var lineaDeDireccion: String {
-        [iglesia.config.direccion, iglesia.config.ciudad,
-         iglesia.config.estado, iglesia.config.idFiscal]
+    private static func lineaDeDireccion(_ iglesia: ConfiguracionIglesia) -> String {
+        [iglesia.direccion, iglesia.ciudad, iglesia.estado, iglesia.idFiscal]
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
     }
+}
+
+/// La hoja ya repartida. **Sin sombra aquí**: esta misma vista es la que
+/// `PDFExport.render` imprime al compartir, y la sombra salía en el papel. La
+/// pone la vista previa, por fuera, a cada página.
+struct HojaInforme: HojaPaginadaPDF {
+    let repartida: HojaRepartida
+    var body: some View { juntas }
 }
 
 /// Las tres cifras de cabecera de una hoja.
@@ -109,26 +131,6 @@ struct TresCifras: View {
                 .background(Color(white: 0.96),
                             in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
-        }
-        .padding(.top, 22)
-    }
-}
-
-struct BloqueInforme<C: View>: View {
-    let titulo: String
-    @ViewBuilder let contenido: () -> C
-    init(_ titulo: String, @ViewBuilder contenido: @escaping () -> C) {
-        self.titulo = titulo
-        self.contenido = contenido
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(titulo)
-                .font(.system(size: 12.5, weight: .bold))
-                .padding(.top, 26)
-                .padding(.bottom, 4)
-            contenido()
         }
     }
 }
