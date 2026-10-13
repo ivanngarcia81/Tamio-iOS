@@ -937,7 +937,7 @@ struct PantallaBanco: View {
                 .width(min: 80, ideal: 120)
                 TableColumn(L.t("Importe", "Amount")) { l in
                     Text(BancoTextos.monto(l.monto)).monospacedDigit().fontWeight(.semibold)
-                        .foregroundStyle(l.monto > 0 ? Paleta.brand : Paleta.negativo)
+                        .foregroundStyle(BancoTextos.color(de: l))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .width(min: 90, ideal: 110, max: 140)
@@ -999,9 +999,11 @@ struct PantallaBanco: View {
     @ViewBuilder
     private func parejaEnTamio(_ l: BancoLineaFila) -> some View {
         if l.ignorado {
-            Text(L.t("No es de los libros", "Not in the books")).foregroundStyle(.secondary)
+            Label(L.t("No es de los libros", "Not in the books"), systemImage: "arrow.left.arrow.right")
+                .foregroundStyle(Paleta.traspaso)
         } else if l.emparejadoTipo == "linea" {
-            Text(L.t("Pago a la tarjeta", "Card payment")).foregroundStyle(.secondary)
+            Label(L.t("Pago a la tarjeta", "Card payment"), systemImage: "arrow.left.arrow.right")
+                .foregroundStyle(Paleta.traspaso)
         } else if let p = BancoRepository.pareja(de: l) {
             HStack(spacing: 6) {
                 Text(p.titulo).lineLimit(1)
@@ -1291,7 +1293,7 @@ struct InspectorLineaMac: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(L.t("LÍNEA DEL BANCO", "BANK LINE")).font(.system(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
             Text(BancoTextos.monto(linea.monto)).font(.system(size: 24, weight: .bold)).monospacedDigit()
-                .foregroundStyle(linea.monto > 0 ? Paleta.brand : Paleta.negativo)
+                .foregroundStyle(BancoTextos.color(de: linea))
             HStack(spacing: 6) {
                 BancoIcono(linea: linea, esPagoTarjeta: linea.emparejadoTipo == "linea", tamano: 20)
                 if linea.comercio.isEmpty {

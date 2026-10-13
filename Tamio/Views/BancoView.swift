@@ -28,6 +28,7 @@ struct BancoView: View {
     @State private var hoja: Eleccion?
     /// La conciliación impresa de «Emparejados», ya repartida en páginas.
     @State private var conciliacion: ConciliacionEnPDF?
+    @State private var verAjustesBanco = false
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// **El iPhone tiene su propia bandeja** (handoff `Banco iPhone`, 2a–2d):
@@ -84,6 +85,11 @@ struct BancoView: View {
         // Ocultando la barra lateral sí salía. Visto en el simulador el 12-oct.
         .toolbarTitleDisplayMode(esTelefono ? .inline : .inlineLarge)
         .toolbar { if esTelefono { barraTelefono } else { barra } }
+        .navigationDestination(isPresented: $verAjustesBanco) {
+            SeccionBanco()
+                .navigationTitle(L.t("Banco", "Bank"))
+                .navigationBarTitleDisplayMode(.inline)
+        }
         .task { cargar() }
         .sincronizable { cargar() }
         .recargaAlSincronizar { cargar() }
@@ -225,23 +231,51 @@ struct BancoView: View {
         }
     }
 
-    /// iPhone: un atajo a Ajustes › Banco (pedido por Iván el 30-sep). Abre
-    /// la misma pantalla que la fila de Ajustes, encima de la bandeja, para no
-    /// tener que salir de Tesorería a buscar el banco.
+    /// iPhone: **un solo ⋯ con la conciliación y los ajustes** (Iván, 13-oct).
+    /// Con la impresora y el engrane a la derecha y solo el volver a la
+    /// izquierda, el sistema ya no podía centrar «Banco» con su subtítulo: lo
+    /// arrimaba a la izquierda y saltaba al cambiar de pestaña. Ajustes es el
+    /// atajo a Ajustes › Banco (Iván, 30-sep), para no salir de Tesorería.
     @ToolbarContentBuilder
     private var barraTelefono: some ToolbarContent {
-        if lista == .emparejados && !emparejados.isEmpty {
-            ToolbarItem(placement: .topBarTrailing) { botonConciliacion }
-        }
         ToolbarItem(placement: .topBarTrailing) {
-            NavigationLink {
-                SeccionBanco()
-                    .navigationTitle(L.t("Banco", "Bank"))
-                    .navigationBarTitleDisplayMode(.inline)
+            Menu {
+                // La conciliación es de lo emparejado con la cuenta y el mes de
+                // arriba, se esté en la pestaña que se esté.
+                Section {
+                    Button { imprimirConciliacion() } label: {
+                        Label(L.t("Imprimir conciliación", "Print reconciliation"), systemImage: "printer")
+                    }
+                    Button {
+                        conciliacion = ConciliacionEnPDF(hoja: ConciliacionHojaPDF(filtro: filtro))
+                    } label: {
+                        Label(L.t("Conciliación en PDF", "Reconciliation PDF"), systemImage: "doc.richtext")
+                    }
+                }
+                .disabled(emparejados.isEmpty || estado.trayendo)
+                Section {
+                    Button { verAjustesBanco = true } label: {
+                        Label(L.t("Ajustes del banco", "Bank settings"), systemImage: "gearshape")
+                    }
+                }
             } label: {
-                Label(L.t("Ajustes del banco", "Bank settings"), systemImage: "gearshape")
+                Label(L.t("Más", "More"), systemImage: "ellipsis")
             }
         }
+    }
+
+    /// Directo a la hoja de impresión, sin pasar por la previa: el PDF es el
+    /// mismo que el de «Conciliación en PDF».
+    private func imprimirConciliacion() {
+        let hoja = ConciliacionHojaPDF(filtro: filtro)
+        guard let url = PDFExport.render(hoja, nombre: ConciliacionHojaPDF.nombreArchivo(filtro)) else { return }
+        let info = UIPrintInfo(dictionary: nil)
+        info.jobName = L.t("Conciliación bancaria", "Bank reconciliation")
+        info.outputType = .general
+        let pc = UIPrintInteractionController.shared
+        pc.printInfo = info
+        pc.printingItem = url
+        pc.present(animated: true)
     }
 
     private var menuCuenta: some View {
@@ -901,9 +935,11 @@ struct BancoFilaEmparejada: View {
                                                  : L.t("Emparejado a mano", "Matched by hand"))
                 Group {
                     if linea.ignorado {
-                        Text(L.t("No es de los libros", "Not in the books") + " · " + BancoTextos.quien(linea))
+                        Text(Image(systemName: "arrow.left.arrow.right")).foregroundStyle(Paleta.traspaso)
+                            + Text(" " + L.t("No es de los libros", "Not in the books") + " · " + BancoTextos.quien(linea))
                     } else if linea.emparejadoTipo == "linea" {
-                        Text(L.t("Pago a la tarjeta · no es de los libros", "Card payment · not in the books"))
+                        Text(Image(systemName: "arrow.left.arrow.right")).foregroundStyle(Paleta.traspaso)
+                            + Text(" " + L.t("Pago a la tarjeta · no es de los libros", "Card payment · not in the books"))
                     } else {
                         Text("↔ " + (pareja?.titulo ?? L.t("Apunte de Tamio", "Tamio record")) + " · " + BancoTextos.quien(linea))
                     }
@@ -924,7 +960,7 @@ struct BancoFilaEmparejada: View {
             Spacer(minLength: 6)
             Text(BancoTextos.monto(linea.monto))
                 .font(.subheadline.weight(.semibold)).monospacedDigit()
-                .foregroundStyle(linea.ignorado ? Color.secondary : BancoTextos.color(linea.monto))
+                .foregroundStyle(BancoTextos.color(de: linea))
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)

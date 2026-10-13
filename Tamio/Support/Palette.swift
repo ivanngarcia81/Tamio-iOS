@@ -57,6 +57,11 @@ enum Paleta {
     /// El azul de la etiqueta de una tarjeta del banco («PLAID ••3333»): el del
     /// mosaico Banco en claro, más luminoso en oscuro para leerse sobre gris.
     static let bancoTarjeta = Color.dinamico(claro: 0x2563EB, oscuro: 0x7AA7FF)
+    /// **El dinero que se mueve entre cuentas de la iglesia** (Iván, 13-oct):
+    /// un traspaso, el pago de la tarjeta. Ni entra ni sale, así que ni verde
+    /// ni rojo; antes iba en gris y se confundía con lo pendiente. Es el mismo
+    /// azul de la tarjeta: 5,2:1 sobre blanco y, el de oscuro, sobre negro.
+    static let traspaso = bancoTarjeta
     /// **Lo que va ENCIMA de un relleno vivo**, y no `.white` a secas.
     ///
     /// Los tres colores fuertes de la paleta —marca, aviso y negativo— son

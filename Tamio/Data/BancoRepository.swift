@@ -1044,6 +1044,15 @@ private extension Color {
 // MARK: - Textos compartidos (iPhone, iPad y Mac)
 
 enum BancoTextos {
+    /// El color del monto de una línea del banco. Lo que no es de los libros
+    /// va en azul (`Paleta.traspaso`); lo demás, verde si entra y rojo si
+    /// sale. Aquí y no en cada pantalla para que el iPhone y el Mac no se
+    /// separen. Lo pendiente lo atenúa quien lo pinta.
+    static func color(de l: BancoLineaFila) -> Color {
+        if l.ignorado || l.emparejadoTipo == "linea" { return Paleta.traspaso }
+        return l.monto > 0 ? Paleta.brand : l.monto < 0 ? Paleta.negativo : .primary
+    }
+
     /// La búsqueda de «Buscar otro en Tamio» no dio nada. Dice también por qué
     /// puede faltar algo que sí está: lo ya emparejado no sale.
     static func sinResultados(_ texto: String) -> String {
