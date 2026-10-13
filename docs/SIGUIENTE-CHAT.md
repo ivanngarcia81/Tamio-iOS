@@ -14,7 +14,40 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 12-oct:** las cuatro ramas (`main`, `mac-target`, `liquid-glass`, `plaid`) en **`e21ee5f`**,
+> **Al 13-oct:** las cuatro ramas en **`b19cd11`**, empujadas por Iván; `Tamio-iOS` y `Tamio-plaid`
+> al día. El iPhone de Iván, con una Debug de `b19cd11`. Lo que entró el 12-oct por la noche:
+> - **Reporte del Mac** (`c76f46a`): el saldo al cierre va como 4ª cifra de la cabecera
+>   (`CifrasDeCabecera`) y la página 1 ya no queda con hueco; el PDF lleva el aviso «No incluye N
+>   movimientos…» como el iPhone (`aviso` en `HojaDeInforme.swift`). Visto el mensual y el anual
+>   en una hoja. Vistas también en pantalla la previa del culto de 4 páginas (simulador) y las del
+>   acta y el corte en el Mac.
+> - **QA del Registro** (`b19cd11`, visto en iPhone es/en, iPad y Mac):
+>   - El Mac recorta por rol (`areasDelRegistro` en `cargarTodo` y al cambiar el rol): la
+>     secretaria veía Tesorería.
+>   - La nota va a «Todos» (`general`, como el web) o a las áreas del rol (`areasDeNota`); antes
+>     salía Tesorería puesta y la secretaria escribía notas que su registro escondía. Tras guardar,
+>     la lista quita el filtro si hace falta y baja hasta la nota.
+>   - Estado y motivo de baja se guardan como CLAVES del web (`de`/`a`, `motivo`) y se leen con
+>     `estadoLeido` / `motivoLeido`, que entienden también los textos viejos. Hora en el idioma de
+>     la app y año en la fecha si no es el actual.
+>   - El orden de la base: el web escribe `2026-10-12 19:14:00` y iOS `…T23:14:00Z`; se reordena
+>     por el instante ya leído.
+>   - Menú de filtros con la cabecera de qué ve el rol (`rotuloAlcance`), «Por revisar» lleva a su
+>     pestaña, título compacto en iPad, cabeceras de día con fondo, la maqueta con las claves de
+>     verdad.
+> - **Abierto del Registro, sin tocar (Iván decide):**
+>   - Las filas que escribe el web en Tauri van en hora local y se leen como UTC.
+>   - La RLS de `registro` en el servidor no mira el área: el recorte por rol es solo de la app.
+>   - Una baja deja 1 apunte en iOS y 2 en el web.
+>   - `corteEntregado` cuenta solo el primer lote de movimientos.
+>   - Los filtros Tesorería/Secretaría dejan fuera las notas en iOS; el web las incluye.
+> - **Sigue igual:** la app no crea series; la 1.0.5 del Mac (2026101101) en revisión, el
+>   siguiente build > 2026101101. Estos cambios del Registro no están en ninguna versión de tienda.
+> - **Para conducir la Debug del Mac:** System Events no ve el proceso; eventos CGEvent por PID y
+>   `screencapture -o -l <ventana>`. `-rolForzado` no hace nada con `-modoRevision`: hace falta
+>   sesión (la Debug `church.tamio.native.plaidprueba` tiene la de «Mi Iglesia»).
+>
+> **Al 12-oct (tarde):** las cuatro ramas (`main`, `mac-target`, `liquid-glass`, `plaid`) en **`e21ee5f`**,
 > empujadas; `Tamio-iOS` y `Tamio-plaid` al día y limpias. El iPhone de Iván
 > (`00008150-0005793E3EC0401C`) tiene una Debug de `e21ee5f` instalada con `devicectl` — falta verla
 > arrancar: estaba bloqueado. Lo que entró, del QA del 11 y 12-oct:
