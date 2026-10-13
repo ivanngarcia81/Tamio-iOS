@@ -765,9 +765,12 @@ struct TarjetaLista<Icono: View, Acciones: View>: View {
         }
         .background(Paleta.superficieFila)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        // En oscuro la sombra no se ve contra el negro y solo ensucia el
+        // Dos capas (Iván, 13-oct: la del 6 % no se veía): una corta que
+        // marca el canto y otra amplia que levanta la tarjeta del suelo. En
+        // oscuro no hay sombra: contra el negro no se ve y solo ensucia el
         // canto; la tarjeta ya se separa del suelo por su gris.
-        .shadow(color: .black.opacity(esquema == .dark ? 0 : 0.06), radius: 12, y: 5)
+        .shadow(color: .black.opacity(esquema == .dark ? 0 : 0.08), radius: 2, y: 1)
+        .shadow(color: .black.opacity(esquema == .dark ? 0 : 0.12), radius: 14, y: 7)
     }
 
     // MARK: Cabecera
@@ -921,15 +924,29 @@ struct TarjetaLista<Icono: View, Acciones: View>: View {
         }
     }
 
-    /// Los rellenos ya llevan su alpha en el catálogo (ver `Paleta`): no se les
-    /// pone `.opacity()` encima. El gris es el relleno terciario del sistema,
-    /// que es justo el 12 % / 24 % del diseño.
+    /// **En claro, la franja va casi al doble que los `…Fill`** (Iván, 13-oct:
+    /// en su teléfono el 12–15 % del diseño se perdía contra el blanco). Es el
+    /// mismo tono del relleno con su alpha propio, no `.opacity()` sobre el
+    /// asset. En oscuro se quedan los rellenos del catálogo: ya van al doble y,
+    /// más fuertes, el rótulo naranja baja de 4,5:1.
     private var coloresFranja: (fondo: Color, rotulo: Color, raya: Color) {
+        let oscuro = esquema == .dark
         switch tono {
-        case .gris:  return (Color(.tertiarySystemFill), .secondary, Color(.separator))
-        case .aviso: return (Paleta.avisoFill, Paleta.aviso, Paleta.avisoStroke)
-        case .verde: return (Paleta.brandFill, Paleta.brand, Paleta.brandStroke)
-        case .rojo:  return (Paleta.negativoFill, Paleta.negativo, Paleta.negativo.opacity(0.3))
+        case .gris:
+            // El `systemFill` (20 %) quedaba casi del gris del fondo de la
+            // lista y, como la franja es el borde de abajo de la tarjeta, la
+            // tarjeta parecía no terminar (Iván, 13-oct). Al 30 % se separa.
+            return (oscuro ? Color(.tertiarySystemFill) : Color(hex: 0x787880).opacity(0.30),
+                    oscuro ? .secondary : .etiquetaSecundariaFuerte, Color(.separator))
+        case .aviso:
+            return (oscuro ? Paleta.avisoFill : Color(hex: 0xEA580C).opacity(0.26),
+                    Paleta.aviso, Paleta.avisoStroke)
+        case .verde:
+            return (oscuro ? Paleta.brandFill : Color(hex: 0x157A4B).opacity(0.22),
+                    Paleta.brand, Paleta.brandStroke)
+        case .rojo:
+            return (oscuro ? Paleta.negativoFill : Color(hex: 0xDC2626).opacity(0.22),
+                    Paleta.negativo, Paleta.negativo.opacity(0.4))
         }
     }
 }
