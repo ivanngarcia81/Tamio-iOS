@@ -132,12 +132,20 @@ struct TablaRegistro: View {
         }
     }
 
+    /// Con «Todo» puesto no hay filtro que quitar: decía «Nada con este
+    /// filtro» en un registro vacío (QA, 12-oct). Las mismas dos frases que el
+    /// iPhone.
     private var vacio: some View {
-        VStack(spacing: 5) {
-            Text(L.t("Nada con este filtro", "Nothing with this filter"))
+        let sinFiltro = vm.filtro == .todo
+        return VStack(spacing: 5) {
+            Text(sinFiltro ? L.t("Todavía no hay apuntes", "No entries yet")
+                           : L.t("Nada con este filtro", "Nothing with this filter"))
                 .font(.system(size: 13, weight: .semibold))
-            Text(L.t("Cambia el filtro de arriba para ver el resto del registro.",
-                     "Change the filter above to see the rest of the log."))
+            Text(sinFiltro
+                 ? L.t("Aquí se va anotando solo lo que se hace en la app.",
+                       "What gets done in the app is logged here on its own.")
+                 : L.t("Cambia el filtro de arriba para ver el resto del registro.",
+                       "Change the filter above to see the rest of the log."))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         }
@@ -191,7 +199,10 @@ struct NuevaNotaMac: View {
 
     @Environment(\.dismiss) private var cerrar
     @State private var texto = ""
-    @State private var area: ApunteArea = .tesoreria
+    /// «Todos» de entrada, como el web y el iPhone: con Tesorería puesta, la
+    /// secretaria que no la cambiaba escribía una nota que su propio registro
+    /// escondía (QA, 12-oct).
+    @State private var area: ApunteArea = .general
     @State private var guardando = false
 
     var body: some View {
@@ -206,8 +217,9 @@ struct NuevaNotaMac: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             Picker(L.t("Quién la ve", "Who sees it"), selection: $area) {
-                Text(L.t("Tesorería", "Treasury")).tag(ApunteArea.tesoreria)
-                Text(L.t("Secretaría", "Secretary")).tag(ApunteArea.secretaria)
+                ForEach(vm.areasDeNota, id: \.self) { a in
+                    Text(a == .general ? L.t("Todos", "Everyone") : a.etiqueta).tag(a)
+                }
             }
             .pickerStyle(.segmented)
             .labelsHidden()

@@ -41,6 +41,9 @@ final class RegistroViewModel {
         if let id = seleccionId, !todos.contains(where: { $0.id == id }) {
             seleccionId = nil
         }
+        // Y el filtro: «Tesorería» puesto cuando el rol ya no la ve dejaría la
+        // lista vacía sin opción en el menú para quitarlo.
+        if !filtrosVisibles().contains(filtro) { filtro = .todo }
     }
 
     /// Los filtros que tiene sentido ofrecer. Con una sola área, la pestaña de
@@ -51,6 +54,24 @@ final class RegistroViewModel {
     }
 
     var seleccion: Apunte? { todos.first { $0.id == seleccionId } }
+
+    /// **A quién puede ir una nota: a todos o a un área que quien escribe
+    /// ve.** La hoja ofrecía Tesorería y Secretaría a cualquiera, con
+    /// Tesorería puesta: la secretaria que no la cambiaba escribía una nota
+    /// que su propio registro escondía al guardar (QA, 12-oct). «Todos» es
+    /// `general`, lo que el web pone a cada nota («La verán: Todos»).
+    var areasDeNota: [ApunteArea] { [.general] + areas }
+
+    /// La cabecera del menú de filtros: qué parte del registro le toca a
+    /// este rol. Decía «Ves todo: administrador» a cualquiera.
+    var rotuloAlcance: String {
+        switch Set(areas) {
+        case [.tesoreria, .secretaria]: return L.t("Ves todo el registro", "You see the whole log")
+        case [.tesoreria]: return L.t("Ves Tesorería y las notas", "You see Treasury and notes")
+        case [.secretaria]: return L.t("Ves Secretaría y las notas", "You see Secretary and notes")
+        default: return L.t("Ves las notas", "You see notes")
+        }
+    }
 
     /// Apuntes que pasan el filtro activo.
     var visibles: [Apunte] {
@@ -99,8 +120,11 @@ final class RegistroViewModel {
             tipo: .nota,
             cuerpo: texto,
             // De la sesión, no escrito a mano: un apunte del registro sin el
-            // autor de verdad no vale como apunte.
-            autor: autor,
+            // autor de verdad no vale como apunte. El respaldo va AQUÍ y no
+            // en cada pantalla: el iPhone lo ponía y el Mac no, y su nota
+            // subía sin autor (QA, 12-oct).
+            autor: autor.trimmingCharacters(in: .whitespaces).isEmpty
+                ? L.t("Sin identificar", "Unidentified") : autor,
             creadoEn: Date(),
             area: area
         )

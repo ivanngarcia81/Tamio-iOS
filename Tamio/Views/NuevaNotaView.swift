@@ -5,6 +5,9 @@ import SwiftUI
 struct NuevaNotaView: View {
     @Environment(\.dismiss) private var dismiss
 
+    /// A quién puede ir: «Todos» y las áreas que ve quien escribe
+    /// (`RegistroViewModel.areasDeNota`).
+    var areas: [ApunteArea] = [.general, .tesoreria, .secretaria]
     let onGuardar: (_ texto: String, _ area: ApunteArea) -> Void
 
     @State private var texto = ""
@@ -15,24 +18,25 @@ struct NuevaNotaView: View {
             ? [L.t("el texto de la nota", "the note text")] : []
     }
 
-    @State private var area: ApunteArea = .tesoreria
+    /// «Todos» de entrada, como el web: una nota que nadie mueve la ve
+    /// cualquiera, también quien la escribió.
+    @State private var area: ApunteArea = .general
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Picker(L.t("Área", "Area"), selection: $area) {
-                        Text(L.t("Tesorería", "Treasury")).tag(ApunteArea.tesoreria)
-                        Text(L.t("Secretaría", "Secretary")).tag(ApunteArea.secretaria)
+                    Picker(L.t("Quién la ve", "Who sees it"), selection: $area) {
+                        ForEach(areas, id: \.self) { a in
+                            Text(a == .general ? L.t("Todos", "Everyone") : a.etiqueta).tag(a)
+                        }
                     }
                     .pickerStyle(.segmented)
                 } header: {
-                    // "Manual note" y no "Hand note": lo segundo es la traducción palabra
-                    // por palabra de "nota a mano" y en inglés no se dice. Lo que
-                    // distingue a estas del resto del registro es que las escribe
-                    // una persona en vez de anotarlas la app sola, y a eso en inglés
-                    // se le llama "manual".
-                    Text(L.t("Nota a mano", "Manual note"))
+                    // Lo que elige el segmentado, que no enseña su rótulo:
+                    // decía «Nota a mano» encima de Tesorería/Secretaría y no
+                    // se entendía que eso decide quién la lee (QA, 12-oct).
+                    Text(L.t("Quién la ve", "Who sees it"))
                 }
 
                 Section {

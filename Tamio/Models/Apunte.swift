@@ -142,9 +142,9 @@ struct Apunte: Identifiable, Hashable {
             let n = d("movimientos")
             return n == "1"
                 ? L.t("Salió de la caja el corte «\(d("corte"))», con 1 movimiento",
-                      "The «\(d("corte"))» batch left the cash box, with 1 entry")
+                      "The «\(d("corte"))» batch left the cash box, with 1 transaction")
                 : L.t("Salió de la caja el corte «\(d("corte"))», con \(n) movimientos",
-                      "The «\(d("corte"))» batch left the cash box, with \(n) entries")
+                      "The «\(d("corte"))» batch left the cash box, with \(n) transactions")
         case .corteDepositado:
             return L.t("El corte «\(d("corte"))» llegó al banco",
                        "The «\(d("corte"))» batch reached the bank")
@@ -155,11 +155,13 @@ struct Apunte: Identifiable, Hashable {
             return L.t("El corte «\(d("corte"))» NO cuadró: se contaron \(d("contado")) y no coincide con lo registrado",
                        "The «\(d("corte"))» batch did NOT match: \(d("contado")) counted, which differs from what was recorded")
         case .estadoMiembro:
-            return L.t("\(d("nombre")) pasó de \(d("de")) a \(d("a"))",
-                       "\(d("nombre")) went from \(d("de")) to \(d("a"))")
+            let de = Self.estadoLeido(d("de")), a = Self.estadoLeido(d("a"))
+            return L.t("\(d("nombre")) pasó de \(de) a \(a)",
+                       "\(d("nombre")) went from \(de) to \(a)")
         case .bajaMiembro:
-            return L.t("\(d("nombre")) se dio de baja del padrón: \(d("motivo"))",
-                       "\(d("nombre")) was removed from the roster: \(d("motivo"))")
+            let motivo = Self.motivoLeido(datos["motivo"] ?? "")
+            return L.t("\(d("nombre")) se dio de baja del padrón: \(motivo)",
+                       "\(d("nombre")) was removed from the roster: \(motivo)")
         case .cartaEmitida:
             return L.t("Se emitió la carta \(d("folio")) a \(d("destinatario", "nombre"))",
                        "Letter \(d("folio")) issued to \(d("destinatario", "nombre"))")
@@ -187,8 +189,53 @@ struct Apunte: Identifiable, Hashable {
         }
     }
 
+    /// **Cada estado en el idioma de quien mira** (QA, 12-oct). El web guarda
+    /// la clave cruda —`enProceso`, `trasladado`— y iOS guardaba la etiqueta
+    /// ya traducida, así que en inglés salía «went from enProceso to active» y
+    /// en español «pasó de visitor a active». Se lee cualquiera de las tres
+    /// formas: la clave, la etiqueta en español y la etiqueta en inglés.
+    static func estadoLeido(_ v: String) -> String {
+        let crudo = v.trimmingCharacters(in: .whitespaces)
+        let clave: String
+        switch crudo.lowercased() {
+        case "active":                   clave = "activo"
+        case "inactive":                 clave = "inactivo"
+        case "visitor":                  clave = "visitante"
+        case "enproceso", "en proceso", "in process": clave = "enProceso"
+        case "transferred":              clave = "trasladado"
+        case "deceased":                 clave = "fallecido"
+        case "withdrawn":                clave = "retirado"
+        case "removed":                  clave = "baja"
+        default:                         clave = crudo
+        }
+        // Las tres de baja son el `estadoDeBaja` del web, con la etiqueta que
+        // ya da `Baja` para cada motivo.
+        let etiqueta: String
+        switch clave {
+        case "trasladado": etiqueta = Baja(fecha: "", motivo: "traslado").etiqueta
+        case "fallecido":  etiqueta = Baja(fecha: "", motivo: "fallecimiento").etiqueta
+        case "retirado":   etiqueta = Baja(fecha: "", motivo: "retiro").etiqueta
+        default:           etiqueta = EstadoMiembro.etiqueta(clave: clave)
+        }
+        return etiqueta.lowercased()
+    }
+
+    /// El motivo de una baja como se lee en la ficha, no la clave del catálogo
+    /// («traslado» → «traslado a otra iglesia»). Vacío dice que no lo hubo, en
+    /// el idioma de quien mira: iOS guardaba «sin motivo» ya escrito.
+    static func motivoLeido(_ m: String) -> String {
+        let limpio = m.trimmingCharacters(in: .whitespaces)
+        if limpio.isEmpty || limpio == "—" || limpio == "sin motivo" || limpio == "no reason given" {
+            return L.t("sin motivo", "no reason given")
+        }
+        guard Baja.motivos.contains(limpio) else { return limpio }
+        return Baja.etiquetaMotivo(limpio).lowercased()
+    }
+
+    /// `19:14` en español, `7:14 PM` en inglés: era `HH:mm` fijo, y en inglés
+    /// el Mac ya enseñaba `7:14 PM` del mismo apunte.
     var hora: String {
-        let f = L.formateador("HH:mm")
+        let f = L.formateador(L.t("HH:mm", "h:mm a"))
         return f.string(from: creadoEn)
     }
 
@@ -203,10 +250,14 @@ struct Apunte: Identifiable, Hashable {
             .string(from: creadoEn).uppercased()
     }
 
-    /// `"Hoy · 30 de agosto"`, para el detalle.
+    /// `"Hoy · 30 de agosto"`, para el detalle. Con el año cuando no es el de
+    /// ahora: la lista lo pone en la cabecera del día y la ficha lo callaba.
     var fecha: String {
-        let dia = L.formateador(L.t("d 'de' MMMM", "MMMM d")).string(from: creadoEn)
         let cal = Calendar.current
+        let esteAnio = cal.component(.year, from: creadoEn) == cal.component(.year, from: Date())
+        let dia = L.formateador(esteAnio ? L.t("d 'de' MMMM", "MMMM d")
+                                         : L.t("d 'de' MMMM 'de' yyyy", "MMMM d, yyyy"))
+            .string(from: creadoEn)
         if cal.isDateInToday(creadoEn)     { return L.t("Hoy · \(dia)", "Today · \(dia)") }
         if cal.isDateInYesterday(creadoEn) { return L.t("Ayer · \(dia)", "Yesterday · \(dia)") }
         return dia

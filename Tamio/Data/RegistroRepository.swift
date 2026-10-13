@@ -61,24 +61,26 @@ struct MockRegistroRepository: RegistroRepository {
                              "The pastor asked to deposit Sunday's batch early Monday: the branch closes in the afternoon.")),
             hace(3,  .corteDepositado, ["corte": L.t("Domingo 23 de agosto", "Sunday Aug 23")]),
             hace(4,  .segundaFirma,    ["corte": L.t("Domingo 23 de agosto", "Sunday Aug 23"),
-                                        "quien": "Marta Solís"]),
-            hace(5,  .cartaEmitida,    ["folio": "CAR-2026-0031", "nombre": "Javier Medina Rojas"]),
+                                        "firmante": "Marta Solís", "modo": "conteo"]),
+            hace(5,  .cartaEmitida,    ["folio": "CAR-2026-0031", "destinatario": "Javier Medina Rojas"]),
             hace(6,  .corteEntregado,  ["corte": L.t("Domingo 23 de agosto", "Sunday Aug 23"),
                                         "movimientos": "18"]),
             // Ayer
             hace(26, .descuadre,       ["corte": L.t("Miércoles 19 de agosto", "Wednesday Aug 19"),
                                         "contado": "$4,180.00"]),
             hace(28, .estadoMiembro,   ["nombre": "Ana Lucía Torres",
-                                        "de": L.t("visitante", "visitor"),
-                                        "a": L.t("activo", "active")]),
+                                        "de": "visitante", "a": "activo"]),
             hace(30, .actaCerrada,     ["folio": "2026-07"]),
             hace(32, .nota, [:], autor: "Rocío Ibarra",
                  cuerpo: L.t("Falta la firma del pastor en el acta de julio; se la llevo el domingo.",
                              "The pastor's signature is missing on July's minutes; I'll take it to him Sunday.")),
             // Antes
-            hace(54, .movEliminado,    ["folio": "ING-2026-0184", "monto": "$1,200.00"]),
+            // Con las claves que escriben el web y la app: la maqueta llevaba
+            // las viejas y sin `concepto`, así que enseñaba «—» (QA, 12-oct).
+            hace(54, .movEliminado,    ["folio": "ING-2026-0184", "monto": "$1,200.00",
+                                        "concepto": L.t("Ofrenda de misiones", "Missions offering")]),
             hace(56, .bajaMiembro,     ["nombre": "Rosa Elena Vega",
-                                        "motivo": L.t("traslado", "transfer")]),
+                                        "motivo": "traslado"]),
             hace(78, .corteDepositado, ["corte": L.t("Domingo 16 de agosto", "Sunday Aug 16")]),
             hace(80, .corteEntregado,  ["corte": L.t("Domingo 16 de agosto", "Sunday Aug 16"),
                                         "movimientos": "21"]),
@@ -103,7 +105,13 @@ struct OfflineRegistroRepository: RegistroRepository {
                 .limit(500)
                 .fetchAll(db)
                 .map(Self.aApunte)
-        }) ?? []
+        })?
+        // **Y otra vez por el instante, ya leído.** El `order` de arriba es
+        // sobre el TEXTO, y el web escribe `2026-10-12 19:14:00` donde iOS
+        // escribe `2026-10-12T23:14:00Z`: el espacio va antes que la `T`, así
+        // que cada día todos los apuntes de iOS salían encima de los del web
+        // sin mirar la hora. El Mac ya reordenaba por fecha (QA, 12-oct).
+        .sorted { $0.creadoEn > $1.creadoEn } ?? []
     }
 
     func anotar(_ apunte: Apunte) async {

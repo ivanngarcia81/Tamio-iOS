@@ -9,7 +9,11 @@ struct RegistroView: View {
     @State private var cfg = ConfiguracionIglesiaViewModel.compartido
     @State private var abierto: Apunte?
     @State private var escribiendo = false
+    /// La nota recién guardada, para bajar a ella: la lista se quedaba donde
+    /// estaba y la nota, arriba y fuera de la vista (QA, 12-oct).
+    @State private var recienEscrita: String?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(Navegacion.self) private var nav: Navegacion?
 
     /// Mismo criterio que Membresía, Ingresos, Aportantes y Depósitos: en el
     /// teléfono el título va en la barra —si no, queda detrás del cristal— y
@@ -47,12 +51,16 @@ struct RegistroView: View {
         .encabezadoNav(L.t("Registro", "Log"),
                        L.t("\(vm.totalCount) apuntes · lo que ha pasado en la iglesia",
                            "\(vm.totalCount) entries · what has happened at church"))
-        // **`.large` SOLO en iPad**, que es donde esta pantalla se usa: con
+        // **Grande SOLO en iPad**, que es donde esta pantalla se usa: con
         // `.inline` el título salía centrado sobre el panel de detalle en vez
         // de alineado a la izquierda como en todas las demás. En compacto el
         // título grande queda detrás del cristal de la barra de pastillas y no
         // se lee — el mismo caso que Actas y Agenda.
-        .navigationBarTitleDisplayMode(compacto ? .inline : .large)
+        //
+        // **`.inlineLarge` y no `.large`**: con la barra lateral abierta la
+        // barra nacía recogida y el iPad no enseñaba «Registro» en ninguna
+        // parte (QA, 12-oct; el mismo arreglo que Agenda, Banco y Depósitos).
+        .toolbarTitleDisplayMode(compacto ? .inline : .inlineLarge)
         .toolbar {
             // El filtro primero: es lo que decide QUÉ se está viendo, y la
             // nota es lo que se añade. Ver `menuFiltros`.
@@ -65,12 +73,16 @@ struct RegistroView: View {
             }
         }
         .sheet(isPresented: $escribiendo) {
-            NuevaNotaView { texto, area in
-                let firma = sesion?.perfil.firma ?? ""
+            NuevaNotaView(areas: vm.areasDeNota) { texto, area in
                 Task {
                     await vm.escribirNota(texto: texto, area: area,
-                                          autor: firma.isEmpty
-                                             ? L.t("Sin identificar", "Unidentified") : firma)
+                                          autor: sesion?.perfil.firma ?? "")
+                    // Con un filtro que la deja fuera, la nota «no salía»:
+                    // se vuelve a Todo para que se vea dónde quedó.
+                    if !vm.visibles.contains(where: { $0.id == vm.seleccionId }) {
+                        vm.filtro = .todo
+                    }
+                    recienEscrita = vm.seleccionId
                 }
             }
         }
@@ -174,15 +186,22 @@ struct RegistroView: View {
     }
 
     private var scrollApuntes: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                ForEach(vm.grupos, id: \.titulo) { grupo in
-                    Section {
-                        ForEach(grupo.apuntes) { fila($0) }
-                    } header: {
-                        encabezadoDia(grupo.titulo, grupo.apuntes.count)
+        ScrollViewReader { lector in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    ForEach(vm.grupos, id: \.titulo) { grupo in
+                        Section {
+                            ForEach(grupo.apuntes) { fila($0).id($0.id) }
+                        } header: {
+                            encabezadoDia(grupo.titulo, grupo.apuntes.count)
+                        }
                     }
                 }
+            }
+            .onChange(of: recienEscrita) { _, id in
+                guard let id else { return }
+                withAnimation(.snappy) { lector.scrollTo(id, anchor: .center) }
+                recienEscrita = nil
             }
         }
         // **Un registro sin apuntes tiene que decirlo.** Era la única lista de
@@ -236,13 +255,20 @@ struct RegistroView: View {
     /// cabecera del menú: es lo mismo que decía, en el sitio donde se decide.
     private var menuFiltros: some View {
         Menu {
-            Section(L.t("Ves todo: administrador", "Seeing all: administrator")) {
-                Picker(L.t("Filtrar", "Filter"), selection: $vm.filtro) {
-                    ForEach(vm.filtrosVisibles()) { f in
-                        Text("\(f.etiqueta)  \(vm.count(f))").tag(f)
+            // Lo que le toca a este rol; decía «administrador» a cualquiera.
+            // **Botones con marca y no un `Picker` en línea**: el `Picker` se
+            // come el título de la sección y la cabecera no salía nunca (QA,
+            // 12-oct).
+            Section(vm.rotuloAlcance) {
+                ForEach(vm.filtrosVisibles()) { f in
+                    Button { vm.filtro = f } label: {
+                        if vm.filtro == f {
+                            Label("\(f.etiqueta)  \(vm.count(f))", systemImage: "checkmark")
+                        } else {
+                            Text("\(f.etiqueta)  \(vm.count(f))")
+                        }
                     }
                 }
-                .pickerStyle(.inline)
             }
         } label: {
             HStack(spacing: 5) {
@@ -279,6 +305,12 @@ struct RegistroView: View {
                 .font(.caption2).foregroundStyle(.secondary)
         }
         .padding(.horizontal, Esp.pantalla).padding(.vertical, 6)
+        // **El suelo de la lista, opaco** (QA, 12-oct): la cabecera fijada
+        // arriba quedaba ENCIMA del texto de la fila que pasaba por debajo
+        // —«YESTERDAY» sobre «The «Wednesday Aug 19» batch did NOT»—, en el
+        // iPhone y en la columna del iPad. Es el mismo color que hay detrás de
+        // las tarjetas, así que en reposo no se ve ninguna banda.
+        .background(Paleta.sueloLista(columna: !compacto))
         // **Sin material.** Era lo único que tapaba algo mientras el
         // desvanecido estuvo muerto, y tapaba mal: una banda gris opaca contra
         // el cristal, y encima traslúcida —en la captura del 16-sep se leía
@@ -418,17 +450,40 @@ struct RegistroView: View {
                          "Each entry keeps the name and folio exactly as they were at that moment, so it still tells the truth even if the row it refers to no longer exists. Nothing here is edited or deleted: that's what makes it a log."))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                // Interpolación en vez de `Text + Text`, deprecado en iOS 26.
-                Text("\(Text(L.t("Lo que falta por hacer no vive aquí, sino en ", "What's left to do doesn't live here, but in ")).font(.caption).foregroundStyle(.secondary))\(Text(L.t("Por revisar", "To review")).font(.caption.weight(.semibold)).foregroundStyle(Paleta.enlace))")
+                // **«Por revisar» lleva a Por revisar.** Iba pintado de
+                // enlace y no se podía tocar (QA, 12-oct). Solo es enlace para
+                // quien ve Tesorería: a la secretaria la pestaña no le existe.
+                if veRevisar {
+                    Button {
+                        nav?.seccion = "porRevisar"
+                        nav?.pestana = .revisar
+                    } label: {
+                        // Interpolación en vez de `Text + Text`, deprecado en iOS 26.
+                        Text("\(Text(L.t("Lo que falta por hacer no vive aquí, sino en ", "What's left to do doesn't live here, but in ")).foregroundStyle(.secondary))\(Text(L.t("Por revisar", "To review")).fontWeight(.semibold).foregroundStyle(Paleta.enlace))")
+                            .font(.caption)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
+    }
+
+    private var veRevisar: Bool {
+        Permisos(rol: sesion?.perfil.rol ?? .administrador, iglesia: cfg.config).ve(.tesoreria)
     }
 
     private var tarjetas: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             tarjetaConteo(L.t("Apuntes", "Entries"), vm.totalCount, Paleta.brand, .primary)
-            tarjetaConteo(L.t("Tesorería", "Treasury"), vm.tesoreriaCount, Paleta.brand, Paleta.brand)
-            tarjetaConteo(L.t("Secretaría", "Secretary"), vm.secretariaCount, morado, .primary)
+            // Solo las áreas que este rol ve: a la secretaria le enseñaba
+            // «Tesorería 0», un área que su registro ni siquiera lee.
+            if vm.areas.contains(.tesoreria) {
+                tarjetaConteo(L.t("Tesorería", "Treasury"), vm.tesoreriaCount, Paleta.brand, Paleta.brand)
+            }
+            if vm.areas.contains(.secretaria) {
+                tarjetaConteo(L.t("Secretaría", "Secretary"), vm.secretariaCount, morado, .primary)
+            }
             tarjetaConteo(L.t("Notas a mano", "Manual notes"), vm.notasCount, Paleta.aviso, Paleta.aviso)
         }
     }

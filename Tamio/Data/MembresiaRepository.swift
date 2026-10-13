@@ -398,14 +398,17 @@ struct OfflineMembresiaRepository: MembresiaRepository {
         if m.estado.esBaja {
             // La baja es la que más importa: alguien deja de estar en el
             // padrón y el registro tiene que decir por qué.
+            // **Claves y no frases**, como el web: la etiqueta guardada se
+            // quedaba en el idioma de quien la escribió («visitor» para quien
+            // lee en español). La frase la compone `Apunte.texto` al leer.
             await anotarSuceso(.bajaMiembro, [
                 "nombre": m.nombre,
-                "motivo": m.estado.baja?.motivo ?? L.t("sin motivo", "no reason given")])
+                "motivo": m.estado.baja?.motivo ?? ""])
         } else {
             await anotarSuceso(.estadoMiembro, [
                 "nombre": m.nombre,
-                "de": EstadoMiembro.etiqueta(clave: antes.clave).lowercased(),
-                "a": EstadoMiembro.etiqueta(clave: m.estado.clave).lowercased()])
+                "de": antes.clave,
+                "a": m.estado.clave])
         }
     }
 

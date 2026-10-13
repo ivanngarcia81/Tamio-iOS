@@ -144,6 +144,12 @@ struct VentanaPrincipal: View {
         .modifier(ImportarPersonasMac(vm: aportantes))
         // Cuando la sincronización termina de escribir, releer.
         .onChange(of: estado.recarga) { Task { await cargarTodo() } }
+        // El rol llega con el perfil, que puede bajar después del primer
+        // `cargarTodo`: el recorte del Registro no puede esperar a la
+        // siguiente sincronización.
+        .onChange(of: sesion?.perfil.rol) {
+            registro.areas = Permisos.vigentes(sesion).areasDelRegistro
+        }
         // **La hoja de nota la presenta `TablaRegistro`**, como cada pantalla
         // presenta su alta. Estuvo aquí, disparada por un `onChange` que ponía
         // y quitaba `pidiendoAlta` en el mismo ciclo, y eso dejaba una ventana
@@ -218,6 +224,10 @@ struct VentanaPrincipal: View {
         await reportes.cargar()
         await ingresos.cargar()
         await gastos.cargar()
+        // **El Registro, recortado al rol** antes de leerlo (QA, 12-oct): el
+        // iPhone se lo ponía y el Mac no, así que el tesorero y la secretaria
+        // leían en el Mac los apuntes del área que la barra lateral les cierra.
+        registro.areas = Permisos.vigentes(sesion).areasDelRegistro
         await registro.cargar()
         await servicios.cargar()
         await cartas.cargar()
