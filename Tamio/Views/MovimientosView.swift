@@ -15,6 +15,12 @@ struct MovimientosView: View {
     @State private var movimientoAEliminar: Movimiento?
     /// 4b: qué movimientos vio el banco y cuáles no llegaron. Vacío sin banco.
     @State private var marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>) = ([:], [])
+    /// Cuándo se depositó cada ingreso, para la franja de la tarjeta del
+    /// teléfono. Se lee junto a las marcas del banco, por el mismo motivo.
+    @State private var cortes: [String: (fecha: String, depositado: Bool)] = [:]
+    /// El movimiento al que el ⋯ de su tarjeta le está adjuntando comprobante.
+    @State private var comprobantePara: Movimiento?
+    @State private var errorComprobante: String?
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Para marcar en su fila lo que todavía no ha salido del teléfono.
     /// Es un singleton `@Observable`: leerlo dentro del `body` basta para
@@ -101,12 +107,33 @@ struct MovimientosView: View {
             .onChange(of: nav.seccion) { _, seccion in sincronizarConSidebar(seccion) }
             // Las marcas antes que la lista, para que la primera pintada ya
             // las lleve.
-            .task { marcas = BancoRepository.marcasDeLista(); await vm.cargar() }
-            .sincronizable { marcas = BancoRepository.marcasDeLista(); await vm.cargar() }
+            .task { leerMarcas(); await vm.cargar() }
+            .sincronizable { leerMarcas(); await vm.cargar() }
             .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
-                marcas = BancoRepository.marcasDeLista()
+                leerMarcas()
             }
             .overlay(alignment: .top) { avisoError }
+            // El comprobante que se pide desde el ⋯ de la tarjeta. Se sube igual
+            // que desde la ficha: si la subida falla se dice y no se escribe
+            // nada, que un movimiento con comprobante que no existe apaga el
+            // aviso de Por revisar con un papel que nadie puede abrir.
+            .fileImporter(isPresented: Binding(get: { comprobantePara != nil },
+                                               set: { if !$0 { comprobantePara = nil } }),
+                          allowedContentTypes: [.image, .pdf],
+                          allowsMultipleSelection: false) { resultado in
+                guard let m = comprobantePara else { return }
+                comprobantePara = nil
+                if case .success(let urls) = resultado, let url = urls.first {
+                    Task { await subirComprobante(url, a: m) }
+                }
+            }
+            .alert(L.t("No se pudo subir el comprobante", "Couldn't upload the receipt"),
+                   isPresented: Binding(get: { errorComprobante != nil },
+                                        set: { if !$0 { errorComprobante = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(errorComprobante ?? "")
+            }
     }
 
     /// **Las dos ramas, separadas del todo**, que es lo que distingue esta
@@ -162,7 +189,7 @@ struct MovimientosView: View {
             if geo.size.width >= Esp.anchoMaestroDetalle {
                 HStack(spacing: 0) {
                     listaColumna
-                        .frame(width: Esp.columnaMaestra)
+                        .frame(width: Esp.columnaLista(geo.size.width))
                     Divider()
                     if let m = vm.seleccion {
                         MovimientoDetalle(m: m, onEditar: { hoja = .editar(m) },
@@ -417,6 +444,27 @@ struct MovimientosView: View {
         Task { await vm.actualizar(actualizado) }
     }
 
+    private func leerMarcas() {
+        marcas = BancoRepository.marcasDeLista()
+        cortes = OfflineDepositosRepository.cortesDeIngresos()
+    }
+
+    private func subirComprobante(_ url: URL, a m: Movimiento) async {
+        if SoloLectura.activo { SoloLectura.avisar(); return }
+        do {
+            adjuntarComprobante(m, try await almacenComprobantes().subir(url))
+        } catch {
+            errorComprobante = error.localizedDescription
+        }
+    }
+
+    /// Marcar o desmarcar un gasto para revisar, desde el ⋯ de su tarjeta.
+    private func alternarPendiente(_ m: Movimiento) {
+        var actualizado = m
+        actualizado.marcadoPendiente.toggle()
+        Task { await vm.actualizar(actualizado) }
+    }
+
     private static let todosLosMeses = L.t("Todos los meses", "All months")
 
     private var etiquetaMes: String {
@@ -489,49 +537,127 @@ struct MovimientosView: View {
         // apuntaba que dependían de `marcas`. Cargaban (medido: 7 vistas y 5
         // sin llegar) y la lista seguía sin ninguna.
         let marcas = marcas
+        if compacto {
+            listaTarjetas(marcas: marcas, cortes: cortes)
+        } else {
+            listaFilas(marcas: marcas, cortes: cortes)
+        }
+    }
+
+    /// **El teléfono, con tarjetas grandes y sin cabeceras de día**: la fecha
+    /// va dentro de cada tarjeta y encima la decía dos veces. Con un solo mes
+    /// elegido —lo normal— no hay separador; con «Todos los meses», uno por
+    /// mes, porque con tarjetas de este tamaño un separador por día dejaba casi
+    /// una cabecera por tarjeta.
+    private func listaTarjetas(marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>),
+                               cortes: [String: (fecha: String, depositado: Bool)]) -> some View {
         List {
             seccionRecurrentes
-            ForEach(vm.grupos, id: \.encabezado) { grupo in
-                Section {
-                    ForEach(grupo.items) { m in
-                        filaContenido(m, marcas: marcas)
-                            .contentShape(Rectangle())
-                            .onTapGesture { abrir(m) }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: puedeEliminar) {
-                                if puedeEliminar {
-                                    Button(role: .destructive) {
-                                        movimientoAEliminar = m
-                                    } label: {
-                                        Label(L.t("Eliminar", "Delete"), systemImage: "trash")
-                                    }
-                                    // El tint del TabView tapa el rojo del rol.
-                                    .tint(.red)
-                                }
-                                Button {
-                                    hoja = .editar(m)
-                                } label: {
-                                    Label(L.t("Editar", "Edit"), systemImage: "pencil")
-                                }
-                                .tint(Paleta.brand)
-                            }
+            ForEach(gruposPorMes, id: \.encabezado) { grupo in
+                // Sin cabecera cuando hay un solo mes: no hay nada que separar,
+                // y una cabecera vacía dejaba su hueco encima de las tarjetas.
+                if vm.mes == nil {
+                    Section {
+                        tarjetas(grupo.items, marcas: marcas, cortes: cortes)
+                    } header: {
+                        Text(grupo.encabezado)
+                            .font(.caption.weight(.semibold))
+                            .textCase(nil)
                     }
-                } header: {
-                    // **Sin `.foregroundStyle(.secondary)`.** La cabecera de una
-                    // `Section` ya se pinta en secundario, y los estilos
-                    // jerárquicos se COMPONEN: secundario sobre secundario da
-                    // terciario. Medido en pantalla con la app corriendo —"HOY
-                    // · MARTES 8 SEP" y "LUNES 7 SEP"—, 1.74:1 en claro y
-                    // 2.48:1 en oscuro, cuando la propia cabecera sin pintar
-                    // da 3.4:1. El mínimo de texto normal es 4.5:1, así que
-                    // esto no lo arregla del todo, pero deja de restar.
-                    Text(grupo.encabezado)
-                        .font(.caption.weight(.semibold))
-                        .textCase(nil)
+                } else {
+                    Section {
+                        tarjetas(grupo.items, marcas: marcas, cortes: cortes)
+                    }
                 }
             }
         }
     }
 
+    private func tarjetas(_ items: [Movimiento],
+                          marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>),
+                          cortes: [String: (fecha: String, depositado: Bool)]) -> some View {
+        ForEach(items) { m in
+            tarjeta(m, marcas: marcas, cortes: cortes)
+                .contentShape(Rectangle())
+                .onTapGesture { abrir(m) }
+                .swipeActions(edge: .trailing, allowsFullSwipe: puedeEliminar) {
+                    accionesDeslizar(m)
+                }
+                .tarjetaDeLista()
+        }
+    }
+
+    /// Los mismos movimientos y en el mismo orden que los grupos por día, pero
+    /// juntados por mes: «OCTUBRE 2026».
+    private var gruposPorMes: [(encabezado: String, items: [Movimiento])] {
+        var grupos: [(encabezado: String, items: [Movimiento])] = []
+        for m in vm.grupos.flatMap(\.items) {
+            let mes = Fechas.mes(Fechas.inicioDeMes(m.fecha)).uppercased()
+            if grupos.last?.encabezado == mes { grupos[grupos.count - 1].items.append(m) }
+            else { grupos.append((mes, [m])) }
+        }
+        return grupos
+    }
+
+    @ViewBuilder
+    private func accionesDeslizar(_ m: Movimiento) -> some View {
+        if puedeEliminar {
+            Button(role: .destructive) {
+                movimientoAEliminar = m
+            } label: {
+                Label(L.t("Eliminar", "Delete"), systemImage: "trash")
+            }
+            // El tint del TabView tapa el rojo del rol.
+            .tint(.red)
+        }
+        Button {
+            hoja = .editar(m)
+        } label: {
+            Label(L.t("Editar", "Edit"), systemImage: "pencil")
+        }
+        .tint(Paleta.brand)
+    }
+
+    /// **El iPad: las filas al estilo de la lista de vuelos**, en un solo panel
+    /// y sin cabeceras de día —el día va grande en cada fila—. Con «Todos los
+    /// meses», un separador por mes, como en el teléfono.
+    private func listaFilas(marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>),
+                            cortes: [String: (fecha: String, depositado: Bool)]) -> some View {
+        List {
+            seccionRecurrentes
+            ForEach(gruposPorMes, id: \.encabezado) { grupo in
+                if vm.mes == nil {
+                    Section {
+                        filasVuelo(grupo.items, marcas: marcas, cortes: cortes)
+                    } header: {
+                        Text(grupo.encabezado)
+                            .font(.caption.weight(.semibold))
+                            .textCase(nil)
+                    }
+                } else {
+                    Section {
+                        filasVuelo(grupo.items, marcas: marcas, cortes: cortes)
+                    }
+                }
+            }
+        }
+    }
+
+    private func filasVuelo(_ items: [Movimiento],
+                            marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>),
+                            cortes: [String: (fecha: String, depositado: Bool)]) -> some View {
+        ForEach(Array(items.enumerated()), id: \.element.id) { i, m in
+            let sel = m.id == vm.seleccionId
+            let anteriorSel = i > 0 && items[i - 1].id == vm.seleccionId
+            filaVuelo(m, marcas: marcas, cortes: cortes)
+                .contentShape(Rectangle())
+                .onTapGesture { abrir(m) }
+                .swipeActions(edge: .trailing, allowsFullSwipe: puedeEliminar) {
+                    accionesDeslizar(m)
+                }
+                .filaDePanel(primera: i == 0, raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
+        }
+    }
 
     /// **Lo que se va a registrar solo, encima de lo que ya se registró.**
     ///
@@ -918,68 +1044,154 @@ struct MovimientosView: View {
         }
     }
 
-    private func filaContenido(_ m: Movimiento,
-                               marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>)) -> some View {
-        let esSel = m.id == vm.seleccionId
-        return HStack(spacing: 10) {
-            // Símbolo de la categoría dentro de un círculo tintado: el punto de
-            // 8×8 no se podía interpretar sin leyenda.
-            Image(systemName: Paleta.iconoCategoria(m.claveCategoria, nombre: m.categoria))
-                .font(.system(size: 13))
-                .foregroundStyle(Paleta.categoria(m.claveCategoria, nombre: m.categoria))
-                .frame(width: 30, height: 30)
-                .background(Paleta.categoria(m.claveCategoria, nombre: m.categoria).opacity(0.14), in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(m.titular).font(.subheadline.weight(.medium)).lineLimit(1)
-                Text(m.subtitulo).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+    // MARK: - Tarjeta del teléfono
+
+    private func tarjeta(_ m: Movimiento,
+                         marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>),
+                         cortes: [String: (fecha: String, depositado: Bool)]) -> some View {
+        let linea = marcas.vistos[m.id]
+        let estado = estadoTarjeta(m, linea: linea, sinLlegar: marcas.sinLlegar.contains(m.id))
+        let categoria = Catalogos.etiquetaDeCategoria(m.categoria)
+        let persona = m.persona.flatMap { $0.isEmpty ? nil : $0 }
+        let color = Paleta.categoria(m.claveCategoria, nombre: m.categoria)
+        // Gasto: lo grande es a quién se pagó («John») y debajo la categoría.
+        // Ingreso: lo grande es la categoría («Diezmo») y debajo quién la dio.
+        let titulo = m.esIngreso ? categoria : (persona ?? categoria)
+        let detalle = m.esIngreso ? (persona ?? L.t("Sin aportante", "No contributor"))
+                                  : (persona == nil ? nil : categoria)
+        let tercero: DatoFranja = m.esIngreso
+            ? .init(rotulo: L.t("Depósito", "Deposit"),
+                    valor: m.sinDepositar ? L.t("Pendiente", "Pending")
+                                          : cortes[m.id].map { Fechas.diaLegibleCorto($0.fecha) } ?? L.t("Hecho", "Done"))
+            : .init(rotulo: L.t("Banco", "Bank"),
+                    valor: linea.map { Fechas.diaLegibleCorto($0.fecha) } ?? "—")
+        return TarjetaLista(
+            cabecera: fechaTarjeta(m.fecha),
+            capsulas: estado.capsula.map { [$0] } ?? [],
+            icono: IconoTarjeta(simbolo: Paleta.iconoCategoria(m.claveCategoria, nombre: m.categoria), color: color),
+            titulo: titulo,
+            detalle: detalle,
+            cifra: Money.firmado(m.monto, ingreso: m.esIngreso),
+            colorCifra: Money.color(ingreso: m.esIngreso),
+            franja: [.init(rotulo: "Folio", valor: m.folio),
+                     .init(rotulo: L.t("Método", "Method"), valor: Catalogos.etiquetaDeMetodo(m.metodo)),
+                     tercero],
+            tono: estado.tono
+        ) {
+            AnyView(accionesMenu(m))
+        }
+    }
+
+    // MARK: - Fila del iPad
+
+    private func filaVuelo(_ m: Movimiento,
+                           marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>),
+                           cortes: [String: (fecha: String, depositado: Bool)]) -> some View {
+        let cal = Calendar.current
+        let hoy = cal.isDateInToday(m.fecha)
+        let dia = L.formateador("EEE").string(from: m.fecha).replacingOccurrences(of: ".", with: "")
+        return FilaVuelo(
+            grande: String(cal.component(.day, from: m.fecha)),
+            rotuloGrande: hoy ? L.t("HOY", "TODAY") : dia.uppercased(),
+            simboloArriba: Paleta.iconoCategoria(m.claveCategoria, nombre: m.categoria),
+            colorSimboloArriba: Paleta.categoria(m.claveCategoria, nombre: m.categoria),
+            arriba: "Folio \(m.folio)",
+            estados: [estadoFila(m, linea: marcas.vistos[m.id],
+                                 sinLlegar: marcas.sinLlegar.contains(m.id), corte: cortes[m.id])],
+            titulo: m.titular,
+            dato1: DatoFila(simbolo: m.esIngreso ? "arrow.down.left" : "arrow.up.right",
+                            texto: Money.firmado(m.monto, ingreso: m.esIngreso),
+                            colorTexto: Money.color(ingreso: m.esIngreso),
+                            fondo: Money.color(ingreso: m.esIngreso),
+                            tintaIcono: Paleta.sobreRelleno),
+            dato2: DatoFila(simbolo: SimboloMetodo.de(m.metodo),
+                            texto: Catalogos.etiquetaDeMetodo(m.metodo))
+        )
+    }
+
+    /// El estado de la esquina, en el mismo orden que la cápsula del teléfono:
+    /// primero si subió, luego lo que pide algo, y por último el banco.
+    private func estadoFila(_ m: Movimiento, linea: BancoLineaFila?, sinLlegar: Bool,
+                            corte: (fecha: String, depositado: Bool)?) -> EstadoFila {
+        switch motor.subida("movimiento", m.id) {
+        case .noSubio: return EstadoFila(texto: L.t("No subió", "Upload failed"), color: Paleta.negativo)
+        case .enCola:  return EstadoFila(texto: L.t("Sin subir", "Not uploaded"), color: Paleta.aviso)
+        case .alDia:   break
+        }
+        let banco = L.t("Banco", "Bank")
+        let deposito = L.t("Depósito", "Deposit")
+        if m.esIngreso {
+            if let linea { return EstadoFila(prefijo: banco, texto: Fechas.diaLegibleCorto(linea.fecha), color: Paleta.brand) }
+            if m.sinDepositar {
+                // En un corte que aún no se lleva al banco: ya está apartado,
+                // no es lo mismo que suelto.
+                if let corte, !corte.depositado {
+                    return EstadoFila(prefijo: deposito, texto: L.t("Corte ", "Batch ") + Fechas.diaLegibleCorto(corte.fecha), color: .primary)
+                }
+                return EstadoFila(prefijo: deposito, texto: L.t("Pendiente", "Pending"), color: Paleta.aviso)
             }
-            Spacer(minLength: 6)
-            VStack(alignment: .trailing, spacing: 4) {
-                // Signo y color en la lista, igual que en Inicio y Por revisar.
-                Text(Money.firmado(m.monto, ingreso: m.esIngreso))
-                    .font(.subheadline.weight(.semibold)).monospacedDigit()
-                    .foregroundStyle(Money.color(ingreso: m.esIngreso))
-                    // **Una cifra de dinero no se parte.** En AX1 este mismo
-                    // texto salía en dos renglones: el «+» solo arriba y la
-                    // cantidad debajo, en todas las filas. Es la regla que ya
-                    // lleva escrita `AmountText` —una línea y, si no cabe, se
-                    // encoge—, porque truncar un importe («$2,50…») miente y
-                    // partirlo solo afea.
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                // El hueco de la etiqueta se reserva SIEMPRE. Apareciendo solo
-                // cuando hay etiqueta, las filas marcadas eran más altas que
-                // las demás y el monto se desplazaba hacia arriba: el ritmo de
-                // la lista se rompía cada dos filas.
-                let etiqueta = etiquetaEstado(m)
-                // 4b, en el mismo hueco: lo que no es efectivo dice si el banco
-                // ya lo vio o no llegó. La pastilla de estado manda («No subió»
-                // importa más), y el efectivo nunca la lleva: llega al banco
-                // dentro del depósito de su corte.
-                ZStack(alignment: .trailing) {
-                    Text(etiqueta?.texto ?? L.t("Sin depositar", "Not deposited"))
-                        .font(.caption2.weight(.semibold))
-                        // Una pastilla de estado no se parte: en AX1 "Not
-                        // deposited" salía en dos renglones dentro de la cápsula y
-                        // estiraba la fila, así que el ritmo de la lista se rompía
-                        // en todas. Es lo mismo que ya lleva escrito la fila del
-                        // padrón.
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                        .foregroundStyle(etiqueta?.tinta ?? Paleta.aviso)
-                        .padding(.horizontal, Esp.hueco).padding(.vertical, 2)
-                        .background(etiqueta?.fondo ?? Paleta.avisoFill, in: Capsule())
-                        .opacity(etiqueta == nil ? 0 : 1)
-                        .accessibilityHidden(etiqueta == nil)
-                    if etiqueta == nil {
-                        MarcaBanco(linea: marcas.vistos[m.id], sinLlegar: marcas.sinLlegar.contains(m.id))
-                    }
+            return EstadoFila(prefijo: deposito, texto: corte.map { Fechas.diaLegibleCorto($0.fecha) } ?? L.t("Hecho", "Done"), color: .primary)
+        }
+        if m.marcadoPendiente { return EstadoFila(texto: L.t("Pendiente de revisar", "Flagged for review"), color: Paleta.aviso) }
+        if let linea { return EstadoFila(prefijo: banco, texto: Fechas.diaLegibleCorto(linea.fecha), color: Paleta.brand) }
+        if sinLlegar { return EstadoFila(prefijo: banco, texto: L.t("Sin llegar", "Not there yet"), color: Paleta.aviso) }
+        return EstadoFila(prefijo: banco, texto: "—", color: .secondary)
+    }
+
+    /// **Una sola cápsula, la que manda**, y de ella sale el color de la franja.
+    /// El orden es el de `etiquetaEstado`: primero si subió, luego lo que pide
+    /// algo (sin depositar, pendiente) y por último el banco.
+    private func estadoTarjeta(_ m: Movimiento, linea: BancoLineaFila?, sinLlegar: Bool)
+        -> (capsula: CapsulaTarjeta?, tono: TonoFranja) {
+        if let e = etiquetaEstado(m) {
+            let rojo = e.tinta == Paleta.negativo
+            return (.init(texto: e.texto, color: rojo ? Paleta.negativo : Paleta.aviso), rojo ? .rojo : .aviso)
+        }
+        if linea != nil {
+            return (.init(texto: L.t("En banco", "In bank"), color: Paleta.brand), .verde)
+        }
+        if sinLlegar {
+            return (.init(texto: L.t("Sin llegar al banco", "Not at the bank yet"), color: Paleta.aviso), .aviso)
+        }
+        return (nil, .gris)
+    }
+
+    /// «Mié, 7 oct» · «Wed, Oct 7»; con el año si no es el de ahora.
+    private func fechaTarjeta(_ d: Date) -> String {
+        let cal = Calendar.current
+        let esteAnio = cal.component(.year, from: d) == cal.component(.year, from: Date())
+        let formato = esteAnio ? L.t("EEE, d MMM", "EEE, MMM d") : L.t("EEE, d MMM yyyy", "EEE, MMM d, yyyy")
+        let s = L.formateador(formato).string(from: d).replacingOccurrences(of: ".", with: "")
+        return s.prefix(1).uppercased() + s.dropFirst()
+    }
+
+    /// El ⋯ repite lo que se hace al deslizar y añade lo que ya existe en la
+    /// ficha. Lo destructivo, al final y aparte.
+    @ViewBuilder
+    private func accionesMenu(_ m: Movimiento) -> some View {
+        Button { hoja = .editar(m) } label: {
+            Label(L.t("Editar", "Edit"), systemImage: "pencil")
+        }
+        if m.comprobante == nil {
+            Button { comprobantePara = m } label: {
+                Label(L.t("Adjuntar comprobante", "Attach receipt"), systemImage: "paperclip")
+            }
+        }
+        if !m.esIngreso {
+            Button { alternarPendiente(m) } label: {
+                if m.marcadoPendiente {
+                    Label(L.t("Quitar la marca de pendiente", "Remove flag"), systemImage: "flag.slash")
+                } else {
+                    Label(L.t("Marcar como pendiente", "Flag for review"), systemImage: "flag")
                 }
             }
         }
-        .padding(.vertical, 6)
-        // La selección persistente es idioma de iPad, donde la lista y el
-        // detalle conviven. En iPhone la fila navega y volver dejaba la última
-        // tocada con barra verde y fondo tintado, como si siguiera abierta.
-        .filaDeLista(seleccionada: esSel && !compacto, columna: !compacto)
+        if puedeEliminar {
+            Divider()
+            Button(role: .destructive) { movimientoAEliminar = m } label: {
+                Label(L.t("Eliminar", "Delete"), systemImage: "trash")
+            }
+        }
     }
 
     /// La señal de estado de una fila, si la hay. **Cada tipo tiene la suya**:

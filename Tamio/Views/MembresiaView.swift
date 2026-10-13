@@ -102,7 +102,7 @@ struct MembresiaView: View {
             } else if geo.size.width >= Esp.anchoMaestroDetalle {
                 HStack(spacing: 0) {
                     listaColumna
-                        .frame(width: Esp.columnaMaestra)
+                        .frame(width: Esp.columnaLista(geo.size.width))
                     Divider()
                     panelDerecho
                 }
@@ -629,10 +629,21 @@ struct MembresiaView: View {
                         .onTapGesture { abrir(m) }
                 }
             } else {
-                ForEach(vm.itemsFiltrados) { m in
-                    filaMiembro(m)
-                        .contentShape(Rectangle())
-                        .onTapGesture { abrir(m) }
+                let items = vm.itemsFiltrados
+                ForEach(Array(items.enumerated()), id: \.element.id) { i, m in
+                    if compacto {
+                        tarjetaMiembro(m)
+                            .contentShape(Rectangle())
+                            .onTapGesture { abrir(m) }
+                            .tarjetaDeLista()
+                    } else {
+                        let sel = m.id == vm.seleccionId
+                        let anteriorSel = i > 0 && items[i - 1].id == vm.seleccionId
+                        filaVueloMiembro(m)
+                            .contentShape(Rectangle())
+                            .onTapGesture { abrir(m) }
+                            .filaDePanel(primera: i == 0, raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
+                    }
                 }
             }
         }
@@ -640,68 +651,103 @@ struct MembresiaView: View {
 
     // MARK: - Filas de lista
 
-    private func filaMiembro(_ m: Miembro) -> some View {
-        let esSel = m.id == vm.seleccionId
-        return HStack(spacing: 12) {
-            Avatar(iniciales: m.iniciales, color: m.estado.color)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(m.nombre).font(.subheadline.weight(.medium)).lineLimit(1)
-                Text(m.subtitulo).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            VStack(alignment: .trailing, spacing: 4) {
-                // Sin guion cuando no hay dato: un "—" suelto se lee como un
-                // fallo de render. Quien está de baja no tiene asistencia que
-                // enseñar y su pastilla ya lo dice.
-                if !m.estado.esBaja {
-                    Text("\(m.asistenciaPct)%")
-                        .font(.subheadline.weight(.semibold)).monospacedDigit()
-                        .foregroundStyle(colorPct(m.asistenciaPct))
-                }
-                // **Dos pastillas cuando hay traslado abierto**, no una: el
-                // estado dice que sigue activa —que es verdad— y esta dice que
-                // está a medio irse. Quitar cualquiera de las dos miente.
-                if let t = m.trasladoEnCurso {
-                    Pill(texto: t.etiqueta, color: Paleta.aviso)
-                }
-                Pill(texto: m.estado.etiqueta, color: m.estado.color)
-            }
-            // **Las pastillas de la fila no se parten.** "Transfer in progress"
-            // —la etiqueta inglesa, más larga que "Traslado en curso"— caía en
-            // dos renglones dentro de la cápsula: la fila crecía, la columna
-            // derecha se descuadraba y el ritmo de la lista se rompía en la
-            // única persona con traslado abierto. El nombre, que ya lleva
-            // `lineLimit(1)`, cede el ancho antes que la pastilla.
-            //
-            // No va dentro de `Pill`: hay veintiséis y en un detalle —donde
-            // `etiquetaConDestino` lleva la iglesia de destino— partir es mejor
-            // que recortar. Aquí, en una fila de lista estrecha, es al revés.
-            //
-            // Y con `minimumScaleFactor`, porque `lineLimit(1)` a secas dejaba
-            // "Transfer in prog…": recortar una pastilla de estado es peor que
-            // partirla —se pierde justo la palabra que la pastilla existe para
-            // decir—. Encogiendo, cabe entera. Solo se encoge lo que haga falta:
-            // en español, que es más corto, no se nota.
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            // **Y en la columna del iPad el que cede es el NOMBRE.** En 390 pt
-            // de teléfono el encogido no llegaba a notarse; en los 320 de la
-            // columna sí: medido, "Transfer in progress" salía a 75.5 pt de
-            // ancho y 11 de alto contra los 14.5 de "Active" al lado, o sea la
-            // pastilla de un estado dibujada más pequeña que las demás. Con
-            // `fixedSize` la columna de la derecha pide lo que mide y el
-            // nombre —que ya lleva `lineLimit(1)`— se recorta un poco más, que
-            // es lo que este bloque lleva decidido desde el principio.
-            .fixedSize(horizontal: true, vertical: false)
+    // MARK: - Tarjeta del teléfono
+
+    private func tarjetaMiembro(_ m: Miembro) -> some View {
+        let asistencia = m.estado.esBaja ? nil : m.asistenciaResumen
+        let bautismo: String = {
+            guard m.bautizadoAgua else { return L.t("Aún no", "Not yet") }
+            let anio = m.fechaBautismoAgua.prefix(4)
+            return anio.count == 4 ? String(anio) : L.t("Sí", "Yes")
+        }()
+        let franja: [DatoFranja]
+        if let baja = m.estado.baja {
+            // De baja no hay asistencia que contar: la franja dice cuándo
+            // entró y por qué salió.
+            franja = [.init(rotulo: L.t("Ingresó", "Joined"), valor: m.añoIngreso.map { String($0) } ?? "—"),
+                      .init(rotulo: L.t("Motivo", "Reason"), valor: Baja.etiquetaMotivo(baja.motivo)),
+                      .init(rotulo: L.t("Bautismo", "Baptism"), valor: bautismo)]
+        } else {
+            // «Faltas seguidas» y no faltas totales: es la racha la que
+            // dispara el aviso de seguimiento, y «11 de 12» con «1 falta»
+            // diría dos veces lo mismo.
+            franja = [.init(rotulo: L.t("Asistió", "Attended"), valor: m.enRoster),
+                      .init(rotulo: L.t("Faltas seguidas", "Missed in a row"),
+                            valor: asistencia.map { "\($0.rachaSinAsistir)" } ?? "—"),
+                      .init(rotulo: L.t("Bautismo", "Baptism"), valor: bautismo)]
         }
-        .padding(.vertical, 10)
-        // La selección persistente es idioma de iPad, donde la lista y el
-        // detalle conviven. En el teléfono la fila NAVEGA, y al volver se
-        // quedaba pintada como si siguiera abierta —y en la bitácora de cultos
-        // encima prometía algo que el menú "Acciones" niega a propósito: sus
-        // tres acciones se apagan porque no hay culto delante—. Misma línea que
-        // ya llevan Ingresos y Aportantes.
-        .filaDeLista(seleccionada: esSel && !compacto, columna: !compacto)
+        let pide = m.trasladoEnCurso != nil || (!m.estado.esBaja && m.estado.registro == .inactivo)
+        return TarjetaLista(
+            cabecera: cabeceraMiembro(m),
+            capsulas: capsulasMiembro(m),
+            icono: AvatarTarjeta(iniciales: m.iniciales, color: m.estado.color),
+            titulo: m.nombre,
+            detalle: m.area,
+            // Sin cultos con lista tomada no hay porcentaje: un 0 % diría que
+            // no ha venido nunca.
+            cifra: asistencia.map { "\($0.pct)%" },
+            colorCifra: Paleta.porcentajeAsistencia(asistencia?.pct ?? 0),
+            pieCifra: L.t("Asistencia", "Attendance"),
+            franja: franja,
+            tono: pide ? .aviso : .gris
+        ) {
+            Button { miembroAEditar = m } label: {
+                Label(L.t("Editar", "Edit"), systemImage: "pencil")
+            }
+            Button { miembroParaSeguimiento = m } label: {
+                Label(L.t("Añadir seguimiento", "Add follow-up"), systemImage: "note.text.badge.plus")
+            }
+        }
+    }
+
+    // MARK: - Fila del iPad
+
+    /// A la izquierda el % de asistencia con el color 85/65; arriba cuándo
+    /// entró y el estado; abajo el área y las faltas seguidas.
+    private func filaVueloMiembro(_ m: Miembro) -> some View {
+        let asistencia = m.estado.esBaja ? nil : m.asistenciaResumen
+        let baja = m.estado.baja
+        var estados = capsulasMiembro(m).map { EstadoFila(texto: $0.texto, color: $0.color) }
+        if baja != nil { estados = estados.map { EstadoFila(texto: $0.texto, color: .secondary) } }
+        let n = asistencia?.rachaSinAsistir
+        return FilaVuelo(
+            grande: asistencia.map { String($0.pct) } ?? "—",
+            colorGrande: asistencia.map { Paleta.porcentajeAsistencia($0.pct) } ?? .secondary,
+            rotuloGrande: baja != nil ? L.t("BAJA", "REMOVED") : L.t("% ASIST.", "% ATTEND."),
+            anchoIzquierda: 56,
+            simboloArriba: baja != nil ? "calendar.badge.minus" : "calendar",
+            arriba: cabeceraMiembro(m),
+            estados: estados,
+            titulo: m.nombre,
+            dato1: DatoFila(simbolo: "person.2", texto: m.area),
+            dato2: baja != nil
+                ? DatoFila(simbolo: "calendar", texto: m.añoIngreso.map { L.t("Desde \($0)", "Since \($0)") } ?? "—")
+                : DatoFila(simbolo: "calendar.badge.exclamationmark",
+                           texto: n.map { $0 == 1 ? L.t("1 seguida", "1 in a row") : L.t("\($0) seguidas", "\($0) in a row") } ?? "—")
+        )
+    }
+
+    private func cabeceraMiembro(_ m: Miembro) -> String {
+        if let baja = m.estado.baja {
+            return L.t("Baja · ", "Removed · ") + Fechas.diaLegible(baja.fecha)
+        }
+        if m.esRecibido { return L.t("Recibido por traslado", "Received by transfer") }
+        if m.esNuevo() { return L.t("Nuevo este año", "New this year") }
+        return m.miembroDesde
+    }
+
+    /// **Dos cápsulas cuando hay traslado abierto**, igual que la fila: el
+    /// estado dice que sigue activa —que es verdad— y la otra que está a medio
+    /// irse.
+    private func capsulasMiembro(_ m: Miembro) -> [CapsulaTarjeta] {
+        var c: [CapsulaTarjeta] = []
+        if let baja = m.estado.baja {
+            c.append(.init(texto: baja.etiqueta, color: CapsulaTarjeta.grisTerminal))
+        } else {
+            c.append(.init(texto: m.estado.etiqueta, color: m.estado.color))
+        }
+        if let t = m.trasladoEnCurso { c.append(.init(texto: t.etiqueta, color: Paleta.aviso)) }
+        return c
     }
 
     private func filaSeguimiento(_ m: Miembro) -> some View {

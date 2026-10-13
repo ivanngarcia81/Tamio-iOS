@@ -318,6 +318,37 @@ struct OfflineDepositosRepository: DepositosRepository {
         return estado != CorteFila.depositado
     }
 
+    /// **En qué corte va cada ingreso y cuándo**, para las listas del teléfono
+    /// y del iPad: «Depósito: 9 oct» o «Corte 12 oct». Movimiento → la fecha
+    /// "YYYY-MM-DD" y si ese corte ya se depositó. Depositado, manda la fecha
+    /// del depósito (o la del corte si no tiene fila de depósito); sin
+    /// depositar, la del corte, que es cuándo se juntó el dinero.
+    ///
+    /// Va aparte y no como campo de `Movimiento` porque solo lo quieren las
+    /// listas, y meterlo en el modelo obligaría a resolverlo en cada lectura
+    /// de los dos targets.
+    static func cortesDeIngresos() -> [String: (fecha: String, depositado: Bool)] {
+        let filas = (try? BaseLocal.compartida.cola.read { db in
+            try Row.fetchAll(db, sql: """
+                select cm.movimientoId as id, c.estado as estado,
+                       case when c.estado = ? then coalesce(nullif(d.fecha, ''), c.fecha)
+                            else c.fecha end as fecha
+                from corteMovimiento cm
+                join corte c on c.id = cm.corteId and c.borrado = 0
+                left join deposito d on d.id = c.depositoId and d.borrado = 0
+                where cm.borrado = 0
+                """, arguments: [CorteFila.depositado])
+        }) ?? []
+        var cortes: [String: (fecha: String, depositado: Bool)] = [:]
+        for f in filas {
+            if let id: String = f["id"], let fecha: String = f["fecha"], !fecha.isEmpty {
+                let estado: String? = f["estado"]
+                cortes[id] = (fecha, estado == CorteFila.depositado)
+            }
+        }
+        return cortes
+    }
+
     static func enAlgunCorte(_ movimientoId: String, _ db: Database) throws -> Bool {
         try CorteMovimientoFila
             .filter(Column("movimientoId") == movimientoId && Column("borrado") == false)

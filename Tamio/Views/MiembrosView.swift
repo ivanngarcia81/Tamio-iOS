@@ -34,12 +34,15 @@ struct MiembrosView: View {
         case nueva
         case editar(Aportante)
         case compartir(URL)
+        /// La constancia anual pedida desde el ⋯ de la tarjeta del teléfono.
+        case constancia(Aportante)
 
         var id: String {
             switch self {
             case .nueva:                    return "n"
             case .editar(let a):            return "e\(a.id)"
             case .compartir(let u):         return "c\(u.absoluteString)"
+            case .constancia(let a):        return "k\(a.id)"
             }
         }
     }
@@ -62,6 +65,8 @@ struct MiembrosView: View {
                     NuevoAportanteView(existente: a) { a in Task { await vm.actualizar(a) } }
                 case .compartir(let url):
                     CompartirArchivo(url: url)
+                case .constancia(let a):
+                    DocumentoAportanteView(aportante: a, tipo: .constancia)
                 }
             }
             .task { await vm.cargar() }
@@ -108,7 +113,7 @@ struct MiembrosView: View {
             if geo.size.width >= Esp.anchoMaestroDetalle {
                 HStack(spacing: 0) {
                     listaColumna
-                        .frame(width: Esp.columnaMaestra)
+                        .frame(width: Esp.columnaLista(geo.size.width))
                     Divider()
                     if let a = vm.seleccion {
                         AportanteDetalle(a: a, onEditar: { hoja = .editar(a) })
@@ -506,10 +511,21 @@ struct MiembrosView: View {
     @ViewBuilder
     private var listaMiembrosCuerpo: some View {
         List {
-            ForEach(vm.itemsFiltrados) { a in
-                fila(a)
-                    .contentShape(Rectangle())
-                    .onTapGesture { abrir(a) }
+            let items = vm.itemsFiltrados
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
+                if compacto {
+                    tarjeta(a)
+                        .contentShape(Rectangle())
+                        .onTapGesture { abrir(a) }
+                        .tarjetaDeLista()
+                } else {
+                    let sel = a.id == vm.seleccionId
+                    let anteriorSel = i > 0 && items[i - 1].id == vm.seleccionId
+                    filaVuelo(a)
+                        .contentShape(Rectangle())
+                        .onTapGesture { abrir(a) }
+                        .filaDePanel(primera: i == 0, raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
+                }
             }
         }
         // **Una lista sin filas tiene que decir por qué.** Sin esto la columna
@@ -534,42 +550,103 @@ struct MiembrosView: View {
         }
     }
 
-    private func fila(_ a: Aportante) -> some View {
-        let esSel = a.id == vm.seleccionId
-        return HStack(spacing: 12) {
-            Avatar(iniciales: a.iniciales, color: a.estado.color)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(a.nombre).font(.subheadline.weight(.medium)).lineLimit(1)
-                Text(a.subtitulo).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+    // MARK: - Tarjeta del teléfono
+
+    private func tarjeta(_ a: Aportante) -> some View {
+        let anio = vm.anio
+        let delAnio = a.aportes(anio: anio)
+        let total = a.total(anio: anio)
+        let atrasado = !a.estado.esBaja && a.atrasadoEnAportes
+        return TarjetaLista(
+            cabecera: cabeceraAportante(a),
+            capsulas: capsulasAportante(a, atrasado: atrasado),
+            icono: AvatarTarjeta(iniciales: a.iniciales, color: a.estado.color),
+            titulo: a.nombre,
+            detalle: a.subtitulo.isEmpty ? nil : a.subtitulo,
+            cifra: Money.fmt(total),
+            colorCifra: total == 0 ? .secondary : .primary,
+            pieCifra: String(anio),
+            // **Promedio por aporte**, no por mes: el total del año entre los
+            // aportes del año. Con cero aportes no hay nada que dividir.
+            franja: [.init(rotulo: L.t("Aportes", "Gifts"), valor: "\(delAnio.count)"),
+                     .init(rotulo: L.t("Frecuencia", "Frequency"), valor: a.frecuencia.etiqueta),
+                     .init(rotulo: L.t("Promedio por aporte", "Avg per gift"),
+                           valor: delAnio.isEmpty ? "—" : Money.fmt(total / delAnio.count))],
+            tono: atrasado ? .aviso : .gris
+        ) {
+            Button { hoja = .editar(a) } label: {
+                Label(L.t("Editar", "Edit"), systemImage: "pencil")
             }
-            Spacer(minLength: 6)
-            VStack(alignment: .trailing, spacing: 4) {
-                // La regla de §4: una cifra de dinero no se parte ni se
-                // recorta. Sin ella, en AX1 esta columna sacaba "$19,600"
-                // sobre ".00" y "$4,050." sobre "00", que es peor que una
-                // cifra pequeña: parecen dos números.
-                Text(Money.fmt(a.total(anio: vm.anio))).font(.subheadline.weight(.semibold)).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                // Solo las bajas por traslado: el traslado EN CURSO no es un
-                // estado de la persona sino un expediente, y aquí no se ve.
-                if a.estado.baja?.motivo == "traslado" {
-                    Text(L.t("Trasladado", "Transferred"))
-                        .font(.caption2.weight(.semibold)).foregroundStyle(Paleta.aviso)
-                        .padding(.horizontal, Esp.hueco).padding(.vertical, 2)
-                        .background(Paleta.avisoFill, in: Capsule())
-                } else if let atraso = a.periodosSinAportar, a.atrasadoEnAportes {
-                    Text(a.frecuencia.periodos(atraso))
-                        .font(.caption2.weight(.semibold)).foregroundStyle(Paleta.aviso)
-                        .padding(.horizontal, Esp.hueco).padding(.vertical, 2)
-                        .background(Paleta.avisoFill, in: Capsule())
-                }
+            Button { hoja = .constancia(a) } label: {
+                Label(L.t("Constancia anual…", "Annual statement…"), systemImage: "doc.badge.gearshape")
             }
         }
-        .padding(.vertical, 10)
-        // La selección persistente es idioma de iPad, donde lista y detalle
-        // conviven. En iPhone la fila navega y volver la dejaba marcada como si
-        // siguiera abierta. Mismo arreglo que en Ingresos/Gastos.
-        .filaDeLista(seleccionada: esSel && !compacto, columna: !compacto)
+    }
+
+    // MARK: - Fila del iPad
+
+    /// A la izquierda el día del último aporte; arriba la frecuencia y el
+    /// atraso; abajo el total del año y cuántos aportes lo hacen.
+    private func filaVuelo(_ a: Aportante) -> some View {
+        let anio = vm.anio
+        let n = a.aportes(anio: anio).count
+        let total = a.total(anio: anio)
+        let (dia, rotulo) = diaDelUltimoAporte(a)
+        var estados: [EstadoFila] = []
+        if let baja = a.estado.baja {
+            estados = [EstadoFila(texto: baja.etiqueta, color: .secondary)]
+        } else if a.atrasadoEnAportes, let p = a.periodosSinAportar {
+            estados = [EstadoFila(prefijo: L.t("Atraso", "Behind"), texto: a.frecuencia.periodos(p), color: Paleta.aviso)]
+        }
+        return FilaVuelo(
+            grande: dia,
+            colorGrande: a.ultimoAporte == nil ? .secondary : .primary,
+            rotuloGrande: rotulo,
+            simboloArriba: "repeat",
+            arriba: a.frecuencia.etiqueta,
+            estados: estados,
+            titulo: a.nombre,
+            dato1: DatoFila(simbolo: "dollarsign", texto: Money.fmt(total),
+                            colorTexto: total == 0 ? .secondary : .primary),
+            dato2: DatoFila(simbolo: "square.stack",
+                            texto: n == 1 ? L.t("1 aporte", "1 gift") : L.t("\(n) aportes", "\(n) gifts"))
+        )
+    }
+
+    /// «11» sobre «OCT»; si fue otro año, «DIC 25». Las fechas de aporte son de
+    /// día y se leen en UTC (ver `Fechas.diaLegible`).
+    private func diaDelUltimoAporte(_ a: Aportante) -> (String, String) {
+        guard let ultimo = a.ultimoAporte else { return ("—", L.t("SIN APORTES", "NO GIFTS")) }
+        let cal = Fechas.calendarioUTC
+        let f = L.formateador(Fechas.anio(de: ultimo) == cal.component(.year, from: Date()) ? "MMM" : "MMM yy")
+        f.timeZone = TimeZone(identifier: "UTC")
+        return (String(cal.component(.day, from: ultimo)),
+                f.string(from: ultimo).replacingOccurrences(of: ".", with: "").uppercased())
+    }
+
+    /// «Último aporte · dom, 11 oct», con el año si fue otro. Quien nunca ha
+    /// aportado no está atrasado: es otra cosa, y lo dice.
+    private func cabeceraAportante(_ a: Aportante) -> String {
+        guard let ultimo = a.ultimoAporte else { return L.t("Sin aportes todavía", "No gifts yet") }
+        let esteAnio = Fechas.anio(de: ultimo) == Calendar.current.component(.year, from: Date())
+        let f = L.formateador(esteAnio ? L.t("EEE, d MMM", "EEE, MMM d") : L.t("d MMM yyyy", "MMM d, yyyy"))
+        // Las fechas de aporte se guardan como día y se leen en UTC (ver
+        // `Fechas.diaLegible`): en la zona del aparato saldrían un día antes.
+        f.timeZone = TimeZone(identifier: "UTC")
+        return L.t("Último aporte · ", "Last gift · ") + f.string(from: ultimo).replacingOccurrences(of: ".", with: "")
+    }
+
+    /// La baja por traslado va en GRIS: ya terminó y no pide nada a nadie
+    /// (decidido con Iván el 13-oct; antes era naranja). El atraso, en naranja.
+    private func capsulasAportante(_ a: Aportante, atrasado: Bool) -> [CapsulaTarjeta] {
+        if let baja = a.estado.baja {
+            return [.init(texto: baja.etiqueta, color: CapsulaTarjeta.grisTerminal)]
+        }
+        if atrasado, let n = a.periodosSinAportar {
+            return [.init(texto: L.t("\(a.frecuencia.periodos(n)) de atraso", "\(a.frecuencia.periodos(n)) behind"),
+                          color: Paleta.aviso)]
+        }
+        return []
     }
 
     private func abrir(_ a: Aportante) {

@@ -702,3 +702,582 @@ extension View {
     }
 }
 
+
+// MARK: - Tarjeta de lista del teléfono
+
+/// **La tarjeta grande de las cuatro listas del teléfono**: Ingresos, Gastos,
+/// Aportantes y Membresía (handoff «Rediseño tarjetas tesorería iOS», 13-oct).
+/// Arriba la fecha y el estado en cápsula sólida, en medio el nombre y la cifra
+/// en grande, y abajo una franja con tres datos.
+///
+/// **Solo en el teléfono.** En la columna del iPad (320 pt) no cabe: el
+/// nombre y la cifra a 22 pt se pisaban. El iPad sigue con la fila de siempre
+/// hasta que llegue su diseño.
+///
+/// **22 pt y no los 27 de la segunda vuelta del diseño.** Medido sobre los
+/// 370 pt de la tarjeta: a 27, «+$19,600.00» se come 165 pt y a «Lucía
+/// Torres Beltrán» le quedan ~100, así que el nombre se partía en tres
+/// renglones y descuadraba la fila. A 22 caben los dos. Decidido con Iván.
+///
+/// Todo va con los estilos de texto del sistema y no con puntos fijos, para
+/// que con la letra grande de accesibilidad crezca todo junto y no se
+/// descuadre: el nombre y la cifra son `.title2`.
+struct TarjetaLista<Icono: View, Acciones: View>: View {
+    let cabecera: String
+    var capsulas: [CapsulaTarjeta] = []
+    let icono: Icono
+    let titulo: String
+    var detalle: String? = nil
+    var cifra: String? = nil
+    var colorCifra: Color = .primary
+    var pieCifra: String? = nil
+    let franja: [DatoFranja]
+    var tono: TonoFranja = .gris
+    @ViewBuilder var acciones: () -> Acciones
+
+    @Environment(\.colorScheme) private var esquema
+    @Environment(\.dynamicTypeSize) private var tamano
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                cabeceraVista
+                CuerpoTarjeta(conDetalle: detalle != nil, conCifra: cifra != nil) {
+                    icono
+                    Text(titulo)
+                        .font(.title2.bold())
+                        .foregroundStyle(.primary)
+                    if let detalle {
+                        Text(detalle)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            // Con letra de accesibilidad un renglón no da ni
+                            // para «Miembro desde 2018».
+                            .lineLimit(tamano.isAccessibilitySize ? 2 : 1)
+                    }
+                    if let cifra { cifraVista(cifra) }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 16)
+            franjaVista
+        }
+        .background(Paleta.superficieFila)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        // En oscuro la sombra no se ve contra el negro y solo ensucia el
+        // canto; la tarjeta ya se separa del suelo por su gris.
+        .shadow(color: .black.opacity(esquema == .dark ? 0 : 0.06), radius: 12, y: 5)
+    }
+
+    // MARK: Cabecera
+
+    /// Fecha y cápsulas a la izquierda, el ⋯ siempre arriba a la derecha.
+    /// **Las cápsulas no se parten**: si no caben junto a la fecha bajan de
+    /// renglón, y si tampoco caben juntas, una debajo de otra.
+    private var cabeceraVista: some View {
+        HStack(alignment: .top, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { textoCabecera; filaCapsulas }
+                VStack(alignment: .leading, spacing: 6) { textoCabecera; filaCapsulas }
+                VStack(alignment: .leading, spacing: 6) {
+                    textoCabecera
+                    ForEach(capsulas, id: \.self) { capsula($0) }
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            menu
+        }
+    }
+
+    private var textoCabecera: some View {
+        Text(cabecera)
+            .font(.headline)
+            .foregroundStyle(.primary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var filaCapsulas: some View {
+        HStack(spacing: 6) { ForEach(capsulas, id: \.self) { capsula($0) } }
+    }
+
+    private func capsula(_ c: CapsulaTarjeta) -> some View {
+        Text(c.texto)
+            .font(.footnote.bold())
+            .lineLimit(1)
+            .foregroundStyle(Paleta.sobre(c.color, esquema))
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(c.color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .fixedSize()
+    }
+
+    /// El ⋯ en vertical, como en el diseño. 44 pt de toque aunque el dibujo
+    /// sea pequeño: es lo mínimo que pide Apple para un dedo.
+    private var menu: some View {
+        Menu { acciones() } label: {
+            Image(systemName: "ellipsis")
+                .rotationEffect(.degrees(90))
+                .font(.body.weight(.bold))
+                .foregroundStyle(Color.etiquetaSecundaria)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        // Sin esto el ⋯ toma el verde de la app: es un control secundario y
+        // en verde competía con la cifra, que es lo que lleva el color.
+        .buttonStyle(.plain)
+        .padding(.top, -8).padding(.trailing, -12).padding(.bottom, -8)
+        .accessibilityLabel(L.t("Más acciones", "More actions"))
+    }
+
+    // MARK: Cifra
+
+    /// **Una cifra no se parte ni se recorta** (§4): un renglón y, si no
+    /// cabe, se encoge.
+    private func cifraVista(_ cifra: String) -> some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            Text(cifra)
+                .font(.title2.bold())
+                .monospacedDigit()
+                .foregroundStyle(colorCifra)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            if let pieCifra {
+                Text(pieCifra)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    // MARK: Franja
+
+    @ViewBuilder
+    private var franjaVista: some View {
+        let c = coloresFranja
+        Group {
+            // Con la letra de accesibilidad los tres datos no caben en fila:
+            // van uno por renglón, rótulo a la izquierda y valor a la derecha.
+            if tamano.isAccessibilitySize {
+                VStack(spacing: 0) {
+                    ForEach(Array(franja.enumerated()), id: \.offset) { i, d in
+                        if i > 0 { Rectangle().fill(c.raya).frame(height: 1) }
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(d.rotulo).font(.callout.weight(.semibold)).foregroundStyle(c.rotulo)
+                            Spacer(minLength: 12)
+                            Text(d.valor).font(.body.bold()).foregroundStyle(.primary)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        .padding(.vertical, 10)
+                    }
+                }
+                .padding(.vertical, 4)
+            } else {
+                // Primero cada columna a su medida, que es lo que dibuja el
+                // diseño y lo que deja «Transferencia» entera. Si no cabe
+                // —«Transferencia SPEI», «Promedio por aporte»—, tres columnas
+                // iguales donde el rótulo y el valor bajan de renglón por sus
+                // espacios en vez de cortarse.
+                ViewThatFits(in: .horizontal) {
+                    filaFranja(ajustada: true)
+                    filaFranja(ajustada: false)
+                }
+                .padding(.vertical, 12)
+            }
+        }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity)
+        .background(c.fondo)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// **Alineados por el valor, no por el rótulo.** «Faltas seguidas» o
+    /// «Promedio por aporte» ocupan dos renglones, y arriba alineados dejaban
+    /// su valor más abajo que los otros.
+    private func filaFranja(ajustada: Bool) -> some View {
+        let c = coloresFranja
+        return HStack(alignment: .lastTextBaseline, spacing: ajustada ? 0 : 12) {
+            ForEach(Array(franja.enumerated()), id: \.offset) { i, d in
+                if i > 0 {
+                    if ajustada { Spacer(minLength: 10) }
+                    Rectangle().fill(c.raya).frame(width: 1, height: 36)
+                        .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
+                    if ajustada { Spacer(minLength: 10) }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(d.rotulo)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(c.rotulo)
+                        .fixedSize(horizontal: ajustada, vertical: true)
+                    Text(d.valor)
+                        .font(.body.bold())
+                        .foregroundStyle(.primary)
+                        .lineLimit(ajustada ? 1 : 2)
+                        .fixedSize(horizontal: ajustada, vertical: true)
+                }
+                .frame(maxWidth: ajustada ? nil : .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    /// Los rellenos ya llevan su alpha en el catálogo (ver `Paleta`): no se les
+    /// pone `.opacity()` encima. El gris es el relleno terciario del sistema,
+    /// que es justo el 12 % / 24 % del diseño.
+    private var coloresFranja: (fondo: Color, rotulo: Color, raya: Color) {
+        switch tono {
+        case .gris:  return (Color(.tertiarySystemFill), .secondary, Color(.separator))
+        case .aviso: return (Paleta.avisoFill, Paleta.aviso, Paleta.avisoStroke)
+        case .verde: return (Paleta.brandFill, Paleta.brand, Paleta.brandStroke)
+        case .rojo:  return (Paleta.negativoFill, Paleta.negativo, Paleta.negativo.opacity(0.3))
+        }
+    }
+}
+
+/// El color de la franja. **Lo pone la cápsula que manda**, no cada pantalla
+/// por su cuenta: rojo si no subió, naranja si pide algo, verde si ya está en
+/// el banco, gris si no hay nada que hacer.
+enum TonoFranja { case gris, aviso, verde, rojo }
+
+/// Una cápsula de estado de la tarjeta: relleno sólido y el texto encima que
+/// más contrasta (`Paleta.sobre`).
+struct CapsulaTarjeta: Hashable {
+    let texto: String
+    let color: Color
+
+    /// El gris de lo que ya terminó (una baja, un traslado cerrado) como
+    /// relleno. `etiquetaSecundaria` es un gris con transparencia y el texto
+    /// encima no se podía calcular bien; este es sólido.
+    static let grisTerminal: Color = .dinamico(claro: 0x636366, oscuro: 0xAEAEB2)
+}
+
+/// Uno de los tres datos de la franja: «Folio: 84».
+struct DatoFranja: Hashable {
+    let rotulo: String
+    let valor: String
+}
+
+/// **El icono, el nombre y la cifra**, con una regla que un `HStack` no sabe
+/// cumplir: el nombre puede ocupar DOS renglones junto a la cifra; si
+/// necesitara tres, la cifra baja al renglón de abajo, alineada a la derecha.
+///
+/// `ViewThatFits` no sirve aquí: compara el ancho IDEAL, que es el del nombre
+/// en un solo renglón, así que mandaba la cifra abajo en cuanto el nombre
+/// tenía que partirse, aunque partido en dos cupiera de sobra.
+///
+/// Hijos, en orden: icono, título, detalle (si `conDetalle`) y cifra (si
+/// `conCifra`).
+private struct CuerpoTarjeta: Layout {
+    let conDetalle: Bool
+    let conCifra: Bool
+    private let hueco: CGFloat = 12
+    private let huecoTexto: CGFloat = 2
+    private let huecoCifraAbajo: CGFloat = 6
+
+    private struct Medida {
+        var alLado: Bool
+        var icono: CGSize
+        var anchoTexto: CGFloat
+        var titulo: CGFloat
+        var detalle: CGFloat
+        var bloqueTexto: CGFloat
+        var cifra: CGSize
+        var alto: CGFloat
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ancho = proposal.width ?? 360
+        return CGSize(width: ancho, height: medir(ancho, subviews).alto)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let m = medir(bounds.width, subviews)
+        let cuerpoAlto = m.alLado ? m.alto : m.alto - huecoCifraAbajo - m.cifra.height
+        // El icono va centrado con el texto mientras el texto no sea más alto
+        // que él; si lo es (nombre en dos renglones), se queda arriba.
+        let yIcono = m.bloqueTexto > m.icono.height ? 0 : (cuerpoAlto - m.icono.height) / 2
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + yIcono),
+                          proposal: ProposedViewSize(m.icono))
+        let xTexto = bounds.minX + m.icono.width + hueco
+        var y = bounds.minY + max(0, (cuerpoAlto - m.bloqueTexto) / 2)
+        subviews[1].place(at: CGPoint(x: xTexto, y: y),
+                          proposal: ProposedViewSize(width: m.anchoTexto, height: m.titulo))
+        y += m.titulo + huecoTexto
+        if conDetalle {
+            subviews[2].place(at: CGPoint(x: xTexto, y: y),
+                              proposal: ProposedViewSize(width: m.anchoTexto, height: m.detalle))
+        }
+        if conCifra, let cifra = subviews.last {
+            let yCifra = m.alLado ? (m.alto - m.cifra.height) / 2 : cuerpoAlto + huecoCifraAbajo
+            cifra.place(at: CGPoint(x: bounds.maxX - m.cifra.width, y: bounds.minY + yCifra),
+                        proposal: ProposedViewSize(m.cifra))
+        }
+    }
+
+    private func medir(_ ancho: CGFloat, _ s: Subviews) -> Medida {
+        let icono = s[0].sizeThatFits(.unspecified)
+        let titulo = s[1]
+        let detalle: LayoutSubview? = conDetalle ? s[2] : nil
+        let anchoSinCifra = max(0, ancho - icono.width - hueco)
+        var cifra = CGSize.zero
+        var alLado = true
+        var anchoTexto = anchoSinCifra
+        if conCifra, let vista = s.last {
+            let ideal = vista.sizeThatFits(.unspecified)
+            // La cifra nunca más ancha que la tarjeta: ahí se encoge sola.
+            cifra = vista.sizeThatFits(ProposedViewSize(width: min(ideal.width, ancho), height: nil))
+            let anchoAlLado = anchoSinCifra - cifra.width - hueco
+            let renglon = titulo.sizeThatFits(.unspecified).height
+            let altoAlLado = titulo.sizeThatFits(ProposedViewSize(width: max(1, anchoAlLado), height: nil)).height
+            // Medio renglón de holgura: dos renglones no miden exactamente el
+            // doble de uno, y con `+ 1` se iba la cifra abajo con nombres que
+            // sí cabían en dos.
+            alLado = anchoAlLado > 60 && altoAlLado < renglon * 2.5
+            if alLado { anchoTexto = anchoAlLado }
+        }
+        let altoTitulo = titulo.sizeThatFits(ProposedViewSize(width: anchoTexto, height: nil)).height
+        let altoDetalle = detalle?.sizeThatFits(ProposedViewSize(width: anchoTexto, height: nil)).height ?? 0
+        let bloque = altoTitulo + (conDetalle ? huecoTexto + altoDetalle : 0)
+        let cuerpo = max(icono.height, bloque)
+        let alto = alLado ? max(cuerpo, cifra.height) : cuerpo + huecoCifraAbajo + cifra.height
+        return Medida(alLado: alLado, icono: icono, anchoTexto: anchoTexto,
+                      titulo: altoTitulo, detalle: altoDetalle, bloqueTexto: bloque,
+                      cifra: cifra, alto: alto)
+    }
+}
+
+extension View {
+    /// El hueco y el suelo de una tarjeta grande dentro de un `List`: 16 pt a
+    /// los lados y 14 entre tarjetas, como el diseño. Es el par de
+    /// `filaDeLista` para estas tarjetas, que traen su propio fondo y radio.
+    func tarjetaDeLista() -> some View {
+        self
+            .listRowInsets(EdgeInsets(top: 0, leading: Esp.pantalla,
+                                      bottom: 14, trailing: Esp.pantalla))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+    }
+}
+
+/// El icono redondo de 44 pt de la tarjeta, para lo que no son iniciales (la
+/// categoría de un movimiento). Mismo trato que `Avatar`: disco tintado y el
+/// símbolo en el color pleno.
+struct IconoTarjeta: View {
+    let simbolo: String
+    let color: Color
+    @ScaledMetric(relativeTo: .title2) private var lado: CGFloat = 44
+
+    var body: some View {
+        Image(systemName: simbolo)
+            .font(.system(size: lado * 0.42, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(width: lado, height: lado)
+            .background(color.opacity(0.16), in: Circle())
+    }
+}
+
+/// Las iniciales de la tarjeta, a 44 pt que crecen con la letra.
+struct AvatarTarjeta: View {
+    let iniciales: String
+    let color: Color
+    @ScaledMetric(relativeTo: .title2) private var lado: CGFloat = 44
+
+    var body: some View { Avatar(iniciales: iniciales, color: color, lado: lado) }
+}
+
+// MARK: - Fila del iPad, al estilo de la lista de vuelos
+
+extension Esp {
+    /// **La columna de la lista en el iPad, con las filas grandes.** 420 pt
+    /// cuando a la ficha de la derecha le quedan al menos 430 —que es lo que
+    /// mide hoy en el iPad de 13" en vertical y ahí se lee bien—; si no, la
+    /// columna de siempre, 320, con las mismas filas.
+    ///
+    /// Medido sobre el ancho que le queda a la pantalla al lado de la barra
+    /// lateral: 13" en horizontal ≈ 1094 → 420; 11" en horizontal ≈ 898 → 420;
+    /// 13" en vertical ≈ 750 → 320.
+    static func columnaLista(_ disponible: CGFloat) -> CGFloat {
+        disponible - columnaListaAncha >= 430 ? columnaListaAncha : columnaMaestra
+    }
+
+    static let columnaListaAncha: CGFloat = 420
+}
+
+/// Uno de los estados de la esquina de arriba a la derecha: «Depósito
+/// **Pendiente**». El prefijo va en gris y el valor en su color.
+struct EstadoFila: Hashable {
+    var prefijo: String = ""
+    let texto: String
+    let color: Color
+}
+
+/// Uno de los dos datos de abajo, con su icono en un círculo.
+struct DatoFila: Hashable {
+    let simbolo: String
+    let texto: String
+    var colorTexto: Color = .etiquetaSecundariaFuerte
+    /// Relleno del círculo; `nil` = el gris de siempre.
+    var fondo: Color? = nil
+    var tintaIcono: Color = .etiquetaSecundariaFuerte
+}
+
+extension Color {
+    /// El gris oscuro de los datos secundarios de la fila (#3C3C43 en claro).
+    static var etiquetaSecundariaFuerte: Color { Color(.label).opacity(0.78) }
+}
+
+/// **La fila de la lista del iPad** (handoff «Maestro detalle iPad», 13-oct),
+/// copiada de la lista de vuelos que eligió Iván: un dato grande a la
+/// izquierda con su rótulo debajo —el día, o el % de asistencia—; arriba el
+/// folio y el estado en color a la derecha; el nombre completo en negrita; y
+/// abajo el monto y el método, cada uno con su icono en círculo.
+///
+/// **El nombre no se recorta.** La fila de antes decía «Diezmo · Ana L…» en la
+/// columna de 320 pt; esta deja que el nombre baje de renglón.
+struct FilaVuelo: View {
+    let grande: String
+    var colorGrande: Color = .primary
+    let rotuloGrande: String
+    var anchoIzquierda: CGFloat = 48
+    let simboloArriba: String
+    var colorSimboloArriba: Color = .secondary
+    let arriba: String
+    var estados: [EstadoFila] = []
+    let titulo: String
+    let dato1: DatoFila
+    var dato2: DatoFila? = nil
+
+    @ScaledMetric(relativeTo: .body) private var circulo: CGFloat = 20
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(spacing: 2) {
+                Text(grande)
+                    .font(.system(.title, design: .default).weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(colorGrande)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(rotuloGrande)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(width: anchoIzquierda)
+
+            VStack(alignment: .leading, spacing: 5) {
+                // Si el estado no cabe junto al folio, baja debajo de él en vez
+                // de recortarse: en la columna de 320 «Pendiente de revisar»
+                // no entra al lado.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { lineaArriba; Spacer(minLength: 8); lineaEstados }
+                    VStack(alignment: .leading, spacing: 3) { lineaArriba; lineaEstados }
+                }
+                Text(titulo)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { datos }
+                    VStack(alignment: .leading, spacing: 4) { datos }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 15)
+        .padding(.leading, 8)
+        .padding(.trailing, 14)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var lineaArriba: some View {
+        HStack(spacing: 6) {
+            Image(systemName: simboloArriba)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(colorSimboloArriba)
+            Text(arriba)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+    }
+
+    private var lineaEstados: some View {
+        HStack(spacing: 10) {
+            ForEach(estados, id: \.self) { e in
+                (Text(e.prefijo.isEmpty ? "" : e.prefijo + " ").foregroundStyle(.secondary)
+                 + Text(e.texto).fontWeight(.semibold).foregroundStyle(e.color))
+                    .font(.subheadline)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var datos: some View {
+        dato(dato1, peso: .semibold)
+        if let dato2 { dato(dato2, peso: .medium) }
+    }
+
+    private func dato(_ d: DatoFila, peso: Font.Weight) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: d.simbolo)
+                .font(.system(size: circulo * 0.55, weight: .bold))
+                .foregroundStyle(d.tintaIcono)
+                .frame(width: circulo, height: circulo)
+                .background(d.fondo ?? Color(.tertiarySystemFill), in: Circle())
+            Text(d.texto)
+                .font(.body.weight(peso))
+                .monospacedDigit()
+                .foregroundStyle(d.colorTexto)
+                .lineLimit(1)
+        }
+        .fixedSize()
+    }
+}
+
+extension View {
+    /// **Las filas del iPad van en un solo panel**, no en tarjetas sueltas: un
+    /// fondo blanco corrido con rayas finas entre fila y fila, como la lista de
+    /// vuelos. La primera fila redondea las esquinas de arriba; la raya no va
+    /// encima de la primera ni pegada a la seleccionada, que ya se separa por
+    /// su relleno.
+    func filaDePanel(primera: Bool, raya: Bool, seleccionada: Bool) -> some View {
+        self
+            .background(seleccionada ? Paleta.brandFill : .clear,
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(alignment: .top) {
+                if raya {
+                    Rectangle().fill(Color(.separator)).frame(height: 0.5)
+                        .padding(.horizontal, 12)
+                }
+            }
+            .padding(.horizontal, 6)
+            .padding(.top, primera ? 6 : 0)
+            .accessibilityAddTraits(seleccionada ? .isSelected : [])
+            .listRowInsets(EdgeInsets(top: 0, leading: Esp.chip, bottom: 0, trailing: Esp.chip))
+            .listRowBackground(
+                UnevenRoundedRectangle(topLeadingRadius: primera ? 24 : 0,
+                                       topTrailingRadius: primera ? 24 : 0, style: .continuous)
+                    .fill(Paleta.superficieFila)
+                    .padding(.horizontal, Esp.chip)
+            )
+            .listRowSeparator(.hidden)
+    }
+}
+
+/// El icono del método de pago, para la fila del iPad.
+enum SimboloMetodo {
+    static func de(_ metodo: String) -> String {
+        switch Catalogos.clave(deMetodo: metodo) {
+        case .efectivo:      return "banknote"
+        case .cheque:        return "signature"
+        case .transferencia: return "arrow.left.arrow.right"
+        case .tarjeta:       return "creditcard"
+        case .domiciliado:   return "arrow.triangle.2.circlepath"
+        case nil:            return "ellipsis"
+        }
+    }
+}
