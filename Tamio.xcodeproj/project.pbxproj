@@ -20,6 +20,7 @@
 		0A8423DBC7E8A64EA5B1213C /* Miembro.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0ECAB8AB3DDB7471075342 /* Miembro.swift */; };
 		0B8D01419956FF26F533080D /* PDFExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A3F1E2883B1BF903DAF0E8 /* PDFExport.swift */; };
 		2138D5BDB967FF763A93AD05 /* CorteHojaPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D35F4A3D09BCCFDBFE8D2F /* CorteHojaPDF.swift */; };
+		4BD423B938D08C71594D61EE /* ConciliacionHojaPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = C782BC633BD045F53279FFF0 /* ConciliacionHojaPDF.swift */; };
 		4DBF606C345FD148284015FB /* HojaCultoPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = 865BE312EBDD2CB23DC6BC06 /* HojaCultoPDF.swift */; };
 		137249E0C47E3FEED94E9A1F /* PiezasPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0D80E6AA0B9573356F6C3F /* PiezasPDF.swift */; };
 		0C89DBA6C761483BB7766DB8 /* MovimientosRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C8C96D1BB6EF88E7492B545 /* MovimientosRepository.swift */; };
@@ -201,6 +202,7 @@
 		A2BD39D2F5801E8FCDD75718 /* Reporte.swift in Sources */ = {isa = PBXBuildFile; fileRef = 318D735C25A98F16DC683F15 /* Reporte.swift */; };
 		A4EB264BFDFFE8BD35E85337 /* PDFExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A3F1E2883B1BF903DAF0E8 /* PDFExport.swift */; };
 		8CA7B0E77349B83BEA384A96 /* CorteHojaPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D35F4A3D09BCCFDBFE8D2F /* CorteHojaPDF.swift */; };
+		BA1DB177DD7556D2D368A97F /* ConciliacionHojaPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = C782BC633BD045F53279FFF0 /* ConciliacionHojaPDF.swift */; };
 		A80B0A3FE0F12098DF2E4BEE /* HojaCultoPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = 865BE312EBDD2CB23DC6BC06 /* HojaCultoPDF.swift */; };
 		86F49EE5C47DFD1B306583BC /* PiezasPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0D80E6AA0B9573356F6C3F /* PiezasPDF.swift */; };
 		A513D9DEB1A92B422ED58314 /* KPICard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00CF93CF0E516BCEF91ABCC6 /* KPICard.swift */; };
@@ -363,6 +365,7 @@
 		556C631D33CF32ED1B99031A /* Pieces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pieces.swift; sourceTree = "<group>"; };
 		59A3F1E2883B1BF903DAF0E8 /* PDFExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFExport.swift; sourceTree = "<group>"; };
 		B5D35F4A3D09BCCFDBFE8D2F /* CorteHojaPDF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CorteHojaPDF.swift; sourceTree = "<group>"; };
+		C782BC633BD045F53279FFF0 /* ConciliacionHojaPDF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConciliacionHojaPDF.swift; sourceTree = "<group>"; };
 		865BE312EBDD2CB23DC6BC06 /* HojaCultoPDF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HojaCultoPDF.swift; sourceTree = "<group>"; };
 		BD0D80E6AA0B9573356F6C3F /* PiezasPDF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiezasPDF.swift; sourceTree = "<group>"; };
 		5B5ECF3C352C8A25CF9A50EA /* MiembrosRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiembrosRepository.swift; sourceTree = "<group>"; };
@@ -668,6 +671,7 @@
 				630E8CADA66AF06CEC50D6D5 /* Palette.swift */,
 				59A3F1E2883B1BF903DAF0E8 /* PDFExport.swift */,
 				B5D35F4A3D09BCCFDBFE8D2F /* CorteHojaPDF.swift */,
+				C782BC633BD045F53279FFF0 /* ConciliacionHojaPDF.swift */,
 				865BE312EBDD2CB23DC6BC06 /* HojaCultoPDF.swift */,
 				BD0D80E6AA0B9573356F6C3F /* PiezasPDF.swift */,
 				D624B7AA19596E66494F18D3 /* Permisos.swift */,
@@ -968,6 +972,7 @@
 				298F3401DC447EC09CC8AA9D /* OfflineMovimientosRepository.swift in Sources */,
 				A4EB264BFDFFE8BD35E85337 /* PDFExport.swift in Sources */,
 				8CA7B0E77349B83BEA384A96 /* CorteHojaPDF.swift in Sources */,
+				BA1DB177DD7556D2D368A97F /* ConciliacionHojaPDF.swift in Sources */,
 				A80B0A3FE0F12098DF2E4BEE /* HojaCultoPDF.swift in Sources */,
 				86F49EE5C47DFD1B306583BC /* PiezasPDF.swift in Sources */,
 				73F51DDAA99039892B8563CC /* Palette.swift in Sources */,
@@ -1132,6 +1137,7 @@
 				E9B6CA49C255ABAF523A707E /* OfflineMovimientosRepository.swift in Sources */,
 				0B8D01419956FF26F533080D /* PDFExport.swift in Sources */,
 				2138D5BDB967FF763A93AD05 /* CorteHojaPDF.swift in Sources */,
+				4BD423B938D08C71594D61EE /* ConciliacionHojaPDF.swift in Sources */,
 				4DBF606C345FD148284015FB /* HojaCultoPDF.swift in Sources */,
 				137249E0C47E3FEED94E9A1F /* PiezasPDF.swift in Sources */,
 				D234DFBF05FFB31A64866326 /* Palette.swift in Sources */,

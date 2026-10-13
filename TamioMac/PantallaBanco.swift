@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import PDFKit
 
 // MARK: - Configuración › Banco (M2, M3, M6, M10, M11)
 
@@ -523,6 +524,8 @@ struct PantallaBanco: View {
     /// La franja del resultado de una acción en lote (M12).
     @State private var resultado: Resultado?
     @State private var trabajando = false
+    /// La conciliación impresa de «Emparejados», ya repartida en páginas.
+    @State private var conciliacion: ConciliacionEnPDF?
 
     enum Lista: Hashable { case sinApuntar, sinLlegar, emparejados }
     enum Quien: Hashable { case todos, tamio, aMano }
@@ -588,6 +591,7 @@ struct PantallaBanco: View {
             let lineas = lineasElegidas.filter { !$0.pendiente }
             if acciones, lista == .sinApuntar, !lineas.isEmpty { creando = lineas }
         }
+        .sheet(item: $conciliacion) { c in VistaPreviaConciliacionMac(hoja: c.hoja) }
         .sheet(item: Binding(get: { creando.map(LoteCrear.init) }, set: { if $0 == nil { creando = nil } })) { lote in
             HojaCrearDesdeBanco(lineas: lote.lineas) { hechas, fallos in
                 creando = nil
@@ -693,6 +697,17 @@ struct PantallaBanco: View {
             }
             .labelsHidden().fixedSize()
             .disabled(estado.trayendo)
+            // **Lo emparejado, en papel** (Iván, 13-oct): con la cuenta y el
+            // mes de al lado, lo mismo que enseña la lista. Sin el filtro de
+            // quién emparejó: la conciliación es de todo lo emparejado.
+            if lista == .emparejados && !emparejados.isEmpty && !estado.trayendo {
+                Button {
+                    conciliacion = ConciliacionEnPDF(hoja: ConciliacionHojaPDF(filtro: filtro))
+                } label: {
+                    Label(L.t("Conciliación en PDF", "Reconciliation PDF"), systemImage: "printer")
+                }
+                .help(L.t("Ver e imprimir lo emparejado", "View and print what was matched"))
+            }
             if permisos.rol != .secretaria {
                 Button(L.t("Actualizar", "Update")) { Task { await actualizar() } }
                     .disabled(conexion == .actualizando || sinRed || estado.trayendo)
@@ -1928,4 +1943,85 @@ func abrirEnNavegador(_ url: URL) {
     }
     #endif
     NSWorkspace.shared.open(url)
+}
+
+// MARK: - La conciliación en PDF
+
+/// **La conciliación a tamaño de papel, con Compartir e Imprimir.** Sigue a la
+/// previa del corte (`TablaDepositos.swift`): las páginas sueltas, a escala 1,
+/// y el PDF sale de la MISMA hoja que se ve.
+private struct VistaPreviaConciliacionMac: View {
+    let hoja: ConciliacionHojaPDF
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var ancla = AnclaCompartir()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text(L.t("Conciliación bancaria", "Bank reconciliation"))
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Button {
+                    compartir()
+                } label: {
+                    Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up")
+                }
+                .background(VistaAncla(ancla: ancla))
+                Button {
+                    imprimir()
+                } label: {
+                    Label(L.t("Imprimir…", "Print…"), systemImage: "printer")
+                }
+                .keyboardShortcut("p", modifiers: .command)
+                Button(L.t("Cerrar", "Close")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .overlay(alignment: .bottom) { Divider() }
+
+            ScrollView {
+                VStack(spacing: 20) {
+                    ForEach(0..<hoja.numeroDePaginas, id: \.self) { i in
+                        hoja.pagina(i)
+                            .compositingGroup()
+                            .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+                    }
+                }
+                .padding(28)
+                .frame(maxWidth: .infinity)
+            }
+            .background(Color.suelo)
+        }
+        .frame(minWidth: PDFExport.anchoCarta + 56 + 40, idealWidth: 760,
+               minHeight: 560, idealHeight: 820)
+    }
+
+    private var archivo: URL? {
+        PDFExport.render(hoja, nombre: ConciliacionHojaPDF.nombreArchivo(hoja.filtro))
+    }
+
+    private func compartir() {
+        guard let url = archivo, let vista = ancla.vista else { return }
+        NSSharingServicePicker(items: [url])
+            .show(relativeTo: vista.bounds, of: vista, preferredEdge: .minY)
+    }
+
+    /// **El PDF ya hecho, no la vista**: imprimir el PDF da las mismas
+    /// páginas carta que se comparten, con sus cortes donde van. A escala 1 y
+    /// sin girar: la hoja ya mide lo que mide el papel.
+    private func imprimir() {
+        guard let url = archivo, let doc = PDFDocument(url: url) else { return }
+        let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+        info.jobDisposition = .spool
+        guard let op = doc.printOperation(for: info, scalingMode: .pageScaleNone, autoRotate: false) else { return }
+        op.jobTitle = ConciliacionHojaPDF.nombreArchivo(hoja.filtro)
+        if let ventana = ancla.vista?.window {
+            op.runModal(for: ventana, delegate: nil, didRun: nil, contextInfo: nil)
+        } else {
+            op.run()
+        }
+    }
 }

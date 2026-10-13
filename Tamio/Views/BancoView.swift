@@ -26,6 +26,8 @@ struct BancoView: View {
     @State private var elegida: Eleccion?
     /// iPhone: la línea o el apunte abiertos en su hoja (3a).
     @State private var hoja: Eleccion?
+    /// La conciliación impresa de «Emparejados», ya repartida en páginas.
+    @State private var conciliacion: ConciliacionEnPDF?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// **El iPhone tiene su propia bandeja** (handoff `Banco iPhone`, 2a–2d):
@@ -87,6 +89,25 @@ struct BancoView: View {
         .recargaAlSincronizar { cargar() }
         .onAppear { tomarDestino() }
         .onChange(of: nav?.bancoDestino) { _, _ in tomarDestino() }
+        .sheet(item: $conciliacion) { c in
+            DocumentoPDFSheet(titulo: L.t("Conciliación bancaria", "Bank reconciliation"),
+                              nombreArchivo: ConciliacionHojaPDF.nombreArchivo(c.hoja.filtro)) {
+                c.hoja
+            }
+        }
+    }
+
+    /// **Lo emparejado, en papel** (Iván, 13-oct): con la cuenta y el mes de
+    /// arriba, lo mismo que enseña la lista. Imprimir está en Compartir.
+    @ViewBuilder
+    private var botonConciliacion: some View {
+        if lista == .emparejados && !emparejados.isEmpty && !estado.trayendo {
+            Button {
+                conciliacion = ConciliacionEnPDF(hoja: ConciliacionHojaPDF(filtro: filtro))
+            } label: {
+                Label(L.t("Conciliación en PDF", "Reconciliation PDF"), systemImage: "printer")
+            }
+        }
     }
 
     private var tableta: some View {
@@ -188,6 +209,9 @@ struct BancoView: View {
         // todavía nada que filtrar y cambiarlos no cambiaría la pantalla.
         ToolbarItem(placement: .topBarTrailing) { menuCuenta.disabled(estado.trayendo) }
         ToolbarItem(placement: .topBarTrailing) { menuMes.disabled(estado.trayendo) }
+        if lista == .emparejados && !emparejados.isEmpty {
+            ToolbarItem(placement: .topBarTrailing) { botonConciliacion }
+        }
         // Actualizar lo puede pedir el tesorero; la secretaria solo ve (M11).
         if permisos.rol != .secretaria {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -206,6 +230,9 @@ struct BancoView: View {
     /// tener que salir de Tesorería a buscar el banco.
     @ToolbarContentBuilder
     private var barraTelefono: some ToolbarContent {
+        if lista == .emparejados && !emparejados.isEmpty {
+            ToolbarItem(placement: .topBarTrailing) { botonConciliacion }
+        }
         ToolbarItem(placement: .topBarTrailing) {
             NavigationLink {
                 SeccionBanco()

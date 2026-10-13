@@ -185,6 +185,40 @@ enum BancoRepository {
         }) ?? []).filter(f.deja)
     }
 
+    /// **Una pareja, lista para el papel** (la conciliación impresa): la línea
+    /// del banco con su apunte de Tamio, su comisión y su cuenta.
+    struct Emparejada: Identifiable {
+        let linea: BancoLineaFila
+        let cuenta: BancoCuentaFila?
+        /// El depósito o el movimiento de Tamio. Nil en «no es de los libros»,
+        /// en el pago de la tarjeta y si el apunte ya no está en el aparato.
+        let pareja: Apunte?
+        let comision: Apunte?
+        var id: String { linea.id }
+        /// Sin apunte a propósito: «no es de los libros» o el pago de la tarjeta.
+        var fueraDeLosLibros: Bool { linea.ignorado || linea.emparejadoTipo == "linea" }
+        /// Lo que Tamio apuntó de más (+) o de menos (−) respecto al banco.
+        var diferencia: Centavos { pareja.map { abs($0.monto) - abs(linea.monto) } ?? 0 }
+    }
+
+    /// Lo de «Emparejados», con todo lo que la hoja necesita leído de una vez:
+    /// `pareja(de:)` lee todos los apuntes en cada llamada, y una hoja de
+    /// «Todos los meses» son cientos de líneas.
+    static func emparejadasParaImprimir(_ f: Filtro) -> [Emparejada] {
+        let lineas = emparejados(f)
+        guard !lineas.isEmpty else { return [] }
+        return (try? cola.read { db -> [Emparejada] in
+            let todos = Dictionary(try apuntes(db).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let cuentas = Dictionary(try BancoCuentaFila.fetchAll(db).map { ($0.id, $0) },
+                                     uniquingKeysWith: { a, _ in a })
+            return lineas.map { l in
+                Emparejada(linea: l, cuenta: cuentas[l.cuentaId],
+                           pareja: l.emparejadoTipo == "linea" ? nil : l.emparejadoId.flatMap { todos[$0] },
+                           comision: l.comisionId.flatMap { todos[$0] })
+            }
+        }) ?? []
+    }
+
     /// **Sin llegar al banco**: apuntado en Tamio hace más de 7 días y el
     /// banco todavía no lo muestra. Depósitos y movimientos que no son
     /// efectivo (el efectivo llega dentro del depósito de su corte), sin
