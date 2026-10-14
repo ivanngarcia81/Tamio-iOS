@@ -81,8 +81,8 @@ commit `f6847b0` (abajo, «El handoff 5»).
 
 ### Lo que sigue
 
-1. **Probar «Crear gasto» contra Supabase con sesión real**, en la iglesia sincronizada (que es
-   de prueba). Después se deshace con «Deshacer pareja» y borrando el gasto.
+1. ~~Probar «Crear gasto» contra Supabase con sesión real~~: hecho después; ver «La prueba
+   contra Supabase», al final de esta sección.
 2. **Lo que se vio y no se tocó:** «A mano · , 14 oct» sale sin nombre cuando no hay autor (solo
    pasa sin sesión). La nota «Desde el banco» no se guarda porque la base local no guarda
    auditoría, igual que con la hoja.
@@ -128,11 +128,39 @@ así que para esos lugares no cambia.
 - `Tamio` y `TamioMac` compilan desde el repo.
 - Visto en el iPhone 17 Pro Max (simulador), claro y oscuro, en una copia sin servidor. La base de
   prueba es `base-5.sqlite`: McDonald's emparejado a G-77, Walmart con G-83 automático y un G-86 libre.
-- Sin probar contra Supabase: «Cambiar a» y «Emparejar con otro».
+- «Cambiar a» y «Emparejar con otro» se probaron después contra Supabase (abajo).
 
-**Lo que sigue:**
-1. Probar «Cambiar a» y «Emparejar con otro» con sesión real.
-2. Si se quiere, la misma tabla en la ficha emparejada del iPad. Allí sigue la tarjeta de antes.
+**Lo que sigue:** si se quiere, la misma tabla en la ficha emparejada del iPad. Allí sigue la
+tarjeta de antes.
+
+### La prueba contra Supabase (Iglesia de prueba, `84c92ad0`)
+
+Con `f6847b0` empujado, Iván pidió la prueba real. Se hizo con los simuladores que ya tenían
+sesión en esa iglesia: iPhone 17 Pro Max `B8931A17` («Ivan Garcia») e iPad Pro 13 `BEB1EA39`
+(perfil sin nombre). La copia iba sin ningún parche, y cada paso se comprobó en pantalla y con SQL
+en `banco_movimientos` / `transactions`.
+
+| Paso | Aparato | En Supabase |
+|---|---|---|
+| Walmart −$23.23 emparejada a propósito con Office Depot y luego «Deshacer pareja» | iPhone | La línea vuelve a quedar sin pareja |
+| **«Crear gasto»** de un toque en Walmart | iPad | El servidor crea **G-85** (Suministros, Walmart, $23.23, 7-oct, Tarjeta, pendiente de revisar) y lo empareja |
+| **«Emparejar con otro registro»**: Walmart → Office Depot | iPhone | Cambia la pareja y G-85 queda libre |
+| **«Cambiar a G-85»** | iPhone | La hoja dice «Nada cuadra. G-85 se parece más…»; un toque y Walmart vuelve a G-85, con tres palomitas |
+
+**Cómo quedó la iglesia:** Walmart ↔ G-85, un gasto nuevo y correcto que sale en Por revisar.
+McDonald's ↔ G-77 y Dunkin' sin pareja, igual que antes. Office Depot (`e2e-f4b-visa`), libre.
+
+**Lo que hay que saber:**
+- Lo que crea o empareja el iPad sale a nombre del correo `ig07644+prueba@gmail.com`, porque ese
+  perfil no tiene nombre. Lo que hace el iPhone sale a nombre de «Ivan Garcia».
+- **Para forzar una bajada completa, se borra `tamio.sqlite`:** el cursor de la sincronización vive
+  en la tabla `syncEstado` de la propia base. Así se le quitó al iPhone la base de muestra de la
+  copia.
+- **El primer intento falló dos veces, y las dos por la prueba, no por la app:**
+  - G-83 solo existía en la base de muestra. En el servidor no había nada libre que cuadrara, así
+    que la hoja, con razón, no propuso «Cambiar a».
+  - El XCUITest buscaba el botón con `BEGINSWITH "Emparejar"`, y el botón de volver se llama como
+    la pantalla anterior, «Emparejar con otro». Hay que buscar la etiqueta exacta.
 
 ---
 

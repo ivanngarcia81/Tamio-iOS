@@ -27,8 +27,10 @@ sigamos».
 > - **Banco del iPhone con el handoff 5 (`f6847b0`):** la hoja de una línea emparejada compara
 >   banco y Tamio (monto, fecha y a quién), propone «Cambiar a G-N» si hay un apunte que cuadra y
 >   abre el gasto para mirarlo. Visto en el simulador del iPhone, en claro y en oscuro.
-> - **Abierto:** «Crear gasto», «Cambiar a» y «Emparejar con otro» solo se probaron en una copia
->   sin servidor. Falta probarlos contra Supabase con sesión real.
+> - **Probado contra Supabase** (Iglesia de prueba, simuladores con sesión): «Crear gasto» (iPad),
+>   «Emparejar con otro» y «Cambiar a» (iPhone) pasan. Quedó un gasto nuevo, G-85 (Walmart
+>   $23.23), emparejado con su línea y en Por revisar. Detalle en §0.-38, «La prueba contra
+>   Supabase».
 >
 > **Al 14-oct, tarde:** `mac-target` en **`86a0c17`** (+ este resumen), empujado después como
 > `bcf2ddd`; las otras cuatro ramas siguen en `b90f6e1`. Detalle en `CONTEXTO.md` §0.-37:
