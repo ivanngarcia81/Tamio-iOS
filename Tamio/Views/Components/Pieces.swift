@@ -1179,6 +1179,8 @@ struct FilaVuelo: View {
     let titulo: String
     let dato1: DatoFila
     var dato2: DatoFila? = nil
+    /// El logo al lado del nombre: el del comercio en el Banco (handoff 4e).
+    var icono: AnyView? = nil
 
     @ScaledMetric(relativeTo: .body) private var circulo: CGFloat = 20
 
@@ -1207,13 +1209,16 @@ struct FilaVuelo: View {
                     HStack(spacing: 6) { lineaArriba; Spacer(minLength: 8); lineaEstados }
                     VStack(alignment: .leading, spacing: 3) { lineaArriba; lineaEstados }
                 }
-                Text(titulo)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 10) {
+                    icono
+                    Text(titulo)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 16) { datos }
-                    VStack(alignment: .leading, spacing: 4) { datos }
+                    HStack(spacing: 16) { datos(fijos: true) }
+                    VStack(alignment: .leading, spacing: 4) { datos(fijos: false) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1248,10 +1253,13 @@ struct FilaVuelo: View {
         }
     }
 
+    /// Uno debajo del otro ya no se fijan al ancho: un dato más largo que la
+    /// columna («Folio 82 · Compensación · marcos» en el Banco) se corta con
+    /// «…» en vez de ensanchar la fila y correrla fuera de su lugar.
     @ViewBuilder
-    private var datos: some View {
-        dato(dato1, peso: .semibold)
-        if let dato2 { dato(dato2, peso: .medium) }
+    private func datos(fijos: Bool) -> some View {
+        dato(dato1, peso: .semibold).fixedSize(horizontal: fijos, vertical: false)
+        if let dato2 { dato(dato2, peso: .medium).fixedSize(horizontal: fijos, vertical: false) }
     }
 
     private func dato(_ d: DatoFila, peso: Font.Weight) -> some View {
@@ -1267,7 +1275,6 @@ struct FilaVuelo: View {
                 .foregroundStyle(d.colorTexto)
                 .lineLimit(1)
         }
-        .fixedSize()
     }
 }
 

@@ -1,17 +1,21 @@
 import SwiftUI
 
 /// **Una línea del banco y lo que se hace con ella** — la columna de detalle
-/// del iPad (A del handoff), que es la hoja del iPhone (3a, 3b y 3d) abierta a
-/// lo ancho: candidatos a la izquierda, la resta a la derecha en cuanto se
-/// elige uno.
+/// del iPad (handoff 4e, 14-oct): arriba qué es la línea; en medio **«¿Qué es
+/// este movimiento?»**, con UNA propuesta y los datos con que se haría; abajo
+/// lo que dice el banco y lo que se hizo antes con el mismo comercio.
 ///
-/// - **Sin apuntar**: sugeridos, buscar otro, «No es de los libros» y, con un
-///   candidato elegido, «Emparejar» o «Emparejar con diferencia».
+/// - **Con un parecido en Tamio**: lo sugerido es emparejar con el mejor; los
+///   demás y el buscador, en «Elegir otro». Si no cuadra al centavo, qué es la
+///   diferencia (3b).
+/// - **Sin parecido**: lo sugerido es crearlo, con la categoría que la iglesia
+///   usó las veces anteriores con ese comercio. «Crear gasto» lo crea y lo
+///   empareja de un toque; «Cambiar datos antes» abre la hoja de siempre.
 /// - **Pendiente**: solo información; no se empareja hasta asentarse.
 /// - **Emparejada o «no es de los libros»**: con quién, quién y cuándo, y
 ///   «Deshacer pareja».
-/// - **Secretaria o plan vencido** (6a): lo mismo sin acciones; los candidatos
-///   se ven como información («Podría ser»).
+/// - **Secretaria, plan vencido o sin red** (6a): lo mismo sin acciones; los
+///   parecidos se ven como información («Podría ser»).
 struct BancoDetalleLinea: View {
     let linea: BancoLineaFila
     let puedeEmparejar: Bool
@@ -21,9 +25,12 @@ struct BancoDetalleLinea: View {
     let alSinRed: () -> Void
 
     @State private var candidatos: [BancoRepository.Candidato] = []
+    /// Lo sugerido: el apunte con el que se propone emparejar. Nil = crear.
     @State private var elegido: BancoRepository.Candidato?
-    @State private var buscando = false
+    /// «Elegir otro» / «Buscar»: los demás parecidos y el buscador, abiertos.
+    @State private var eligiendo = false
     @State private var texto = ""
+    @State private var antes: [BancoRepository.Antecedente] = []
     @State private var trabajando = false
     @State private var error: String?
     /// G: la hoja «Nuevo gasto / Nuevo ingreso» con los datos de la línea.
@@ -35,12 +42,16 @@ struct BancoDetalleLinea: View {
 
     private var cuenta: BancoCuentaFila? { BancoRepository.cuenta(linea.cuentaId) }
     private var acciones: Bool { puedeEmparejar && !sinRed }
+    private var esGasto: Bool { linea.monto < 0 }
+    private var categoriaBanco: BancoCategoria.Info? { BancoCategoria.info(linea.categoria) }
+    private var resuelta: Bool { linea.emparejada || linea.ignorado }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                chips
                 cabecera
-                if linea.emparejada || linea.ignorado {
+                if resuelta {
                     tarjetaEmparejada
                 } else if linea.pendiente {
                     Tarjeta {
@@ -48,142 +59,376 @@ struct BancoDetalleLinea: View {
                                  "Pending at the bank: not posted yet. It gets matched once the bank settles it."))
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
+                } else if acciones {
+                    queEs
                 } else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .top, spacing: 16) {
-                            columnaCandidatos
-                            if elegido != nil { columnaResta.frame(width: 300) }
-                        }
-                        VStack(alignment: .leading, spacing: 16) {
-                            columnaCandidatos
-                            if elegido != nil { columnaResta }
-                        }
-                    }
+                    podriaSer
                 }
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(Paleta.negativo)
+                }
+                if !resuelta {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .top, spacing: 18) { loQueDiceElBanco; antesCon }
+                        VStack(spacing: 18) { loQueDiceElBanco; antesCon }
+                    }
                 }
             }
             .padding(Esp.panel)
         }
         .background(Color(.systemGroupedBackground))
         .sheet(item: Binding(get: { hojaCrear.map(HojaCrear.init) }, set: { if $0 == nil { hojaCrear = nil } })) { h in
-            NuevoMovimientoView(tipo: linea.monto < 0 ? .gasto : .ingreso, folio: folioSugerido,
+            NuevoMovimientoView(tipo: esGasto ? .gasto : .ingreso, folio: folioSugerido,
                                 existente: nil, desdeBanco: h.datos) { m in
                 Task { await crearYEmparejar(m) }
             }
         }
         .task {
             candidatos = BancoRepository.candidatos(para: linea)
-            // Con un solo candidato del mismo monto, ya está elegido.
-            if candidatos.count == 1 { elegido = candidatos.first }
+            elegido = candidatos.first
+            antes = BancoRepository.antecedentes(de: linea)
+            if acciones && !resuelta && !linea.pendiente {
+                folioSugerido = await repositorioMovimientos().siguienteFolio(tipo: esGasto ? .gasto : .ingreso)
+            }
         }
     }
 
     // MARK: - Cabecera
 
+    private var chips: some View {
+        // Las que no caben bajan de renglón: «Smart Checking ••3610» es largo.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { chipsContenido }
+            VStack(alignment: .leading, spacing: 8) { chipsContenido }
+        }
+    }
+
+    @ViewBuilder
+    private var chipsContenido: some View {
+        if linea.ignorado {
+            chip(L.t("No es de los libros", "Not in the books"), Paleta.traspaso, Paleta.traspaso.opacity(0.14))
+        } else if linea.emparejada {
+            chip(L.t("Emparejada", "Matched"), Paleta.brand, Paleta.brandFill)
+        } else if linea.pendiente {
+            chip(L.t("Pendiente en el banco", "Pending at the bank"), .secondary, Color(.tertiarySystemFill))
+        } else if candidatos.isEmpty {
+            chip(L.t("No está en Tamio", "Not in Tamio"), Paleta.aviso, Paleta.avisoFill)
+        } else {
+            chip(L.t("Parecido en Tamio", "Similar in Tamio"), Paleta.brand, Paleta.brandFill)
+        }
+        if let cuenta { chip(BancoTextos.nombre(cuenta), .secondary, Color(.tertiarySystemFill)) }
+        if let categoriaBanco { chip(categoriaBanco.nombre, .secondary, Color(.tertiarySystemFill)) }
+    }
+
+    private func chip(_ t: String, _ fg: Color, _ bg: Color) -> some View {
+        Text(t).font(.subheadline.weight(.semibold)).foregroundStyle(fg).lineLimit(1)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(bg, in: Capsule())
+    }
+
+    /// El logo y el comercio en grande; el texto del banco, tal cual, va
+    /// abajo en «Lo que dice el banco».
     private var cabecera: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text([Fechas.diaLegibleCorto(linea.fecha), cuenta.map(BancoTextos.nombre)]
-                    .compactMap { $0 }.joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline) {
-                Text(linea.nombre).font(.title3.monospaced().weight(.semibold)).lineLimit(2)
-                Spacer(minLength: 12)
-                Text(BancoTextos.monto(linea.monto))
-                    .font(.title2.weight(.bold)).monospacedDigit()
-                    .foregroundStyle(BancoTextos.color(de: linea))
+        HStack(alignment: .center, spacing: 16) {
+            BancoIcono(linea: linea, esPagoTarjeta: linea.emparejadoTipo == "linea", tamano: 60)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(BancoTextos.titulo(linea)).font(.largeTitle.weight(.heavy)).lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                Text([fechaLarga, medio].joined(separator: " · "))
+                    .font(.body).foregroundStyle(.secondary)
             }
-            // El comercio y lo que Plaid dice que es: «Home Depot · Mantenimiento».
-            let categoria = BancoCategoria.info(linea.categoria)?.nombre
-            if let texto = [linea.comercio.isEmpty ? nil : linea.comercio, categoria]
-                .compactMap({ $0 }).joined(separator: " · ").nilSiVacio {
-                HStack(spacing: 8) {
-                    BancoIcono(linea: linea, tamano: 22)
-                    Text(texto).font(.subheadline).foregroundStyle(.secondary)
+            Spacer(minLength: 12)
+            Text(BancoTextos.monto(linea.monto))
+                .font(.system(.largeTitle, weight: .heavy)).monospacedDigit()
+                .foregroundStyle(BancoTextos.color(de: linea))
+                .lineLimit(1).fixedSize()
+        }
+    }
+
+    /// «Jue 8 oct 2026».
+    private var fechaLarga: String {
+        guard let d = Fechas.diaDeCalendario(linea.fecha) else { return linea.fecha }
+        let s = L.formateador(L.t("EEE d MMM yyyy", "EEE, MMM d, yyyy")).string(from: d)
+            .replacingOccurrences(of: ".", with: "")
+        return s.prefix(1).uppercased() + s.dropFirst()
+    }
+
+    /// Por dónde pasó, deducido como en la hoja de crear: en cheques, una
+    /// compra en un comercio es la tarjeta de débito. Plaid no lo dice.
+    private var medio: String {
+        if cuenta?.esTarjeta == true { return L.t("Tarjeta de crédito", "Credit card") }
+        if !linea.comercio.isEmpty && esGasto { return L.t("Tarjeta de débito", "Debit card") }
+        return esGasto ? L.t("Sale de la cuenta", "Money out") : L.t("Entra a la cuenta", "Money in")
+    }
+
+    // MARK: - ¿Qué es este movimiento?
+
+    private var queEs: some View {
+        panel {
+            TituloSeccion(texto: L.t("¿QUÉ ES ESTE MOVIMIENTO?", "WHAT IS THIS?"))
+            if let c = elegido { sugeridoEmparejar(c) } else { sugeridoCrear }
+            VStack(spacing: 0) {
+                if eligiendo { eleccion }
+                if elegido != nil {
+                    opcion("plus", esGasto ? L.t("No es ninguno: crear gasto", "None of these: create expense")
+                                           : L.t("No es ninguno: crear ingreso", "None of these: create income"),
+                           L.t("Con los datos del banco y lo que hiciste antes.", "With the bank’s data and what you did before."),
+                           enlace: nil, raya: eligiendo) { elegido = nil; eligiendo = false }
+                } else if !eligiendo {
+                    opcion("magnifyingglass", L.t("Ya está en Tamio", "It’s already in Tamio"),
+                           candidatos.isEmpty
+                               ? L.t("Nada parecido: mismo sentido, hasta un 10 % de diferencia y 30 días.",
+                                     "Nothing similar: same direction, up to 10% off and 30 days.")
+                               : L.t("Hay \(candidatos.count) parecido\(candidatos.count == 1 ? "" : "s").",
+                                     "\(candidatos.count) similar record\(candidatos.count == 1 ? "" : "s")."),
+                           enlace: L.t("Buscar", "Search"), raya: false) { eligiendo = true }
                 }
+                opcion("arrow.left.arrow.right", L.t("No va en los libros", "Not in the books"),
+                       L.t("Un traspaso entre cuentas de la iglesia, por ejemplo.",
+                           "A transfer between the church’s accounts, for example."),
+                       enlace: nil, raya: true) { Task { await noEsDeLosLibros() } }
             }
         }
     }
 
-    // MARK: - Candidatos (3a)
-
-    private var columnaCandidatos: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Tarjeta {
-                VStack(alignment: .leading, spacing: 0) {
-                    TituloSeccion(texto: titulo).padding(.bottom, 8)
-                    if candidatos.isEmpty {
-                        Text(L.t("Nada parecido en Tamio.", "Nothing similar in Tamio."))
-                            .font(.subheadline).foregroundStyle(.secondary).padding(.vertical, 8)
+    /// El recuadro verde de lo sugerido: icono, qué es, por qué, los datos y
+    /// los dos botones.
+    private func recuadro<C: View>(_ simbolo: String, _ titulo: String, _ porque: String,
+                                   @ViewBuilder _ contenido: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: simbolo).font(.system(size: 15, weight: .bold)).foregroundStyle(Paleta.sobreRelleno)
+                    .frame(width: 34, height: 34).background(Paleta.brand, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { Text(titulo).font(.title3.weight(.semibold)); etiquetaSugerido }
+                        VStack(alignment: .leading, spacing: 4) { Text(titulo).font(.title3.weight(.semibold)); etiquetaSugerido }
                     }
-                    ForEach(Array(candidatos.enumerated()), id: \.element.id) { i, c in
-                        if i > 0 { Divider() }
-                        filaCandidato(c)
-                    }
-                    if acciones {
-                        Divider()
-                        buscador
-                    }
+                    Text(porque).font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if acciones {
-                Tarjeta {
-                    VStack(alignment: .leading, spacing: 0) {
-                        TituloSeccion(texto: L.t("SI NO ESTÁ EN TAMIO", "IF IT’S NOT IN TAMIO")).padding(.bottom, 8)
-                        Button { Task { await abrirCrear() } } label: {
-                            HStack {
-                                Text(L.t("Crear movimiento con estos datos", "Create an entry with this data"))
-                                    .font(.subheadline)
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                            }
-                            .padding(.vertical, 8)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(trabajando)
-                        Divider()
-                        Button { Task { await noEsDeLosLibros() } } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(L.t("No es de los libros", "Not in the books")).font(.subheadline)
-                                Text(L.t("Un traspaso entre cuentas de la iglesia, por ejemplo",
-                                         "A transfer between the church’s accounts, for example"))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 8)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(trabajando)
-                    }
-                }
-            } else {
-                notaSinAcciones
-            }
+            contenido()
         }
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Paleta.brand.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(Paleta.brand.opacity(0.35), lineWidth: 1.5))
     }
 
-    /// «SUGERIDOS»; en una tarjeta, «SUGERIDOS · GASTOS PAGADOS CON …» (F);
-    /// sin acciones, «PODRÍA SER» (6a).
-    private var titulo: String {
-        if !acciones { return L.t("PODRÍA SER", "COULD BE") }
-        if let c = cuenta, c.esTarjeta {
-            let metodo = (c.cuentaTamio?.isEmpty == false ? c.cuentaTamio! : L.t("tarjeta", "card")).uppercased()
-            return L.t("SUGERIDOS · GASTOS PAGADOS CON \(metodo)", "SUGGESTED · EXPENSES PAID WITH \(metodo)")
+    private var etiquetaSugerido: some View {
+        Text(L.t("Sugerido", "Suggested")).font(.footnote.weight(.semibold)).foregroundStyle(Paleta.brand)
+            .padding(.horizontal, 8).padding(.vertical, 2)
+            .background(Paleta.brand.opacity(0.14), in: Capsule())
+    }
+
+    /// Los seis datos, en tres columnas; en dos si la ficha es estrecha.
+    private func rejilla(_ pares: [(String, String)]) -> some View {
+        ViewThatFits(in: .horizontal) {
+            rejilla(pares, columnas: 3).frame(minWidth: 480)
+            rejilla(pares, columnas: 2)
         }
-        return L.t("SUGERIDOS", "SUGGESTED")
+    }
+
+    private func rejilla(_ pares: [(String, String)], columnas: Int) -> some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 12) {
+            ForEach(Array(stride(from: 0, to: pares.count, by: columnas)), id: \.self) { i in
+                GridRow {
+                    ForEach(pares[i..<min(i + columnas, pares.count)], id: \.0) { k, v in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(k).font(.footnote).foregroundStyle(.secondary)
+                            Text(v).font(.body.weight(.semibold)).monospacedDigit().lineLimit(2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    // Sin parecido (o «No es ninguno»): crearlo.
+
+    /// La categoría que se propone: la que la iglesia usó antes con este
+    /// comercio; si no hay antes, la que corresponde a la de Plaid.
+    private var categoriaPropuesta: String {
+        let tipo: TipoMovimiento = esGasto ? .gasto : .ingreso
+        if let c = BancoRepository.categoriaDeAntes(antes).map(Catalogos.categoriaGuardable),
+           Catalogos.clavesDeCategoria(tipo).contains(c) {
+            return c
+        }
+        return BancoRepository.propuesta(para: linea).categoria
+    }
+
+    private var sugeridoCrear: some View {
+        let p = BancoRepository.propuesta(para: linea)
+        let nombre = BancoTextos.titulo(linea)
+        let categoria = categoriaPropuesta
+        let porque: String
+        if BancoRepository.categoriaDeAntes(antes) != nil && antes.count > 1 {
+            porque = L.t("Los \(antes.count) cargos anteriores de \(nombre) los registraste así.",
+                         "You recorded the last \(antes.count) charges from \(nombre) like this.")
+        } else if BancoRepository.categoriaDeAntes(antes) != nil {
+            porque = L.t("El cargo anterior de \(nombre) lo registraste así.",
+                         "You recorded the last charge from \(nombre) like this.")
+        } else if categoria.isEmpty {
+            porque = L.t("Elige la categoría antes de crearlo.", "Pick the category before creating it.")
+        } else {
+            porque = L.t("La categoría sale de lo que dice el banco. Revísala.",
+                         "The category comes from what the bank says. Check it.")
+        }
+        return recuadro("plus", esGasto ? L.t("Un gasto que falta registrar", "An expense not recorded yet")
+                                        : L.t("Un ingreso que falta registrar", "Income not recorded yet"), porque) {
+            rejilla([
+                (L.t("Fecha", "Date"), Fechas.diaLegibleCorto(linea.fecha)),
+                (L.t("Monto", "Amount"), Money.fmt(abs(linea.monto))),
+                (esGasto ? L.t("Pagado a", "Paid to") : L.t("Concepto", "Description"), p.descripcion),
+                (L.t("Categoría", "Category"), categoria.isEmpty ? "—" : Catalogos.etiquetaDeCategoria(categoria)),
+                (L.t("Método", "Method"), Catalogos.etiquetaDeMetodo(p.metodo)),
+                ("Folio", folioSugerido.isEmpty ? "—" : folioSugerido),
+            ])
+            botones {
+                // Sin categoría no se crea de un toque: la hoja la pide.
+                if categoria.isEmpty {
+                    Task { await abrirCrear() }
+                } else {
+                    Task { await crearDirecto(categoria) }
+                }
+            } principal: {
+                Text(esGasto ? L.t("Crear gasto", "Create expense") : L.t("Crear ingreso", "Create income"))
+            } segundo: {
+                Task { await abrirCrear() }
+            } etiquetaSegundo: {
+                Label(L.t("Cambiar datos antes", "Edit first"), systemImage: "pencil")
+            }
+        }
+    }
+
+    // Con parecido: emparejar.
+
+    private func sugeridoEmparejar(_ c: BancoRepository.Candidato) -> some View {
+        let a = c.apunte
+        let dia = Fechas.diaDeCalendario(linea.fecha) ?? a.dia
+        let dias = abs(Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: a.dia),
+                                                       to: Calendar.current.startOfDay(for: dia)).day ?? 0)
+        let cuando = dias == 0 ? L.t("el mismo día", "the same day")
+            : dias == 1 ? L.t("un día de diferencia", "one day apart")
+            : L.t("\(dias) días de diferencia", "\(dias) days apart")
+        let porque = c.diferencia == 0
+            ? L.t("Mismo monto, \(cuando).", "Same amount, \(cuando).")
+            : L.t("Difiere \(Money.fmt(abs(c.diferencia))), \(cuando).", "Off by \(Money.fmt(abs(c.diferencia))), \(cuando).")
+        let numero = String(a.folio.drop { $0 != "-" }.dropFirst())
+        let titulo: String
+        if a.tipo == .deposito {
+            let registrado = Fechas.diaLegibleCorto(Fechas.claveDia(a.dia))
+            titulo = L.t("Es el depósito del \(registrado)", "It’s the deposit from \(registrado)")
+        } else if numero.isEmpty {
+            titulo = a.titulo
+        } else {
+            titulo = a.esGasto ? L.t("Es el gasto folio \(numero)", "It’s expense #\(numero)")
+                               : L.t("Es el ingreso folio \(numero)", "It’s income #\(numero)")
+        }
+        return recuadroEmparejar(c, titulo, porque)
+    }
+
+    private func recuadroEmparejar(_ c: BancoRepository.Candidato, _ titulo: String, _ porque: String) -> some View {
+        let a = c.apunte
+        var pares: [(String, String)] = [
+            (L.t("Fecha en Tamio", "Date in Tamio"), Fechas.diaLegibleCorto(Fechas.claveDia(a.dia))),
+            (L.t("Monto en Tamio", "Amount in Tamio"), Money.fmt(abs(a.monto))),
+        ]
+        if a.tipo == .deposito {
+            pares.append((L.t("Detalle", "Details"), a.detalle))
+        } else {
+            pares += [
+                (a.esGasto ? L.t("Pagado a", "Paid to") : L.t("De", "From"), a.quien.isEmpty ? "—" : a.quien),
+                (L.t("Categoría", "Category"), a.categoria.isEmpty ? "—" : Catalogos.etiquetaDeCategoria(a.categoria)),
+                (L.t("Método", "Method"), a.metodo.isEmpty ? "—" : Catalogos.etiquetaDeMetodo(a.metodo)),
+            ]
+        }
+        pares.append((L.t("Diferencia", "Difference"), c.diferencia == 0 ? L.t("Ninguna", "None") : Money.fmt(abs(c.diferencia))))
+        return recuadro("link", titulo, porque) {
+            rejilla(pares)
+            if c.diferencia != 0 { queEsLaDiferencia(c) }
+            botones {
+                Task { await emparejar(c, comision: esComision && esCargo(c)) }
+            } principal: {
+                Text(c.diferencia == 0 ? L.t("Emparejar", "Match") : L.t("Emparejar con diferencia", "Match with difference"))
+            } segundo: {
+                eligiendo.toggle()
+            } etiquetaSegundo: {
+                Label(L.t("Elegir otro", "Pick another"), systemImage: "list.bullet")
+            }
+        }
+    }
+
+    private func botones<P: View, S: View>(_ accion: @escaping () -> Void, @ViewBuilder principal: () -> P,
+                                          segundo: @escaping () -> Void, @ViewBuilder etiquetaSegundo: () -> S) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { botonPrincipal(accion, principal()); botonSegundo(segundo, etiquetaSegundo()) }
+            VStack(alignment: .leading, spacing: 10) { botonPrincipal(accion, principal()); botonSegundo(segundo, etiquetaSegundo()) }
+        }
+    }
+
+    private func botonPrincipal<P: View>(_ accion: @escaping () -> Void, _ etiqueta: P) -> some View {
+        Button(action: accion) { etiqueta.fontWeight(.semibold).padding(.horizontal, 8).padding(.vertical, 4) }
+            .buttonStyle(.glassProminent).tint(Paleta.brand)
+            .disabled(trabajando)
+    }
+
+    private func botonSegundo<S: View>(_ accion: @escaping () -> Void, _ etiqueta: S) -> some View {
+        Button(action: accion) { etiqueta.padding(.horizontal, 4).padding(.vertical, 4) }
+            .buttonStyle(.glass)
+            .disabled(trabajando)
+    }
+
+    /// «Elegir otro» y «Buscar»: los parecidos (marcado el sugerido) y el
+    /// buscador. Tocar uno lo hace el sugerido.
+    private var eleccion: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(candidatos) { c in
+                filaCandidato(c)
+                Divider()
+            }
+            TextField(L.t("Buscar en Tamio: nombre, folio o monto", "Search Tamio: name, number or amount"), text: $texto)
+                .textFieldStyle(.roundedBorder)
+                .padding(.vertical, 10)
+            let hallados = BancoRepository.buscar(texto, para: linea)
+            ForEach(hallados) { c in
+                filaCandidato(c)
+                Divider()
+            }
+            if hallados.isEmpty && !texto.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(BancoTextos.sinResultados(texto)).font(.footnote).foregroundStyle(.secondary)
+                    .padding(.bottom, 8)
+            }
+        }
     }
 
     private func filaCandidato(_ c: BancoRepository.Candidato) -> some View {
         let marcado = elegido?.id == c.id
-        let contenido = HStack(spacing: 12) {
-            if acciones {
+        return Button {
+            elegido = c
+            esComision = false
+            eligiendo = false
+        } label: {
+            HStack(spacing: 12) {
                 Image(systemName: marcado ? "largecircle.fill.circle" : "circle")
                     .foregroundStyle(marcado ? Paleta.brand : Color.secondary)
+                contenidoCandidato(c)
             }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(marcado ? .isSelected : [])
+    }
+
+    private func contenidoCandidato(_ c: BancoRepository.Candidato) -> some View {
+        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(c.apunte.titulo).font(.subheadline).lineLimit(1)
                 Text(c.apunte.detalle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -196,96 +441,101 @@ struct BancoDetalleLinea: View {
                     .font(.caption).foregroundStyle(c.diferencia == 0 ? Paleta.brand : Paleta.aviso)
             }
         }
-        .padding(.vertical, 8)
-        .contentShape(Rectangle())
-        return Group {
-            if acciones {
-                Button { elegido = marcado ? nil : c } label: { contenido }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(marcado ? .isSelected : [])
-            } else {
-                contenido
+    }
+
+    private func opcion(_ simbolo: String, _ titulo: String, _ detalle: String, enlace: String?, raya: Bool,
+                        _ accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            HStack(spacing: 12) {
+                Image(systemName: simbolo).font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
+                    .frame(width: 34, height: 34).background(Color(.tertiarySystemFill), in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titulo).font(.body.weight(.semibold))
+                    Text(detalle).font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                if let enlace { Text(enlace).font(.body.weight(.medium)).foregroundStyle(Paleta.enlace) }
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(trabajando)
+        .overlay(alignment: .top) { if raya { Divider() } }
+    }
+
+    /// Sin acciones (6a): los parecidos como información y por qué no se puede.
+    private var podriaSer: some View {
+        panel {
+            TituloSeccion(texto: L.t("PODRÍA SER", "COULD BE"))
+            if candidatos.isEmpty {
+                Text(L.t("Nada parecido en Tamio.", "Nothing similar in Tamio."))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(Array(candidatos.enumerated()), id: \.element.id) { i, c in
+                if i > 0 { Divider() }
+                contenidoCandidato(c)
+            }
+            notaSinAcciones
         }
     }
 
-    @ViewBuilder
-    private var buscador: some View {
-        if buscando {
-            VStack(alignment: .leading, spacing: 6) {
-                TextField(L.t("Buscar en Tamio: nombre, folio o monto", "Search Tamio: name, number or amount"),
-                          text: $texto)
-                    .textFieldStyle(.roundedBorder)
-                    .padding(.top, 8)
-                let hallados = BancoRepository.buscar(texto, para: linea)
-                ForEach(hallados) { c in
-                    Divider()
-                    filaCandidato(c)
-                }
-                if hallados.isEmpty && !texto.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Text(BancoTextos.sinResultados(texto))
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-            }
-        } else {
-            Button { buscando = true } label: {
-                Label(L.t("Buscar otro en Tamio", "Find another in Tamio"), systemImage: "magnifyingglass")
-                    .font(.subheadline).padding(.vertical, 10)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Paleta.enlace)
+    // MARK: - Abajo: el banco y lo de antes
+
+    private var loQueDiceElBanco: some View {
+        panel {
+            TituloSeccion(texto: L.t("LO QUE DICE EL BANCO", "WHAT THE BANK SAYS"))
+            par(L.t("Descripción", "Description"), Text(linea.nombre).font(.subheadline.monospaced()))
+            par(L.t("Fecha", "Date"), Text(fechaLarga))
+            if let cuenta { par(L.t("Cuenta", "Account"), Text(BancoTextos.nombre(cuenta))) }
+            if let categoriaBanco { par(L.t("Categoría del banco", "Bank category"), Text(categoriaBanco.nombre)) }
         }
     }
 
-    // MARK: - La resta (3b)
+    private func par(_ k: String, _ v: Text) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(k).font(.footnote).foregroundStyle(.secondary)
+            v.font(.body)
+        }
+    }
 
-    @ViewBuilder
-    private var columnaResta: some View {
-        if let c = elegido {
-            Tarjeta {
-                VStack(alignment: .leading, spacing: 12) {
-                    filaCifra(L.t("EN EL BANCO", "IN THE BANK"), abs(linea.monto))
-                    filaCifra(L.t("EN TAMIO", "IN TAMIO"), abs(c.apunte.monto))
-                    if c.diferencia == 0 {
-                        Text(L.t("Mismo monto", "Same amount"))
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Paleta.brand)
-                    } else {
-                        HStack {
-                            Text(L.t("Diferencia", "Difference")).font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Text(BancoTextos.monto(-c.diferencia)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                        }
-                        .padding(10)
-                        .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .foregroundStyle(Paleta.aviso)
-                        queEsLaDiferencia(c)
+    private var antesCon: some View {
+        panel {
+            TituloSeccion(texto: L.t("ANTES CON \(BancoTextos.titulo(linea).uppercased())",
+                                     "BEFORE WITH \(BancoTextos.titulo(linea).uppercased())"))
+            if antes.isEmpty {
+                Text(linea.comercio.isEmpty
+                     ? L.t("El banco no dice qué comercio es: no hay con qué comparar.",
+                           "The bank doesn’t name the merchant: nothing to compare with.")
+                     : L.t("Es la primera vez que sale en el banco.", "First time it shows up at the bank."))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(antes) { v in
+                let numero = String(v.apunte.folio.drop { $0 != "-" }.dropFirst())
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(BancoTextos.monto(v.linea.monto) + (numero.isEmpty ? "" : " · Folio \(numero)"))
+                            .font(.body.weight(.semibold)).monospacedDigit()
+                        Text([Fechas.diaLegibleCorto(v.linea.fecha),
+                              v.apunte.categoria.isEmpty ? "" : Catalogos.etiquetaDeCategoria(v.apunte.categoria)]
+                                .filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.subheadline).foregroundStyle(.secondary)
                     }
-                    HStack {
-                        Button(L.t("Dejar para después", "Leave for later")) { elegido = nil }
-                            .buttonStyle(.glass)
-                        Spacer()
-                        Button {
-                            Task { await emparejar(c, comision: esComision && esCargo(c)) }
-                        } label: {
-                            Text(c.diferencia == 0 ? L.t("Emparejar", "Match")
-                                                   : L.t("Emparejar con diferencia", "Match with difference"))
-                                .fontWeight(.semibold)
-                        }
-                        .buttonStyle(.glassProminent).tint(Paleta.brand)
-                        .disabled(trabajando)
-                    }
-                    .padding(.top, 4)
+                    Spacer()
+                    Text(L.t("Emparejado", "Matched")).font(.subheadline.weight(.semibold)).foregroundStyle(Paleta.brand)
                 }
             }
         }
     }
 
-    private func filaCifra(_ titulo: String, _ monto: Centavos) -> some View {
-        HStack {
-            Text(titulo).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            Spacer()
-            Text(Money.fmt(monto)).font(.title3.weight(.semibold)).monospacedDigit()
-        }
+    private func panel<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 14) { c() }
+            .padding(.horizontal, 20).padding(.vertical, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     // MARK: - Emparejada (3d)
@@ -390,21 +640,26 @@ struct BancoDetalleLinea: View {
         }
     }
 
-    /// G: el folio que se enseña en la hoja, y la hoja con lo que dice la línea.
+    /// G: la hoja con lo que dice la línea y la categoría de antes.
     private func abrirCrear() async {
-        let tipo: TipoMovimiento = linea.monto < 0 ? .gasto : .ingreso
-        folioSugerido = await repositorioMovimientos().siguienteFolio(tipo: tipo)
+        if folioSugerido.isEmpty {
+            folioSugerido = await repositorioMovimientos().siguienteFolio(tipo: esGasto ? .gasto : .ingreso)
+        }
         let p = BancoRepository.propuesta(para: linea)
         let mascara = cuenta.map { $0.mascara.isEmpty ? $0.nombre : "••\($0.mascara)" } ?? ""
         hojaCrear = .init(
             referencia: [Fechas.diaLegibleCorto(linea.fecha), mascara].filter { !$0.isEmpty }.joined(separator: " · "),
             nombre: linea.nombre, monto: linea.monto,
             fecha: (Fechas.diaDeCalendario(linea.fecha) ?? Date()).addingTimeInterval(12 * 3600),
-            descripcion: p.descripcion, categoria: p.categoria, metodo: p.metodo)
+            descripcion: p.descripcion, categoria: categoriaPropuesta, metodo: p.metodo)
     }
 
     private func crearYEmparejar(_ m: Movimiento) async {
         await hacer { try await BancoRepository.crearYEmparejar(m, con: linea) }
+    }
+
+    private func crearDirecto(_ categoria: String) async {
+        await hacer { try await BancoRepository.crearYEmparejar(linea, categoria: categoria, folio: folioSugerido) }
     }
 
     /// La diferencia es un cargo del banco (la comisión) cuando el banco dejó
@@ -423,13 +678,13 @@ struct BancoDetalleLinea: View {
             let categoria = Catalogos.etiquetaDeCategoria((BancoCategoria.info("BANK_FEES")?.tamio ?? .varios).rawValue)
             VStack(alignment: .leading, spacing: 0) {
                 TituloSeccion(texto: L.t("¿QUÉ SON LOS \(dif)?", "WHAT IS THE \(dif)?")).padding(.bottom, 4)
-                opcion(L.t("Comisión del banco", "Bank fee"),
-                       L.t("Crea un gasto de \(dif) · \(categoria)", "Creates a \(dif) expense · \(categoria)"),
-                       marcada: esComision) { esComision = true }
+                eleccionDiferencia(L.t("Comisión del banco", "Bank fee"),
+                                   L.t("Crea un gasto de \(dif) · \(categoria)", "Creates a \(dif) expense · \(categoria)"),
+                                   marcada: esComision) { esComision = true }
                 Divider()
-                opcion(L.t("Dejarla anotada", "Just note it"),
-                       L.t("La pareja guarda la diferencia y sale en Reportes", "The match keeps the difference and it shows in Reports"),
-                       marcada: !esComision) { esComision = false }
+                eleccionDiferencia(L.t("Dejarla anotada", "Just note it"),
+                                   L.t("La pareja guarda la diferencia y sale en Reportes", "The match keeps the difference and it shows in Reports"),
+                                   marcada: !esComision) { esComision = false }
             }
         } else {
             Text(L.t("La pareja guarda la diferencia y sale en Reportes.",
@@ -438,8 +693,8 @@ struct BancoDetalleLinea: View {
         }
     }
 
-    private func opcion(_ titulo: String, _ detalle: String, marcada: Bool,
-                        _ accion: @escaping () -> Void) -> some View {
+    private func eleccionDiferencia(_ titulo: String, _ detalle: String, marcada: Bool,
+                                    _ accion: @escaping () -> Void) -> some View {
         Button(action: accion) {
             HStack(spacing: 10) {
                 Image(systemName: marcada ? "largecircle.fill.circle" : "circle")

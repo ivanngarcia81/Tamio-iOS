@@ -23,6 +23,9 @@ struct BancoView: View {
     @State private var pagosTarjeta: [BancoLineaFila] = []
     @State private var sinLlegar: [BancoRepository.Apunte] = []
     @State private var emparejados: [BancoLineaFila] = []
+    /// iPad: el «Parecido · Folio 83» de cada fila de Sin apuntar (solo el
+    /// claro: mismo monto, ±3 días).
+    @State private var parecidos: [String: BancoRepository.Candidato] = [:]
     @State private var elegida: Eleccion?
     /// iPad estrecho (Split View, iPad mini con la barra lateral): la ficha
     /// empujada encima de la lista. **Va aparte de `elegida`**, como `abierto`
@@ -178,6 +181,7 @@ struct BancoView: View {
         pagosTarjeta = emp.filter { $0.emparejadoTipo == "linea" }
         emparejados = emp
         sinLlegar = BancoRepository.sinLlegar(filtro)
+        if !esTelefono { parecidos = BancoRepository.parecidosClaros(sinApuntar) }
         // Lo elegido puede haberse ido de la lista (se emparejó): se suelta.
         if case .linea(let id)? = elegida, linea(id) == nil { elegida = nil }
         if case .apunte(let id)? = elegida, !sinLlegar.contains(where: { $0.id == id }) { elegida = nil }
@@ -412,31 +416,21 @@ struct BancoView: View {
             }
             switch lista {
             case .sinApuntar:
-                ForEach(sinApuntar, id: \.id) { l in
-                    fila(.linea(l.id)) { BancoFilaLinea(linea: l, etiquetaCuenta: etiquetaTarjeta(l)) }
-                }
+                Section { filas(sinApuntar.map { .linea($0.id) }) { i in filaLinea(sinApuntar[i]) } }
                 if !pendientes.isEmpty {
                     Section(L.t("PENDIENTES EN EL BANCO", "PENDING AT THE BANK")) {
-                        ForEach(pendientes, id: \.id) { l in
-                            fila(.linea(l.id)) { BancoFilaLinea(linea: l, etiquetaCuenta: etiquetaTarjeta(l)) }
-                        }
+                        filas(pendientes.map { .linea($0.id) }) { i in filaLinea(pendientes[i]).opacity(0.6) }
                     }
                 }
                 // F: el pago de la tarjeta no es gasto; va en su grupo con ⇄.
                 let pagos = pagosTarjeta.filter { $0.monto > 0 && BancoRepository.cuenta($0.cuentaId)?.esTarjeta == true }
                 if !pagos.isEmpty {
                     Section(L.t("PAGOS A LA TARJETA", "CARD PAYMENTS")) {
-                        ForEach(pagos, id: \.id) { l in
-                            fila(.linea(l.id)) {
-                                BancoFilaLinea(linea: l, etiquetaCuenta: etiquetaTarjeta(l), esPagoTarjeta: true)
-                            }
-                        }
+                        filas(pagos.map { .linea($0.id) }) { i in filaLinea(pagos[i], esPagoTarjeta: true) }
                     }
                 }
             case .sinLlegar:
-                ForEach(sinLlegar) { a in
-                    fila(.apunte(a.id)) { BancoFilaApunte(apunte: a) }
-                }
+                Section { filas(sinLlegar.map { .apunte($0.id) }) { i in filaApunte(sinLlegar[i]) } }
                 Section {
                     Text(L.t("El efectivo no se busca sobre por sobre: se espera el depósito con la suma del corte.",
                              "Cash isn’t matched envelope by envelope: the deposit with the count’s total is what arrives."))
@@ -444,9 +438,7 @@ struct BancoView: View {
                         .listRowBackground(Color.clear)
                 }
             case .emparejados:
-                ForEach(emparejados, id: \.id) { l in
-                    fila(.linea(l.id)) { BancoFilaEmparejada(linea: l) }
-                }
+                Section { filas(emparejados.map { .linea($0.id) }) { i in filaEmparejada(emparejados[i]) } }
             }
         }
         .listStyle(.plain)
@@ -467,12 +459,116 @@ struct BancoView: View {
         .onChange(of: lista) { elegida = primeraDeLaLista }
     }
 
-    /// Una fila tocable, con la selección de la casa (`filaDeLista`) y no la
-    /// de `List`, que pintaba la fila entera de verde.
-    private func fila<C: View>(_ e: Eleccion, @ViewBuilder _ contenido: () -> C) -> some View {
-        Button { elegida = e; empujada = e } label: { contenido().contentShape(Rectangle()) }
-            .buttonStyle(.plain)
-            .filaDeLista(seleccionada: elegida == e, columna: true)
+    /// **Las filas del iPad, en un panel como Ingresos y Gastos** (handoff
+    /// 4e): la de vuelos, con la selección de la casa y no la de `List`, que
+    /// pintaba la fila entera de verde.
+    private func filas<C: View>(_ elecciones: [Eleccion], @ViewBuilder _ contenido: @escaping (Int) -> C) -> some View {
+        ForEach(Array(elecciones.enumerated()), id: \.element) { i, e in
+            let sel = elegida == e
+            let anteriorSel = i > 0 && elegida == elecciones[i - 1]
+            Button { elegida = e; empujada = e } label: { contenido(i).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .filaDePanel(primera: i == 0, ultima: i == elecciones.count - 1,
+                             raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
+        }
+    }
+
+    /// El día grande de la fila: «8 / JUE», o «HOY».
+    private func diaDeFila(_ d: Date?) -> (grande: String, rotulo: String) {
+        guard let d else { return ("—", "") }
+        if Calendar.current.isDateInToday(d) { return (String(Calendar.current.component(.day, from: d)), L.t("HOY", "TODAY")) }
+        let semana = L.formateador("EEE").string(from: d).replacingOccurrences(of: ".", with: "")
+        return (String(Calendar.current.component(.day, from: d)), semana.uppercased())
+    }
+
+    /// «Smart Checking ••3610»: el nombre de la cuenta sin el del banco, que ya
+    /// está en el subtítulo.
+    private func cuentaDeFila(_ l: BancoLineaFila) -> String {
+        guard let c = BancoRepository.cuenta(l.cuentaId) else { return "" }
+        let banco = estado.conexiones.first { $0.id == c.conexionId }?.institucion ?? ""
+        let palabra = banco.split(separator: " ").first.map { String($0) + " " } ?? ""
+        let nombre = !palabra.isEmpty && c.nombre.hasPrefix(palabra) ? String(c.nombre.dropFirst(palabra.count)) : c.nombre
+        return c.mascara.isEmpty ? nombre : "\(nombre) ••\(c.mascara)"
+    }
+
+    private func montoDeFila(_ monto: Centavos, color: Color) -> DatoFila {
+        DatoFila(simbolo: monto > 0 ? "arrow.down.left" : "arrow.up.right", texto: BancoTextos.monto(monto),
+                 colorTexto: color, fondo: color, tintaIcono: Paleta.sobreRelleno)
+    }
+
+    /// Sin apuntar: la cuenta arriba y, si hay un apunte igual, su folio en verde.
+    private func filaLinea(_ l: BancoLineaFila, esPagoTarjeta: Bool = false) -> some View {
+        let (grande, rotulo) = diaDeFila(Fechas.diaDeCalendario(l.fecha))
+        let categoria = BancoCategoria.info(l.categoria)
+        var estados: [EstadoFila] = []
+        if l.pendiente {
+            estados = [EstadoFila(texto: L.t("Pendiente", "Pending"), color: .secondary)]
+        } else if let p = parecidos[l.id] {
+            let folio = p.apunte.folio.isEmpty ? p.apunte.titulo : "Folio " + p.apunte.folio.drop { $0 != "-" }.dropFirst()
+            estados = [EstadoFila(prefijo: L.t("Parecido", "Similar"), texto: folio, color: Paleta.brand)]
+        }
+        return FilaVuelo(
+            grande: grande, rotuloGrande: rotulo,
+            simboloArriba: "building.columns", arriba: cuentaDeFila(l), estados: estados,
+            titulo: esPagoTarjeta ? L.t("Pago a la tarjeta", "Card payment") : BancoTextos.titulo(l),
+            dato1: montoDeFila(l.monto, color: esPagoTarjeta ? Paleta.traspaso : BancoTextos.color(de: l)),
+            dato2: categoria.map { DatoFila(simbolo: $0.simbolo, texto: $0.nombre) },
+            icono: AnyView(BancoIcono(linea: l, esPagoTarjeta: esPagoTarjeta, tamano: 28)))
+    }
+
+    /// Sin llegar: lo de Tamio que el banco no enseña, con los días que lleva.
+    private func filaApunte(_ a: BancoRepository.Apunte) -> some View {
+        let (grande, rotulo) = diaDeFila(a.dia)
+        let dias = Calendar.current.dateComponents([.day], from: a.dia, to: Date()).day ?? 0
+        let cheque = Catalogos.clave(deMetodo: a.metodo) == .cheque
+        return FilaVuelo(
+            grande: grande, rotuloGrande: rotulo,
+            simboloArriba: a.tipo == .deposito ? "building.columns" : "number",
+            arriba: a.tipo == .deposito ? L.t("Depósito", "Deposit") : (a.folio.isEmpty ? L.t("Sin folio", "No number") : "Folio " + a.folio.drop { $0 != "-" }.dropFirst()),
+            estados: [EstadoFila(prefijo: L.t("Hace \(dias) días", "\(dias) days"),
+                                 texto: cheque ? L.t("sin cobrar", "not cashed") : L.t("sin llegar", "not in bank"),
+                                 color: Paleta.aviso)],
+            titulo: a.titulo,
+            dato1: montoDeFila(a.monto, color: BancoTextos.color(a.monto)),
+            dato2: a.metodo.isEmpty ? nil : DatoFila(simbolo: SimboloMetodo.de(a.metodo), texto: Catalogos.etiquetaDeMetodo(a.metodo)),
+            icono: AnyView(BancoIconoApunte(apunte: a)))
+    }
+
+    /// Emparejados: arriba quién emparejó o lo que pide atención (la
+    /// diferencia, lo que no es de los libros); abajo con qué se emparejó.
+    private func filaEmparejada(_ l: BancoLineaFila) -> some View {
+        let (grande, rotulo) = diaDeFila(Fechas.diaDeCalendario(l.fecha))
+        let pareja = BancoRepository.pareja(de: l)
+        let esPago = l.emparejadoTipo == "linea"
+        let dif = pareja.map { abs($0.monto) - abs(l.monto) } ?? 0
+        let estado: EstadoFila
+        if l.ignorado {
+            estado = EstadoFila(texto: L.t("No es de los libros", "Not in the books"), color: Paleta.traspaso)
+        } else if esPago {
+            estado = EstadoFila(texto: L.t("Pago a la tarjeta", "Card payment"), color: Paleta.traspaso)
+        } else if dif != 0 {
+            estado = EstadoFila(prefijo: L.t("Diferencia", "Difference"), texto: Money.fmt(abs(dif)), color: Paleta.aviso)
+        } else if l.emparejadoPor == "auto" {
+            estado = EstadoFila(prefijo: L.t("Emparejó", "Matched by"), texto: "Tamio", color: Paleta.brand)
+        } else {
+            let por = l.emparejadoPor ?? ""
+            let nombre = (por.contains("@") ? String(por.prefix { $0 != "@" && $0 != "+" }) : por)
+                .split(separator: " ").first.map(String.init) ?? por
+            estado = EstadoFila(prefijo: L.t("A mano", "By hand"), texto: nombre, color: .primary)
+        }
+        let con: DatoFila? = {
+            if l.ignorado || esPago { return DatoFila(simbolo: "arrow.left.arrow.right", texto: L.t("Traspaso", "Transfer")) }
+            guard let pareja else { return nil }
+            let folio = pareja.folio.isEmpty ? "" : "Folio " + pareja.folio.drop { $0 != "-" }.dropFirst() + " · "
+            return DatoFila(simbolo: "link", texto: folio + pareja.titulo)
+        }()
+        return FilaVuelo(
+            grande: grande, rotuloGrande: rotulo,
+            simboloArriba: "building.columns", arriba: cuentaDeFila(l), estados: [estado],
+            titulo: BancoTextos.titulo(l),
+            dato1: montoDeFila(l.monto, color: BancoTextos.color(de: l)),
+            dato2: con,
+            icono: AnyView(BancoIcono(linea: l, esPagoTarjeta: esPago, tamano: 28)))
     }
 
     private var listaVacia: Bool {
@@ -486,13 +582,13 @@ struct BancoView: View {
     private var explicacionLista: String {
         switch lista {
         case .sinApuntar:
-            return L.t("En el banco y nada igual en Tamio.", "In the bank, and nothing like it in Tamio.")
+            return L.t("En el banco y sin emparejar.", "In the bank, not matched yet.")
         case .sinLlegar:
             return L.t("Apuntado en Tamio hace más de 7 días y el banco todavía no lo muestra.",
                        "Recorded in Tamio over 7 days ago and the bank doesn’t show it yet.")
         case .emparejados:
-            return L.t("Punto lleno = lo emparejó Tamio; aro = una persona.",
-                       "Filled dot = matched by Tamio; ring = matched by a person.")
+            return L.t("En el banco y en los libros. Arriba, quién los emparejó.",
+                       "In the bank and in the books. Top right: who matched them.")
         }
     }
 
@@ -989,60 +1085,6 @@ struct BancoFilaApunte: View {
                     .foregroundStyle(BancoTextos.color(apunte.monto))
                 Text(apunte.detalle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-        }
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Una línea emparejada (2c): con quién, y si lo hizo Tamio (punto lleno) o
-/// una persona (aro, con su nombre).
-struct BancoFilaEmparejada: View {
-    let linea: BancoLineaFila
-
-    var body: some View {
-        let pareja = BancoRepository.pareja(de: linea)
-        let auto = linea.emparejadoPor == "auto"
-        HStack(spacing: 12) {
-            // El icono del comercio o de su categoría, como en Sin apuntar y
-            // como en la Mac; aquí salía solo el punto de quién emparejó
-            // (Iván, 7-oct, con el banco real). El punto pasa a la segunda línea.
-            BancoIcono(linea: linea, esPagoTarjeta: linea.emparejadoTipo == "linea")
-            VStack(alignment: .leading, spacing: 2) {
-                Text(BancoTextos.titulo(linea)).font(.subheadline.weight(.semibold)).lineLimit(1)
-                HStack(spacing: 4) {
-                    Image(systemName: auto ? "circle.fill" : "circle")
-                        .font(.system(size: 7)).foregroundStyle(Paleta.brand)
-                        .accessibilityLabel(auto ? L.t("Emparejado por Tamio", "Matched by Tamio")
-                                                 : L.t("Emparejado a mano", "Matched by hand"))
-                Group {
-                    if linea.ignorado {
-                        Text(Image(systemName: "arrow.left.arrow.right")).foregroundStyle(Paleta.traspaso)
-                            + Text(" " + L.t("No es de los libros", "Not in the books") + " · " + BancoTextos.quien(linea))
-                    } else if linea.emparejadoTipo == "linea" {
-                        Text(Image(systemName: "arrow.left.arrow.right")).foregroundStyle(Paleta.traspaso)
-                            + Text(" " + L.t("Pago a la tarjeta · no es de los libros", "Card payment · not in the books"))
-                    } else {
-                        Text("↔ " + (pareja?.titulo ?? L.t("Apunte de Tamio", "Tamio record")) + " · " + BancoTextos.quien(linea))
-                    }
-                }
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                // **La diferencia, también en la lista**, como en la Mac: una
-                // pareja que no cuadra al centavo (la comisión de un depósito,
-                // o una mal hecha) se veía igual que las exactas hasta abrirla
-                // (Iván, 7-oct, T-Mobile −$60.91 con un gasto de $64.91).
-                if let p = pareja, abs(p.monto) != abs(linea.monto) {
-                    Text(L.t("Diferencia de \(Money.fmt(abs(abs(linea.monto) - abs(p.monto))))",
-                             "Difference of \(Money.fmt(abs(abs(linea.monto) - abs(p.monto))))"))
-                        .font(.caption.weight(.semibold)).monospacedDigit()
-                        .foregroundStyle(Paleta.aviso)
-                }
-            }
-            Spacer(minLength: 6)
-            Text(BancoTextos.monto(linea.monto))
-                .font(.subheadline.weight(.semibold)).monospacedDigit()
-                .foregroundStyle(BancoTextos.color(de: linea))
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)

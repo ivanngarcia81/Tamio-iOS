@@ -418,6 +418,64 @@ enum BancoRepository {
         }) ?? []
     }
 
+    /// **El parecido que se enseña en la lista** (handoff 4e): solo el claro,
+    /// mismo monto y a ±3 días. Los de `candidatos` son más flojos (10 %, 30
+    /// días) y en la lista engañaban: un McDonald's de $2.16 salía «parecido» a
+    /// una comisión de $3.07 de quince días antes. Esos siguen en la ficha.
+    /// Una sola lectura para toda la lista.
+    static func parecidosClaros(_ lineas: [BancoLineaFila]) -> [String: Candidato] {
+        (try? cola.read { db -> [String: Candidato] in
+            let usados = try ocupados(db)
+            let libres = try apuntes(db).filter { !usados.contains($0.id) }
+            let porMonto = Dictionary(grouping: libres, by: \.monto)
+            var cuentas: [String: BancoCuentaFila] = [:]
+            for c in try BancoCuentaFila.fetchAll(db) { cuentas[c.id] = c }
+            var hallados: [String: Candidato] = [:]
+            for l in lineas where !l.pendiente {
+                guard let dia = Fechas.diaDeCalendario(l.fecha) else { continue }
+                let cuenta = cuentas[l.cuentaId]
+                let cerca = (porMonto[l.monto] ?? []).filter { a in
+                    guard abs(a.dia.timeIntervalSince(dia)) <= 3.5 * 86_400 else { return false }
+                    if a.tipo == .deposito { return cuenta?.esTarjeta != true }
+                    if cuenta?.esTarjeta == true { return pagadoCon(tarjeta: cuenta, metodo: a.metodo) }
+                    return true
+                }
+                if let a = cerca.min(by: { abs($0.dia.timeIntervalSince(dia)) < abs($1.dia.timeIntervalSince(dia)) }) {
+                    hallados[l.id] = Candidato(apunte: a, diferencia: 0)
+                }
+            }
+            return hallados
+        }) ?? [:]
+    }
+
+    /// Una vez anterior con el mismo comercio, ya emparejada con un movimiento.
+    struct Antecedente: Identifiable {
+        let linea: BancoLineaFila
+        let apunte: Apunte
+        var id: String { linea.id }
+    }
+
+    /// **«Antes con Dunkin'»** (handoff 4e): las últimas veces que este
+    /// comercio salió en el banco y se emparejó con un movimiento. De aquí sale
+    /// la categoría que se propone al crear: la que usó la iglesia, no la que
+    /// adivina Plaid.
+    static func antecedentes(de l: BancoLineaFila, maximo: Int = 3) -> [Antecedente] {
+        guard !l.comercio.isEmpty else { return [] }
+        let lineas = (try? cola.read { db in
+            try BancoLineaFila
+                .filter(Column("comercio") == l.comercio && Column("id") != l.id
+                        && Column("emparejadoTipo") == "movimiento")
+                .order(Column("fecha").desc).limit(maximo).fetchAll(db)
+        }) ?? []
+        return lineas.compactMap { x in x.emparejadoId.flatMap(apunte).map { Antecedente(linea: x, apunte: $0) } }
+    }
+
+    /// La categoría que más se usó en esas veces; nil si no hay ninguna.
+    static func categoriaDeAntes(_ antes: [Antecedente]) -> String? {
+        let veces = Dictionary(grouping: antes.map(\.apunte.categoria).filter { !$0.isEmpty }, by: { $0 })
+        return veces.max { $0.value.count < $1.value.count }?.key
+    }
+
     /// «Buscar otro en Tamio»: cualquier apunte libre del mismo sentido cuyo
     /// título, folio o monto contenga el texto.
     ///
@@ -647,6 +705,30 @@ enum BancoRepository {
         try await subir(nuevo.id)
         guard let a = apunte(nuevo.id) else { throw Fallo.noSubio }
         try await emparejar(linea, con: a)
+    }
+
+    /// **«Crear gasto» de un toque** (handoff 4e): lo mismo que guardaría la
+    /// hoja «Nuevo gasto» abierta desde la línea sin tocar nada —el monto y la
+    /// fecha del banco, el comercio en «Pagado a», marcado para Por revisar y
+    /// fuera del corte—, con la categoría que se propuso en la ficha. Un
+    /// ingreso nace depositado: ya está en el banco, no es dinero por llevar.
+    static func crearYEmparejar(_ linea: BancoLineaFila, categoria: String, folio: String) async throws {
+        let p = propuesta(para: linea)
+        let gasto = linea.monto < 0
+        let autor = autorActual.isEmpty ? L.t("Sin identificar", "Unidentified") : autorActual
+        let dia = (Fechas.diaDeCalendario(linea.fecha) ?? Date()).addingTimeInterval(12 * 3600)
+        var m = Movimiento(
+            id: UUID().uuidString, tipo: gasto ? .gasto : .ingreso, categoria: categoria,
+            persona: gasto ? p.descripcion : nil, folio: folio, metodo: p.metodo, monto: abs(linea.monto),
+            hora: "12:00", fecha: dia, registradoPor: autor, miembro: nil,
+            categoriaCompleta: categoria, nota: gasto ? nil : p.descripcion, sinDepositar: false,
+            comprobante: nil,
+            auditoria: [AuditEntry(id: "1", titulo: L.t("Creado · \(autor)", "Created · \(autor)"),
+                                   detalle: L.t("Desde el banco · \(linea.nombre)", "From the bank · \(linea.nombre)"))],
+            pagadoA: gasto ? p.descripcion : nil)
+        m.estadoRevision = .pendiente
+        m.incluidoEnCorte = false
+        try await crearYEmparejar(m, con: linea)
     }
 
     /// **«Comisión del banco»** (3b, M1): el depósito de $500 llegó como $497.
