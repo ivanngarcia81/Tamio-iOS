@@ -268,6 +268,9 @@ struct ConfiguracionView: View {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(seccion == .zona ? SeccionConfig.zona.color.opacity(0.10) : .clear)
                     )
+                    // Sin elegir, el fondo es `.clear` y no se toca: solo las
+                    // letras respondían. Igual en las secciones de abajo.
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(seccion == .zona ? .isSelected : [])
@@ -309,6 +312,7 @@ struct ConfiguracionView: View {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(seccion == s ? Paleta.brandFill : .clear)
                     )
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 // Ver `Sidebar`: la sección abierta se dice, no solo se pinta.
@@ -1386,6 +1390,7 @@ private struct SeccionCategorias: View {
                             Spacer()
                         }
                         .frame(minHeight: Esp.altoFila).padding(.horizontal, Esp.pantalla)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -1458,6 +1463,11 @@ private struct SeccionPreferencias: View {
                                 }
                             }
                             .frame(minHeight: Esp.altoFila).padding(.horizontal, Esp.pantalla)
+                            // **La fila entera se toca** (Iván, 13-oct, en su
+                            // iPad): con `.plain` solo respondían las letras, y
+                            // tocar a la derecha, donde sale la palomita, no
+                            // hacía nada. Medido: 52 pt de «Oscuro» de 558.
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         if idx < temas.count - 1 { Divider() }
@@ -1662,6 +1672,7 @@ private struct SeccionZona: View {
                             if trabajando { ProgressView() }
                         }
                         .frame(maxWidth: .infinity).frame(minHeight: Esp.altoBoton)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(trabajando)
@@ -1762,6 +1773,7 @@ private struct SeccionZona: View {
                             Spacer()
                         }
                         .frame(minHeight: Esp.altoFila).padding(.horizontal, Esp.pantalla)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(trabajando)
