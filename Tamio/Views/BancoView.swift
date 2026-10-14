@@ -24,6 +24,13 @@ struct BancoView: View {
     @State private var sinLlegar: [BancoRepository.Apunte] = []
     @State private var emparejados: [BancoLineaFila] = []
     @State private var elegida: Eleccion?
+    /// iPad estrecho (Split View, iPad mini con la barra lateral): la ficha
+    /// empujada encima de la lista. **Va aparte de `elegida`**, como `abierto`
+    /// en Por revisar: `elegida` se pone sola en la primera línea para que la
+    /// columna de detalle no salga vacía, y con un solo estado esa elección
+    /// automática empujaba la ficha: se entraba al Banco directo a una línea y
+    /// cada chip empujaba otra. Esta solo la pone el toque.
+    @State private var empujada: Eleccion?
     /// iPhone: la línea o el apunte abiertos en su hoja (3a).
     @State private var hoja: Eleccion?
     /// La conciliación impresa de «Emparejados», ya repartida en páginas.
@@ -43,6 +50,9 @@ struct BancoView: View {
     /// La conexión con el banco, para las franjas de E.
     @State private var conexion: Conexion = .normal
     @State private var fallosSeguidos = 0
+    /// Por qué no se deshizo una pareja desde la tarjeta del teléfono. La
+    /// ficha de la línea lo dice en su sección; la tarjeta no tiene dónde.
+    @State private var falloDeshacer: String?
 
     enum Lista: Hashable { case sinApuntar, sinLlegar, emparejados }
 
@@ -132,8 +142,8 @@ struct BancoView: View {
                 }
             } else {
                 columnaLista
-                    .navigationDestination(item: $elegida) { _ in
-                        columnaDetalle
+                    .navigationDestination(item: $empujada) { e in
+                        detalle(de: e)
                             .navigationBarTitleDisplayMode(.inline)
                     }
             }
@@ -172,6 +182,16 @@ struct BancoView: View {
         if case .linea(let id)? = elegida, linea(id) == nil { elegida = nil }
         if case .apunte(let id)? = elegida, !sinLlegar.contains(where: { $0.id == id }) { elegida = nil }
         if elegida == nil { elegida = primeraDeLaLista }
+        // La empujada se quita sola si su línea se fue (se emparejó): se
+        // vuelve a la lista y no a «Elige una línea».
+        if let e = empujada, !sigue(e) { empujada = nil }
+    }
+
+    private func sigue(_ e: Eleccion) -> Bool {
+        switch e {
+        case .linea(let id): return linea(id) != nil
+        case .apunte(let id): return sinLlegar.contains { $0.id == id }
+        }
     }
 
     private var primeraDeLaLista: Eleccion? {
@@ -450,7 +470,7 @@ struct BancoView: View {
     /// Una fila tocable, con la selección de la casa (`filaDeLista`) y no la
     /// de `List`, que pintaba la fila entera de verde.
     private func fila<C: View>(_ e: Eleccion, @ViewBuilder _ contenido: () -> C) -> some View {
-        Button { elegida = e } label: { contenido().contentShape(Rectangle()) }
+        Button { elegida = e; empujada = e } label: { contenido().contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .filaDeLista(seleccionada: elegida == e, columna: true)
     }
@@ -485,7 +505,7 @@ struct BancoView: View {
 
     private var selectorLista: some View {
         GlassEffectContainer(spacing: Esp.hueco) {
-            HStack(spacing: Esp.hueco) {
+            RepartoPorTexto(espacio: Esp.hueco) {
                 chip(.sinApuntar, L.t("Sin apuntar", "Not in Tamio"), sinApuntar.count)
                 chip(.sinLlegar, L.t("Sin llegar", "Not in bank"), sinLlegar.count)
                 chip(.emparejados, L.t("Emparejados", "Matched"), nil)
@@ -495,10 +515,11 @@ struct BancoView: View {
 
     @ViewBuilder
     private func chip(_ valor: Lista, _ nombre: String, _ n: Int?) -> some View {
-        let etiqueta = HStack(spacing: 4) {
-            Text(nombre).lineLimit(1).minimumScaleFactor(0.75)
-            if let n, n > 0 { Text("\(n)").monospacedDigit().foregroundStyle(.secondary) }
-        }
+        // Un solo `Text`: si la letra grande obliga a encoger, nombre y número
+        // encogen juntos (separados, el «33» quedaba grande y el chip más alto).
+        let cuenta = (n ?? 0) > 0 ? Text(" \(n ?? 0)").monospacedDigit().foregroundStyle(.secondary) : Text("")
+        let etiqueta = (Text(nombre) + cuenta)
+        .lineLimit(1).minimumScaleFactor(0.75)
         .font(.subheadline.weight(lista == valor ? .semibold : .regular))
         .frame(maxWidth: .infinity)
         .padding(.vertical, 5)
@@ -514,9 +535,11 @@ struct BancoView: View {
 
     // MARK: - La columna del detalle
 
+    private var columnaDetalle: some View { detalle(de: elegida) }
+
     @ViewBuilder
-    private var columnaDetalle: some View {
-        switch elegida {
+    private func detalle(de eleccion: Eleccion?) -> some View {
+        switch eleccion {
         case .linea(let id)?:
             if let l = linea(id) {
                 BancoDetalleLinea(linea: l, puedeEmparejar: puedeEmparejar, sinRed: sinRed,
@@ -661,6 +684,12 @@ extension BancoView {
             .listSectionSpacing(14)
             .refreshable { await actualizar() }
             .sheet(item: $hoja) { e in hojaTelefono(e) }
+            .alert(L.t("No se deshizo la pareja", "The match wasn’t undone"),
+                   isPresented: Binding(get: { falloDeshacer != nil }, set: { if !$0 { falloDeshacer = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(falloDeshacer ?? "")
+            }
         }
     }
 
@@ -820,7 +849,11 @@ extension BancoView {
             try await BancoRepository.deshacer(l)
         } catch BancoRepository.Fallo.sinConexion {
             conexion = .sinInternet
-        } catch {}
+        } catch {
+            // Antes se callaba: con la suscripción en solo lectura o sin
+            // permiso, el ⋯ › Deshacer no hacía nada y no decía por qué.
+            falloDeshacer = error.localizedDescription
+        }
         cargar()
     }
 }
@@ -830,6 +863,43 @@ private struct LeyendaPunto: LabelStyle {
         HStack(spacing: 5) {
             configuration.icon.font(.system(size: 7)).foregroundStyle(Paleta.brand)
             configuration.title
+        }
+    }
+}
+
+/// Los chips de lista del iPad. A partes iguales, «Not in Tamio 33» no cabía
+/// en su tercio de la columna de 400 y el `minimumScaleFactor` lo encogía
+/// mientras «Matched» tenía hueco de sobra. Si caben iguales, van iguales; si
+/// no, cada uno toma lo que pide su texto y lo que sobra se reparte. Solo si
+/// ni así caben (letra grande) se recortan en proporción y encoge la letra.
+/// Es un `Layout` y no un ancho medido en `@State`: nada se vuelve a pintar.
+private struct RepartoPorTexto: Layout {
+    var espacio: CGFloat
+
+    private func anchos(_ subvistas: Subviews, _ total: CGFloat?) -> [CGFloat] {
+        let ideales = subvistas.map { $0.sizeThatFits(.unspecified).width }
+        guard let total, !ideales.isEmpty else { return ideales }
+        let n = CGFloat(ideales.count)
+        let libre = max(total - espacio * (n - 1), 0)
+        let suma = ideales.reduce(0, +)
+        if (ideales.max() ?? 0) * n <= libre { return ideales.map { _ in libre / n } }
+        if suma <= libre { return ideales.map { $0 + (libre - suma) / n } }
+        return ideales.map { suma > 0 ? $0 * libre / suma : 0 }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let w = anchos(subviews, proposal.width)
+        let alto = zip(subviews, w).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }.max() ?? 0
+        let ancho = proposal.width ?? (w.reduce(0, +) + espacio * CGFloat(max(w.count - 1, 0)))
+        return CGSize(width: ancho, height: alto)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (s, ancho) in zip(subviews, anchos(subviews, bounds.width)) {
+            s.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
+                    proposal: ProposedViewSize(width: ancho, height: bounds.height))
+            x += ancho + espacio
         }
     }
 }
