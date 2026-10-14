@@ -5,13 +5,60 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **14 de octubre de 2026** (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **14 de octubre de 2026, tarde** (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-37 Los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View · 14 de octubre, tarde
+
+**El chat en una línea:** los dos abiertos de §0.-36 —«Not in Tamio 34» con la letra muy chica en
+el iPad, y Split View y los ⋯ de las tarjetas sin ver—, vistos en el simulador. Un solo commit,
+`18f4816`, solo en `BancoView.swift` (que el Mac no compila).
+
+### Lo que se hizo
+
+- **Chips del Banco (iPad):** se repartían la columna de 400 pt en tres partes iguales (117 pt) y
+  «Not in Tamio 34» encogía. `RepartoPorTexto` (un `Layout`, al final de `BancoView.swift`): iguales
+  si caben; si no, cada uno su ancho ideal más una parte igual de lo que sobra; si ni así, recorte
+  proporcional. Quedan 146/112/94 pt a tamaño completo. Nombre y número en un solo `Text`
+  (`Text + Text`): con letra XXXL encogen juntos y el chip no queda más alto. Visto en es/en,
+  claro/oscuro y XXXL.
+- **⋯ de las tarjetas (iPhone, es):** todas las acciones hacen lo suyo — Ingresos/Gastos (Editar,
+  Adjuntar comprobante, Marcar/Quitar pendiente, Eliminar con confirmación), Aportantes (Editar,
+  Constancia anual), Membresía (Editar, Añadir seguimiento), Banco (Ver detalle, Deshacer).
+  **Defecto:** `deshacerTelefono` tenía `catch {}` y se callaba todo fallo que no fuera de
+  conexión; ahora alerta «No se deshizo la pareja» con el motivo (visto forzando
+  `Fallo.soloLectura`).
+- **Banco en el iPad estrecho (< 640 pt):** `elegida` era a la vez la autoselección de la columna
+  ancha y el `navigationDestination`: entraba directo a la ficha de la primera línea y cada chip
+  empujaba otra. Ahora `empujada` va aparte (como `abierto` en `RevisarView`), solo la pone el
+  toque, y `cargar()` la suelta si la línea ya no está (`sigue(_:)`). Visto a 375 pt: abre en la
+  lista, tocar empuja, atrás vuelve, los chips no empujan. A 678 pt (regular, con barra lateral)
+  las filas de vuelos y el Banco caben; a pantalla completa, igual que antes.
+
+### Lo que costó y no hay que redescubrir
+
+- **Split View no se puede pedir desde XCUITest.** Se simuló con un parche solo en la copia
+  (`-anchoSplit N`): la app enmarcada a N pt con `horizontalSizeClass` compacto si N < 678. Los
+  menús ⋯ salían cortados, pero es por el enmarcado, no por la app.
+- Ingresos y Gastos en el iPhone viven bajo el mosaico «Movimientos» y un selector segmentado.
+- En `capturar.sh`, las capturas en horizontal salían mal giradas: `ROT=no`.
+- No hay PIL ni `timeout` en este Mac; `sips -c` recorta desde el centro.
+
+### Lo que sigue
+
+1. **Sin tocar, visto:** en oscuro, el número del chip elegido (verde pálido sobre verde) se lee
+   poco; en el iPad estrecho la primera línea sale marcada aunque no esté abierta.
+2. `18f4816` y este resumen, solo en `mac-target`; las otras cuatro ramas siguen en `b90f6e1`.
+   Sin empujar.
+3. Nada de esto está en una versión de tienda. Mac 1.0.5 (2026101101) en revisión; el siguiente
+   build, > 2026101101.
 
 ---
 

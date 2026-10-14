@@ -1,6 +1,6 @@
 # Para el siguiente chat · desde el 30 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-37 (14-oct, tarde: los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View)**, **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
 el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
 **§0.-28 (27-sep, noche: el solo lectura en
 los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
@@ -14,6 +14,16 @@ sigamos».
 
 ## Dónde está todo
 
+> **Al 14-oct, tarde:** `mac-target` en **`18f4816`** + este resumen, sin empujar; las otras cuatro
+> ramas siguen en `b90f6e1`. Detalle en `CONTEXTO.md` §0.-37:
+> - Chips del Banco en el iPad repartidos por su texto (`RepartoPorTexto`): «Not in Tamio 34» ya
+>   sale entero.
+> - Los ⋯ de las tarjetas del iPhone, todos probados; Deshacer del Banco ya avisa si falla.
+> - Banco en el iPad estrecho (Split View): abría solo la ficha de la primera línea; arreglado
+>   (`empujada`). Split View simulado en una copia, no en un iPad de verdad.
+> - **Abierto, sin tocar:** en oscuro, el número del chip elegido se lee poco; en el iPad estrecho
+>   la primera línea sale marcada aunque no esté abierta.
+>
 > **Al 14-oct:** las cinco ramas (`main`, `mac-target`, `plaid`, `liquid-glass` y
 > `tarjetas-iphone`, esta en el worktree `~/Desktop/Tamio-tarjetas`) unidas con este resumen y
 > empujadas; `Tamio-iOS` y `Tamio-plaid` al día. Lo que entró, detalle en `CONTEXTO.md` §0.-36:
