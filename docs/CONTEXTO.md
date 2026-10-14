@@ -5,13 +5,75 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **14 de octubre de 2026** (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-36 Las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas · 13 y 14 de octubre
+
+**El chat en una línea:** el handoff «Rediseño tarjetas tesorería iOS» (tres entregas del
+diseñador) hecho en Ingresos, Gastos, Aportantes y Membresía —tarjetas grandes en el iPhone, filas
+«de vuelos» en el iPad—; luego, de usarlo en el teléfono de Iván: franja más oscura, sombra, el
+azul para lo que no es de los libros, un ⋯ en la barra del Banco, Emparejados del Banco en
+tarjetas, y la fila entera tocable en Ajustes del iPad. Se trabajó en un **worktree aparte**,
+`~/Desktop/Tamio-tarjetas` (rama `tarjetas-iphone`), porque otro chat trabajaba en `Tamio-iOS`.
+
+### Lo que se hizo (commits de `tarjetas-iphone`, todos empujados)
+
+- `167e409` — tarjetas del iPhone y filas de vuelos del iPad (el porqué, en el mensaje).
+- `9df7b7a` — en claro la franja casi al doble y sombra de dos capas (en oscuro, sin sombra).
+- `806a74b` — **azul** (`Paleta.traspaso`) para traspasos y pagos a la tarjeta en iPhone, iPad y
+  Mac, con la regla en un solo sitio: `BancoTextos.color(de:)` (`BancoRepository.swift`, que
+  comparte el Mac). En el iPhone, un solo ⋯ (Imprimir conciliación, Conciliación en PDF, Ajustes
+  del banco) para que «Banco» quede centrado.
+- `3ae2a70` — Emparejados del Banco en tarjetas, **solo teléfono** (`BancoTarjetaEmparejada` en
+  `BancoView.swift`): arriba lo del banco con el logo de Plaid, en la franja con qué se emparejó en
+  Tamio. Verde si cuadra, naranja con «Diferencia $X», azul lo que no es de los libros. Nombre a
+  dos renglones con la cifra al lado (`renglonesTitulo` en `TarjetaLista`).
+- `d39ff85` — Ajustes del iPad: con `.buttonStyle(.plain)` solo respondían las letras (52 pt de
+  558 en «Oscuro») y el tema parecía congelado en «Automático». `.contentShape(Rectangle())`.
+
+### Decisiones de Iván (no se vuelven a discutir)
+
+- Nombre y cifra a **22 pt**, no los 27 del diseño (a 27 el nombre se partía en tres renglones).
+- Faltas **seguidas** (no totales), promedio **por aporte**, «Trasladado» en **gris**.
+- iPad: el día a la izquierda; **solo las listas**, las fichas no se tocan (opción A). Columna de
+  420 pt si a la ficha le quedan ≥ 430; si no, 320.
+- El azul de ChatGPT, sí, pero solo para lo que no es de los libros; el resto sigue verde/rojo.
+- El PDF de la conciliación no va en la leyenda de la sección (partía «A mano · 3»): va en el ⋯.
+- Emparejados en tarjetas con el icono que ya trae Plaid; Iván vio antes una muestra y la aprobó.
+
+### Lo que costó y no hay que redescubrir
+
+- **Probar con los datos de Iván sin tocar su iglesia:** copiar la base del teléfono con
+  `xcrun devicectl device copy from --domain-type appDataContainer` y ponerla en el contenedor del
+  simulador en `Library/Application Support/tamio.sqlite`; en la copia del proyecto, activar
+  `ModoRevision` y forzar `Permisos.veBanco` (en modo revisión el banco está apagado y no sale el
+  mosaico). Siempre en una copia: **nunca `xcodegen` en el repo**.
+- **Pruebas en el iPad físico:** las capturas salen como `XCTAttachment` y se sacan con
+  `xcrun xcresulttool export attachments`; `pruebas/capturar.sh` solo sirve en el simulador (y se
+  queda colgado si la prueba termina antes: matarlo).
+- Si el build para el aparato se queda conectando al iPad, instalar el build genérico ya hecho.
+- Un botón `.plain` sin fondo solo se toca donde hay algo pintado: falta `.contentShape`.
+- Iván dijo que en el iPad, en horizontal, «Not in bank» y «Matched» no abrían su lista. No se
+  reprodujo (simulador y su iPad, tocando hasta las orillas) y no le volvió a pasar.
+
+### Lo que sigue
+
+1. `d39ff85` está **solo en `tarjetas-iphone`**; `main`, `mac-target`, `plaid` y `liquid-glass`
+   siguen en `3ae2a70`. Pasarlo cuando Iván diga.
+2. **Opcional, ofrecido:** en el iPad, «Not in Tamio 34» sale con la letra muy chica
+   (`minimumScaleFactor`).
+3. **Sin ver:** Split View, y que las acciones de los menús ⋯ de las tarjetas hagan lo suyo.
+4. Nada de esto está en una versión de tienda. Mac 1.0.5 (2026101101) en revisión; el siguiente
+   build, > 2026101101. En el iPhone y el iPad de Iván, Debug de esta rama (el iPad, con el
+   arreglo de Ajustes).
 
 ---
 

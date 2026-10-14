@@ -1,6 +1,6 @@
 # Para el siguiente chat · desde el 30 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
 el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
 **§0.-28 (27-sep, noche: el solo lectura en
 los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
@@ -14,6 +14,22 @@ sigamos».
 
 ## Dónde está todo
 
+> **Al 14-oct:** la rama **`tarjetas-iphone`** (worktree `~/Desktop/Tamio-tarjetas`) va en
+> **`d39ff85`** + este resumen, empujada; `main`, `mac-target`, `plaid` y `liquid-glass` siguen en
+> **`3ae2a70`** (sin el arreglo de Ajustes del iPad ni este resumen): unirlas cuando Iván diga. Lo
+> que entró, detalle en `CONTEXTO.md` §0.-36:
+> - Ingresos, Gastos, Aportantes y Membresía: tarjetas en el iPhone, filas de vuelos en el iPad
+>   (solo listas; las fichas no se tocan). Franja más oscura en claro y sombra de dos capas.
+> - Azul (`Paleta.traspaso`, regla en `BancoTextos.color(de:)`) para lo que no es de los libros,
+>   en los tres aparatos. ⋯ en la barra del Banco del iPhone (imprimir, PDF, ajustes).
+> - Banco › Emparejados en tarjetas, solo en el teléfono.
+> - Ajustes del iPad: las filas se tocan enteras (la palomita del tema no cambiaba).
+> - **Abierto:** «Not in Tamio 34» con la letra muy chica en el iPad (ofrecido); Split View y las
+>   acciones de los ⋯ de las tarjetas, sin ver. Lo de «Not in bank»/«Matched» que no abría en el
+>   iPad no se reprodujo y no le volvió a pasar.
+> - Nada de esto está en una versión de tienda; Mac 1.0.5 (2026101101) en revisión, siguiente
+>   build > 2026101101.
+>
 > **Al 13-oct:** las cuatro ramas en **`b19cd11`**, empujadas por Iván; `Tamio-iOS` y `Tamio-plaid`
 > al día. El iPhone de Iván, con una Debug de `b19cd11`. Lo que entró el 12-oct por la noche:
 > - **Reporte del Mac** (`c76f46a`): el saldo al cierre va como 4ª cifra de la cabecera
