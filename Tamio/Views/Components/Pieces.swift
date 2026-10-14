@@ -733,6 +733,12 @@ struct TarjetaLista<Icono: View, Acciones: View>: View {
     var pieCifra: String? = nil
     let franja: [DatoFranja]
     var tono: TonoFranja = .gris
+    /// **Tope de renglones del nombre, y la cifra siempre al lado.** Para el
+    /// banco: «Zelle W/D Ivan Garcia 5Bp1Ookhd» pedía tres renglones junto a
+    /// la cifra, así que la cifra bajaba y no quedaba en la línea del nombre
+    /// (Iván, 13-oct). Ahí la cola es una referencia que no se lee; entera
+    /// está en el detalle. Con letra de accesibilidad no aplica.
+    var renglonesTitulo: Int? = nil
     @ViewBuilder var acciones: () -> Acciones
 
     @Environment(\.colorScheme) private var esquema
@@ -742,11 +748,13 @@ struct TarjetaLista<Icono: View, Acciones: View>: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 cabeceraVista
-                CuerpoTarjeta(conDetalle: detalle != nil, conCifra: cifra != nil) {
+                let tope = tamano.isAccessibilitySize ? nil : renglonesTitulo
+                CuerpoTarjeta(conDetalle: detalle != nil, conCifra: cifra != nil, cifraAlLado: tope != nil) {
                     icono
                     Text(titulo)
                         .font(.title2.bold())
                         .foregroundStyle(.primary)
+                        .lineLimit(tope)
                     if let detalle {
                         Text(detalle)
                             .font(.subheadline)
@@ -944,6 +952,11 @@ struct TarjetaLista<Icono: View, Acciones: View>: View {
         case .verde:
             return (oscuro ? Paleta.brandFill : Color(hex: 0x157A4B).opacity(0.22),
                     Paleta.brand, Paleta.brandStroke)
+        case .azul:
+            // El rótulo, un azul más hondo que `traspaso` en claro: el de la
+            // paleta sobre su propio relleno al 16 % se quedaba en 4,2:1.
+            return (oscuro ? Paleta.traspaso.opacity(0.24) : Color(hex: 0x2563EB).opacity(0.16),
+                    oscuro ? Paleta.traspaso : Color(hex: 0x1D4ED8), Paleta.traspaso.opacity(0.4))
         case .rojo:
             return (oscuro ? Paleta.negativoFill : Color(hex: 0xDC2626).opacity(0.22),
                     Paleta.negativo, Paleta.negativo.opacity(0.4))
@@ -953,8 +966,9 @@ struct TarjetaLista<Icono: View, Acciones: View>: View {
 
 /// El color de la franja. **Lo pone la cápsula que manda**, no cada pantalla
 /// por su cuenta: rojo si no subió, naranja si pide algo, verde si ya está en
-/// el banco, gris si no hay nada que hacer.
-enum TonoFranja { case gris, aviso, verde, rojo }
+/// el banco, gris si no hay nada que hacer. Azul, lo del banco que no es de
+/// los libros: un traspaso, el pago de la tarjeta.
+enum TonoFranja { case gris, aviso, verde, rojo, azul }
 
 /// Una cápsula de estado de la tarjeta: relleno sólido y el texto encima que
 /// más contrasta (`Paleta.sobre`).
@@ -987,6 +1001,8 @@ struct DatoFranja: Hashable {
 private struct CuerpoTarjeta: Layout {
     let conDetalle: Bool
     let conCifra: Bool
+    /// El nombre ya tiene tope de renglones: la cifra no baja por su alto.
+    var cifraAlLado = false
     private let hueco: CGFloat = 12
     private let huecoTexto: CGFloat = 2
     private let huecoCifraAbajo: CGFloat = 6
@@ -1049,7 +1065,7 @@ private struct CuerpoTarjeta: Layout {
             // Medio renglón de holgura: dos renglones no miden exactamente el
             // doble de uno, y con `+ 1` se iba la cifra abajo con nombres que
             // sí cabían en dos.
-            alLado = anchoAlLado > 60 && altoAlLado < renglon * 2.5
+            alLado = anchoAlLado > 60 && (cifraAlLado || altoAlLado < renglon * 2.5)
             if alLado { anchoTexto = anchoAlLado }
         }
         let altoTitulo = titulo.sizeThatFits(ProposedViewSize(width: anchoTexto, height: nil)).height

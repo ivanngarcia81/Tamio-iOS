@@ -735,20 +735,32 @@ extension BancoView {
                          "Cash isn’t matched envelope by envelope: the deposit with the count’s total is what arrives."))
             }
         case .emparejados:
+            // **Una tarjeta por pareja** (Iván, 13-oct): el banco arriba y lo
+            // de Tamio en la franja. En una fila, el lado de Tamio era un
+            // renglón cortado que casi nunca se leía entero.
             Section {
                 ForEach(emparejados, id: \.id) { l in
-                    filaTelefono(.linea(l.id)) { BancoFilaEmparejada(linea: l) }
-                        // 2c: deshacer también deslizando la fila.
+                    let deshacer = puedeEmparejar && !sinRed
+                    BancoTarjetaEmparejada(linea: l, puedeDeshacer: deshacer,
+                                           detalle: { hoja = .linea(l.id) },
+                                           deshacer: { Task { await deshacerTelefono(l) } })
+                        .contentShape(Rectangle())
+                        .onTapGesture { hoja = .linea(l.id) }
+                        // 2c: deshacer también deslizando la tarjeta.
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if puedeEmparejar && !sinRed {
+                            if deshacer {
                                 Button(L.t("Deshacer", "Undo")) { Task { await deshacerTelefono(l) } }
                                     .tint(.gray)
                             }
                         }
+                        .tarjetaDeLista()
                 }
             } header: {
                 leyendaEmparejados
             }
+            // La lista agrupada mete su propio margen a los lados; sin
+            // quitarlo, la tarjeta quedaba más estrecha que en Movimientos.
+            .listSectionMargins(.horizontal, 0)
         }
         if listaVacia {
             Section {
@@ -964,6 +976,122 @@ struct BancoFilaEmparejada: View {
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// **La pareja del banco en tarjeta** (teléfono, Emparejados): arriba lo que
+/// dice el banco con su logo de Plaid, abajo con qué se emparejó en Tamio.
+/// Verde si cuadra al centavo, naranja si no, azul si no es de los libros.
+struct BancoTarjetaEmparejada: View {
+    let linea: BancoLineaFila
+    let puedeDeshacer: Bool
+    let detalle: () -> Void
+    let deshacer: () -> Void
+
+    var body: some View {
+        let pareja = BancoRepository.pareja(de: linea)
+        let esPago = linea.emparejadoTipo == "linea"
+        let dif = pareja.map { abs($0.monto) - abs(linea.monto) } ?? 0
+        TarjetaLista(cabecera: fecha,
+                     capsulas: [capsula(esPago: esPago, dif: dif)],
+                     icono: IconoBancoTarjeta(linea: linea, esPago: esPago),
+                     titulo: BancoTextos.titulo(linea),
+                     // La máscara primero: con la cifra al lado el renglón se
+                     // corta, y lo que distingue dos cuentas es «••3610».
+                     detalle: BancoRepository.cuenta(linea.cuentaId).map { c in
+                         c.mascara.isEmpty ? c.nombre : "••\(c.mascara) · \(c.nombre)"
+                     },
+                     cifra: BancoTextos.monto(linea.monto),
+                     colorCifra: BancoTextos.color(de: linea),
+                     franja: franja(pareja, esPago: esPago, dif: dif),
+                     tono: linea.ignorado || esPago ? .azul : dif != 0 ? .aviso : .verde,
+                     renglonesTitulo: 2) {
+            Button(L.t("Ver detalle", "View details"), systemImage: "info.circle", action: detalle)
+            if puedeDeshacer {
+                Button(L.t("Deshacer", "Undo"), systemImage: "arrow.uturn.backward", action: deshacer)
+            }
+        }
+    }
+
+    /// «Mié, 7 oct»; con el año si no es el de ahora.
+    private var fecha: String {
+        guard let d = Fechas.diaDeCalendario(linea.fecha) else { return linea.fecha }
+        let esteAnio = Calendar.current.component(.year, from: d) == Calendar.current.component(.year, from: Date())
+        let formato = esteAnio ? L.t("EEE, d MMM", "EEE, MMM d") : L.t("EEE, d MMM yyyy", "EEE, MMM d, yyyy")
+        let s = L.formateador(formato).string(from: d).replacingOccurrences(of: ".", with: "")
+        return s.prefix(1).uppercased() + s.dropFirst()
+    }
+
+    /// El nombre de pila de quien emparejó, o «Tamio».
+    private var quien: String {
+        guard let por = linea.emparejadoPor, por != "auto" else { return "Tamio" }
+        let base = por.contains("@") ? String(por.prefix { $0 != "@" && $0 != "+" }) : por
+        return base.split(separator: " ").first.map(String.init) ?? base
+    }
+
+    /// Lo que manda va en la cápsula: no es de los libros, la diferencia, y si
+    /// no hay nada de eso, quién emparejó.
+    private func capsula(esPago: Bool, dif: Centavos) -> CapsulaTarjeta {
+        if linea.ignorado { return .init(texto: L.t("No es de los libros", "Not in the books"), color: Paleta.traspaso) }
+        if esPago { return .init(texto: L.t("Pago a la tarjeta", "Card payment"), color: Paleta.traspaso) }
+        if dif != 0 {
+            return .init(texto: L.t("Diferencia \(Money.fmt(abs(dif)))", "Difference \(Money.fmt(abs(dif)))"),
+                         color: Paleta.aviso)
+        }
+        if linea.emparejadoPor == "auto" { return .init(texto: "Tamio", color: Paleta.brand) }
+        return .init(texto: L.t("A mano · \(quien)", "By hand · \(quien)"), color: CapsulaTarjeta.grisTerminal)
+    }
+
+    private func franja(_ p: BancoRepository.Apunte?, esPago: Bool, dif: Centavos) -> [DatoFranja] {
+        let cuando = linea.emparejadoEn.map { BancoTextos.dia($0, corto: true) } ?? "—"
+        if linea.ignorado {
+            return [.init(rotulo: L.t("Tipo", "Type"), valor: L.t("Traspaso", "Transfer")),
+                    .init(rotulo: L.t("Marcó", "Marked by"), valor: quien),
+                    .init(rotulo: L.t("Fecha", "Date"), valor: cuando)]
+        }
+        if esPago {
+            let otra = BancoRepository.otraLinea(de: linea)
+            let cuenta = otra.flatMap { BancoRepository.cuenta($0.cuentaId) }
+            // Solo la máscara: «Key Online Savings ••8564» no cabía en un
+            // tercio de franja y partía el monto de al lado en dos renglones.
+            return [.init(rotulo: cuenta?.esTarjeta == true ? L.t("Tarjeta", "Card") : L.t("Cuenta", "Account"),
+                          valor: cuenta.map { $0.mascara.isEmpty ? $0.nombre : "••\($0.mascara)" } ?? "—"),
+                    .init(rotulo: L.t("Allí", "There"), valor: otra.map { BancoTextos.monto($0.monto) } ?? "—"),
+                    .init(rotulo: L.t("Emparejó", "Matched by"), valor: quien)]
+        }
+        guard let p else {
+            // El apunte se borró o aún no bajó a este aparato.
+            return [.init(rotulo: L.t("En Tamio", "In Tamio"), valor: "—"),
+                    .init(rotulo: L.t("Emparejó", "Matched by"), valor: quien),
+                    .init(rotulo: L.t("Fecha", "Date"), valor: cuando)]
+        }
+        if p.tipo == .deposito {
+            return [.init(rotulo: L.t("En Tamio", "In Tamio"), valor: L.t("Depósito", "Deposit")),
+                    .init(rotulo: L.t("Registrado", "Recorded"), valor: Fechas.diaLegibleCorto(Fechas.claveDia(p.dia))),
+                    .init(rotulo: L.t("Emparejó", "Matched by"), valor: quien)]
+        }
+        let categoria = Catalogos.etiquetaDeCategoria(p.categoria)
+        // Con diferencia, lo que se apuntó en Tamio va en el sitio de la
+        // categoría: es lo que hay que comparar con la cifra de arriba.
+        // Sin persona (un ingreso sin aportante), la clase de apunte: poner la
+        // categoría dos veces no decía nada.
+        let que = p.esGasto ? L.t("Gasto", "Expense") : L.t("Ingreso", "Income")
+        return [.init(rotulo: L.t("En Tamio", "In Tamio"), valor: p.quien.isEmpty ? que : p.quien),
+                dif != 0 ? .init(rotulo: L.t("Apuntado", "Recorded"), valor: BancoTextos.monto(p.monto))
+                         : .init(rotulo: L.t("Categoría", "Category"), valor: categoria),
+                .init(rotulo: L.t("Folio", "Folio"), valor: p.folio.isEmpty ? "—" : p.folio)]
+    }
+}
+
+/// El logo de Plaid (o el icono de la categoría) al tamaño de la tarjeta,
+/// creciendo con la letra como `IconoTarjeta`.
+private struct IconoBancoTarjeta: View {
+    let linea: BancoLineaFila
+    let esPago: Bool
+    @ScaledMetric(relativeTo: .title2) private var lado: CGFloat = 44
+
+    var body: some View {
+        BancoIcono(linea: linea, esPagoTarjeta: esPago, tamano: lado)
     }
 }
 
