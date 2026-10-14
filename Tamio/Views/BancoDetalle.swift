@@ -1019,22 +1019,28 @@ struct HojaLineaBanco: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { cabecera }
-                if linea.emparejada || linea.ignorado {
-                    emparejada
-                } else if linea.pendiente {
-                    Section {
-                        Text(L.t("Pendiente en el banco: aún no se asienta. Se empareja cuando el banco la dé por buena.",
-                                 "Pending at the bank: not posted yet. It gets matched once the bank settles it."))
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }
+                // Con un apunte de Tamio, banco y Tamio lado a lado (handoff 5);
+                // un traspaso o «No es de los libros» siguen como estaban.
+                if let a = parejaConTamio {
+                    conTamio(a)
                 } else {
-                    sugeridos
-                    if acciones {
-                        buscador
-                        siNoEsta
+                    Section { cabecera }
+                    if linea.emparejada || linea.ignorado {
+                        emparejada
+                    } else if linea.pendiente {
+                        Section {
+                            Text(L.t("Pendiente en el banco: aún no se asienta. Se empareja cuando el banco la dé por buena.",
+                                     "Pending at the bank: not posted yet. It gets matched once the bank settles it."))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
                     } else {
-                        Section { notaSinAcciones }
+                        sugeridos
+                        if acciones {
+                            buscador
+                            siNoEsta
+                        } else {
+                            Section { notaSinAcciones }
+                        }
                     }
                 }
                 if let error {
@@ -1048,6 +1054,17 @@ struct HojaLineaBanco: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }
                         .accessibilityLabel(L.t("Cerrar", "Close"))
+                }
+            }
+            .navigationDestination(for: Paso.self) { p in
+                switch p {
+                case .movimiento(let id):
+                    if let m = BancoRepository.movimiento(id) { MovimientoDetalle(m: m) }
+                case .otro:
+                    List { sugeridos; buscador }
+                        .listStyle(.insetGrouped)
+                        .navigationTitle(L.t("Emparejar con otro", "Match another"))
+                        .navigationBarTitleDisplayMode(.inline)
                 }
             }
             .navigationDestination(for: BancoRepository.Candidato.self) { c in
@@ -1189,6 +1206,263 @@ struct HojaLineaBanco: View {
             Image(systemName: "eye")
         }
         .font(.footnote).foregroundStyle(.secondary)
+    }
+
+    // MARK: 3d · emparejada con un apunte (handoff 5): banco y Tamio, renglón por renglón
+
+    /// Antes la hoja solo decía «Diferencia de $0.91» y había que adivinar qué
+    /// más no cuadraba. Ahora monto, fecha y a quién se comparan uno por uno.
+    private var parejaConTamio: BancoRepository.Apunte? {
+        linea.emparejada && !linea.ignorado ? BancoRepository.pareja(de: linea) : nil
+    }
+
+    private enum Paso: Hashable { case movimiento(String), otro }
+
+    /// Un renglón de la comparación. `neutro`: se enseña sin veredicto (un
+    /// Zelle no trae comercio con qué comparar; la tarjeta asienta días después).
+    private struct Renglon: Identifiable {
+        enum Veredicto { case coincide, neutro, difiere }
+        let id: String
+        let banco: String
+        let tamio: String
+        let veredicto: Veredicto
+        var nota: String? = nil
+    }
+
+    private func renglones(_ a: BancoRepository.Apunte) -> [Renglon] {
+        var r: [Renglon] = []
+        let dif = abs(a.monto) - abs(linea.monto)
+        let montos = (BancoTextos.monto(linea.monto), BancoTextos.monto(a.monto))
+        if dif == 0 {
+            r.append(.init(id: L.t("Monto", "Amount"), banco: montos.0, tamio: montos.1, veredicto: .coincide))
+        } else if let id = linea.comisionId {
+            // La diferencia ya se explicó con un gasto de comisión: cuadra.
+            let folio = BancoRepository.apunte(id).map(\.folio).flatMap { $0.isEmpty ? nil : " (\($0))" } ?? ""
+            r.append(.init(id: L.t("Monto", "Amount"), banco: montos.0, tamio: montos.1, veredicto: .neutro,
+                           nota: L.t("Comisión \(Money.fmt(abs(dif)))\(folio)", "Bank fee \(Money.fmt(abs(dif)))\(folio)")))
+        } else {
+            let cuanto = Money.fmt(abs(dif))
+            r.append(.init(id: L.t("Monto", "Amount"), banco: montos.0, tamio: montos.1, veredicto: .difiere,
+                           nota: dif > 0 ? L.t("\(cuanto) más", "\(cuanto) more") : L.t("\(cuanto) menos", "\(cuanto) less")))
+        }
+
+        let cal = Calendar.current
+        let diaBanco = Fechas.diaDeCalendario(linea.fecha).map { cal.startOfDay(for: $0) }
+        let dias = diaBanco.flatMap { cal.dateComponents([.day], from: $0, to: cal.startOfDay(for: a.dia)).day } ?? 0
+        let fechas = (Fechas.diaLegibleCorto(linea.fecha), Fechas.diaLegibleCorto(Fechas.claveDia(a.dia)))
+        let cuantos = abs(dias) == 1 ? L.t("1 día", "1 day") : L.t("\(abs(dias)) días", "\(abs(dias)) days")
+        let nota = dias < 0 ? L.t("\(cuantos) antes", "\(cuantos) earlier") : L.t("\(cuantos) después", "\(cuantos) later")
+        // Hasta 3 días es lo que tarda en asentar una tarjeta: no es diferencia.
+        r.append(.init(id: L.t("Fecha", "Date"), banco: fechas.0, tamio: fechas.1,
+                       veredicto: dias == 0 ? .coincide : abs(dias) <= 3 ? .neutro : .difiere,
+                       nota: dias == 0 ? nil : nota))
+
+        let enBanco = linea.comercio.isEmpty ? BancoTextos.titulo(linea) : linea.comercio
+        let veredicto: Renglon.Veredicto
+        if linea.comercio.isEmpty || a.quien.isEmpty {
+            veredicto = .neutro
+        } else {
+            let b = Self.normal(linea.comercio), t = Self.normal(a.quien)
+            veredicto = b.contains(t) || t.contains(b) ? .coincide : .difiere
+        }
+        r.append(.init(id: a.esGasto ? L.t("Pagado a", "Payee") : L.t("De", "From"),
+                       banco: enBanco, tamio: a.quien.isEmpty ? "—" : a.quien, veredicto: veredicto))
+        return r
+    }
+
+    /// «McDonald's» y «MCDONALDS» son el mismo: sin mayúsculas, acentos ni signos.
+    private static func normal(_ s: String) -> String {
+        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .filter { $0.isLetter || $0.isNumber }
+    }
+
+    private func nombreDe(_ a: BancoRepository.Apunte) -> String {
+        a.folio.isEmpty ? a.titulo : a.folio
+    }
+
+    /// «Automática · 8 oct, 06:12» o «A mano · Ivan Garcia, 13 oct, 22:46».
+    private var quienYCuando: String {
+        let cuando = linea.emparejadoEn.flatMap { Fechas.desdeISO($0) ?? Fechas.desdeTexto($0) }
+            .map { L.formateador(L.t("d MMM, HH:mm", "MMM d, HH:mm")).string(from: $0) }
+        let por = linea.emparejadoPor ?? ""
+        if por.isEmpty || por == "auto" {
+            let base = por == "auto" ? L.t("Automática", "Automatic") : L.t("A mano", "By hand")
+            return base + (cuando.map { " · \($0)" } ?? "")
+        }
+        return L.t("A mano · ", "By hand · ") + por + (cuando.map { ", \($0)" } ?? "")
+    }
+
+    @ViewBuilder
+    private func conTamio(_ a: BancoRepository.Apunte) -> some View {
+        let filas = renglones(a)
+        let diferencias = filas.filter { $0.veredicto == .difiere }.count
+        Section { cabeceraEmparejada(diferencias: diferencias) }
+        Section {
+            registro(a)
+            comparacion(filas)
+            if diferencias > 0, acciones,
+               let mejor = BancoRepository.parecidosClaros([linea])[linea.id]?.apunte, mejor.id != a.id {
+                aviso(diferencias: diferencias, total: filas.count, mejor: mejor)
+            }
+            Label(quienYCuando, systemImage: "circle.fill")
+                .font(.subheadline).foregroundStyle(.secondary)
+                .labelStyle(PuntoPequeno())
+        } header: {
+            Text(L.t("EMPAREJADA CON", "MATCHED WITH"))
+        }
+        if acciones {
+            Section {
+                NavigationLink(value: Paso.otro) {
+                    Label(L.t("Emparejar con otro registro", "Match a different record"), systemImage: "magnifyingglass")
+                        .foregroundStyle(Color.primary)
+                }
+                // Los colores van puestos a mano: con `role: .destructive` la
+                // explicación también salía en rojo y el icono, en el verde de marca.
+                Button(role: .destructive) {
+                    Task { await hacer { try await BancoRepository.deshacer(linea) } }
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L.t("Deshacer pareja", "Undo match")).foregroundStyle(Paleta.negativo)
+                            Text(L.t("Vuelve a Sin apuntar y \(nombreDe(a)) pierde «Visto en el banco». Nada se borra.",
+                                     "Goes back to Not in Tamio and \(nombreDe(a)) loses “Seen at the bank”. Nothing is deleted."))
+                                .font(.footnote).foregroundStyle(Color.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "arrow.uturn.backward").foregroundStyle(Paleta.negativo)
+                    }
+                }
+                .disabled(trabajando)
+            }
+        } else {
+            Section { notaSinAcciones }
+        }
+    }
+
+    private func cabeceraEmparejada(diferencias: Int) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text([fechaConDia, cuenta.map(BancoTextos.nombre)].compactMap { $0 }.joined(separator: " · "))
+                .font(.subheadline).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                BancoIcono(linea: linea, esPagoTarjeta: false, tamano: 44)
+                Text(BancoTextos.titulo(linea))
+                    .font(.title2.weight(.bold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(BancoTextos.monto(linea.monto))
+                    .font(.title2.weight(.heavy)).monospacedDigit()
+                    .foregroundStyle(BancoTextos.color(de: linea))
+                    .fixedSize()
+            }
+            HStack(spacing: 6) {
+                pastilla(L.t("Emparejada", "Matched"), Paleta.brand)
+                if diferencias > 0 {
+                    pastilla(diferencias == 1 ? L.t("1 diferencia", "1 difference")
+                                              : L.t("\(diferencias) diferencias", "\(diferencias) differences"),
+                             Paleta.aviso)
+                }
+            }
+            Text(linea.nombre)
+                .font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 6)
+    }
+
+    /// «Mar 7 oct».
+    private var fechaConDia: String {
+        guard let d = Fechas.diaDeCalendario(linea.fecha) else { return linea.fecha }
+        let s = L.formateador(L.t("EEE d MMM", "EEE, MMM d")).string(from: d)
+            .replacingOccurrences(of: ".", with: "")
+        return s.prefix(1).uppercased() + s.dropFirst()
+    }
+
+    private func pastilla(_ texto: String, _ color: Color) -> some View {
+        Text(texto)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func registro(_ a: BancoRepository.Apunte) -> some View {
+        let tipo = a.tipo == .deposito ? L.t("Depósito", "Deposit")
+            : a.esGasto ? L.t("Gasto \(a.folio)", "Expense \(a.folio)") : L.t("Ingreso \(a.folio)", "Income \(a.folio)")
+        let contenido = HStack(spacing: 12) {
+            Image(systemName: a.tipo == .deposito ? "building.columns" : "receipt")
+                .font(.body.weight(.medium))
+                .frame(width: 40, height: 40)
+                .background(Color(.tertiarySystemFill), in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text(a.titulo).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
+                Text(tipo.trimmingCharacters(in: .whitespaces)).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        if a.tipo == .movimiento, BancoRepository.movimiento(a.id) != nil {
+            NavigationLink(value: Paso.movimiento(a.id)) { contenido }
+        } else {
+            contenido
+        }
+    }
+
+    private func comparacion(_ filas: [Renglon]) -> some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 10) {
+            GridRow {
+                Color.clear.frame(width: 1, height: 1)
+                Text(L.t("BANCO", "BANK"))
+                Text("TAMIO")
+            }
+            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            ForEach(filas) { f in
+                GridRow {
+                    Text(f.id).font(.subheadline).foregroundStyle(.secondary)
+                    Text(f.banco).font(.body.weight(.semibold)).monospacedDigit()
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 5) {
+                            Text(f.tamio).font(.body.weight(.semibold)).monospacedDigit()
+                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                .foregroundStyle(f.veredicto == .difiere ? Paleta.aviso : Color.primary)
+                            if f.veredicto == .coincide {
+                                Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Paleta.brand)
+                            }
+                        }
+                        if let nota = f.nota {
+                            Text(nota).font(.footnote.weight(.semibold))
+                                .foregroundStyle(f.veredicto == .difiere ? Paleta.aviso : Color.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func aviso(diferencias: Int, total: Int, mejor: BancoRepository.Apunte) -> some View {
+        let que = diferencias == total ? L.t("Nada cuadra.", "Nothing matches.")
+            : diferencias == 1 ? L.t("Algo no cuadra.", "Something doesn’t match.")
+            : L.t("\(diferencias) cosas no cuadran.", "\(diferencias) things don’t match.")
+        let como = [mejor.quien.isEmpty ? mejor.titulo : mejor.quien,
+                    Fechas.diaLegibleCorto(Fechas.claveDia(mejor.dia)),
+                    BancoTextos.monto(mejor.monto)].joined(separator: " · ")
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(Paleta.aviso)
+                (Text(que + " ").fontWeight(.semibold)
+                 + Text(L.t("\(nombreDe(mejor)) se parece más: \(como).", "\(nombreDe(mejor)) looks closer: \(como).")))
+                    .font(.subheadline)
+            }
+            Button(L.t("Cambiar a \(nombreDe(mejor))", "Switch to \(nombreDe(mejor))")) {
+                Task { await hacer { try await BancoRepository.emparejar(linea, con: mejor) } }
+            }
+            .buttonStyle(.borderedProminent).tint(Paleta.brand)
+            .disabled(trabajando)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Paleta.aviso.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
     }
 
     // MARK: 3d · ya emparejada

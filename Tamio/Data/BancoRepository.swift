@@ -522,6 +522,11 @@ enum BancoRepository {
         return try? cola.read { db in try apuntes(db).first { $0.id == id } }
     }
 
+    /// El movimiento entero, para abrir su ficha desde la línea emparejada.
+    static func movimiento(_ id: String) -> Movimiento? {
+        try? cola.read { db in try MovimientoFila.fetchOne(db, key: id)?.movimiento }
+    }
+
     /// Un apunte de Tamio por su id (la comisión de una pareja, por ejemplo).
     static func apunte(_ id: String) -> Apunte? {
         try? cola.read { db in try apuntes(db).first { $0.id == id } }

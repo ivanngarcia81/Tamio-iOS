@@ -127,12 +127,14 @@ struct MovimientoDetalle: View {
     private var barra: some ToolbarContent {
         if compacto {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                botonComprobante
+                if puedeComprobante { botonComprobante }
                 botonCompartir
             }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) {
-                botonEditar
+            if onEditar != nil {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    botonEditar
+                }
             }
         }
     }
@@ -144,9 +146,9 @@ struct MovimientoDetalle: View {
             // El cristal se pone AQUÍ y no en cada botón: en la barra del
             // teléfono la cápsula la pone el sistema, y esta tira es el único
             // sitio donde el botón tiene que traerla.
-            botonComprobante.buttonStyle(.glass)
+            if puedeComprobante { botonComprobante.buttonStyle(.glass) }
             botonCompartir.buttonStyle(.glass)
-            botonEditar.buttonStyle(.glass)
+            if onEditar != nil { botonEditar.buttonStyle(.glass) }
             // El Spacer empuja las cápsulas a la izquierda en la columna del
             // iPad; en la barra del teléfono lo pone ya `BarraInferior`.
             if !compacto { Spacer() }
@@ -157,6 +159,10 @@ struct MovimientoDetalle: View {
     /// Este botón decía "Ver comprobante" cuando ya había uno y lo que abría
     /// era el selector de archivos: pulsarlo para verlo llevaba a reemplazarlo.
     /// Ahora ver es ver y adjuntar es adjuntar.
+    /// Abierta solo para mirar (desde la línea del banco), sin quién guarde:
+    /// adjuntar y editar no harían nada, así que no salen. Ver sí.
+    private var puedeComprobante: Bool { onComprobante != nil || m.comprobante != nil }
+
     private var botonComprobante: some View {
         Button {
             if m.comprobante == nil { mostrarImportador = true } else { verComprobante() }
