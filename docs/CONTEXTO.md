@@ -5,13 +5,87 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **14 de octubre de 2026, tarde** (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-38 El Banco del iPad con el handoff 4: la ficha que propone y «Crear gasto» de un toque · 14 de octubre, noche
+
+**El chat en una línea:** Iván trajo el handoff 4 (rediseño de las tarjetas de Tesorería) y
+preguntó si se podía aplicar al Banco. Se le hizo primero una muestra en una copia, la aprobó
+(«Se ve bien hazlo») y se hizo en el código real. Commit `96d365f`, solo en `mac-target`, sin empujar.
+
+### Lo que se hizo
+
+- **La ficha de una línea sin apuntar (`BancoDetalleLinea`, reescrita):**
+  - Ya no es una lista de opciones: dice qué cree que es. Con un apunte parecido, «Es el gasto
+    folio N» con Emparejar (o «Emparejar con diferencia») y «Elegir otro». Sin parecido, «Un gasto
+    que falta registrar» con la rejilla de lo que se guardaría.
+  - **«Crear gasto» crea y empareja de un toque**, sin la hoja. «Cambiar datos antes» abre la
+    hoja de siempre.
+  - La categoría sale de los cargos anteriores del mismo comercio, que se listan en «Antes con…».
+    Abajo va «Lo que dice el banco», con la descripción tal cual, en monoespaciada.
+- **Las listas:**
+  - «Parecido · Folio N» en la fila solo con el mismo monto y ±3 días (`parecidosClaros`). Con la
+    regla de la ficha (10 % y 30 días) casi todas las líneas lo llevaban.
+  - Sin llegar y Emparejados usan la misma fila de vuelo (`FilaVuelo` con `icono`, el logo del
+    comercio). En Emparejados, arriba va quién emparejó: Tamio, a mano, diferencia, pago a la
+    tarjeta o «No es de los libros».
+  - El rótulo de Sin apuntar dice «En el banco y sin emparejar».
+- **`BancoRepository` (lo comparte el Mac):** `parecidosClaros`, `antecedentes`,
+  `categoriaDeAntes` y `crearYEmparejar(_:categoria:folio:)`. El Mac compila sin errores, pero no
+  usa nada de esto: su Banco es `PantallaBanco`.
+- **`FilaVuelo`:** cuando los datos bajan uno debajo del otro, ya no se fijan al ancho. «Folio 82 ·
+  Compensación · marcos» ensanchaba la fila y la corría 8 pt. Ahora se corta con «…».
+
+### Lo que dice el diseño y no se guarda
+
+- **Fecha de compra y fecha de publicado:** harían falta `authorized_date` en la función `banco`
+  del servidor.
+- **«Referencia»:** Plaid no la da, así que no sale.
+- **«Tarjeta de débito»:** se deduce, como ya hacía la hoja.
+- **La categoría «Hospitalidad» del diseño:** no existe en Tamio. Se usa la del historial.
+- **«Ver el gasto»:** el botón de la muestra se cambió por «Elegir otro», porque la navegación no
+  sabe abrir un movimiento concreto.
+
+### Cómo se verificó
+
+- **Compilado:** `Tamio` para el simulador de iOS y `TamioMac`, los dos sin errores.
+- **Visto en el iPad Air 13 (simulador), en claro y en oscuro:**
+  - Las tres listas.
+  - Las fichas sin parecido (Dunkin'), con parecido claro (Walmart) y con parecido flojo (T-Mobile).
+  - Un pendiente, Sin llegar y Emparejados.
+- **«Crear gasto» probado en una copia sin servidor:** el parche dejaba usar el repositorio sin
+  conexión y saltaba la subida y el `update` a Supabase. Resultado en la base: el gasto G-85
+  (Alimentos, «Pagado a» Dunkin', Tarjeta, el 8-oct a las 12:00, para Por revisar y fuera del
+  corte) y la línea emparejada con él.
+
+### Lo que costó y no hay que redescubrir
+
+- **El disco se llenó** con una compilación del Mac en el scratchpad: todo fallaba con ENOSPC,
+  hasta las herramientas. Las copias del proyecto pesan unos 5 GB cada una.
+- **En `ModoRevision`, «Crear gasto» no se puede probar tal cual:** el movimiento va al almacén en
+  memoria, `apunte(id)` no lo encuentra y la pareja intenta escribir en Supabase sin sesión.
+- **Sin llegar compara con «hoy − 7 días» con la hora incluida:** un apunte del 7-oct a las 8:00
+  entra o no según la hora en que se abra. Es de antes y no se tocó.
+- **La base de muestra (`historiaDesde` 2026-10-01) y el filtro de mes Octubre** dejan Sin llegar
+  vacía. Para verla hay que adelantar la historia y elegir Septiembre.
+
+### Lo que sigue
+
+1. **Probar «Crear gasto» contra Supabase con sesión real**, en la iglesia sincronizada (que es
+   de prueba). Después se deshace con «Deshacer pareja» y borrando el gasto.
+2. **Lo que se vio y no se tocó:** «A mano · , 14 oct» sale sin nombre cuando no hay autor (solo
+   pasa sin sesión). La nota «Desde el banco» no se guarda porque la base local no guarda
+   auditoría, igual que con la hoja.
+3. `96d365f` y este resumen, solo en `mac-target`, sin empujar. Las otras cuatro ramas siguen en
+   `b90f6e1`. Nada de esto está en una versión de tienda.
 
 ---
 
@@ -62,7 +136,7 @@ ninguno de los dos archivos tocados.
 1. **Sin tocar, visto:** en oscuro, el número del chip elegido (verde pálido sobre verde) se lee
    poco; en el iPad estrecho la primera línea sale marcada aunque no esté abierta.
 2. `18f4816`, este resumen y `86a0c17`, solo en `mac-target`; las otras cuatro ramas siguen en `b90f6e1`.
-   Sin empujar.
+   Empujados después (`bcf2ddd`).
 3. Nada de esto está en una versión de tienda. Mac 1.0.5 (2026101101) en revisión; el siguiente
    build, > 2026101101.
 
