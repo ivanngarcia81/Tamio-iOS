@@ -642,7 +642,7 @@ struct MembresiaView: View {
                         filaVueloMiembro(m)
                             .contentShape(Rectangle())
                             .onTapGesture { abrir(m) }
-                            .filaDePanel(primera: i == 0, raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
+                            .filaDePanel(primera: i == 0, ultima: i == items.count - 1, raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
                     }
                 }
             }

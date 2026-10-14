@@ -1274,10 +1274,11 @@ struct FilaVuelo: View {
 extension View {
     /// **Las filas del iPad van en un solo panel**, no en tarjetas sueltas: un
     /// fondo blanco corrido con rayas finas entre fila y fila, como la lista de
-    /// vuelos. La primera fila redondea las esquinas de arriba; la raya no va
-    /// encima de la primera ni pegada a la seleccionada, que ya se separa por
-    /// su relleno.
-    func filaDePanel(primera: Bool, raya: Bool, seleccionada: Bool) -> some View {
+    /// vuelos. La primera fila redondea las esquinas de arriba y la última las
+    /// de abajo —sin eso el panel acababa en esquina viva cuando la lista no
+    /// llena la columna—; la raya no va encima de la primera ni pegada a la
+    /// seleccionada, que ya se separa por su relleno.
+    func filaDePanel(primera: Bool, ultima: Bool, raya: Bool, seleccionada: Bool) -> some View {
         self
             .background(seleccionada ? Paleta.brandFill : .clear,
                         in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -1289,10 +1290,13 @@ extension View {
             }
             .padding(.horizontal, 6)
             .padding(.top, primera ? 6 : 0)
+            .padding(.bottom, ultima ? 6 : 0)
             .accessibilityAddTraits(seleccionada ? .isSelected : [])
             .listRowInsets(EdgeInsets(top: 0, leading: Esp.chip, bottom: 0, trailing: Esp.chip))
             .listRowBackground(
                 UnevenRoundedRectangle(topLeadingRadius: primera ? 24 : 0,
+                                       bottomLeadingRadius: ultima ? 24 : 0,
+                                       bottomTrailingRadius: ultima ? 24 : 0,
                                        topTrailingRadius: primera ? 24 : 0, style: .continuous)
                     .fill(Paleta.superficieFila)
                     .padding(.horizontal, Esp.chip)

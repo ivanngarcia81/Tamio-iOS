@@ -524,7 +524,7 @@ struct MiembrosView: View {
                     filaVuelo(a)
                         .contentShape(Rectangle())
                         .onTapGesture { abrir(a) }
-                        .filaDePanel(primera: i == 0, raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
+                        .filaDePanel(primera: i == 0, ultima: i == items.count - 1, raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
                 }
             }
         }
