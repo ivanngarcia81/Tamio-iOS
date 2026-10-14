@@ -14,10 +14,11 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 14-oct, tarde:** `mac-target` en **`18f4816`** + este resumen, sin empujar; las otras cuatro
+> **Al 14-oct, tarde:** `mac-target` en **`86a0c17`** (+ este resumen), sin empujar; las otras cuatro
 > ramas siguen en `b90f6e1`. Detalle en `CONTEXTO.md` §0.-37:
 > - Chips del Banco en el iPad repartidos por su texto (`RepartoPorTexto`): «Not in Tamio 34» ya
 >   sale entero.
+> - Panel de filas del iPad: la última fila redondea las esquinas de abajo.
 > - Los ⋯ de las tarjetas del iPhone, todos probados; Deshacer del Banco ya avisa si falla.
 > - Banco en el iPad estrecho (Split View): abría solo la ficha de la primera línea; arreglado
 >   (`empujada`). Split View simulado en una copia, no en un iPad de verdad.

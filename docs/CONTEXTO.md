@@ -18,8 +18,9 @@ QA del iPhone, del 12 al 14 (§0.-11).
 ## 0.-37 Los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View · 14 de octubre, tarde
 
 **El chat en una línea:** los dos abiertos de §0.-36 —«Not in Tamio 34» con la letra muy chica en
-el iPad, y Split View y los ⋯ de las tarjetas sin ver—, vistos en el simulador. Un solo commit,
-`18f4816`, solo en `BancoView.swift` (que el Mac no compila).
+el iPad, y Split View y los ⋯ de las tarjetas sin ver—, vistos en el simulador. Commits `18f4816`
+(`BancoView.swift`) y, ya con el resumen hecho, `86a0c17` (el panel del iPad); el Mac no compila
+ninguno de los dos archivos tocados.
 
 ### Lo que se hizo
 
@@ -42,6 +43,11 @@ el iPad, y Split View y los ⋯ de las tarjetas sin ver—, vistos en el simulad
   lista, tocar empuja, atrás vuelve, los chips no empujan. A 678 pt (regular, con barra lateral)
   las filas de vuelos y el Banco caben; a pantalla completa, igual que antes.
 
+- **Panel de filas del iPad (`86a0c17`):** solo la primera fila redondeaba (arriba); con pocas
+  filas el panel acababa en esquina viva (Iván lo vio en Income con dos ingresos). `filaDePanel`
+  recibe `ultima` y cierra abajo con el mismo radio y margen. Visto en las cuatro listas, claro y
+  oscuro.
+
 ### Lo que costó y no hay que redescubrir
 
 - **Split View no se puede pedir desde XCUITest.** Se simuló con un parche solo en la copia
@@ -55,7 +61,7 @@ el iPad, y Split View y los ⋯ de las tarjetas sin ver—, vistos en el simulad
 
 1. **Sin tocar, visto:** en oscuro, el número del chip elegido (verde pálido sobre verde) se lee
    poco; en el iPad estrecho la primera línea sale marcada aunque no esté abierta.
-2. `18f4816` y este resumen, solo en `mac-target`; las otras cuatro ramas siguen en `b90f6e1`.
+2. `18f4816`, este resumen y `86a0c17`, solo en `mac-target`; las otras cuatro ramas siguen en `b90f6e1`.
    Sin empujar.
 3. Nada de esto está en una versión de tienda. Mac 1.0.5 (2026101101) en revisión; el siguiente
    build, > 2026101101.
