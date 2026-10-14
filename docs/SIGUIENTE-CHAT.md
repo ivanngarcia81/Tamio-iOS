@@ -14,10 +14,9 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 14-oct:** la rama **`tarjetas-iphone`** (worktree `~/Desktop/Tamio-tarjetas`) va en
-> **`d39ff85`** + este resumen, empujada; `main`, `mac-target`, `plaid` y `liquid-glass` siguen en
-> **`3ae2a70`** (sin el arreglo de Ajustes del iPad ni este resumen): unirlas cuando Iván diga. Lo
-> que entró, detalle en `CONTEXTO.md` §0.-36:
+> **Al 14-oct:** las cinco ramas (`main`, `mac-target`, `plaid`, `liquid-glass` y
+> `tarjetas-iphone`, esta en el worktree `~/Desktop/Tamio-tarjetas`) unidas con este resumen y
+> empujadas; `Tamio-iOS` y `Tamio-plaid` al día. Lo que entró, detalle en `CONTEXTO.md` §0.-36:
 > - Ingresos, Gastos, Aportantes y Membresía: tarjetas en el iPhone, filas de vuelos en el iPad
 >   (solo listas; las fichas no se tocan). Franja más oscura en claro y sombra de dos capas.
 > - Azul (`Paleta.traspaso`, regla en `BancoTextos.color(de:)`) para lo que no es de los libros,

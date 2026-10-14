@@ -66,8 +66,7 @@ tarjetas, y la fila entera tocable en Ajustes del iPad. Se trabajó en un **work
 
 ### Lo que sigue
 
-1. `d39ff85` está **solo en `tarjetas-iphone`**; `main`, `mac-target`, `plaid` y `liquid-glass`
-   siguen en `3ae2a70`. Pasarlo cuando Iván diga.
+1. Las cinco ramas, unidas con este resumen y empujadas el 14-oct (Iván: «Une las ramas»).
 2. **Opcional, ofrecido:** en el iPad, «Not in Tamio 34» sale con la letra muy chica
    (`minimumScaleFactor`).
 3. **Sin ver:** Split View, y que las acciones de los menús ⋯ de las tarjetas hagan lo suyo.
