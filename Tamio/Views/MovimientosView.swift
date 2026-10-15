@@ -1068,7 +1068,8 @@ struct MovimientosView: View {
         return TarjetaLista(
             cabecera: fechaTarjeta(m.fecha),
             capsulas: estado.capsula.map { [$0] } ?? [],
-            icono: IconoTarjeta(simbolo: Paleta.iconoCategoria(m.claveCategoria, nombre: m.categoria), color: color),
+            icono: IconoTarjetaMovimiento(simbolo: Paleta.iconoCategoria(m.claveCategoria, nombre: m.categoria),
+                                          color: color, linea: linea),
             titulo: titulo,
             detalle: detalle,
             cifra: Money.firmado(m.monto, ingreso: m.esIngreso),
@@ -1105,7 +1106,12 @@ struct MovimientosView: View {
                             fondo: Money.color(ingreso: m.esIngreso),
                             tintaIcono: Paleta.sobreRelleno),
             dato2: DatoFila(simbolo: SimboloMetodo.de(m.metodo),
-                            texto: Catalogos.etiquetaDeMetodo(m.metodo))
+                            texto: Catalogos.etiquetaDeMetodo(m.metodo)),
+            // El logo de Plaid junto al nombre, como en el Banco, solo cuando
+            // la línea emparejada lo trae: las demás filas quedan como antes.
+            icono: marcas.vistos[m.id].flatMap { l in
+                l.logoUrl == nil || l.pendiente ? nil : AnyView(BancoIcono(linea: l, tamano: 28))
+            }
         )
     }
 
@@ -1228,4 +1234,31 @@ struct MovimientosView: View {
             : nil
     }
 
+}
+
+/// **El icono de la tarjeta del teléfono, con el logo de Plaid** si la línea
+/// del banco emparejada lo trae (Walmart, E-ZPass); si no —o si el logo no
+/// baja—, el de la categoría de siempre.
+private struct IconoTarjetaMovimiento: View {
+    let simbolo: String
+    let color: Color
+    let linea: BancoLineaFila?
+    @ScaledMetric(relativeTo: .title2) private var lado: CGFloat = 44
+
+    var body: some View {
+        if let linea, !linea.pendiente, let texto = linea.logoUrl, let url = URL(string: texto) {
+            AsyncImage(url: url) { fase in
+                if let imagen = fase.image {
+                    imagen.resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: lado * 0.24, style: .continuous))
+                } else {
+                    IconoTarjeta(simbolo: simbolo, color: color)
+                }
+            }
+            .frame(width: lado, height: lado)
+            .accessibilityHidden(true)
+        } else {
+            IconoTarjeta(simbolo: simbolo, color: color)
+        }
+    }
 }

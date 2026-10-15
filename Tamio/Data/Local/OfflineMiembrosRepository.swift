@@ -36,7 +36,10 @@ struct OfflineMiembrosRepository: MiembrosRepository {
                            // hay: "Ofrenda · Misiones" dice más que "Ofrenda".
                            concepto: m.categoriaCompleta.isEmpty ? m.categoria : m.categoriaCompleta,
                            fecha: Date(timeIntervalSince1970: m.fecha),
-                           monto: m.monto))
+                           monto: m.monto,
+                           // Como lo enseña Ingresos: «P-» mientras el
+                           // servidor no ha dado el folio de verdad.
+                           folio: m.folioProvisional ? "P-\(m.folio)" : m.folio))
             }
 
             let todos = filas.map { $0.aportante(aportes: porMiembro[$0.id] ?? []) }

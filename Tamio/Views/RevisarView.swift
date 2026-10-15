@@ -17,6 +17,13 @@ struct RevisarView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var abierto: Revision?
     @State private var editando: Revision?
+    /// La bandeja del iPad ancho (handoff 7, 4m): Pendientes o Archivados.
+    /// Archivado es lo que ya no pide nada —`Revision.archivado`—, que hoy son
+    /// los miembros dados de baja.
+    @State private var verArchivados = false
+    /// El movimiento de cada asunto, para la cabecera y «Antes de aprobar».
+    @State private var movimientos: [String: Movimiento] = [:]
+    @State private var hayBanco = false
 
     var body: some View {
         GeometryReader { geo in
@@ -27,10 +34,14 @@ struct RevisarView: View {
                     // difuminar y se resolvía como un gris plano; el material
                     // vive donde la lista pasa por debajo. Mismo cambio que ya
                     // se hizo en Ingresos/Gastos, Aportantes y Depósitos.
-                    listaColumna
-                        .frame(width: Esp.columnaMaestraAncha)
+                    // **El iPad ancho con el handoff 7 (4m)**: filas de vuelo,
+                    // Pendientes/Archivados y la ficha que dice qué falta
+                    // antes de aprobar. El teléfono y el iPad estrecho siguen
+                    // como estaban.
+                    listaAncha
+                        .frame(width: Esp.columnaLista(geo.size.width))
                     Divider()
-                    if let a = vm.seleccion { detalle(a) } else { vacio }
+                    if let a = vm.seleccion { fichaAncha(a) } else { vacio }
                 }
             } else {
                 listaPhone
@@ -93,7 +104,19 @@ struct RevisarView: View {
             }
         }
         .task { await vm.cargar() }
+        .task(id: vm.todos.map(\.id)) { await cargarMovimientos() }
         .sincronizable { await vm.cargar() }
+    }
+
+    private func cargarMovimientos() async {
+        let repo = repositorioMovimientos()
+        var m: [String: Movimiento] = [:]
+        for r in vm.todos {
+            if let id = RevisarCalculado.idDelRegistro(r.id, prefijo: "tx"),
+               let mov = try? await repo.porId(id) { m[r.id] = mov }
+        }
+        movimientos = m
+        hayBanco = BancoRepository.estado().hayBanco
     }
 
     /// El subtítulo dice lo que hay, no solo cuántos: "movimientos esperan tu
@@ -656,5 +679,462 @@ struct RevisarView: View {
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(alignment: .top) { RoundedRectangle(cornerRadius: 2).fill(acento).frame(height: 3).padding(.horizontal, Esp.chip) }
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(.separator.opacity(0.6), lineWidth: 0.5))
+    }
+}
+
+// MARK: - iPad ancho · handoff 7 (4m)
+
+/// Una comprobación de «Antes de aprobar»: hecha, falta algo, o espera.
+private struct Comprobacion: Identifiable {
+    enum Estado { case bien, falta, espera }
+    let id: String
+    let estado: Estado
+    let titulo: String
+    let detalle: String
+    var accion: AccionRevision? = nil
+}
+
+extension RevisarView {
+
+    private var visiblesAncha: [Revision] {
+        vm.visibles.filter { $0.archivado == verArchivados }
+    }
+
+    var listaAncha: some View {
+        ScrollView {
+            LazyVStack(spacing: Esp.hueco) {
+                ForEach(visiblesAncha) { filaAncha($0) }
+            }
+            .padding(.horizontal, Esp.hueco)
+            .padding(.vertical, 8)
+        }
+        .background(Paleta.sueloColumna)
+        .safeAreaBar(edge: .top, spacing: 0) { segmentoBandeja }
+        .scrollEdgeEffectStyle(.soft, for: .all)
+        .colchonInferior()
+        .overlay {
+            if !vm.todos.isEmpty && visiblesAncha.isEmpty && vm.visibles.count > 0 {
+                ContentUnavailableView(
+                    verArchivados ? L.t("Nada archivado", "Nothing archived") : L.t("Nada pendiente", "Nothing pending"),
+                    systemImage: verArchivados ? "archivebox" : "checkmark.circle",
+                    description: Text(verArchivados
+                        ? L.t("Aquí sale lo que ya no pide nada, como un miembro dado de baja que sigue aportando.",
+                              "What no longer needs anything shows here, like a removed member who still gives.")
+                        : L.t("No hay nada esperando tu visto bueno ni un arreglo.",
+                              "Nothing is waiting for your approval or a fix.")))
+            } else {
+                bandejaVacia
+            }
+        }
+    }
+
+    /// Pendientes | Archivados, en una cápsula como la del handoff.
+    private var segmentoBandeja: some View {
+        HStack(spacing: 0) {
+            ForEach([false, true], id: \.self) { archivados in
+                let activa = verArchivados == archivados
+                let n = archivados ? vm.archivadosCount : vm.porRevisarCount
+                Button {
+                    verArchivados = archivados
+                    if !(vm.seleccion.map { $0.archivado == archivados } ?? false) {
+                        vm.seleccionId = visiblesAncha.first?.id
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(archivados ? L.t("Archivados", "Archived") : L.t("Pendientes", "Pending"))
+                            .fontWeight(activa ? .semibold : .regular)
+                        Text("\(n)").foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    .font(.subheadline).lineLimit(1)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        if activa {
+                            Capsule().fill(Color(.secondarySystemGroupedBackground))
+                                .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(activa ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, Esp.hueco)
+        .padding(.vertical, 6)
+    }
+
+    // MARK: Piezas comunes
+
+    /// «Por aprobar» en el iPad ancho, como en el handoff; los demás tipos con
+    /// su etiqueta corta de siempre.
+    private func capsula(_ a: Revision) -> String {
+        a.tipo == .vistoBueno ? L.t("Por aprobar", "To approve") : a.tipo.etiquetaCorta
+    }
+
+    private func icono(_ a: Revision, _ m: Movimiento?) -> String {
+        if let m { return Paleta.iconoCategoria(m.claveCategoria, nombre: m.categoria) }
+        switch a.tipo {
+        case .faltaFirma: return "signature"
+        case .archivado:  return "person.crop.circle.badge.xmark"
+        default:          return "exclamationmark.circle"
+        }
+    }
+
+    /// Con el logo de Plaid si el banco ya emparejó el movimiento.
+    @ViewBuilder
+    private func iconoAsunto(_ a: Revision, _ m: Movimiento?, lado: CGFloat) -> some View {
+        if let m {
+            IconoMovimiento(m: m, simbolo: icono(a, m), color: tono(m), lado: lado)
+        } else {
+            Image(systemName: icono(a, m)).font(.system(size: lado * 0.4, weight: .semibold))
+                .foregroundStyle(tono(m))
+                .frame(width: lado, height: lado).background(tono(m).opacity(0.14), in: Circle())
+        }
+    }
+
+    private func tono(_ m: Movimiento?) -> Color {
+        guard let m else { return Paleta.aviso }
+        return m.esIngreso ? Paleta.brand : Paleta.negativo
+    }
+
+    private func nombre(_ a: Revision, _ m: Movimiento?) -> String {
+        guard let m else { return a.concepto }
+        let persona = m.esIngreso ? (m.miembro ?? m.persona) : (m.pagadoA ?? m.persona)
+        if let persona, !persona.trimmingCharacters(in: .whitespaces).isEmpty { return persona }
+        return Catalogos.etiquetaDeCategoria(m.categoria)
+    }
+
+    /// «Insumos · Gasto».
+    private func subtitulo(_ a: Revision, _ m: Movimiento?) -> String {
+        guard let m else { return a.detalleLista }
+        let cat = Catalogos.etiquetaDeCategoria(m.categoria)
+        let tipo = m.esIngreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense")
+        return cat.isEmpty ? tipo : "\(cat) · \(tipo)"
+    }
+
+    private func fecha(_ d: Date, anio: Bool) -> String {
+        let f = L.formateador(anio ? L.t("EEE d MMM yyyy", "EEE, MMM d, yyyy") : L.t("EEE d MMM", "EEE, MMM d"))
+            .string(from: d).replacingOccurrences(of: ".", with: "")
+        return f.prefix(1).uppercased() + f.dropFirst()
+    }
+
+    /// Folio / Registró / Recibo de un movimiento; de lo demás, sus tres
+    /// primeros campos.
+    private func franja(_ a: Revision, _ m: Movimiento?) -> [(String, String, Bool)] {
+        guard let m else { return a.campos.prefix(3).map { ($0.label, $0.valor, $0.resalte == .rojo) } }
+        var d: [(String, String, Bool)] = [
+            (L.t("Método", "Method"), Catalogos.etiquetaDeMetodo(m.metodo), false),
+            (L.t("Registró", "Recorded by"), m.registradoPor.isEmpty ? "—" : m.registradoPor, false),
+        ]
+        if !m.esIngreso {
+            d.append((L.t("Recibo", "Receipt"), m.comprobante == nil ? L.t("Falta", "Missing") : L.t("Adjunto", "Attached"),
+                      m.comprobante == nil))
+        } else {
+            d.append(("Folio", m.folio, false))
+        }
+        return d
+    }
+
+    // MARK: Fila
+
+    private func filaAncha(_ a: Revision) -> some View {
+        let m = movimientos[a.id]
+        let sel = a.id == vm.seleccionId
+        let t = tono(m)
+        return Button {
+            vm.seleccionId = a.id
+            abierto = a
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(m.map { fecha($0.fecha, anio: true) } ?? a.tipo.etiqueta)
+                            .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Pill(texto: capsula(a), color: a.tipo.color)
+                    }
+                    HStack(alignment: .center, spacing: 12) {
+                        iconoAsunto(a, m, lado: 38)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(nombre(a, m)).font(.title3.weight(.bold)).lineLimit(1)
+                            Text(subtitulo(a, m)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 6)
+                        if let m {
+                            Text(Money.firmado(m.monto, ingreso: m.esIngreso))
+                                .font(.title3.weight(.bold)).monospacedDigit()
+                                .foregroundStyle(Money.color(ingreso: m.esIngreso))
+                                .lineLimit(1).fixedSize()
+                        }
+                    }
+                }
+                .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10)
+                HStack(alignment: .top, spacing: 12) {
+                    let datos = m.map { m in [("Folio", m.folio, false),
+                                              (L.t("Registró", "Recorded by"), m.registradoPor.isEmpty ? "—" : m.registradoPor, false)]
+                                             + (m.esIngreso ? [] : [(L.t("Recibo", "Receipt"),
+                                                                     m.comprobante == nil ? L.t("Falta", "Missing") : L.t("Sí", "Yes"),
+                                                                     m.comprobante == nil)]) }
+                        ?? Array(a.campos.prefix(3).map { ($0.label, $0.valor, false) })
+                    ForEach(Array(datos.enumerated()), id: \.offset) { i, d in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(d.0).font(.caption.weight(.semibold)).foregroundStyle(t)
+                            Text(d.1).font(.subheadline.weight(.semibold))
+                                .foregroundStyle(d.2 ? Paleta.negativo : .primary).lineLimit(1)
+                        }
+                        .frame(maxWidth: i == 1 ? .infinity : nil, alignment: .leading)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .background(t.opacity(0.08))
+            }
+            .background(Paleta.superficieFila)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay {
+                if sel { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Paleta.brand, lineWidth: 2) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(sel ? .isSelected : [])
+    }
+
+    // MARK: Ficha
+
+    func fichaAncha(_ a: Revision) -> some View {
+        let m = movimientos[a.id]
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                // Cabecera con franja.
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 8) {
+                            Text(m.map { fecha($0.fecha, anio: true) } ?? a.tipo.etiqueta)
+                                .font(.body).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer(minLength: 8)
+                            if let m { Pill(texto: "Folio \(m.folio)", color: .secondary) }
+                            Pill(texto: capsula(a), color: a.tipo.color)
+                        }
+                        HStack(alignment: .center, spacing: 14) {
+                            iconoAsunto(a, m, lado: 56)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(nombre(a, m)).font(.title.weight(.heavy)).lineLimit(2).minimumScaleFactor(0.8)
+                                Text(subtitulo(a, m)).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer(minLength: 8)
+                            if let m {
+                                AmountText(cents: m.monto, size: 36, ingreso: m.esIngreso).layoutPriority(1)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 18)
+                    HStack(alignment: .top, spacing: 16) {
+                        ForEach(Array(franja(a, m).enumerated()), id: \.offset) { _, d in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(d.0).font(.footnote.weight(.semibold)).foregroundStyle(Paleta.aviso).lineLimit(1)
+                                Text(d.1).font(.body.weight(.semibold))
+                                    .foregroundStyle(d.2 ? Paleta.negativo : .primary)
+                                    .lineLimit(1).minimumScaleFactor(0.8)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .padding(.horizontal, 22).padding(.vertical, 12)
+                    .background(Paleta.aviso.opacity(0.10))
+                }
+                .background(Color(.secondarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+
+                tarjetaQueFalta(a)
+
+                if let m {
+                    tarjetaComprobaciones(a, m)
+                } else {
+                    tarjetaCampos(a.seccionTitulo, a.campos)
+                }
+                if let sec = a.seccionSecundaria {
+                    tarjetaCampos(sec, a.camposSecundarios)
+                }
+                if let nota = a.notaPie {
+                    Text(nota).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let m { tarjetaHistorialRevision(m) }
+            }
+            .padding(Esp.panel)
+        }
+        .colchonInferior()
+        .background(Color(.systemGroupedBackground))
+    }
+
+    /// «Aún no cuenta» y los botones: qué pide este asunto y cómo se resuelve.
+    private func tarjetaQueFalta(_ a: Revision) -> some View {
+        let titulo: String
+        let texto: String
+        let simbolo: String
+        switch a.tipo {
+        case .vistoBueno:
+            titulo = L.t("Aún no cuenta", "Doesn't count yet")
+            texto = L.t("Hasta que lo apruebes no entra en los totales del mes ni en el estado financiero.",
+                        "Until you approve it, it isn't in the monthly totals or the financial statement.")
+            simbolo = "clock"
+        case .archivado:
+            titulo = a.tipo.etiqueta; texto = a.descripcion; simbolo = "archivebox"
+        default:
+            titulo = a.tipo.etiqueta; texto = a.descripcion; simbolo = "exclamationmark"
+        }
+        let acciones = accionesDe(a)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: simbolo).font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(a.tipo.color)
+                    .frame(width: 30, height: 30).background(a.tipo.color.opacity(0.14), in: Circle())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(titulo).font(.title3.weight(.semibold))
+                    Text(texto).font(.body).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if !acciones.isEmpty {
+                HStack(spacing: 10) {
+                    ForEach(acciones) { ac in
+                        if ac.prominente || ac.kind == .aprobar {
+                            Button { activar(ac, a) } label: {
+                                Label(ac.label, systemImage: ac.kind == .aprobar ? "checkmark" : "paperclip")
+                                    .fontWeight(.semibold).frame(maxWidth: .infinity)
+                            }
+                            // `.glass` con el verde y no relleno: el blanco
+                            // sobre el verde da ~2.4:1 en oscuro, que es por
+                            // lo que se quitó del resto de la app. La acción
+                            // principal la marca el peso de la letra.
+                            .buttonStyle(.glass).tint(Paleta.brand)
+                        } else {
+                            Button { activar(ac, a) } label: {
+                                HStack(spacing: 4) {
+                                    Text(ac.label).lineLimit(1)
+                                    if ac.navegacion { Image(systemName: "chevron.right").font(.caption2) }
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.glass).tint(Color.primary)
+                        }
+                    }
+                }
+                .controlSize(.large)
+            }
+        }
+        .padding(.horizontal, 22).padding(.vertical, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    /// **Antes de aprobar: lo que se puede comprobar con lo que hay.** El
+    /// monto con su fecha y categoría, el recibo y si el banco ya lo vio.
+    private func comprobaciones(_ a: Revision, _ m: Movimiento) -> [Comprobacion] {
+        let dia = L.formateador(L.t("d MMM", "MMM d")).string(from: m.fecha).replacingOccurrences(of: ".", with: "")
+        let cat = Catalogos.etiquetaDeCategoria(m.categoria)
+        var c: [Comprobacion] = []
+        if cat.trimmingCharacters(in: .whitespaces).isEmpty {
+            c.append(Comprobacion(id: "cat", estado: .falta, titulo: L.t("Falta la categoría", "Category missing"),
+                                  detalle: L.t("Sin ella no suma en ningún renglón del reporte.", "Without it, it doesn't add to any report line."),
+                                  accion: AccionRevision(label: L.t("Asignar categoría", "Assign category"), kind: .editar)))
+        } else {
+            c.append(Comprobacion(id: "monto", estado: .bien, titulo: L.t("Monto, fecha y categoría", "Amount, date and category"),
+                                  detalle: "\(Money.firmado(m.monto, ingreso: m.esIngreso)) · \(dia) · \(cat)"))
+        }
+        if m.esIngreso {
+            if (m.memberUid ?? "").isEmpty {
+                c.append(Comprobacion(id: "aportante", estado: .falta, titulo: L.t("Sin aportante del padrón", "No giver from the directory"),
+                                      detalle: L.t("No saldrá en ninguna constancia anual.", "It won't appear on any annual statement."),
+                                      accion: AccionRevision(label: L.t("Vincular aportante", "Link giver"), kind: .editar)))
+            }
+        } else if m.comprobante == nil {
+            // El diseño decía «quedará marcado en el reporte», y el reporte no
+            // marca nada: se dice la regla que sí existe, la del umbral.
+            let necesita = m.monto >= CalculadoraRevisiones.umbralComprobante
+            c.append(Comprobacion(id: "recibo", estado: .falta, titulo: L.t("Falta el recibo", "Receipt missing"),
+                                  detalle: necesita
+                                    ? L.t("Los gastos de \(Money.fmt(CalculadoraRevisiones.umbralComprobante)) o más lo necesitan para justificarse.",
+                                          "Expenses of \(Money.fmt(CalculadoraRevisiones.umbralComprobante)) or more need one to be backed up.")
+                                    : L.t("Puedes aprobar sin él.", "You can approve without it."),
+                                  accion: AccionRevision(label: L.t("Adjuntar comprobante", "Attach receipt"), kind: .adjuntar)))
+        } else {
+            c.append(Comprobacion(id: "recibo", estado: .bien, titulo: L.t("Recibo adjunto", "Receipt attached"),
+                                  detalle: (m.comprobante.map { ($0 as NSString).lastPathComponent }) ?? ""))
+        }
+        if let linea = VistoEnBanco.para(m.id) {
+            c.append(Comprobacion(id: "banco", estado: .bien,
+                                  titulo: L.t("Visto en el banco · \(Fechas.diaLegibleCorto(linea.fecha))",
+                                              "Seen at the bank · \(Fechas.diaLegibleCorto(linea.fecha))"),
+                                  detalle: L.t("Cuadra con una línea del banco.", "It matches a bank line.")))
+        } else if hayBanco {
+            let quien = nombre(a, m)
+            c.append(Comprobacion(id: "banco", estado: .espera, titulo: L.t("Aún no aparece en el banco", "Not at the bank yet"),
+                                  detalle: m.esIngreso
+                                    ? L.t("Se concilia cuando llegue el depósito.", "It reconciles when the deposit arrives.")
+                                    : L.t("Se concilia solo cuando llegue el cargo de \(quien).",
+                                          "It reconciles only when the \(quien) charge arrives.")))
+        }
+        return c
+    }
+
+    private func tarjetaComprobaciones(_ a: Revision, _ m: Movimiento) -> some View {
+        let lista = comprobaciones(a, m)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(a.tipo == .vistoBueno ? L.t("ANTES DE APROBAR", "BEFORE APPROVING") : L.t("LO QUE SE COMPROBÓ", "WHAT WAS CHECKED"))
+                .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.bottom, 6)
+            ForEach(Array(lista.enumerated()), id: \.element.id) { i, c in
+                HStack(alignment: .center, spacing: 12) {
+                    Group {
+                        switch c.estado {
+                        case .bien:   Image(systemName: "checkmark.circle.fill").foregroundStyle(Paleta.brand)
+                        case .falta:  Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Paleta.aviso)
+                        case .espera: Image(systemName: "clock").foregroundStyle(.secondary)
+                        }
+                    }
+                    .font(.title3)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(c.titulo).font(.body)
+                        Text(c.detalle).font(.footnote).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    // Si la acción ya está en los botones de arriba, aquí no
+                    // se repite.
+                    if let ac = c.accion, !accionesDe(a).contains(where: { $0.kind == ac.kind && $0.label == ac.label }) {
+                        Button(ac.label) { activar(ac, a) }
+                            .fontWeight(.semibold)
+                            .buttonStyle(.glass).tint(Paleta.aviso)
+                    }
+                }
+                .padding(.vertical, 10)
+                .overlay(alignment: .top) { if i > 0 { Divider() } }
+            }
+        }
+        .padding(.horizontal, 22).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private func tarjetaHistorialRevision(_ m: Movimiento) -> some View {
+        let dia = L.formateador(L.t("d MMM", "MMM d")).string(from: m.fecha).replacingOccurrences(of: ".", with: "")
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(L.t("HISTORIAL", "HISTORY")).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline) {
+                Text(m.registradoPor.isEmpty ? L.t("Registrado", "Recorded")
+                                             : L.t("Registrado por \(m.registradoPor)", "Recorded by \(m.registradoPor)"))
+                    .font(.body).lineLimit(2)
+                Spacer(minLength: 8)
+                Text(dia).font(.subheadline).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 6)
+        }
+        .padding(.horizontal, 22).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }

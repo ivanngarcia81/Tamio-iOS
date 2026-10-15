@@ -11,7 +11,10 @@ struct AportanteDetalle: View {
     /// es del padrón, y el padrón lo lleva Secretaría. Un botón que borra
     /// fichas en una pantalla de Tesorería es la peor versión de tener el dato
     /// en el sitio equivocado.
-    @State private var subtab = 0   // 0 Datos · 1 Aportes · 2 Familia · 3 Constancia
+    @State private var subtab = 0   // 0 Datos · 1 Aportes · 2 Familia · 3 Constancia (teléfono)
+    /// La sección del iPad. Son otras que las del teléfono: abre en Resumen y
+    /// la Constancia vive dentro de él.
+    @State private var seccion: SeccionAncha = .resumen
     /// El año que se está mirando. Era el `String` "2026" fijo y el total que
     /// tenía al lado no dependía de él: cambiar de año en el segmentado no
     /// movía ni la cifra ni la gráfica.
@@ -27,22 +30,10 @@ struct AportanteDetalle: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                cabecera
-                // En el teléfono el segmentado y los botones se van a la barra:
-                // la tira entre el nombre y las tarjetas desaparece.
-                if !compacto { segmentado }
-
-                // Izquierda: cambia con la pestaña. Derecha: Aportes (siempre).
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 16) {
-                        tarjetaIzquierda.frame(maxWidth: .infinity, alignment: .topLeading)
-                        tarjetaAportes.frame(maxWidth: .infinity, alignment: .topLeading)
-                    }
-                    VStack(spacing: 16) { tarjetaIzquierda; tarjetaAportes }
-                }
-            }
-            .padding(Esp.panel)
+            // **El iPad y el teléfono ya no comparten ficha** (handoff 7, 4k y
+            // 4l): el iPad abre en un Resumen que el teléfono no tiene. El
+            // teléfono sigue como estaba.
+            if compacto { contenidoTelefono } else { contenidoAncho }
         }
         .colchonInferior()
         .background(Color(.systemGroupedBackground))
@@ -118,12 +109,25 @@ struct AportanteDetalle: View {
             .padding(.vertical, 5)
     }
 
+    private var contenidoTelefono: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            cabecera
+            // Izquierda: cambia con la pestaña. Derecha: Aportes (siempre).
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 16) {
+                    tarjetaIzquierda.frame(maxWidth: .infinity, alignment: .topLeading)
+                    tarjetaAportes.frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+                VStack(spacing: 16) { tarjetaIzquierda; tarjetaAportes }
+            }
+        }
+        .padding(Esp.panel)
+    }
+
     private var segmentado: some View {
         GlassEffectContainer(spacing: Esp.hueco) {
             HStack(spacing: Esp.hueco) {
-                ForEach(Array(Self.secciones.enumerated()), id: \.offset) { i, nombre in
-                    chipSeccion(i, nombre)
-                }
+                ForEach(SeccionAncha.allCases, id: \.self) { chipSeccion($0) }
             }
         }
     }
@@ -145,27 +149,26 @@ struct AportanteDetalle: View {
     /// a `.primary`, que si no heredan el verde del TabView y las cuatro se leen
     /// activas. Dos ramas y no un `buttonStyle` calculado.
     @ViewBuilder
-    private func chipSeccion(_ i: Int, _ nombre: String) -> some View {
-        let activa = subtab == i
-        if activa {
-            Button { subtab = i } label: { etiquetaSeccion(nombre, activa: true) }
+    private func chipSeccion(_ valor: SeccionAncha) -> some View {
+        if seccion == valor {
+            Button { seccion = valor } label: { etiquetaSeccion(valor.nombre, activa: true) }
                 .buttonStyle(.glassProminent)
                 .tint(Paleta.brand)
                 .accessibilityAddTraits(.isSelected)
         } else {
-            Button { subtab = i } label: { etiquetaSeccion(nombre, activa: false) }
+            Button { seccion = valor } label: { etiquetaSeccion(valor.nombre, activa: false) }
                 .buttonStyle(.glass)
                 .tint(Color.primary)
         }
     }
 
+    /// A su medida y no repartidas a partes iguales: en el handoff las cuatro
+    /// van juntas a la izquierda y los botones de la ficha, a la derecha.
     private func etiquetaSeccion(_ nombre: String, activa: Bool) -> some View {
         Text(nombre)
-            // Cuatro cápsulas en la columna: "Consistency" es la larga y sin
-            // esto se parte. Misma regla que las demás.
             .font(.subheadline.weight(activa ? .semibold : .regular))
-            .lineLimit(1).minimumScaleFactor(0.75)
-            .frame(maxWidth: .infinity)
+            .lineLimit(1)
+            .padding(.horizontal, 6)
             .padding(.vertical, 5)
     }
 
@@ -561,5 +564,509 @@ struct AportanteDetalle: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - iPad · handoff 7 (4k y 4l)
+
+/// Las secciones de la ficha en el iPad. El Resumen es nuevo y va primero; la
+/// Constancia del teléfono no tiene pestaña aquí porque el Resumen la enseña
+/// mes por mes.
+enum SeccionAncha: CaseIterable {
+    case resumen, aportes, familia, datos
+
+    var nombre: String {
+        switch self {
+        case .resumen: return L.t("Resumen", "Summary")
+        case .aportes: return L.t("Aportes", "Giving")
+        case .familia: return L.t("Familia", "Family")
+        case .datos:   return L.t("Datos", "Details")
+        }
+    }
+}
+
+/// Un mes de la tarjeta «Constancia». Cómo se pinta lo decide la regla, no
+/// la vista: con ritmo, un mes ya pasado sin aporte es una falta (naranja);
+/// sin ritmo (ocasional), es solo un mes vacío.
+private struct MesDeConstancia: Identifiable {
+    enum Clase { case conAporte, falta, vacio, futuro }
+    let id: Int          // 1…12
+    let etiqueta: String // "Ene"
+    let monto: Centavos
+    let clase: Clase
+    let enCurso: Bool
+}
+
+extension AportanteDetalle {
+
+    /// El Resumen mira siempre el año en curso: la constancia que se está
+    /// juntando y lo que va de año. Los años anteriores siguen en Aportes.
+    fileprivate var anioEnCurso: Int { Calendar.current.component(.year, from: Date()) }
+
+    var contenidoAncho: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            barraAncha
+            tarjetaCabecera
+            switch seccion {
+            case .resumen:
+                tarjetaMeses
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 14) {
+                        tarjetaRecientes.frame(maxHeight: .infinity, alignment: .top)
+                        tarjetaDonativos.frame(width: 250).frame(maxHeight: .infinity, alignment: .top)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    VStack(spacing: 14) { tarjetaRecientes; tarjetaDonativos }
+                }
+            case .aportes:
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 16) {
+                        tarjetaAportesCompleto.frame(maxWidth: .infinity, alignment: .topLeading)
+                        tarjetaAportes.frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
+                    VStack(spacing: 16) { tarjetaAportesCompleto; tarjetaAportes }
+                }
+            case .familia:
+                tarjetaFamilia
+            case .datos:
+                tarjetaDatos
+            }
+        }
+        .padding(Esp.panel)
+    }
+
+    // MARK: Barra
+
+    /// Las secciones a la izquierda; a la derecha, los dos documentos y Editar.
+    /// Si la columna no da (Split View), los botones bajan a otra línea.
+    private var barraAncha: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { segmentado; Spacer(minLength: 8); accionesAncha }
+            VStack(alignment: .leading, spacing: 10) { segmentado; accionesAncha }
+        }
+    }
+
+    private var accionesAncha: some View {
+        HStack(spacing: 8) {
+            // El de compartir es el reporte de aportes; el de la hoja, la
+            // constancia anual. Los dos abren la misma hoja que el menú
+            // «Documentos» del teléfono.
+            Button { documento = .reporte } label: {
+                Image(systemName: "square.and.arrow.up").font(.body.weight(.medium))
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.glass).buttonBorderShape(.circle).tint(Color.primary)
+            .accessibilityLabel(L.t("Reporte de aportes", "Giving report"))
+            Button { documento = .constancia } label: {
+                Image(systemName: "doc.text").font(.body.weight(.medium))
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.glass).buttonBorderShape(.circle).tint(Color.primary)
+            .accessibilityLabel(L.t("Constancia anual", "Annual statement"))
+            Button { onEditar?() } label: {
+                Label(L.t("Editar", "Edit"), systemImage: "pencil").fontWeight(.semibold)
+                    .padding(.horizontal, 4)
+            }
+            .buttonStyle(.glass).tint(Paleta.brand)
+        }
+    }
+
+    // MARK: Cabecera
+
+    private var tarjetaCabecera: some View {
+        let total = a.total(anio: anioEnCurso)
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center, spacing: 12) {
+                    Text(textoUltimoLargo).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 8)
+                    HStack(spacing: 8) {
+                        Pill(texto: a.frecuencia.etiqueta, color: .secondary)
+                        Pill(texto: a.estado.etiqueta, color: a.estado.color)
+                    }
+                }
+                HStack(alignment: .center, spacing: 14) {
+                    Avatar(iniciales: a.iniciales, color: a.estado.color, lado: 56)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(a.nombre).font(.title.weight(.heavy))
+                            .lineLimit(2).minimumScaleFactor(0.8)
+                        Text(subtituloCabecera).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        AmountText(cents: total, size: 40, color: total == 0 ? .secondary : Paleta.brand)
+                        Text(L.t("Total \(String(anioEnCurso))", "Total \(String(anioEnCurso))"))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .layoutPriority(1)
+                }
+            }
+            .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 18)
+            franja
+        }
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    /// «Último aporte · Dom 11 oct 2026».
+    private var textoUltimoLargo: String {
+        guard let fecha = a.ultimoAporte else { return L.t("Sin aportes todavía", "No gifts yet") }
+        let f = L.formateador(L.t("EEE d MMM yyyy", "EEE, MMM d, yyyy")).string(from: fecha)
+            .replacingOccurrences(of: ".", with: "")
+        return L.t("Último aporte · ", "Last gift · ") + f.prefix(1).uppercased() + f.dropFirst()
+    }
+
+    /// «Diezmo · 10 aportes en 2026». El concepto es el que más se repite en
+    /// el año: es lo que la persona suele dar.
+    private var subtituloCabecera: String {
+        let delAnio = a.aportes(anio: anioEnCurso)
+        let n = delAnio.count
+        let cuantos = L.t("\(n) aporte\(n == 1 ? "" : "s") en \(String(anioEnCurso))",
+                          "\(n) gift\(n == 1 ? "" : "s") in \(String(anioEnCurso))")
+        let conteo = Dictionary(grouping: delAnio, by: \.concepto).mapValues(\.count)
+        guard let concepto = conteo.max(by: { $0.value < $1.value })?.key, !concepto.isEmpty
+        else { return cuantos }
+        return "\(Catalogos.etiquetaDeCategoria(concepto)) · \(cuantos)"
+    }
+
+    // MARK: Franja
+
+    private struct DatoFranja: Identifiable {
+        var id: String { clave }
+        let clave: String
+        let valor: String
+        var aviso = false
+    }
+
+    private var franja: some View {
+        HStack(alignment: .top, spacing: 16) {
+            ForEach(datosFranja) { d in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(d.clave).font(.footnote.weight(.semibold)).foregroundStyle(Paleta.brand)
+                        .lineLimit(1)
+                    Text(d.valor).font(.body.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(d.aviso ? Paleta.aviso : .primary)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 22).padding(.vertical, 12)
+        .background(Paleta.brand.opacity(0.10))
+    }
+
+    /// 4k (con ritmo): promedio al mes, meses con aporte y cuándo toca el
+    /// siguiente. 4l (ocasional): promedio por aporte, cuántos y cuánto hace
+    /// del último — sin ritmo no hay «siguiente» que esperar.
+    private var datosFranja: [DatoFranja] {
+        let delAnio = a.aportes(anio: anioEnCurso)
+        let total = delAnio.reduce(0) { $0 + $1.monto }
+        let anio = String(anioEnCurso)
+        if a.frecuencia == .ocasional {
+            let promedio = delAnio.isEmpty ? "—" : Money.fmt(total / delAnio.count)
+            return [
+                DatoFranja(clave: L.t("Promedio por aporte", "Average gift"), valor: promedio),
+                DatoFranja(clave: L.t("Aportes en \(anio)", "Gifts in \(anio)"), valor: "\(delAnio.count)"),
+                DatoFranja(clave: L.t("Desde el último", "Since the last"), valor: textoDesdeUltimo),
+            ]
+        }
+        let meses = mesesDeConstancia
+        let conAporte = meses.filter { $0.clase == .conAporte }.count
+        let contados = meses.filter { $0.clase == .conAporte || $0.clase == .falta }.count
+        let promedio = conAporte == 0 ? "—" : Money.fmt(total / conAporte)
+        return [
+            DatoFranja(clave: L.t("Promedio al mes", "Monthly average"), valor: promedio),
+            DatoFranja(clave: L.t("Meses con aporte", "Months with a gift"),
+                       valor: contados == 0 ? "—" : L.t("\(conAporte) de \(contados)", "\(conAporte) of \(contados)")),
+            siguiente,
+        ]
+    }
+
+    private var textoDesdeUltimo: String {
+        guard let ultimo = a.ultimoAporte else { return "—" }
+        let cal = Calendar.current
+        let dias = cal.dateComponents([.day], from: cal.startOfDay(for: ultimo),
+                                      to: cal.startOfDay(for: Date())).day ?? 0
+        if dias <= 0 { return L.t("Hoy", "Today") }
+        return L.t("\(dias) día\(dias == 1 ? "" : "s")", "\(dias) day\(dias == 1 ? "" : "s")")
+    }
+
+    /// Cuándo toca el siguiente aporte. Si ya lleva tres periodos sin aportar
+    /// (la regla de `atrasadoEnAportes`), en lugar de eso dice cuánto lleva,
+    /// en naranja.
+    private var siguiente: DatoFranja {
+        let clave = L.t("Siguiente", "Next")
+        if a.atrasadoEnAportes, let n = a.periodosSinAportar {
+            // «Atraso», como la fila de la lista: la misma cifra con el mismo
+            // nombre en los dos sitios.
+            return DatoFranja(clave: L.t("Atraso", "Behind"), valor: a.frecuencia.periodos(n), aviso: true)
+        }
+        guard let ultimo = a.ultimoAporte, let dias = a.frecuencia.dias else {
+            return DatoFranja(clave: clave, valor: "—")
+        }
+        let cal = Calendar.current
+        let hoy = Date()
+        if a.frecuencia == .mensual {
+            // El mes, no un día: quien aporta al mes no tiene fecha fija.
+            let yaEsteMes = cal.isDate(ultimo, equalTo: hoy, toGranularity: .month)
+            let mes = yaEsteMes ? (cal.date(byAdding: .month, value: 1, to: hoy) ?? hoy) : hoy
+            let nombre = L.formateador("LLLL").string(from: mes)
+            return DatoFranja(clave: clave, valor: nombre.prefix(1).uppercased() + nombre.dropFirst())
+        }
+        let toca = cal.date(byAdding: .day, value: dias, to: ultimo) ?? ultimo
+        let f = L.formateador(L.t("EEE d MMM", "EEE, MMM d")).string(from: toca)
+            .replacingOccurrences(of: ".", with: "")
+        return DatoFranja(clave: clave, valor: f.prefix(1).uppercased() + f.dropFirst(),
+                          aviso: cal.startOfDay(for: toca) < cal.startOfDay(for: hoy))
+    }
+
+    // MARK: Constancia por mes
+
+    /// Los doce meses del año en curso.
+    /// - Con aporte: la barra, a escala del mes más alto.
+    /// - Falta (solo con ritmo): un mes ya cerrado sin nada, desde el primer
+    ///   aporte de la persona. Antes de empezar a aportar no se le cuenta.
+    /// - Vacío: el mes en curso todavía sin aporte, los de antes de empezar y,
+    ///   en un ocasional, cualquier mes sin aporte.
+    /// - Futuro: lo que queda del año.
+    private var mesesDeConstancia: [MesDeConstancia] {
+        let cal = Calendar.current
+        let hoy = Date()
+        let mesHoy = cal.component(.month, from: hoy)
+        let serie = a.serie(anio: anioEnCurso)
+        let primero = a.aportes.map(\.fecha).min()
+        let mesInicio: Int = {
+            guard let primero else { return 13 }
+            let anio = Fechas.anio(de: primero)
+            if anio < anioEnCurso { return 1 }
+            if anio > anioEnCurso { return 13 }
+            return cal.component(.month, from: primero)
+        }()
+        return serie.enumerated().map { i, m in
+            let mes = i + 1
+            let clase: MesDeConstancia.Clase
+            if mes > mesHoy { clase = .futuro }
+            else if m.monto > 0 { clase = .conAporte }
+            else if mes == mesHoy || mes < mesInicio || a.frecuencia == .ocasional { clase = .vacio }
+            else { clase = .falta }
+            return MesDeConstancia(id: mes, etiqueta: m.mes, monto: m.monto, clase: clase, enCurso: mes == mesHoy)
+        }
+    }
+
+    private var tarjetaMeses: some View {
+        let meses = mesesDeConstancia
+        let ocasional = a.frecuencia == .ocasional
+        let faltas = meses.filter { $0.clase == .falta }.count
+        let tope = max(1, meses.map(\.monto).max() ?? 1)
+        let anio = String(anioEnCurso)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 12) {
+                Text(ocasional ? L.t("APORTES POR MES · \(anio)", "GIFTS BY MONTH · \(anio)")
+                               : L.t("CONSTANCIA \(anio)", "CONSISTENCY \(anio)"))
+                    .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                insigniaMeses(ocasional: ocasional, faltas: faltas, meses: meses)
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(meses) { columnaMes($0, tope: tope, ocasional: ocasional) }
+            }
+            Text(pieMeses(ocasional: ocasional, faltas: faltas, meses: meses))
+                .font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 22).padding(.vertical, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func insigniaMeses(ocasional: Bool, faltas: Int, meses: [MesDeConstancia]) -> some View {
+        if ocasional {
+            Text(L.t("Sin compromiso mensual", "No monthly commitment"))
+                .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(Color.secondary.opacity(0.14), in: Capsule())
+        } else if faltas > 0 || a.atrasadoEnAportes {
+            // Con atraso manda el atraso, con la cifra de la lista y de la
+            // franja: los meses en naranja no lo cuentan igual (el mes en
+            // curso todavía no es falta) y dos cifras para lo mismo confunden.
+            // Y quien aporta cada semana puede llevar tres sin aportar sin que
+            // ningún MES quede vacío.
+            let texto = a.atrasadoEnAportes
+                ? L.t("Atraso \(a.frecuencia.periodos(a.periodosSinAportar ?? 0))",
+                      "\(a.frecuencia.periodos(a.periodosSinAportar ?? 0)) behind")
+                : L.t("\(faltas) mes\(faltas == 1 ? "" : "es") sin aporte", "\(faltas) month\(faltas == 1 ? "" : "s") without a gift")
+            Label(texto, systemImage: "exclamationmark.circle.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Paleta.aviso)
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(Paleta.aviso.opacity(0.12), in: Capsule())
+        } else if meses.contains(where: { $0.clase == .conAporte }) {
+            Label(L.t("Al día", "Up to date"), systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Paleta.brand)
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(Paleta.brand.opacity(0.12), in: Capsule())
+        }
+    }
+
+    private func pieMeses(ocasional: Bool, faltas: Int, meses: [MesDeConstancia]) -> String {
+        if ocasional {
+            return L.t("Aporta de vez en cuando, así que los meses sin aporte no se marcan como atraso.",
+                       "Gives now and then, so months without a gift aren't marked as late.")
+        }
+        guard meses.contains(where: { $0.clase == .conAporte }) else {
+            return L.t("Todavía no tiene aportes este año.", "No gifts yet this year.")
+        }
+        if faltas > 0 {
+            let empezoEsteAnio = meses.first.map { $0.clase == .vacio } ?? false
+            return empezoEsteAnio
+                ? L.t("Los meses sin aporte van en naranja. Antes de su primer aporte no se cuentan.",
+                      "Months without a gift are in orange. Months before the first gift don't count.")
+                : L.t("Los meses sin aporte van en naranja.", "Months without a gift are in orange.")
+        }
+        if a.atrasadoEnAportes {
+            return L.t("Cada mes tiene algún aporte, pero lleva \(a.frecuencia.periodos(a.periodosSinAportar ?? 0)) sin aportar.",
+                       "Every month has a gift, but it's been \(a.frecuencia.periodos(a.periodosSinAportar ?? 0)) without one.")
+        }
+        // Quien empezó a aportar a medio año no aportó «todos los meses del
+        // año»: los de antes no se le cuentan, y el pie lo dice.
+        if let inicio = meses.first(where: { $0.clase == .conAporte }), inicio.id > 1,
+           !meses.prefix(inicio.id - 1).contains(where: { $0.clase == .falta }),
+           a.aportes(anio: anioEnCurso - 1).isEmpty,
+           let fecha = Calendar.current.date(from: DateComponents(year: anioEnCurso, month: inicio.id)) {
+            let mes = L.formateador("LLLL").string(from: fecha)
+            return L.t("Aportó todos los meses desde \(mes). Si pasa un mes sin aporte, aquí se marca en naranja.",
+                       "Gave every month since \(mes.capitalized). If a month goes by without a gift, it shows here in orange.")
+        }
+        return L.t("Aportó todos los meses del año. Si pasa un mes sin aporte, aquí se marca en naranja.",
+                   "Gave every month of the year. If a month goes by without a gift, it shows here in orange.")
+    }
+
+    private func columnaMes(_ m: MesDeConstancia, tope: Centavos, ocasional: Bool) -> some View {
+        let alto: CGFloat = 96
+        let forma = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return VStack(spacing: 6) {
+            Text(m.clase == .conAporte ? Self.cifraCorta(m.monto) : "—")
+                .font(.footnote.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(m.clase == .falta ? Paleta.aviso
+                                 : m.enCurso && m.clase == .conAporte ? Paleta.brand
+                                 : m.clase == .conAporte ? .primary : .secondary)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            ZStack(alignment: .bottom) {
+                Color.clear.frame(height: alto)
+                switch m.clase {
+                case .conAporte:
+                    // El mes en curso en verde lleno; los demás, claros. En el
+                    // ocasional todos llenos: cada barra es un aporte suelto.
+                    forma.fill(m.enCurso || ocasional ? Paleta.brand : Paleta.brand.opacity(0.3))
+                        .frame(height: max(10, alto * CGFloat(m.monto) / CGFloat(tope)))
+                case .falta:
+                    forma.fill(Paleta.aviso.opacity(0.14))
+                        .overlay(forma.strokeBorder(Paleta.aviso, lineWidth: 1.5))
+                        .frame(height: alto)
+                case .vacio:
+                    Capsule().fill(Color(.systemFill)).frame(height: 3)
+                case .futuro:
+                    Rayado().stroke(Color(.separator), lineWidth: 1)
+                        .clipShape(forma)
+                        .overlay(forma.strokeBorder(Color(.separator), lineWidth: 1))
+                        .frame(height: alto)
+                }
+            }
+            Text(m.etiqueta)
+                .font(.footnote.weight(m.enCurso ? .bold : .regular))
+                .foregroundStyle(m.enCurso ? .primary : .secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(m.etiqueta): \(m.clase == .conAporte ? Money.fmt(m.monto) : "—")")
+    }
+
+    /// «$200» sin centavos cuando son cero; con ellos, si los hay, hasta
+    /// $1,000. De ahí para arriba, al dólar: doce columnas no dan para
+    /// «$14,971.43» y la cifra exacta está en la lista de aportes.
+    fileprivate static func cifraCorta(_ c: Centavos) -> String {
+        let redondo = c >= 1_000_00 ? (c + 50) / 100 * 100 : c
+        let texto = Money.fmt(redondo)
+        return texto.hasSuffix(".00") ? String(texto.dropLast(3)) : texto
+    }
+
+    // MARK: Aportes recientes y constancia
+
+    private var tarjetaRecientes: some View {
+        let recientes = a.aportesRecientes
+        let dia = L.formateador(L.t("d MMM", "MMM d"))
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(L.t("APORTES RECIENTES", "RECENT GIFTS"))
+                    .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                if a.aportes.count > recientes.count {
+                    Button(L.t("Ver los \(a.aportes.count)", "See all \(a.aportes.count)")) { seccion = .aportes }
+                        .font(.subheadline.weight(.medium)).tint(Paleta.enlace)
+                        .buttonStyle(.borderless)
+                }
+            }
+            .padding(.bottom, 4)
+            if recientes.isEmpty {
+                Text(L.t("Sin aportes todavía.", "No gifts yet."))
+                    .font(.subheadline).foregroundStyle(.secondary).padding(.vertical, 11)
+            }
+            ForEach(Array(recientes.enumerated()), id: \.element.id) { i, ap in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(dia.string(from: ap.fecha).replacingOccurrences(of: ".", with: ""))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .lineLimit(1).fixedSize()
+                        .frame(minWidth: 52, alignment: .leading)
+                    let concepto = Catalogos.etiquetaDeCategoria(ap.concepto)
+                    Text(ap.folio.isEmpty ? concepto
+                                          : "\(concepto) · " + "Folio \(ap.folio)")
+                        .font(.body).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(Money.fmt(ap.monto)).font(.body.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(Paleta.brand)
+                        .lineLimit(1).fixedSize()
+                }
+                .padding(.vertical, 11)
+                .overlay(alignment: .top) { if i > 0 { Divider() } }
+            }
+        }
+        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private var tarjetaDonativos: some View {
+        let anio = String(anioEnCurso)
+        let total = Money.fmt(a.total(anio: anioEnCurso))
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(L.t("CONSTANCIA DE DONATIVOS", "GIVING STATEMENT"))
+                .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            Text(L.t("La de \(anio) queda lista en enero. Hasta hoy suma \(total).",
+                     "The \(anio) statement is ready in January. So far it adds up to \(total)."))
+                .font(.body).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button { documento = .constancia } label: {
+                Text(L.t("Vista previa", "Preview")).fontWeight(.semibold).padding(.horizontal, 4)
+            }
+            .buttonStyle(.glass).tint(Paleta.brand)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// Rayas diagonales para los meses que todavía no llegan.
+private struct Rayado: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        var x = r.minX - r.height
+        while x < r.maxX {
+            p.move(to: CGPoint(x: x, y: r.maxY))
+            p.addLine(to: CGPoint(x: x + r.height, y: r.minY))
+            x += 7
+        }
+        return p
     }
 }

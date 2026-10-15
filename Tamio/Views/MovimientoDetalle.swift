@@ -26,6 +26,14 @@ struct MovimientoDetalle: View {
     @State private var errorComprobante: String?
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(Navegacion.self) private var nav: Navegacion?
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    /// Lo que la ficha del iPad necesita saber fuera del movimiento (handoff 7,
+    /// 4i y 4j): en qué corte va y si hay banco con el que conciliar. Se lee
+    /// una vez por movimiento, no en cada pintada.
+    @State private var corteInfo: OfflineDepositosRepository.CorteDeMovimiento?
+    @State private var hayBanco = false
+    @State private var sinLlegar = false
     /// En iPad el detalle es una COLUMNA, no la pantalla: una barra inferior
     /// propia ahí quedaría bajo la columna de la lista y compartiendo borde con
     /// ella. Las acciones se quedan donde están. Es la misma frontera que en
@@ -40,24 +48,16 @@ struct MovimientoDetalle: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                etiquetas
-                cabecera
-                // La tira de acciones entre el titular y los campos desaparece
-                // en el teléfono: baja a su propia barra. Arriba se queda lo
-                // que dice QUÉ es este movimiento —las etiquetas, el titular y
-                // el importe—, que es justo lo que el pulgar tapa si las
-                // acciones se quedan a media altura.
-                if !compacto { acciones }
-                campos
-                auditYComprobante
-            }
-            .padding(Esp.panel)
+            // **El iPad tiene su propia ficha** (handoff 7, 4i y 4j): cabecera
+            // con franja, el camino al banco y el historial. El teléfono sigue
+            // como estaba.
+            if compacto { contenidoTelefono } else { contenidoAncho }
         }
         .colchonInferior()
         .background(Color(.systemGroupedBackground))
         .scrollEdgeEffectStyle(.soft, for: .all)
         .toolbar { barra }
+        .task(id: m) { cargarRecorrido() }
         .fileImporter(isPresented: $mostrarImportador,
                       allowedContentTypes: [.image, .pdf],
                       allowsMultipleSelection: false) { resultado in
@@ -71,6 +71,29 @@ struct MovimientoDetalle: View {
                 Task { await subirComprobante(url) }
             }
         }
+    }
+
+    private func cargarRecorrido() {
+        guard !compacto else { return }
+        corteInfo = OfflineDepositosRepository.corteDelMovimiento(m.id)
+        hayBanco = BancoRepository.estado().hayBanco
+        sinLlegar = BancoRepository.marcasDeLista().sinLlegar.contains(m.id)
+    }
+
+    private var contenidoTelefono: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            etiquetas
+            cabecera
+            // La tira de acciones entre el titular y los campos desaparece
+            // en el teléfono: baja a su propia barra. Arriba se queda lo
+            // que dice QUÉ es este movimiento —las etiquetas, el titular y
+            // el importe—, que es justo lo que el pulgar tapa si las
+            // acciones se quedan a media altura.
+            if !compacto { acciones }
+            campos
+            auditYComprobante
+        }
+        .padding(Esp.panel)
     }
 
     private var etiquetas: some View {
@@ -416,5 +439,550 @@ struct MovimientoDetalle: View {
     /// esta decía "September 3, 2026, 12:05" y aquella "Aug 30, 2026".
     private var fechaLarga: String {
         Fechas.cortaConHora(m.fecha, hora: m.hora)
+    }
+}
+
+// MARK: - iPad · handoff 7 (4i y 4j)
+
+/// Un paso del camino al banco. «Actual» es donde está parado el dinero (o lo
+/// que falta para seguir): va con el anillo naranja.
+private struct PasoRecorrido: Identifiable {
+    enum Estado { case hecho, actual, pendiente }
+    let id: Int
+    let titulo: String
+    let detalle: String
+    let estado: Estado
+}
+
+extension MovimientoDetalle {
+
+    var contenidoAncho: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            accionesAncha
+            tarjetaCabeceraAncha
+            tarjetaRecorrido
+            filaComprobanteYNota
+            tarjetaHistorial
+        }
+        .padding(Esp.panel)
+    }
+
+    private var linea: BancoLineaFila? { VistoEnBanco.para(m.id) }
+    private var tono: Color { m.esIngreso ? Paleta.brand : Paleta.negativo }
+    /// Desde el Banco la ficha se abre solo para mirar: sin Editar, sin
+    /// adjuntar y sin «Buscar en Banco», que es justo de donde se viene.
+    private var soloMirar: Bool { onEditar == nil }
+
+    // MARK: Acciones
+
+    private var accionesAncha: some View {
+        HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            ShareLink(item: textoCompartir) {
+                Image(systemName: "square.and.arrow.up").font(.body.weight(.medium))
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.glass).buttonBorderShape(.circle).tint(Color.primary)
+            .accessibilityLabel(L.t("Compartir", "Share"))
+            if onEditar != nil {
+                Button { onEditar?() } label: {
+                    Label(L.t("Editar", "Edit"), systemImage: "pencil").fontWeight(.semibold)
+                        .padding(.horizontal, 4)
+                }
+                .buttonStyle(.glass).tint(Paleta.brand)
+            }
+        }
+    }
+
+    // MARK: Cabecera
+
+    private var tarjetaCabeceraAncha: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center, spacing: 12) {
+                    Text(fechaCabecera).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 8)
+                    HStack(spacing: 8) {
+                        Pill(texto: "Folio \(m.folio)", color: .secondary)
+                        if m.repiteMensual { Pill(texto: L.t("Cada mes", "Monthly"), color: .secondary) }
+                        if m.marcadoPendiente {
+                            Pill(texto: L.t("Pendiente de revisar", "Flagged for review"), color: Paleta.aviso)
+                        }
+                        if let e = estadoCabecera { Pill(texto: e.texto, color: e.color) }
+                    }
+                }
+                HStack(alignment: .center, spacing: 14) {
+                    IconoMovimiento(m: m, simbolo: Paleta.iconoCategoria(m.claveCategoria, nombre: m.categoria),
+                                    color: color)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(nombreCabecera).font(.title.weight(.heavy))
+                            .lineLimit(2).minimumScaleFactor(0.8)
+                        if !subtituloCabecera.isEmpty {
+                            Text(subtituloCabecera).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    AmountText(cents: m.monto, size: 40, ingreso: m.esIngreso)
+                        .layoutPriority(1)
+                }
+            }
+            .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 18)
+            franjaAncha
+        }
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    /// «Mar 13 oct 2026 · 11:20».
+    private var fechaCabecera: String {
+        let f = L.formateador(L.t("EEE d MMM yyyy", "EEE, MMM d, yyyy")).string(from: m.fecha)
+            .replacingOccurrences(of: ".", with: "")
+        let dia = f.prefix(1).uppercased() + f.dropFirst()
+        return m.hora.isEmpty ? dia : "\(dia) · \(m.hora)"
+    }
+
+    /// Quién: el miembro del ingreso o a quién se le pagó el gasto. Sin
+    /// persona, la categoría.
+    private var nombreCabecera: String {
+        let persona = m.esIngreso ? (m.miembro ?? m.persona) : (m.pagadoA ?? m.persona)
+        if let persona, !persona.trimmingCharacters(in: .whitespaces).isEmpty { return persona }
+        return Catalogos.etiquetaDeCategoria(m.categoria)
+    }
+
+    /// «Diezmo · fondo general»: la categoría y la subcategoría.
+    private var subtituloCabecera: String {
+        let cat = Catalogos.etiquetaDeCategoria(m.categoria)
+        let sub = m.subcategoria.flatMap { $0.isEmpty ? nil : $0 }
+        if nombreCabecera == cat { return sub ?? "" }
+        return [cat, sub].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// La cápsula de estado: lo que falta o lo que ya cuadró. Un gasto sin
+    /// banco conectado no dice «Sin banco»: no hay nada que hacer.
+    private var estadoCabecera: (texto: String, color: Color)? {
+        if m.esIngreso {
+            if linea != nil { return (L.t("En el banco", "In the bank"), Paleta.brand) }
+            if corteInfo?.depositado == true { return (L.t("Depositado", "Deposited"), .secondary) }
+            return (L.t("Sin depositar", "Not deposited"), Paleta.aviso)
+        }
+        if linea != nil { return (L.t("Conciliado", "Reconciled"), Paleta.brand) }
+        return hayBanco ? (L.t("Sin banco", "Not in bank"), Paleta.aviso) : nil
+    }
+
+    private var franjaAncha: some View {
+        HStack(alignment: .top, spacing: 16) {
+            ForEach(Array(datosFranjaAncha.enumerated()), id: \.offset) { _, d in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(d.clave).font(.footnote.weight(.semibold)).foregroundStyle(tono).lineLimit(1)
+                    Text(d.valor).font(.body.weight(.semibold))
+                        .foregroundStyle(d.aviso ? Paleta.aviso : .primary)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 22).padding(.vertical, 12)
+        .background(tono.opacity(m.esIngreso ? 0.10 : 0.08))
+    }
+
+    private var datosFranjaAncha: [(clave: String, valor: String, aviso: Bool)] {
+        let banco: (String, Bool) = {
+            if let linea { return (Fechas.diaLegibleCorto(linea.fecha), false) }
+            if !hayBanco { return (L.t("Sin conectar", "Not connected"), false) }
+            if sinLlegar { return (L.t("Sin llegar", "Not there yet"), true) }
+            return (L.t("Aún no", "Not yet"), false)
+        }()
+        var datos: [(clave: String, valor: String, aviso: Bool)] = [
+            (L.t("Método", "Method"), Catalogos.etiquetaDeMetodo(m.metodo), false),
+            (L.t("Registró", "Recorded by"), m.registradoPor.isEmpty ? "—" : m.registradoPor, false),
+            (L.t("Banco", "Bank"), banco.0, banco.1),
+        ]
+        // Lo que el diseño no pinta y la columna guarda, entra igual.
+        if let rfc = m.rfc, !rfc.isEmpty { datos.append((L.t("ID fiscal", "Tax ID"), rfc, false)) }
+        return datos
+    }
+
+    // MARK: Recorrido
+
+    private var pasos: [PasoRecorrido] {
+        let dia = L.formateador(L.t("d MMM", "MMM d"))
+        let registrado = dia.string(from: m.fecha).replacingOccurrences(of: ".", with: "")
+        let sinBanco = L.t("Sin banco conectado", "No bank connected")
+        if m.esIngreso {
+            let c = corteInfo
+            let enBanco = linea != nil
+            let corteDia: String = {
+                guard let c, let d = Fechas.diaDeCalendario(c.fecha) else { return c.map { Fechas.diaLegibleCorto($0.fecha) } ?? "" }
+                let s = L.formateador(L.t("EEE d MMM", "EEE, MMM d")).string(from: d).replacingOccurrences(of: ".", with: "")
+                return s.prefix(1).uppercased() + s.dropFirst()
+            }()
+            return [
+                PasoRecorrido(id: 1, titulo: L.t("Registrado", "Recorded"), detalle: registrado, estado: .hecho),
+                PasoRecorrido(id: 2, titulo: L.t("En un corte", "In a batch"),
+                              detalle: c == nil ? L.t("Falta meterlo", "Not in one yet") : corteDia,
+                              estado: (c?.depositado == true || enBanco) ? .hecho : .actual),
+                PasoRecorrido(id: 3, titulo: L.t("Depositado", "Deposited"),
+                              detalle: c?.depositado == true
+                                ? (c?.fechaDeposito.map(Fechas.diaLegibleCorto) ?? L.t("Hecho", "Done"))
+                                : L.t("Falta la ficha", "Slip missing"),
+                              estado: (c?.depositado == true || enBanco) ? .hecho : .pendiente),
+                PasoRecorrido(id: 4, titulo: L.t("En el banco", "In the bank"),
+                              detalle: linea.map { Fechas.diaLegibleCorto($0.fecha) }
+                                ?? (!hayBanco ? sinBanco : c?.depositado == true
+                                    ? (sinLlegar ? L.t("Sin llegar", "Not there yet") : L.t("Aún no aparece", "Not showing yet"))
+                                    : L.t("Conciliado", "Reconciled")),
+                              estado: enBanco ? .hecho : (c?.depositado == true && hayBanco ? .actual : .pendiente)),
+            ]
+        }
+        let tieneComprobante = m.comprobante != nil
+        let cuadra = linea.map { l in abs(l.monto) == abs(m.monto) || l.comisionId != nil } ?? false
+        let tituloBanco: String = {
+            switch m.claveMetodo {
+            case .efectivo: return L.t("Retiro en banco", "Bank withdrawal")
+            case .tarjeta:  return L.t("Cargo en banco", "Card charge")
+            default:        return L.t("Salida en banco", "Bank debit")
+            }
+        }()
+        return [
+            PasoRecorrido(id: 1, titulo: L.t("Registrado", "Recorded"), detalle: registrado, estado: .hecho),
+            PasoRecorrido(id: 2, titulo: L.t("Comprobante", "Receipt"),
+                          detalle: tieneComprobante ? tipoComprobante + L.t(" adjunto", " attached") : L.t("Falta", "Missing"),
+                          estado: tieneComprobante ? .hecho : .actual),
+            PasoRecorrido(id: 3, titulo: tituloBanco,
+                          detalle: linea.map { Fechas.diaLegibleCorto($0.fecha) }
+                            ?? (!hayBanco ? sinBanco : sinLlegar ? L.t("Sin llegar", "Not there yet") : L.t("Aún no aparece", "Not showing yet")),
+                          estado: linea != nil ? .hecho : (tieneComprobante && hayBanco ? .actual : .pendiente)),
+            PasoRecorrido(id: 4, titulo: L.t("Conciliado", "Reconciled"),
+                          detalle: linea == nil ? L.t("Cuadra con el banco", "Matches the bank")
+                            : cuadra ? L.t("Cuadra con el banco", "Matches the bank") : L.t("Hay diferencia", "Amounts differ"),
+                          estado: linea == nil ? .pendiente : (cuadra ? .hecho : .actual)),
+        ]
+    }
+
+    private var tipoComprobante: String {
+        guard let archivo = m.comprobante else { return "" }
+        let ext = (archivo as NSString).pathExtension.lowercased()
+        if ext == "pdf" { return "PDF" }
+        if ["jpg", "jpeg", "png", "heic", "heif", "gif", "webp"].contains(ext) { return L.t("Foto", "Photo") }
+        return L.t("Archivo", "File")
+    }
+
+    private var tarjetaRecorrido: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(m.esIngreso ? L.t("DE LA OFRENDA AL BANCO", "FROM THE OFFERING TO THE BANK")
+                             : L.t("DEL PAGO AL BANCO", "FROM THE PAYMENT TO THE BANK"))
+                .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            lineaDePasos
+            pista
+        }
+        .padding(.horizontal, 22).padding(.vertical, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    /// Los cuatro círculos unidos por una línea: verde hasta donde llegó el
+    /// dinero, gris después.
+    private var lineaDePasos: some View {
+        let lista = pasos
+        return HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(lista.enumerated()), id: \.element.id) { i, p in
+                VStack(spacing: 6) {
+                    ZStack {
+                        HStack(spacing: 0) {
+                            Rectangle().fill(i == 0 ? .clear : colorTramo(lista[i - 1], p)).frame(height: 2)
+                            Rectangle().fill(i == lista.count - 1 ? .clear : colorTramo(p, lista[i + 1])).frame(height: 2)
+                        }
+                        circulo(p.estado)
+                    }
+                    .frame(height: 28)
+                    Text(p.titulo).font(.subheadline.weight(.semibold))
+                        .foregroundStyle(p.estado == .pendiente ? .secondary : .primary)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    Text(p.detalle).font(.caption)
+                        .foregroundStyle(p.estado == .actual ? Paleta.aviso : .secondary)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func colorTramo(_ a: PasoRecorrido, _ b: PasoRecorrido) -> Color {
+        a.estado == .hecho && b.estado != .pendiente ? Paleta.brand : Color(.systemFill)
+    }
+
+    @ViewBuilder
+    private func circulo(_ e: PasoRecorrido.Estado) -> some View {
+        switch e {
+        case .hecho:
+            Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy))
+                .foregroundStyle(Paleta.sobreRelleno)
+                .frame(width: 26, height: 26).background(Paleta.brand, in: Circle())
+        case .actual:
+            Circle().fill(Paleta.aviso).frame(width: 10, height: 10)
+                .frame(width: 26, height: 26)
+                .background(Color(.secondarySystemGroupedBackground), in: Circle())
+                .overlay(Circle().strokeBorder(Paleta.aviso, lineWidth: 2.5))
+        case .pendiente:
+            Circle().fill(Color(.secondarySystemGroupedBackground)).frame(width: 26, height: 26)
+                .overlay(Circle().strokeBorder(Color(.separator), lineWidth: 2))
+        }
+    }
+
+    /// La frase de abajo: qué falta y el botón que lleva a hacerlo. Si el
+    /// banco ya lo vio, en su lugar va la marca verde de siempre.
+    @ViewBuilder
+    private var pista: some View {
+        if let linea {
+            VistoEnBanco(linea: linea, monto: m.monto)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Paleta.brand.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        } else if let p = textoPista {
+            HStack(alignment: .center, spacing: 12) {
+                Text(p.texto).font(.body).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let boton = p.boton {
+                    Button(boton.titulo, action: boton.accion)
+                        .fontWeight(.semibold)
+                        .buttonStyle(.glass).tint(Paleta.aviso)
+                }
+            }
+            .padding(14)
+            .background(Paleta.aviso.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+
+    private var textoPista: (texto: String, boton: (titulo: String, accion: () -> Void)?)? {
+        let veBanco = hayBanco && !soloMirar && Permisos.vigentes(sesion).veBanco
+        let buscar: (titulo: String, accion: () -> Void)? = veBanco ? (L.t("Buscar en Banco", "Find in Bank"), irAlBanco) : nil
+        if m.esIngreso {
+            guard let c = corteInfo else {
+                return (L.t("Todavía no va en ningún corte. Mételo en uno para llevarlo al banco.",
+                            "It isn't in any batch yet. Add it to one to take it to the bank."),
+                        soloMirar ? nil : (L.t("Ir a Depósitos", "Go to Deposits"), { irADepositos(nil) }))
+            }
+            if !c.depositado {
+                let otras = max(0, c.entradas - 1)
+                let dia: String = Fechas.diaDeCalendario(c.fecha)
+                    .map { L.formateador(L.t("EEEE d", "EEEE d")).string(from: $0) } ?? Fechas.diaLegibleCorto(c.fecha)
+                let donde = otras == 0
+                    ? L.t("Va solo en el corte del \(dia).", "It's alone in the \(dia) batch.")
+                    : L.t("Va en el corte del \(dia) con \(otras) entrada\(otras == 1 ? "" : "s") más.",
+                          "It's in the \(dia) batch with \(otras) more entr\(otras == 1 ? "y" : "ies").")
+                return (donde + L.t(" Se marca depositado cuando registres la ficha.",
+                                    " It's marked deposited when you record the slip."),
+                        soloMirar ? nil : (L.t("Ver corte", "View batch"), { irADepositos(c.id) }))
+            }
+            guard hayBanco else { return nil }
+            let cuando = c.fechaDeposito.map(Fechas.diaLegibleCorto) ?? Fechas.diaLegibleCorto(c.fecha)
+            return (L.t("Se depositó el \(cuando). Se concilia cuando el depósito aparezca en el banco.",
+                        "Deposited on \(cuando). It reconciles when the deposit shows up at the bank."), buscar)
+        }
+        if m.comprobante == nil {
+            return (L.t("Falta el comprobante. Adjúntalo para que el gasto quede justificado.",
+                        "The receipt is missing. Attach it so the expense is backed up."),
+                    onComprobante == nil ? nil : (L.t("Adjuntar", "Attach"), { mostrarImportador = true }))
+        }
+        guard hayBanco else { return nil }
+        let monto = Money.fmt(m.monto)
+        let texto: String
+        switch m.claveMetodo {
+        case .efectivo:
+            texto = L.t("Se pagó en efectivo. Se concilia cuando aparezca en el banco el retiro de caja de \(monto).",
+                        "Paid in cash. It reconciles when the \(monto) cash withdrawal shows up at the bank.")
+        case .tarjeta:
+            texto = L.t("Se pagó con tarjeta. Se concilia cuando aparezca en el banco el cargo de \(monto).",
+                        "Paid by card. It reconciles when the \(monto) charge shows up at the bank.")
+        default:
+            texto = L.t("Se concilia cuando aparezca en el banco la salida de \(monto).",
+                        "It reconciles when the \(monto) debit shows up at the bank.")
+        }
+        return (texto, buscar)
+    }
+
+    private func irADepositos(_ corteId: String?) {
+        nav?.corteDestacado = corteId
+        nav?.seccion = "depositos"
+        nav?.pestana = .tesoreria
+    }
+
+    private func irAlBanco() {
+        nav?.seccion = "banco"
+        nav?.pestana = .tesoreria
+    }
+
+    // MARK: Comprobante y nota
+
+    private var notaCompleta: (nota: String?, internas: String?) {
+        let nota = m.nota.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        let internas = m.notasAuditoria.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        return (nota, internas)
+    }
+
+    @ViewBuilder
+    private var filaComprobanteYNota: some View {
+        let n = notaCompleta
+        if n.nota == nil && n.internas == nil {
+            tarjetaComprobanteAncha
+        } else {
+            HStack(alignment: .top, spacing: 14) {
+                tarjetaComprobanteAncha.frame(maxHeight: .infinity, alignment: .top)
+                tarjetaNota(n.nota, n.internas).frame(maxHeight: .infinity, alignment: .top)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var tarjetaComprobanteAncha: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L.t("COMPROBANTE", "RECEIPT")).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            HStack(alignment: .center, spacing: 14) {
+                Image(systemName: m.comprobante == nil ? "doc.badge.plus"
+                                  : tipoComprobante == "PDF" ? "doc.text" : "photo")
+                    .font(.title3).foregroundStyle(.secondary)
+                    .frame(width: 56, height: 62)
+                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    if let archivo = m.comprobante {
+                        // La ruta guardada es "<church_id>/<uuid>.pdf": el
+                        // primer segmento no le dice nada a nadie.
+                        Text((archivo as NSString).lastPathComponent)
+                            .font(.body).lineLimit(1).truncationMode(.middle)
+                        Text(tipoComprobante).font(.footnote).foregroundStyle(.secondary)
+                        HStack(spacing: 16) {
+                            Button(L.t("Ver", "View")) { verComprobante() }
+                            if onComprobante != nil {
+                                Button(L.t("Reemplazar", "Replace")) { mostrarImportador = true }
+                            }
+                        }
+                        .buttonStyle(.plain).foregroundStyle(Paleta.enlace).font(.subheadline)
+                        .disabled(abriendoComprobante)
+                    } else {
+                        Text(L.t("Sin comprobante.", "No receipt.")).font(.body).foregroundStyle(.secondary)
+                        if onComprobante != nil {
+                            Button(L.t("Adjuntar", "Attach")) { mostrarImportador = true }
+                                .buttonStyle(.plain).foregroundStyle(Paleta.enlace).font(.subheadline)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            if abriendoComprobante {
+                Text(L.t("Abriendo…", "Opening…")).font(.caption).foregroundStyle(.secondary)
+            }
+            if let errorComprobante {
+                Text(errorComprobante).font(.caption).foregroundStyle(Paleta.negativo)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private func tarjetaNota(_ nota: String?, _ internas: String?) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let nota {
+                Text(L.t("NOTA", "NOTE")).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                Text(nota).font(.body).fixedSize(horizontal: false, vertical: true)
+            }
+            // Las notas internas también son de la columna: el diseño no las
+            // pinta, pero se guardan y aquí se ven.
+            if let internas {
+                Text(L.t("NOTAS INTERNAS", "INTERNAL NOTES")).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    .padding(.top, nota == nil ? 0 : 4)
+                Text(internas).font(.body).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    // MARK: Historial
+
+    /// **Solo lo que de verdad se guarda.** El rastro del movimiento como tal
+    /// no tiene columna (ver `auditoria`), así que el historial se arma con lo
+    /// que sí: quién lo registró y cuándo, el corte, el depósito y el banco.
+    /// El aparato desde el que se hizo no se guarda y no se inventa.
+    private var eventosHistorial: [(texto: String, cuando: String)] {
+        let dia = L.formateador(L.t("d MMM", "MMM d"))
+        var e: [(texto: String, cuando: String)] = []
+        let fecha = dia.string(from: m.fecha).replacingOccurrences(of: ".", with: "")
+        e.append((m.registradoPor.isEmpty ? L.t("Registrado", "Recorded")
+                                          : L.t("Registrado por \(m.registradoPor)", "Recorded by \(m.registradoPor)"),
+                  m.hora.isEmpty ? fecha : "\(fecha), \(m.hora)"))
+        if let c = corteInfo {
+            e.append((L.t("En el corte «\(c.titulo)»", "In the batch “\(c.titulo)”"), Fechas.diaLegibleCorto(c.fecha)))
+            if c.depositado {
+                e.append((L.t("Depositado en el banco", "Deposited at the bank"),
+                          c.fechaDeposito.map(Fechas.diaLegibleCorto) ?? ""))
+            }
+        }
+        if let linea {
+            e.append((L.t("Visto en el banco", "Seen at the bank"), Fechas.diaLegibleCorto(linea.fecha)))
+        }
+        return e
+    }
+
+    private var tarjetaHistorial: some View {
+        let eventos = eventosHistorial
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(L.t("HISTORIAL", "HISTORY")).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.bottom, 6)
+            ForEach(Array(eventos.enumerated()), id: \.offset) { i, ev in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(ev.texto).font(.body).lineLimit(2)
+                    Spacer(minLength: 8)
+                    Text(ev.cuando).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                }
+                .padding(.vertical, 10)
+                .overlay(alignment: .top) { if i > 0 { Divider() } }
+            }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// **El icono de un movimiento en las fichas del iPad, con el logo de Plaid**
+/// cuando lo hay: si una línea del banco con logo ya está emparejada con el
+/// movimiento, sale el logo del comercio (Walmart, E-ZPass), entero y con
+/// esquinas redondeadas como en el Banco. Si no —sin banco, sin pareja, sin
+/// logo o sin red—, el símbolo de su categoría en un círculo de su color.
+struct IconoMovimiento: View {
+    let m: Movimiento
+    let simbolo: String
+    let color: Color
+    var lado: CGFloat = 56
+
+    var body: some View {
+        if let linea = VistoEnBanco.para(m.id), !linea.pendiente,
+           let texto = linea.logoUrl, let url = URL(string: texto) {
+            AsyncImage(url: url) { fase in
+                if let imagen = fase.image {
+                    imagen.resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: lado * 0.24, style: .continuous))
+                } else {
+                    circulo
+                }
+            }
+            .frame(width: lado, height: lado)
+            .accessibilityHidden(true)
+        } else {
+            circulo
+        }
+    }
+
+    private var circulo: some View {
+        Image(systemName: simbolo)
+            .font(.system(size: lado * 0.42, weight: .medium))
+            .foregroundStyle(color)
+            .frame(width: lado, height: lado)
+            .background(color.opacity(0.15), in: Circle())
+            .accessibilityHidden(true)
     }
 }

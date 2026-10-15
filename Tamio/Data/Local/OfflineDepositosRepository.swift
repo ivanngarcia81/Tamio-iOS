@@ -79,7 +79,7 @@ struct OfflineDepositosRepository: DepositosRepository {
     /// la MISMA transacción: un corte marcado depositado que apunte a un
     /// depósito inexistente sería peor que no haberlo cerrado.
     func registrarDeposito(corteId: String, _ deposito: DepositoBancario) async throws {
-        let llegoAlBanco: String? = try await cola.write { db in
+        let llegoAlBanco: [String: String]? = try await cola.write { db in
             try DepositoFila(deposito).insert(db)
             try Self.encolar(db, entidad: "deposito", id: deposito.id, operacion: .crear)
 
@@ -95,10 +95,10 @@ struct OfflineDepositosRepository: DepositosRepository {
                                     "Deposited \(Fechas.diaLegible(deposito.fecha))")
             try corte.update(db)
             try Self.encolar(db, entidad: "corte", id: corteId, operacion: .actualizar)
-            return yaEstaba ? nil : corte.titulo
+            return yaEstaba ? nil : try Self.fotoDelCorte(corte, db)
         }
-        if let titulo = llegoAlBanco {
-            await anotarSuceso(.corteDepositado, ["corte": titulo])
+        if let foto = llegoAlBanco {
+            await anotarSuceso(.corteDepositado, foto)
         }
     }
 
@@ -128,7 +128,7 @@ struct OfflineDepositosRepository: DepositosRepository {
     /// PRIMERA vez que el corte deja de estar vacío: antes de eso no ha salido
     /// nada, y un apunte que dijera «con 0 movimiento(s)» no diría nada.
     func agregarAlCorte(corteId: String, movimientoIds: [String]) async throws {
-        let entregado: (titulo: String, cuantos: Int)? = try await cola.write { db in
+        let entregado: [String: String]? = try await cola.write { db in
             let antes = try Self.cuantosEnElCorte(corteId, db)
             for movId in movimientoIds {
                 // **Un movimiento vivo pertenece a UN corte.** El índice único
@@ -151,14 +151,13 @@ struct OfflineDepositosRepository: DepositosRepository {
             let ahora = try Self.cuantosEnElCorte(corteId, db)
             guard antes == 0, ahora > 0,
                   let corte = try CorteFila.fetchOne(db, key: corteId) else { return nil }
-            return (corte.titulo, ahora)
+            return try Self.fotoDelCorte(corte, db)
         }
-        if let e = entregado {
+        if let foto = entregado {
             // Cuántos movimientos lleva es lo que permite mirar el apunte meses
             // después y saber si aquel domingo fue normal o raro, sin abrir
             // nada. Es la razón por la que el web lo guarda.
-            await anotarSuceso(.corteEntregado,
-                               ["corte": e.titulo, "movimientos": String(e.cuantos)])
+            await anotarSuceso(.corteEntregado, foto)
         }
     }
 
@@ -209,8 +208,8 @@ struct OfflineDepositosRepository: DepositosRepository {
             try Self.encolar(db, entidad: "corte", id: corteId, operacion: .actualizar)
 
             if hayNombre, let quien = limpio, quien != firmaPrevia {
-                return (.segundaFirma, ["corte": fila.titulo, "firmante": quien,
-                                        "modo": modo.rawValue])
+                return (.segundaFirma, try Self.fotoDelCorte(fila, db)
+                    .merging(["firmante": quien, "modo": modo.rawValue]) { _, nuevo in nuevo })
             }
             // **Sin nombre y CON conteo es un descuadre**: alguien contó, no le
             // cuadró y lo dejó anotado sin firmar. Es el apunte más valioso de
@@ -218,7 +217,8 @@ struct OfflineDepositosRepository: DepositosRepository {
             // y lo registrado no coincidieron— y hasta hoy solo vivía en una
             // columna del corte que nadie miraba salvo abriéndolo.
             if !hayNombre, let contado = conteo, contado != conteoPrevio {
-                return (.descuadre, ["corte": fila.titulo, "contado": Money.fmt(contado)])
+                return (.descuadre, try Self.fotoDelCorte(fila, db)
+                    .merging(["contado": Money.fmt(contado)]) { _, nuevo in nuevo })
             }
             return nil
         }
@@ -262,6 +262,30 @@ struct OfflineDepositosRepository: DepositosRepository {
     }
 
     // MARK: - Resolución
+
+    /// **Cómo estaba el corte en el momento del apunte** (handoff 7, 4n): «Lo
+    /// que se guardó» es una copia, no un enlace, y sigue siendo cierta aunque
+    /// el corte cambie o se borre. `corteId` es lo único que enlaza, para
+    /// «Abrir el corte» sin buscarlo por un título que se puede cambiar.
+    ///
+    /// El monto va con la moneda, igual que el de `movEliminado`. La primera
+    /// firma es quien registró el corte; si no se sabe, la clave no va.
+    static func fotoDelCorte(_ corte: CorteFila, _ db: Database) throws -> [String: String] {
+        let fila = try Row.fetchOne(db, sql: """
+            select coalesce(sum(m.monto), 0) as total, count(*) as cuantos
+            from corteMovimiento cm
+            join movimiento m on m.id = cm.movimientoId and m.borrado = 0
+            where cm.corteId = ? and cm.borrado = 0
+            """, arguments: [corte.id])
+        let total: Int = fila?["total"] ?? 0
+        let cuantos: Int = fila?["cuantos"] ?? 0
+        var datos = ["corte": corte.titulo, "corteId": corte.id,
+                     "monto": "\(Money.fmt(total)) \(Money.codigo)",
+                     "movimientos": String(cuantos)]
+        let primera = corte.registradoPor.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !primera.isEmpty { datos["primeraFirma"] = primera }
+        return datos
+    }
 
     /// Cuántos movimientos vivos apunta un corte. Es el `JOIN` reducido a un
     /// número, para saber si el corte estaba vacío antes de esta escritura.
@@ -347,6 +371,49 @@ struct OfflineDepositosRepository: DepositosRepository {
             }
         }
         return cortes
+    }
+
+    /// **El corte de UN movimiento, para su ficha** (handoff 7, 4i): de la
+    /// ofrenda al banco hay que saber en qué corte va, cuándo, con cuántas
+    /// entradas más y si ya se depositó. `nil` si ningún corte lo reclama (o
+    /// en la maqueta, que no tiene base).
+    struct CorteDeMovimiento: Equatable {
+        let id: String
+        let titulo: String
+        /// "YYYY-MM-DD": la del corte.
+        let fecha: String
+        let depositado: Bool
+        /// "YYYY-MM-DD": la de la ficha del banco, si se registró.
+        let fechaDeposito: String?
+        let entradas: Int
+    }
+
+    /// Si el corte sigue vivo: «Abrir el corte» del Registro solo sale si hay
+    /// adónde ir.
+    static func existeCorte(_ id: String) -> Bool {
+        ((try? BaseLocal.compartida.cola.read { db in
+            try CorteFila.filter(Column("id") == id && Column("borrado") == false).fetchCount(db)
+        }) ?? 0) > 0
+    }
+
+    static func corteDelMovimiento(_ movimientoId: String) -> CorteDeMovimiento? {
+        try? BaseLocal.compartida.cola.read { db -> CorteDeMovimiento? in
+            guard let f = try Row.fetchOne(db, sql: """
+                select c.id as id, c.titulo as titulo, c.fecha as fecha, c.estado as estado,
+                       nullif(d.fecha, '') as fechaDeposito,
+                       (select count(*) from corteMovimiento x
+                         where x.corteId = c.id and x.borrado = 0) as entradas
+                from corteMovimiento cm
+                join corte c on c.id = cm.corteId and c.borrado = 0
+                left join deposito d on d.id = c.depositoId and d.borrado = 0
+                where cm.movimientoId = ? and cm.borrado = 0
+                limit 1
+                """, arguments: [movimientoId]) else { return nil }
+            let estado: String? = f["estado"]
+            return CorteDeMovimiento(id: f["id"], titulo: f["titulo"] ?? "", fecha: f["fecha"] ?? "",
+                                     depositado: estado == CorteFila.depositado,
+                                     fechaDeposito: f["fechaDeposito"], entradas: f["entradas"] ?? 0)
+        } ?? nil
     }
 
     static func enAlgunCorte(_ movimientoId: String, _ db: Database) throws -> Bool {

@@ -103,7 +103,10 @@ struct OfflineMovimientosRepository: MovimientosRepository {
             // subir lleva el suyo provisional ("P-3"), y ese es el que la
             // persona tiene delante. El apunte tiene que decir el mismo número
             // que la pantalla de la que se borró.
-            "folio": m.movimiento.folio])
+            "folio": m.movimiento.folio,
+            // Ingreso o gasto: el Registro del iPad lo dice bajo el concepto
+            // (handoff 7, 4n). Clave, no texto, para leerlo en los dos idiomas.
+            "tipoMovimiento": m.tipo])
     }
 
     /// Vista previa para la hoja de captura.

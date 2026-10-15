@@ -19,6 +19,11 @@ protocol RegistroRepository {
 /// abajo se traga sus errores.
 @MainActor
 func anotarSuceso(_ tipo: TipoSuceso, _ datos: [String: String]) async {
+    // **Desde qué aparato** (handoff 7, 4n: «Dispositivo iPad»). Va como
+    // clave —`iphone`, `ipad`, `mac`— y la pantalla la traduce. Los apuntes
+    // del web y los de antes no la llevan, y su ficha no la enseña.
+    var datos = datos
+    if datos["dispositivo"] == nil { datos["dispositivo"] = Apunte.dispositivoActual }
     await repositorioRegistro().anotar(
         Apunte(id: UUID().uuidString, tipo: tipo, datos: datos,
                // Sin sesión no hay nombre: un apunte sin autor no sirve para

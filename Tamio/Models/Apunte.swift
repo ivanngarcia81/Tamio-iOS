@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Área de la iglesia a la que pertenece un apunte del registro.
 enum ApunteArea: String {
@@ -117,6 +120,27 @@ struct Apunte: Identifiable, Hashable {
 
     /// El folio congelado, si el suceso lo tiene.
     var folio: String? { datos["folio"] }
+
+    /// **El aparato que lo anotó**, como clave: `iphone`, `ipad` o `mac`. Lo
+    /// pone `anotarSuceso`; el web no lo escribe.
+    @MainActor static var dispositivoActual: String {
+        #if os(macOS)
+        return "mac"
+        #else
+        return UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        #endif
+    }
+
+    /// «iPad», «iPhone», «Mac»; `nil` si el apunte no lo guardó.
+    var dispositivo: String? {
+        switch datos["dispositivo"] {
+        case "iphone": return "iPhone"
+        case "ipad":   return "iPad"
+        case "mac":    return "Mac"
+        case let otro?: return otro.isEmpty ? nil : otro
+        case nil:      return nil
+        }
+    }
 
     /// **La frase, compuesta al leer.** Un registro anotado en español se lee
     /// en inglés si quien mira tiene la app en inglés, que es justo lo que el

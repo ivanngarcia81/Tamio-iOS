@@ -9,6 +9,11 @@ struct Aporte: Identifiable, Equatable {
     /// saber cuánto lleva alguien sin aportar.
     let fecha: Date
     let monto: Centavos
+    /// El folio del ingreso, para que la ficha diga «Diezmo · Folio 1038»
+    /// (handoff 7, 4k) y el tesorero lo encuentre en Ingresos. Vacío en los
+    /// que no vienen de un movimiento (la maqueta, el importador antes de
+    /// guardar).
+    var folio: String = ""
 }
 
 /// Cada cuánto se espera que aporte una persona.

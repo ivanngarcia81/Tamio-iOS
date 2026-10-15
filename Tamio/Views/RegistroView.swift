@@ -25,14 +25,17 @@ struct RegistroView: View {
     var body: some View {
         GeometryReader { geo in
             if geo.size.width >= Esp.anchoMaestroDetalle {
+                // **El iPad ancho con el handoff 7 (4n)**: columna de filas de
+                // vuelo con los filtros a la vista y la ficha «Lo que se
+                // guardó». El teléfono y el iPad estrecho siguen como estaban.
                 HStack(spacing: 0) {
-                    listaColumna
-                        .frame(width: Esp.columnaMaestra)
+                    listaColumna(ancha: true)
+                        .frame(width: Esp.columnaLista(geo.size.width))
                     Divider()
-                    if let a = vm.seleccion { apunteDetalle(a) } else { estadoVacio }
+                    if let a = vm.seleccion { fichaAncha(a) } else { estadoVacio }
                 }
             } else {
-                listaColumna
+                listaColumna(ancha: false)
                     .navigationDestination(item: $abierto) { a in
                         // **La ficha se busca por id, no se usa la copia que la abrió.**
                         // `abierto` guarda un VALOR, y un valor no cambia: lo
@@ -116,8 +119,8 @@ struct RegistroView: View {
     /// esto: `pinnedViews` es del `LazyVStack` y no del contenedor de fuera,
     /// así que se pegan arriba del scroll y no bajo el `Divider` que ya no
     /// está.
-    private var listaColumna: some View {
-        scrollApuntes
+    private func listaColumna(ancha: Bool) -> some View {
+        scrollApuntes(ancha: ancha)
             // **La regla del suelo, que aquí faltaba.** De las once listas de
             // la app, esta era la única con el color escrito a mano, y era el
             // de la COLUMNA del iPad: en el teléfono dejaba blanco sobre
@@ -132,7 +135,9 @@ struct RegistroView: View {
             // desvanecer—, y el contenido pasaba NÍTIDO bajo la barra de
             // navegación. Se veía en la captura del 16-sep en claro: "Ana Lucía
             // Torres went from visitor…" legible a través de la barra.
-            .safeAreaBar(edge: .top, spacing: 0) { cabeceraRegistro }
+            .safeAreaBar(edge: .top, spacing: 0) {
+                if ancha { chipsFiltro } else { cabeceraRegistro }
+            }
             // **Las dos cosas, porque son dos problemas.** Medido el 16-sep en
             // el iPhone, píxeles legibles en la franja bajo la barra de
             // navegación: 9.88% con el material y sin barra · 4.70% con barra
@@ -185,15 +190,27 @@ struct RegistroView: View {
         .padding(.vertical, 6)
     }
 
-    private var scrollApuntes: some View {
+    private func scrollApuntes(ancha: Bool) -> some View {
         ScrollViewReader { lector in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    ForEach(vm.grupos, id: \.titulo) { grupo in
-                        Section {
-                            ForEach(grupo.apuntes) { fila($0).id($0.id) }
-                        } header: {
-                            encabezadoDia(grupo.titulo, grupo.apuntes.count)
+                    if ancha {
+                        // En la columna ancha, por MES (handoff 7, 4n): cada
+                        // fila ya dice su día.
+                        ForEach(gruposPorMes, id: \.titulo) { grupo in
+                            Section {
+                                ForEach(grupo.apuntes) { filaAncha($0).id($0.id) }
+                            } header: {
+                                encabezadoDia(grupo.titulo, grupo.apuntes.count)
+                            }
+                        }
+                    } else {
+                        ForEach(vm.grupos, id: \.titulo) { grupo in
+                            Section {
+                                ForEach(grupo.apuntes) { fila($0).id($0.id) }
+                            } header: {
+                                encabezadoDia(grupo.titulo, grupo.apuntes.count)
+                            }
                         }
                     }
                 }
@@ -502,5 +519,383 @@ struct RegistroView: View {
             RoundedRectangle(cornerRadius: 2).fill(acento).frame(height: 3).padding(.horizontal, Esp.chip)
         }
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(.separator.opacity(0.6), lineWidth: 0.5))
+    }
+}
+
+// MARK: - iPad ancho · handoff 7 (4n)
+
+/// Cómo se enseña un apunte en la fila de vuelo y en su ficha: la cápsula de
+/// lo que pasó, de qué habla, de qué tipo es y, si la tiene, la cifra. Sale de
+/// `tipo` + `datos`, como la frase: el apunte guarda claves, no textos.
+private struct ResumenApunte {
+    let capsula: String
+    let colorCapsula: Color
+    let icono: String
+    let titulo: String
+    let subtitulo: String
+    let tipo: String
+    let monto: String?
+    let tachado: Bool
+    let folio: String?
+    /// Las filas de «Lo que se guardó», en orden. Solo las que el apunte trae.
+    let guardado: [(String, String)]
+    /// El corte del que habla, si lo guardó: «Abrir el corte».
+    let corteId: String?
+}
+
+extension RegistroView {
+
+    /// Los apuntes visibles por mes: «OCTUBRE 2026».
+    var gruposPorMes: [(titulo: String, apuntes: [Apunte])] {
+        let f = L.formateador("LLLL yyyy")
+        var orden: [String] = []
+        var mapa: [String: [Apunte]] = [:]
+        for a in vm.visibles {
+            let mes = f.string(from: a.creadoEn).uppercased()
+            if mapa[mes] == nil { orden.append(mes) }
+            mapa[mes, default: []].append(a)
+        }
+        return orden.map { ($0, mapa[$0] ?? []) }
+    }
+
+    /// **Los filtros a la vista**, como en el handoff. En la columna de 320 pt
+    /// no cabían y se recogieron en un menú (`2f3d53f`); la columna ancha sí
+    /// los aguanta, y el menú de la barra se queda igual.
+    var chipsFiltro: some View {
+        // Un segmentado en una sola cápsula, como el del handoff: cuatro
+        // cápsulas de cristal sueltas no cabían y cortaban «Tesor…».
+        HStack(spacing: 0) {
+            ForEach(vm.filtrosVisibles()) { f in
+                let activa = vm.filtro == f
+                Button { vm.filtro = f } label: {
+                    HStack(spacing: 4) {
+                        Text(f.etiqueta).fontWeight(activa ? .semibold : .regular)
+                        Text("\(vm.count(f))").foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    .font(.subheadline).lineLimit(1).fixedSize()
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        if activa {
+                            Capsule().fill(Color(.secondarySystemGroupedBackground))
+                                .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(activa ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, Esp.hueco)
+        .padding(.vertical, 6)
+    }
+
+    private func resumen(_ a: Apunte) -> ResumenApunte {
+        let d = a.datos
+        func v(_ k: String...) -> String? {
+            for c in k { if let x = d[c], !x.isEmpty { return x } }
+            return nil
+        }
+        // «$930.00 USD» → «$930.00»: la moneda de la iglesia no hace falta
+        // repetirla; otra distinta sí se queda.
+        func cifra(_ s: String?) -> String? {
+            guard let s else { return nil }
+            let sufijo = " \(Money.codigo)"
+            return s.hasSuffix(sufijo) ? String(s.dropLast(sufijo.count)) : s
+        }
+        let dispositivo = a.dispositivo.map { [(L.t("Dispositivo", "Device"), $0)] } ?? []
+        let deposito = L.t("Depósito", "Deposit")
+        let corteDeDeposito = L.t("Corte de depósito", "Deposit batch")
+        func filasCorte(_ extra: [(String, String)] = []) -> [(String, String)] {
+            var f: [(String, String)] = [(L.t("Corte", "Batch"), v("corte") ?? "—")]
+            if let n = v("movimientos") {
+                f.append((L.t("Entradas", "Entries"), [n, cifra(v("monto"))].compactMap { $0 }.joined(separator: " · ")))
+            }
+            if let p = v("primeraFirma") { f.append((L.t("Primera firma", "First signature"), p)) }
+            return f + extra + dispositivo
+        }
+        switch a.tipo {
+        case .movEliminado:
+            let tipoGuardado: String? = {
+                switch v("tipoMovimiento") {
+                case "ingreso": return L.t("Ingreso", "Income")
+                case "gasto":   return L.t("Gasto", "Expense")
+                default:        return nil
+                }
+            }()
+            // Los apuntes de antes del 15-oct no guardaron si era ingreso o
+            // gasto: dicen «Movimiento» y la fila de «Era un» no sale.
+            let tipoMov = tipoGuardado ?? L.t("Movimiento", "Transaction")
+            return ResumenApunte(
+                capsula: L.t("Eliminado", "Deleted"), colorCapsula: Paleta.negativo, icono: "trash.fill",
+                titulo: v("concepto") ?? "—", subtitulo: tipoMov, tipo: L.t("Movimiento", "Transaction"),
+                monto: cifra(v("monto")), tachado: true, folio: v("folio"),
+                guardado: [(L.t("Concepto", "Description"), v("concepto") ?? "—"),
+                           (L.t("Monto", "Amount"), v("monto") ?? "—"),
+                           ("Folio", v("folio") ?? "—")]
+                    + (tipoGuardado.map { [(L.t("Era un", "It was"), $0)] } ?? []) + dispositivo,
+                corteId: nil)
+        case .corteEntregado:
+            return ResumenApunte(
+                capsula: L.t("Salió de la caja", "Left the cash box"), colorCapsula: Paleta.brand, icono: "tray.and.arrow.up.fill",
+                titulo: v("corte") ?? "—", subtitulo: corteDeDeposito, tipo: deposito,
+                monto: cifra(v("monto")), tachado: false, folio: nil, guardado: filasCorte(), corteId: v("corteId"))
+        case .corteDepositado:
+            return ResumenApunte(
+                capsula: L.t("En el banco", "At the bank"), colorCapsula: Paleta.brand, icono: "building.columns.fill",
+                titulo: v("corte") ?? "—", subtitulo: corteDeDeposito, tipo: deposito,
+                monto: cifra(v("monto")), tachado: false, folio: nil, guardado: filasCorte(), corteId: v("corteId"))
+        case .segundaFirma:
+            let modo: String? = {
+                switch v("modo") {
+                case "conteo":   return L.t("contó el dinero", "counted the money")
+                case "revision": return L.t("revisó el registro", "reviewed the record")
+                default:         return nil
+                }
+            }()
+            let cuando = L.formateador(L.t("d MMM, h:mm a", "MMM d, h:mm a")).string(from: a.creadoEn)
+                .replacingOccurrences(of: ".", with: "")
+            return ResumenApunte(
+                capsula: L.t("Segunda firma", "Second signature"), colorCapsula: Paleta.brand, icono: "checkmark.circle.fill",
+                titulo: v("corte") ?? "—", subtitulo: [corteDeDeposito, modo].compactMap { $0 }.joined(separator: " · "),
+                tipo: deposito, monto: cifra(v("monto")), tachado: false, folio: nil,
+                guardado: filasCorte([(L.t("Segunda firma", "Second signature"),
+                                       "\(v("firmante", "quien") ?? "—") · \(cuando)")]),
+                corteId: v("corteId"))
+        case .descuadre:
+            return ResumenApunte(
+                capsula: L.t("No cuadró", "Didn't match"), colorCapsula: Paleta.negativo, icono: "exclamationmark.triangle.fill",
+                titulo: v("corte") ?? "—", subtitulo: corteDeDeposito, tipo: deposito,
+                monto: cifra(v("monto")), tachado: false, folio: nil,
+                guardado: filasCorte([(L.t("Se contaron", "Counted"), v("contado") ?? "—")]),
+                corteId: v("corteId"))
+        case .estadoMiembro:
+            let de = Apunte.estadoLeido(v("de") ?? "—"), aEstado = Apunte.estadoLeido(v("a") ?? "—")
+            return ResumenApunte(
+                capsula: L.t("Cambio de estado", "Status change"), colorCapsula: Paleta.morado, icono: "person.fill",
+                titulo: v("nombre") ?? "—", subtitulo: "\(de) → \(aEstado)", tipo: L.t("Miembro", "Member"),
+                monto: nil, tachado: false, folio: nil,
+                guardado: [(L.t("Nombre", "Name"), v("nombre") ?? "—"), (L.t("Antes", "Before"), de),
+                           (L.t("Después", "After"), aEstado)] + dispositivo,
+                corteId: nil)
+        case .bajaMiembro:
+            let motivo = Apunte.motivoLeido(v("motivo") ?? "")
+            return ResumenApunte(
+                capsula: L.t("Baja", "Removed"), colorCapsula: Paleta.morado, icono: "person.fill.xmark",
+                titulo: v("nombre") ?? "—", subtitulo: motivo, tipo: L.t("Miembro", "Member"),
+                monto: nil, tachado: false, folio: nil,
+                guardado: [(L.t("Nombre", "Name"), v("nombre") ?? "—"), (L.t("Motivo", "Reason"), motivo)] + dispositivo,
+                corteId: nil)
+        case .cartaEmitida:
+            return ResumenApunte(
+                capsula: L.t("Carta", "Letter"), colorCapsula: Paleta.morado, icono: "envelope.fill",
+                titulo: v("destinatario", "nombre") ?? "—", subtitulo: L.t("Carta emitida", "Letter issued"),
+                tipo: L.t("Carta", "Letter"), monto: nil, tachado: false, folio: v("folio"),
+                guardado: [(L.t("Para", "To"), v("destinatario", "nombre") ?? "—"), ("Folio", v("folio") ?? "—")] + dispositivo,
+                corteId: nil)
+        case .actaCerrada:
+            return ResumenApunte(
+                capsula: L.t("Acta cerrada", "Minutes closed"), colorCapsula: Paleta.morado, icono: "doc.text.fill",
+                titulo: v("titulo") ?? (v("folio").map { L.t("Acta \($0)", "Minutes \($0)") } ?? "—"),
+                subtitulo: L.t("Acta", "Minutes"), tipo: L.t("Acta", "Minutes"),
+                monto: nil, tachado: false, folio: v("folio"),
+                guardado: [(L.t("Título", "Title"), v("titulo") ?? "—"), ("Folio", v("folio") ?? "—")] + dispositivo,
+                corteId: nil)
+        case .nota:
+            return ResumenApunte(
+                capsula: L.t("Nota", "Note"), colorCapsula: Paleta.aviso, icono: "square.and.pencil",
+                titulo: a.cuerpo, subtitulo: a.area.etiqueta, tipo: L.t("Nota", "Note"),
+                monto: nil, tachado: false, folio: nil,
+                guardado: [(L.t("La verán", "Seen by"), a.area == .general ? L.t("Todos", "Everyone") : a.area.etiqueta)],
+                corteId: nil)
+        }
+    }
+
+    /// «Lun 12 oct · 7:31 PM» (con el año en la ficha).
+    private func fechaApunte(_ a: Apunte, conAnio: Bool) -> String {
+        let f = L.formateador(conAnio ? L.t("EEE d MMM yyyy", "EEE, MMM d, yyyy") : L.t("EEE d MMM", "EEE, MMM d"))
+            .string(from: a.creadoEn).replacingOccurrences(of: ".", with: "")
+        return f.prefix(1).uppercased() + f.dropFirst() + " · " + a.hora
+    }
+
+    private func tonoFila(_ a: Apunte) -> Color {
+        if a.esNota { return Paleta.aviso }
+        if a.esAlerta { return Paleta.negativo }
+        return a.area == .secretaria ? Paleta.morado : Paleta.brand
+    }
+
+    // MARK: Fila
+
+    func filaAncha(_ a: Apunte) -> some View {
+        let r = resumen(a)
+        let sel = a.id == vm.seleccionId
+        let tono = tonoFila(a)
+        return Button {
+            vm.seleccionId = a.id
+            abierto = a
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(fechaApunte(a, conAnio: false)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Pill(texto: r.capsula, color: r.colorCapsula)
+                    }
+                    HStack(alignment: .center, spacing: 12) {
+                        Image(systemName: r.icono).font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(tono)
+                            .frame(width: 38, height: 38).background(tono.opacity(0.14), in: Circle())
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(r.titulo).font(.title3.weight(.bold)).lineLimit(a.esNota ? 2 : 1)
+                            Text(r.subtitulo).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 6)
+                        if let m = r.monto {
+                            Text(m).font(.title3.weight(.bold)).monospacedDigit()
+                                .strikethrough(r.tachado)
+                                .foregroundStyle(r.tachado ? .secondary : .primary)
+                                .lineLimit(1).fixedSize()
+                        }
+                    }
+                }
+                .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10)
+                HStack(alignment: .top, spacing: 12) {
+                    datoFranja("Folio", r.folio ?? "—", tono)
+                    datoFranja(L.t("Hizo", "By"), a.autor, tono).frame(maxWidth: .infinity, alignment: .leading)
+                    datoFranja(L.t("Tipo", "Type"), r.tipo, tono)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .background(tono.opacity(0.08))
+            }
+            .background(Paleta.superficieFila)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay {
+                if sel {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Paleta.brand, lineWidth: 2)
+                }
+            }
+            .padding(.horizontal, Esp.hueco)
+            .padding(.bottom, Esp.hueco)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(sel ? .isSelected : [])
+    }
+
+    private func datoFranja(_ clave: String, _ valor: String, _ tono: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(clave).font(.caption.weight(.semibold)).foregroundStyle(tono)
+            Text(valor).font(.subheadline.weight(.semibold)).lineLimit(1)
+        }
+    }
+
+    // MARK: Ficha
+
+    func fichaAncha(_ a: Apunte) -> some View {
+        let r = resumen(a)
+        let tono = tonoFila(a)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                // Cabecera con franja, como las fichas del handoff 7.
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 8) {
+                            Text(fechaApunte(a, conAnio: true)).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer(minLength: 8)
+                            Pill(texto: a.area == .general ? L.t("Todos", "Everyone") : a.area.etiqueta, color: .secondary)
+                            Pill(texto: r.capsula, color: r.colorCapsula)
+                        }
+                        HStack(alignment: .center, spacing: 14) {
+                            Image(systemName: r.icono).font(.system(size: 22, weight: .semibold))
+                                .foregroundStyle(tono)
+                                .frame(width: 56, height: 56).background(tono.opacity(0.14), in: Circle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(r.titulo).font(.title.weight(.heavy)).lineLimit(a.esNota ? 6 : 2)
+                                    .minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                                Text(r.subtitulo).font(.body).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                            Spacer(minLength: 8)
+                            if let m = r.monto {
+                                Text(m).font(.system(size: 36, weight: .bold, design: .rounded)).monospacedDigit()
+                                    .strikethrough(r.tachado)
+                                    .foregroundStyle(r.tachado ? .secondary : .primary)
+                                    .lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 18)
+                    HStack(alignment: .top, spacing: 16) {
+                        datoCabecera("Folio", r.folio ?? "—", tono)
+                        datoCabecera(L.t("Hizo", "By"), a.autor, tono)
+                        datoCabecera(L.t("Tipo", "Type"), r.tipo, tono)
+                    }
+                    .padding(.horizontal, 22).padding(.vertical, 12)
+                    .background(tono.opacity(0.10))
+                }
+                .background(Color(.secondarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+
+                // Lo que se guardó: las claves del apunte, una por fila.
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        Text(L.t("LO QUE SE GUARDÓ", "WHAT WAS SAVED"))
+                            .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(L.t("Copia del ", "Copy from ")
+                             + L.formateador(L.t("d MMM, h:mm a", "MMM d, h:mm a")).string(from: a.creadoEn)
+                                .replacingOccurrences(of: ".", with: ""))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .padding(.bottom, 6)
+                    ForEach(Array(r.guardado.enumerated()), id: \.offset) { i, f in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(f.0).font(.body).foregroundStyle(.secondary)
+                                .frame(width: 150, alignment: .leading)
+                            Text(f.1).font(.body).fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.vertical, 10)
+                        .overlay(alignment: .top) { if i > 0 { Divider() } }
+                    }
+                }
+                .padding(.horizontal, 22).padding(.vertical, 16)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+
+                // Copia, no enlace: el porqué y, si guardó su corte, ir a él.
+                HStack(alignment: .center, spacing: 14) {
+                    Image(systemName: "doc.on.doc").foregroundStyle(.secondary)
+                    Text(L.t("Es una copia de cómo estaba en ese momento, no un enlace: sigue siendo cierta aunque \(r.corteId != nil ? "el corte" : "lo que nombra") cambie o se elimine. Nada aquí se edita ni se borra.",
+                             "It's a copy of how things were at that moment, not a link: it stays true even if \(r.corteId != nil ? "the batch" : "what it names") changes or is deleted. Nothing here is edited or deleted."))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let id = r.corteId, OfflineDepositosRepository.existeCorte(id) {
+                        Button(L.t("Abrir el corte", "Open the batch")) {
+                            nav?.corteDestacado = id
+                            nav?.seccion = "depositos"
+                            nav?.pestana = .tesoreria
+                        }
+                        .fontWeight(.semibold)
+                        .buttonStyle(.glass).tint(Paleta.brand)
+                    }
+                }
+                .padding(16)
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+            }
+            .padding(Esp.panel)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func datoCabecera(_ clave: String, _ valor: String, _ tono: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(clave).font(.footnote.weight(.semibold)).foregroundStyle(tono).lineLimit(1)
+            Text(valor).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
