@@ -14,12 +14,15 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 15-oct:** `mac-target` en **`b4d52d0`** (+ este resumen), **sin empujar**; antes,
-> `b1a73c2` empujada. Detalle en `CONTEXTO.md` §0.-39:
+> **Al 15-oct:** `mac-target` en **`b4d52d0`** (+ este resumen), **empujada**. Las otras cuatro
+> ramas siguen en `b90f6e1`. Detalle en `CONTEXTO.md` §0.-39:
 > - **Handoff 6 en el iPad:** Depósitos con filas de vuelo y la ficha que sugiere «Meter el
 >   efectivo sin depositar»; Reportes e Informes de membresía sin columna del medio, el informe
 >   se elige arriba. Las tarjetas de Seguimiento, lado a lado.
 > - Visto en el simulador del iPad Pro 13, en claro y en oscuro. El Mac compila (no cambia).
+> - Instalado (Debug) en el iPhone 17 Pro Max y el iPad Pro de Iván. Falta que él lo pruebe.
+> - **Abierto:** rellenar con 0 los meses vacíos de «Saldo del periodo» (ofrecido); el corte
+>   «September 6» sin periodo; «Agregar $N» sin probar contra Supabase.
 >
 > **Al 14-oct, noche:** `mac-target` en **`f6847b0`** (+ este resumen), **sin empujar**. Lo de la
 > tarde (`bcf2ddd`) sí está empujado. Las otras cuatro ramas siguen en `b90f6e1`. Detalle en

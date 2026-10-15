@@ -21,7 +21,7 @@ QA del iPhone, del 12 al 14 (§0.-11).
 4g y 4h) y preguntó si se podía aplicar a Depósitos, Reportes e Informes de membresía. Se hizo
 primero la muestra en una copia («Haz la muestra primero y deja el cálculo de la web»). A media
 muestra pidió que las tarjetas de Seguimiento fueran lado a lado. Commit `b4d52d0`, solo en
-`mac-target`, sin empujar.
+`mac-target`, empujado con este resumen («Empújalo»).
 
 ### Lo que se hizo
 
@@ -72,8 +72,15 @@ muestra pidió que las tarjetas de Seguimiento fueran lado a lado. Commit `b4d52
 
 ### Lo que sigue
 
-1. Que Iván lo vea en sus aparatos (lo instalado es de `b1a73c2`, antes de esto).
-2. `b4d52d0` y este resumen, solo en `mac-target`, sin empujar.
+1. **Que Iván lo pruebe en sus aparatos:** el Debug de `4c4f99b` quedó instalado el 15-oct en su
+   iPhone 17 Pro Max y su iPad Pro. En el iPhone, Depósitos debe verse como antes: es lo único que
+   no se volvió a mirar en pantalla.
+2. **Ofrecido, sin respuesta:** rellenar con 0 los meses vacíos de «Saldo del periodo» (y ponerles
+   el año).
+3. **Sin tocar:** el corte «September 6» sigue sin periodo en la base; «Agregar $N» de la
+   sugerencia no se probó contra Supabase.
+4. `mac-target` empujada con esto; las otras cuatro ramas siguen en `b90f6e1`. Nada de esto está
+   en una versión de tienda (Mac 1.0.5, 2026101101, sigue en revisión; siguiente build > 2026101101).
 
 ---
 
