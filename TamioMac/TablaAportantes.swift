@@ -76,8 +76,9 @@ struct TablaAportantes: View {
             .width(min: 90, ideal: estrecha ? 104 : 124, max: 170)
 
             TableColumn(L.t("Último aporte", "Last gift"), value: \.ordenUltimoAporte) { a in
+                // En la zona de la iglesia (Eastern), como en el iPhone y el iPad.
                 Text(a.ultimoAporte.map {
-                    $0.formatted(.dateTime.day().month(.abbreviated))
+                    Fechas.formateadorIglesia(L.t("d MMM", "MMM d")).string(from: $0)
                 } ?? "—")
                 .foregroundStyle(a.ultimoAporte == nil ? .tertiary : .secondary)
             }
@@ -861,8 +862,7 @@ private struct HojaImportarAportes: View {
 
     /// El reparto por año, del más antiguo al más reciente.
     private var porAnio: [(anio: Int, cuantos: Int, monto: Centavos)] {
-        let cal = Calendar.current
-        let grupos = Dictionary(grouping: nuevos) { cal.component(.year, from: $0.fecha) }
+        let grupos = Dictionary(grouping: nuevos) { Fechas.anio(de: $0.fecha) }
         return grupos.keys.sorted().map { a in
             let l = grupos[a] ?? []
             return (a, l.count, l.reduce(0) { $0 + $1.monto })

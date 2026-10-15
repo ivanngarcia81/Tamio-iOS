@@ -613,13 +613,12 @@ struct MiembrosView: View {
         )
     }
 
-    /// «11» sobre «OCT»; si fue otro año, «DIC 25». Las fechas de aporte son de
-    /// día y se leen en UTC (ver `Fechas.diaLegible`).
+    /// «11» sobre «OCT»; si fue otro año, «DIC 25». En la zona de la iglesia
+    /// (Eastern), como la ficha y la constancia: ver `Fechas.zonaIglesia`.
     private func diaDelUltimoAporte(_ a: Aportante) -> (String, String) {
         guard let ultimo = a.ultimoAporte else { return ("—", L.t("SIN APORTES", "NO GIFTS")) }
-        let cal = Fechas.calendarioUTC
-        let f = L.formateador(Fechas.anio(de: ultimo) == cal.component(.year, from: Date()) ? "MMM" : "MMM yy")
-        f.timeZone = TimeZone(identifier: "UTC")
+        let cal = Fechas.calendarioIglesia
+        let f = Fechas.formateadorIglesia(Fechas.anio(de: ultimo) == Fechas.anio(de: Date()) ? "MMM" : "MMM yy")
         return (String(cal.component(.day, from: ultimo)),
                 f.string(from: ultimo).replacingOccurrences(of: ".", with: "").uppercased())
     }
@@ -628,11 +627,9 @@ struct MiembrosView: View {
     /// aportado no está atrasado: es otra cosa, y lo dice.
     private func cabeceraAportante(_ a: Aportante) -> String {
         guard let ultimo = a.ultimoAporte else { return L.t("Sin aportes todavía", "No gifts yet") }
-        let esteAnio = Fechas.anio(de: ultimo) == Calendar.current.component(.year, from: Date())
-        let f = L.formateador(esteAnio ? L.t("EEE, d MMM", "EEE, MMM d") : L.t("d MMM yyyy", "MMM d, yyyy"))
-        // Las fechas de aporte se guardan como día y se leen en UTC (ver
-        // `Fechas.diaLegible`): en la zona del aparato saldrían un día antes.
-        f.timeZone = TimeZone(identifier: "UTC")
+        let esteAnio = Fechas.anio(de: ultimo) == Fechas.anio(de: Date())
+        // En la zona de la iglesia, como el resto de las fechas de aportes.
+        let f = Fechas.formateadorIglesia(esteAnio ? L.t("EEE, d MMM", "EEE, MMM d") : L.t("d MMM yyyy", "MMM d, yyyy"))
         return L.t("Último aporte · ", "Last gift · ") + f.string(from: ultimo).replacingOccurrences(of: ".", with: "")
     }
 

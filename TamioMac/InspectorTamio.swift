@@ -376,7 +376,7 @@ struct InspectorTamio: View {
                   tinta: Paleta.brand)
             campo(L.t("Frecuencia", "Frequency"), a.frecuencia.etiqueta)
             campo(L.t("Último aporte", "Last gift"),
-                  a.ultimoAporte.map { $0.formatted(.dateTime.day().month(.abbreviated).year()) } ?? "—")
+                  a.ultimoAporte.map { Fechas.cortaIglesia($0) } ?? "—")
             campo(L.t("Congrega desde", "Attending since"),
                   a.congregaDesde.isEmpty ? "—" : a.congregaDesde, ultimo: true)
         }

@@ -177,9 +177,7 @@ struct Aportante: Identifiable, Hashable {
     /// Todo lo aportado, de siempre. Es lo que suma el pie de la lista.
     var aportesTotal: Centavos { aportes.reduce(0) { $0 + $1.monto } }
 
-    /// **En UTC, que es como se guardó la fecha.** Con el calendario local, un
-    /// aporte del 1 de enero contaba en el año anterior y su importe se iba de
-    /// la constancia de ese año. Ver `Fechas.anio(de:)`.
+    /// **En la zona de la iglesia (Eastern).** Ver `Fechas.anio(de:)`.
     func aportes(anio: Int) -> [Aporte] {
         aportes.filter { Fechas.anio(de: $0.fecha) == anio }
     }
@@ -196,7 +194,7 @@ struct Aportante: Identifiable, Hashable {
         // El año en curso SÍ se lee con el calendario local: "hoy" es hoy en la
         // zona de quien mira. Los de los aportes, en UTC, que es como se
         // guardaron. Son dos preguntas distintas y no llevan el mismo reloj.
-        let enCurso = Calendar.current.component(.year, from: Date())
+        let enCurso = Fechas.anio(de: Date())
         return Set(aportes.map { Fechas.anio(de: $0.fecha) } + [enCurso])
             .sorted(by: >)
     }
@@ -209,8 +207,9 @@ struct Aportante: Identifiable, Hashable {
         guard !delAnio.isEmpty else {
             return L.t("Sin aportes en \(anio)", "No giving in \(anio)")
         }
-        let cal = Calendar.current
-        let meses = Set(delAnio.map { cal.component(.month, from: $0.fecha) }).count
+        // El mes en la zona de la iglesia, igual que el año: con el del
+        // aparato, un aporte podía contar en un mes y su año en otro.
+        let meses = Set(delAnio.map { Fechas.mes(de: $0.fecha) }).count
         let media = delAnio.reduce(0) { $0 + $1.monto } / max(1, meses)
         return L.t("Promedio \(Money.fmt(media)) en \(meses) meses con aporte",
                    "Avg \(Money.fmt(media)) over \(meses) months with giving")
@@ -219,12 +218,13 @@ struct Aportante: Identifiable, Hashable {
     /// Los doce meses del año para la gráfica. Los meses sin aporte van a cero
     /// y no desaparecen: el hueco es justo lo que se quiere ver.
     func serie(anio: Int) -> [MesAporte] {
-        let cal = Calendar.current
         let delAnio = aportes(anio: anio)
         return (1...12).compactMap { mes in
-            guard let fecha = cal.date(from: DateComponents(year: anio, month: mes)) else { return nil }
+            // El día 15 solo da nombre a la columna: lejos del cambio de mes.
+            guard let fecha = Fechas.calendarioIglesia.date(from: DateComponents(year: anio, month: mes, day: 15))
+            else { return nil }
             let suma = delAnio
-                .filter { cal.component(.month, from: $0.fecha) == mes }
+                .filter { Fechas.mes(de: $0.fecha) == mes }
                 .reduce(0) { $0 + $1.monto }
             return MesAporte(mes: L.mesCorto(fecha), monto: suma)
         }

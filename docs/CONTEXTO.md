@@ -110,10 +110,25 @@ español e inglés, claro y oscuro, letra AX1, datos reales y maqueta). Arreglad
 - Registro: el filtro no deja abierto un apunte oculto; los filtros se deslizan con letra AX.
 - La línea del banco se lee una vez (`lineaBanco`, `IconoMovimiento(linea:)`).
 
-**Sin arreglar, decide Iván:** el año de un aporte se lee en UTC y el mes en hora local (`Aportante.serie`,
-toda la app): un aporte guardado a medianoche UTC del día 1 cae en el mes anterior al oeste de
-Greenwich. Y el inspector del Mac enseña en crudo las claves nuevas del Registro.
+**Sin arreglar, decide Iván:** el inspector del Mac enseña en crudo las claves nuevas del Registro.
+(El año UTC y el mes local de los aportes ya se arreglaron: ver abajo.)
 **Sin ver:** el iPad en vertical (el simulador no giró) y el toque de «Ver los N».
+
+### Los aportes en hora de Eastern
+
+Iván: «La fecha debería ser eastern time». Eligió **solo los aportes** y **Eastern para todas las
+iglesias** (`America/New_York` fija, sin columna de zona por iglesia).
+- `Fechas.zonaIglesia` / `calendarioIglesia` / `formateadorIglesia` / `anio(de:)` / `mes(de:)` /
+  `inicioDeAnio` / `cortaIglesia`. Antes el año se leía en UTC y el mes en la zona del aparato: un
+  aporte podía caer en dos meses y la ofrenda del 31-dic por la noche iba a la constancia siguiente.
+- Lo usan la ficha del aportante (iPhone e iPad), la lista de Aportantes, la constancia y su PDF, y la
+  tabla y el inspector del Mac. **El resto de la app sigue con la hora del aparato.** `calendarioUTC`
+  se queda para los textos que son solo fecha (Agenda, Secretaria).
+- En el servidor no hay movimientos a medianoche UTC: el web guarda mediodía de Eastern (16:00Z) y el
+  importador la medianoche del aparato (05:00Z desde EE. UU.). Un aparato al este de Nueva York
+  importaría un día antes: no se tocó.
+- `pruebas/AnioDeUnAporteTests.swift`: 5 casos, pasan, ya no dependen de la zona del aparato. Visto
+  en el iPad: Ana Torres decía «29 SEPT» en la lista y «28» en la ficha; ahora las dos, 28.
 
 ### Lo que sigue
 

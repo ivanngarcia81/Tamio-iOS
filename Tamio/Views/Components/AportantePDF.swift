@@ -26,10 +26,9 @@ enum PeriodoReporte: String, CaseIterable, Identifiable {
             let inicio = cal.date(byAdding: .month, value: -1, to: hoy) ?? hoy
             return inicio...hoy
         case .anio:
-            // El 1 de enero en UTC, no en la zona del aparato: las fechas con
-            // las que se compara se guardaron como texto y se parsearon en UTC,
-            // así que un arranque local dejaba fuera el aporte del día 1.
-            return Fechas.inicioDeAnio(cal.component(.year, from: hoy))...hoy
+            // El 1 de enero en la zona de la iglesia, la misma con la que se
+            // reparte cada aporte en su año (`Fechas.anio(de:)`).
+            return Fechas.inicioDeAnio(Fechas.anio(de: hoy))...hoy
         case .rango:
             return desde <= hasta ? desde...hasta : hasta...desde
         }
@@ -114,7 +113,7 @@ struct ReporteAportesHojaPDF: HojaPaginadaPDF {
             for ap in aportes {
                 h.poner(VStack(spacing: 0) {
                     HStack {
-                        Text(Fechas.corta(ap.fecha)).frame(width: 120, alignment: .leading)
+                        Text(Fechas.cortaIglesia(ap.fecha)).frame(width: 120, alignment: .leading)
                         Text(ap.concepto).frame(maxWidth: .infinity, alignment: .leading)
                         Text(Money.fmt(ap.monto)).cifraDeColumna().frame(width: 130, alignment: .trailing)
                     }

@@ -21,7 +21,7 @@ struct DocumentoAportanteView: View {
     @State private var periodo: PeriodoReporte = .mes
     @State private var desde = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
     @State private var hasta = Date()
-    @State private var anio = Calendar.current.component(.year, from: Date())
+    @State private var anio = Fechas.anio(de: Date())
     @State private var pdfURL: URL?
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var compacto: Bool { sizeClass == .compact }
@@ -47,14 +47,15 @@ struct DocumentoAportanteView: View {
     /// **No es el `aniosConAportes` del modelo**, a propósito: aquel añade
     /// siempre el año en curso —quien no ha dado nada este año también tiene
     /// ficha que mirar— y aquí ofrecer un año vacío solo lleva a imprimir una
-    /// constancia en blanco. Lo que sí comparten es el reloj: UTC.
+    /// constancia en blanco. Lo que sí comparten es el reloj: la zona de la
+    /// iglesia (Eastern).
     private var aniosConAportes: [Int] {
         Set(aportante.aportes.map { Fechas.anio(de: $0.fecha) }).sorted(by: >)
     }
 
     private var periodoLegible: String {
         let rango = periodo.intervalo(desde: desde, hasta: hasta)
-        return "\(Fechas.corta(rango.lowerBound)) — \(Fechas.corta(rango.upperBound))"
+        return "\(Fechas.cortaIglesia(rango.lowerBound)) — \(Fechas.cortaIglesia(rango.upperBound))"
     }
 
     var body: some View {

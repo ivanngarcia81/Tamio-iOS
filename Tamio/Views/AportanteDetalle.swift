@@ -18,7 +18,7 @@ struct AportanteDetalle: View {
     /// El año que se está mirando. Era el `String` "2026" fijo y el total que
     /// tenía al lado no dependía de él: cambiar de año en el segmentado no
     /// movía ni la cifra ni la gráfica.
-    @State private var anio = Calendar.current.component(.year, from: Date())
+    @State private var anio = Fechas.anio(de: Date())
 
     /// Texto de la constancia anual, para compartir/exportar.
     @State private var documento: DocumentoAportanteView.Tipo?
@@ -434,7 +434,7 @@ struct AportanteDetalle: View {
         guard let fecha = a.ultimoAporte else {
             return L.t("Nunca ha aportado", "No gifts yet")
         }
-        return Fechas.corta(fecha)
+        return Fechas.cortaIglesia(fecha)
     }
 
     private var tarjetaAportesCompleto: some View {
@@ -442,7 +442,7 @@ struct AportanteDetalle: View {
             VStack(spacing: 0) {
                 ForEach(Array(a.aportes.enumerated()), id: \.element.id) { i, ap in
                     HStack {
-                        Text(Fechas.corta(ap.fecha)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(Fechas.cortaIglesia(ap.fecha)).font(.subheadline).foregroundStyle(.secondary)
                             .frame(width: 120, alignment: .leading)
                         // Ver la tarjeta de aportes: el concepto cede, la cifra
                         // no.
@@ -495,11 +495,11 @@ struct AportanteDetalle: View {
     /// cerrado, diciembre. Antes era "la última de la serie", que con doce
     /// meses sería siempre diciembre aunque estemos en marzo.
     private var mesDestacado: String {
-        let cal = Calendar.current
+        let cal = Fechas.calendarioIglesia
         let hoy = Date()
         let esAnioEnCurso = cal.component(.year, from: hoy) == anio
         let mes = esAnioEnCurso ? cal.component(.month, from: hoy) : 12
-        guard let fecha = cal.date(from: DateComponents(year: anio, month: mes)) else { return "" }
+        guard let fecha = cal.date(from: DateComponents(year: anio, month: mes, day: 15)) else { return "" }
         return L.mesCorto(fecha)
     }
 
@@ -542,7 +542,7 @@ struct AportanteDetalle: View {
                         // separador debajo salían al 50 % y la última —que no
                         // lo lleva— a tamaño entero, con la MISMA etiqueta a la
                         // izquierda y sitio de sobra. Ver el separador, abajo.
-                        Text("\(ap.concepto) · \(Fechas.corta(ap.fecha))")
+                        Text("\(ap.concepto) · \(Fechas.cortaIglesia(ap.fecha))")
                             .font(.subheadline).lineLimit(1)
                         Spacer(minLength: 8)
                         Text(Money.fmt(ap.monto)).font(.subheadline.weight(.semibold)).monospacedDigit()
@@ -601,7 +601,7 @@ extension AportanteDetalle {
 
     /// El Resumen mira siempre el año en curso: la constancia que se está
     /// juntando y lo que va de año. Los años anteriores siguen en Aportes.
-    fileprivate var anioEnCurso: Int { Calendar.current.component(.year, from: Date()) }
+    fileprivate var anioEnCurso: Int { Fechas.anio(de: Date()) }
 
     var contenidoAncho: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -711,7 +711,7 @@ extension AportanteDetalle {
     /// «Último aporte · Dom 11 oct 2026».
     private var textoUltimoLargo: String {
         guard let fecha = a.ultimoAporte else { return L.t("Sin aportes todavía", "No gifts yet") }
-        let f = L.formateador(L.t("EEE d MMM yyyy", "EEE, MMM d, yyyy")).string(from: fecha)
+        let f = Fechas.formateadorIglesia(L.t("EEE d MMM yyyy", "EEE, MMM d, yyyy")).string(from: fecha)
             .replacingOccurrences(of: ".", with: "")
         return L.t("Último aporte · ", "Last gift · ") + f.prefix(1).uppercased() + f.dropFirst()
     }
@@ -784,7 +784,7 @@ extension AportanteDetalle {
 
     private var textoDesdeUltimo: String {
         guard let ultimo = a.ultimoAporte else { return "—" }
-        let cal = Calendar.current
+        let cal = Fechas.calendarioIglesia
         let dias = cal.dateComponents([.day], from: cal.startOfDay(for: ultimo),
                                       to: cal.startOfDay(for: Date())).day ?? 0
         if dias <= 0 { return L.t("Hoy", "Today") }
@@ -804,17 +804,17 @@ extension AportanteDetalle {
         guard let ultimo = a.ultimoAporte, let dias = a.frecuencia.dias else {
             return DatoFranja(clave: clave, valor: "—")
         }
-        let cal = Calendar.current
+        let cal = Fechas.calendarioIglesia
         let hoy = Date()
         if a.frecuencia == .mensual {
             // El mes, no un día: quien aporta al mes no tiene fecha fija.
             let yaEsteMes = cal.isDate(ultimo, equalTo: hoy, toGranularity: .month)
             let mes = yaEsteMes ? (cal.date(byAdding: .month, value: 1, to: hoy) ?? hoy) : hoy
-            let nombre = L.formateador("LLLL").string(from: mes)
+            let nombre = Fechas.formateadorIglesia("LLLL").string(from: mes)
             return DatoFranja(clave: clave, valor: nombre.prefix(1).uppercased() + nombre.dropFirst())
         }
         let toca = cal.date(byAdding: .day, value: dias, to: ultimo) ?? ultimo
-        let f = L.formateador(L.t("EEE d MMM", "EEE, MMM d")).string(from: toca)
+        let f = Fechas.formateadorIglesia(L.t("EEE d MMM", "EEE, MMM d")).string(from: toca)
             .replacingOccurrences(of: ".", with: "")
         return DatoFranja(clave: clave, valor: f.prefix(1).uppercased() + f.dropFirst(),
                           aviso: cal.startOfDay(for: toca) < cal.startOfDay(for: hoy))
@@ -830,7 +830,7 @@ extension AportanteDetalle {
     ///   en un ocasional, cualquier mes sin aporte.
     /// - Futuro: lo que queda del año.
     private var mesesDeConstancia: [MesDeConstancia] {
-        let cal = Calendar.current
+        let cal = Fechas.calendarioIglesia
         let hoy = Date()
         let mesHoy = cal.component(.month, from: hoy)
         let serie = a.serie(anio: anioEnCurso)
@@ -932,8 +932,8 @@ extension AportanteDetalle {
         if let inicio = meses.first(where: { $0.clase == .conAporte }), inicio.id > 1,
            !meses.prefix(inicio.id - 1).contains(where: { $0.clase == .falta }),
            a.aportes(anio: anioEnCurso - 1).isEmpty,
-           let fecha = Calendar.current.date(from: DateComponents(year: anioEnCurso, month: inicio.id)) {
-            let mes = L.formateador("LLLL").string(from: fecha)
+           let fecha = Fechas.calendarioIglesia.date(from: DateComponents(year: anioEnCurso, month: inicio.id, day: 15)) {
+            let mes = Fechas.formateadorIglesia("LLLL").string(from: fecha)
             return L.t("Aportó todos los meses desde \(mes). Si pasa un mes sin aporte, aquí se marca en naranja.",
                        "Gave every month since \(mes.capitalized). If a month goes by without a gift, it shows here in orange.")
         }
@@ -995,7 +995,7 @@ extension AportanteDetalle {
 
     private var tarjetaRecientes: some View {
         let recientes = a.aportesRecientes
-        let dia = L.formateador(L.t("d MMM", "MMM d"))
+        let dia = Fechas.formateadorIglesia(L.t("d MMM", "MMM d"))
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text(L.t("APORTES RECIENTES", "RECENT GIFTS"))

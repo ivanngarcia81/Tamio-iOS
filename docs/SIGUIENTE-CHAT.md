@@ -27,8 +27,10 @@ sigamos».
 > - **QA hecho (`851d908`):** el efectivo se busca en el banco por su depósito, pasos que ya no se
 >   contradicen, monto del corte como Depósitos, Por revisar que se recarga y no elige un archivado,
 >   letra AX. Visto en español/inglés, claro/oscuro y AX1.
-> - **Abierto:** que Iván lo vea en sus aparatos (no instalado); el año UTC y el mes local de los
->   aportes (toda la app, decide Iván); el iPad en vertical, Split View y un depósito emparejado, sin ver.
+> - **Aportes en Eastern** (`America/New_York` para todas las iglesias): año, mes y fechas de los
+>   aportes en la ficha, la lista, la constancia/PDF y el Mac. El resto de la app, hora del aparato.
+> - **Abierto:** que Iván lo vea en sus aparatos (no instalado); el iPad en vertical, Split View y un
+>   depósito emparejado, sin ver.
 >
 > **Al 15-oct:** `mac-target` en **`e5b5289`** (+ este resumen), **empujada**. Las otras cuatro
 > ramas siguen en `b90f6e1`. Detalle en `CONTEXTO.md` §0.-39:

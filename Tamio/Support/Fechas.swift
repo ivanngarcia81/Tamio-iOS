@@ -14,6 +14,11 @@ enum Fechas {
 
     /// "28 ago 2026, 12:05" · "Aug 28, 2026, 12:05" — forma corta con hora,
     /// para la fila "Fecha y hora" del detalle de transacción.
+    /// `corta`, en la zona de la iglesia: para las fechas de los aportes.
+    static func cortaIglesia(_ d: Date) -> String {
+        formateadorIglesia(L.t("d MMM yyyy", "MMM d, yyyy")).string(from: d)
+    }
+
     static func cortaConHora(_ d: Date, hora: String) -> String {
         "\(corta(d)), \(hora)"
     }
@@ -386,23 +391,47 @@ enum Fechas {
         return c
     }()
 
-    /// **El año de una fecha GUARDADA.** Con `Calendar.current`, un aporte del
-    /// 1 de enero —que se guardó como "2026-01-01" y se parseó a medianoche
-    /// UTC— cae en el año anterior en cualquier zona al oeste de Greenwich, y
-    /// con él su importe: en Monterrey son las 18:00 del 31 de diciembre. Eso
-    /// mueve la cifra de una constancia anual, que es un documento que se
-    /// firma.
+    /// **La zona de la iglesia: Eastern (`America/New_York`), para todas**
+    /// (decidido por Iván el 15-oct). Los movimientos se guardan como INSTANTE
+    /// en UTC —«2026-10-08T02:17:51Z»— y su día, su mes y su año dependen de
+    /// dónde se lean: en UTC eso es el 8 de octubre y en Eastern, el 7 a las
+    /// 22:17. Los aportes se leían el año en UTC y el mes en la zona del
+    /// aparato, así que un mismo aporte podía caer en dos meses distintos.
+    /// Por ahora rige solo para los aportes (ficha, lista, constancia y su PDF).
+    static let zonaIglesia: TimeZone = TimeZone(identifier: "America/New_York") ?? .current
+
+    static let calendarioIglesia: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = zonaIglesia
+        return c
+    }()
+
+    /// Un `DateFormatter` en el idioma de la app y en la zona de la iglesia.
+    static func formateadorIglesia(_ formato: String) -> DateFormatter {
+        let f = L.formateador(formato)
+        f.timeZone = zonaIglesia
+        return f
+    }
+
+    /// **El año de un aporte, en la zona de la iglesia.** Era UTC: una ofrenda
+    /// del 31 de diciembre a las 21:00 en Eastern ya es 1 de enero en UTC, y
+    /// se iba a la constancia del año siguiente —un documento que se firma—.
     ///
     /// Existe para que la respuesta esté en UN sitio: la misma cuenta estaba
     /// escrita cuatro veces —dos en el modelo y dos en la pantalla que imprime
     /// la constancia— y podían separarse sin que nadie lo decidiera.
     static func anio(de fecha: Date) -> Int {
-        calendarioUTC.component(.year, from: fecha)
+        calendarioIglesia.component(.year, from: fecha)
     }
 
-    /// El 1 de enero de ese año, en UTC, para comparar contra fechas guardadas.
+    /// El mes (1…12) de un aporte, en la zona de la iglesia.
+    static func mes(de fecha: Date) -> Int {
+        calendarioIglesia.component(.month, from: fecha)
+    }
+
+    /// El 1 de enero de ese año a medianoche, en la zona de la iglesia.
     static func inicioDeAnio(_ anio: Int) -> Date {
-        calendarioUTC.date(from: DateComponents(year: anio, month: 1, day: 1)) ?? Date()
+        calendarioIglesia.date(from: DateComponents(year: anio, month: 1, day: 1)) ?? Date()
     }
 
     /// `"2026"`. Se saca de la clave del periodo y no con un formateador
