@@ -14,7 +14,7 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 15-oct, tarde:** `mac-target` en **`749278d`** (+ este resumen), **sin empujar**. Las otras
+> **Al 15-oct, tarde:** `mac-target` en **`851d908`** (el QA, + este resumen), **sin empujar**. Las otras
 > cuatro ramas siguen en `b90f6e1`. Detalle en `CONTEXTO.md` §0.-40:
 > - **Handoff 7 entero en el iPad (4i a 4n):** fichas de Aportantes (Resumen, constancia mes a mes) y
 >   de Ingresos/Gastos (el camino al banco en cuatro pasos); Registro con filas de vuelo y «Lo que se
@@ -24,8 +24,11 @@ sigamos».
 > - **Logos de Plaid** en las fichas, Por revisar y las listas de Ingresos y Gastos (iPad e iPhone).
 > - «Agregar $N» probado contra Supabase; en iOS la cola sube al volver al frente, no al instante.
 > - Pareja del gasto 81 (ez pass ↔ Zelle) deshecha por SQL (Iván).
-> - **Abierto:** que Iván lo vea en sus aparatos (no instalado); el ingreso en un corte sin depositar,
->   inglés y Split View sin ver.
+> - **QA hecho (`851d908`):** el efectivo se busca en el banco por su depósito, pasos que ya no se
+>   contradicen, monto del corte como Depósitos, Por revisar que se recarga y no elige un archivado,
+>   letra AX. Visto en español/inglés, claro/oscuro y AX1.
+> - **Abierto:** que Iván lo vea en sus aparatos (no instalado); el año UTC y el mes local de los
+>   aportes (toda la app, decide Iván); el iPad en vertical, Split View y un depósito emparejado, sin ver.
 >
 > **Al 15-oct:** `mac-target` en **`e5b5289`** (+ este resumen), **empujada**. Las otras cuatro
 > ramas siguen en `b90f6e1`. Detalle en `CONTEXTO.md` §0.-39:

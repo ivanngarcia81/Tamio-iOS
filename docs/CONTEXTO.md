@@ -94,10 +94,31 @@ tras otra, con su visto bueno («Déjalo así», «Si»), más los logos de Plai
   de la lista es un `TextField`. «Registro» a secas choca con «Registro de servicios».
 - `aparato.sh` copia también `build/` (3.9 GB); el disco quedó con ~22 GB libres.
 
+### El QA (`851d908`)
+
+Revisión del código por un agente y tres pasadas en pantalla (`pruebas/QARediseno7IPadUITests.swift`:
+español e inglés, claro y oscuro, letra AX1, datos reales y maqueta). Arreglado:
+- **El efectivo llega al banco emparejado con el DEPÓSITO**, no con cada ingreso: la ficha y Por
+  revisar lo buscan por `depositoId` (`corteDelMovimiento`). Sin ver en pantalla: la Iglesia de prueba
+  no tiene ningún depósito emparejado.
+- Transferencia que llegó directo al banco: «No hizo falta» en los pasos 2 y 3 (decían «Falta…» con
+  el paso en verde). Pasos que esperan: «Pendiente», no «Conciliado» ni «Cuadra con el banco».
+- `fotoDelCorte`: el monto como `Corte.montoTotal` (efectivo y cheques). Las entradas de un corte ya no
+  cuentan movimientos borrados.
+- Por revisar: recarga por contenido (`.task(id: vm.todos)`), la selección no cae en un archivado,
+  icono por tipo de acción, recibo bajo el umbral como espera, botones apilados con letra AX.
+- Registro: el filtro no deja abierto un apunte oculto; los filtros se deslizan con letra AX.
+- La línea del banco se lee una vez (`lineaBanco`, `IconoMovimiento(linea:)`).
+
+**Sin arreglar, decide Iván:** el año de un aporte se lee en UTC y el mes en hora local (`Aportante.serie`,
+toda la app): un aporte guardado a medianoche UTC del día 1 cae en el mes anterior al oeste de
+Greenwich. Y el inspector del Mac enseña en crudo las claves nuevas del Registro.
+**Sin ver:** el iPad en vertical (el simulador no giró) y el toque de «Ver los N».
+
 ### Lo que sigue
 
 1. Que Iván lo vea en sus aparatos (no se instaló).
-2. `mac-target` va 1 por delante de origin con `749278d` (+ este resumen). Las otras cuatro ramas
+2. `mac-target` va 3 por delante de origin (`749278d`, `5d752a6`, `851d908`, + este resumen). Las otras cuatro ramas
    siguen en `b90f6e1`. Mac 1.0.5 (2026101101) en revisión; siguiente build > 2026101101.
 
 ---
