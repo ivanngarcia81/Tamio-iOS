@@ -15,6 +15,7 @@ struct RevisarView: View {
     @State private var adjuntando: Revision?
     @State private var eligiendoArchivo = false
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     @State private var abierto: Revision?
     @State private var editando: Revision?
     /// La bandeja del iPad ancho (handoff 7, 4m): Pendientes o Archivados.
@@ -23,6 +24,9 @@ struct RevisarView: View {
     @State private var verArchivados = false
     /// El movimiento de cada asunto, para la cabecera y «Antes de aprobar».
     @State private var movimientos: [String: Movimiento] = [:]
+    /// La línea del banco de cada asunto: la del movimiento o, en un ingreso
+    /// en efectivo, la del depósito de su corte.
+    @State private var lineas: [String: BancoLineaFila] = [:]
     @State private var hayBanco = false
 
     var body: some View {
@@ -104,7 +108,9 @@ struct RevisarView: View {
             }
         }
         .task { await vm.cargar() }
-        .task(id: vm.todos.map(\.id)) { await cargarMovimientos() }
+        // Por CONTENIDO y no por id: editar el importe o adjuntar el
+        // comprobante no cambia el id del asunto, y la ficha se quedaba vieja.
+        .task(id: vm.todos) { await cargarMovimientos() }
         .sincronizable { await vm.cargar() }
     }
 
@@ -115,7 +121,18 @@ struct RevisarView: View {
             if let id = RevisarCalculado.idDelRegistro(r.id, prefijo: "tx"),
                let mov = try? await repo.porId(id) { m[r.id] = mov }
         }
+        let marcas = BancoRepository.marcasDeLista()
+        var l: [String: BancoLineaFila] = [:]
+        for (asunto, mov) in m {
+            if let v = marcas.vistos[mov.id] {
+                l[asunto] = v
+            } else if mov.esIngreso, let dep = OfflineDepositosRepository.corteDelMovimiento(mov.id)?.depositoId,
+                      let v = marcas.vistos[dep] {
+                l[asunto] = v
+            }
+        }
         movimientos = m
+        lineas = l
         hayBanco = BancoRepository.estado().hayBanco
     }
 
@@ -710,6 +727,12 @@ extension RevisarView {
         }
         .background(Paleta.sueloColumna)
         .safeAreaBar(edge: .top, spacing: 0) { segmentoBandeja }
+        // Aprobar el último pendiente dejaba elegido al siguiente de la lista
+        // entera, que era un archivado: la lista decía «Nada pendiente» y la
+        // ficha enseñaba a un miembro dado de baja.
+        .onChange(of: vm.todos) { _, _ in corregirSeleccion() }
+        .onChange(of: vm.seleccionId) { _, _ in corregirSeleccion() }
+        .onAppear { corregirSeleccion() }
         .scrollEdgeEffectStyle(.soft, for: .all)
         .colchonInferior()
         .overlay {
@@ -726,6 +749,12 @@ extension RevisarView {
                 bandejaVacia
             }
         }
+    }
+
+    private func corregirSeleccion() {
+        if let sel = vm.seleccion, sel.archivado == verArchivados { return }
+        let primero = visiblesAncha.first?.id
+        if vm.seleccionId != primero { vm.seleccionId = primero }
     }
 
     /// Pendientes | Archivados, en una cápsula como la del handoff.
@@ -787,7 +816,7 @@ extension RevisarView {
     @ViewBuilder
     private func iconoAsunto(_ a: Revision, _ m: Movimiento?, lado: CGFloat) -> some View {
         if let m {
-            IconoMovimiento(m: m, simbolo: icono(a, m), color: tono(m), lado: lado)
+            IconoMovimiento(linea: lineas[a.id], simbolo: icono(a, m), color: tono(m), lado: lado)
         } else {
             Image(systemName: icono(a, m)).font(.system(size: lado * 0.4, weight: .semibold))
                 .foregroundStyle(tono(m))
@@ -859,7 +888,7 @@ extension RevisarView {
                     HStack(alignment: .center, spacing: 12) {
                         iconoAsunto(a, m, lado: 38)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(nombre(a, m)).font(.title3.weight(.bold)).lineLimit(1)
+                            Text(nombre(a, m)).font(.title3.weight(.bold)).lineLimit(2)
                             Text(subtitulo(a, m)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 6)
@@ -999,28 +1028,14 @@ extension RevisarView {
                 }
             }
             if !acciones.isEmpty {
-                HStack(spacing: 10) {
-                    ForEach(acciones) { ac in
-                        if ac.prominente || ac.kind == .aprobar {
-                            Button { activar(ac, a) } label: {
-                                Label(ac.label, systemImage: ac.kind == .aprobar ? "checkmark" : "paperclip")
-                                    .fontWeight(.semibold).frame(maxWidth: .infinity)
-                            }
-                            // `.glass` con el verde y no relleno: el blanco
-                            // sobre el verde da ~2.4:1 en oscuro, que es por
-                            // lo que se quitó del resto de la app. La acción
-                            // principal la marca el peso de la letra.
-                            .buttonStyle(.glass).tint(Paleta.brand)
-                        } else {
-                            Button { activar(ac, a) } label: {
-                                HStack(spacing: 4) {
-                                    Text(ac.label).lineLimit(1)
-                                    if ac.navegacion { Image(systemName: "chevron.right").font(.caption2) }
-                                }
-                                .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.glass).tint(Color.primary)
-                        }
+                // Con letra de accesibilidad no caben tres en fila: se apilan.
+                // Por el tamaño y no con `ViewThatFits`, que daba por bueno
+                // el renglón cortando «Devolver al…».
+                Group {
+                    if tamanoLetra.isAccessibilitySize {
+                        VStack(spacing: 8) { botonesQueFalta(a, acciones) }
+                    } else {
+                        HStack(spacing: 10) { botonesQueFalta(a, acciones) }
                     }
                 }
                 .controlSize(.large)
@@ -1029,6 +1044,43 @@ extension RevisarView {
         .padding(.horizontal, 22).padding(.vertical, 18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func botonesQueFalta(_ a: Revision, _ acciones: [AccionRevision]) -> some View {
+        ForEach(acciones) { ac in
+            if ac.prominente || ac.kind == .aprobar {
+                Button { activar(ac, a) } label: {
+                    Label(ac.label, systemImage: simboloAccion(ac.kind))
+                        .fontWeight(.semibold).frame(maxWidth: .infinity)
+                }
+                // `.glass` con el verde y no relleno: el blanco
+                // sobre el verde da ~2.4:1 en oscuro, que es por
+                // lo que se quitó del resto de la app. La acción
+                // principal la marca el peso de la letra.
+                .buttonStyle(.glass).tint(Paleta.brand)
+            } else {
+                Button { activar(ac, a) } label: {
+                    HStack(spacing: 4) {
+                        Text(ac.label).lineLimit(1)
+                        if ac.navegacion { Image(systemName: "chevron.right").font(.caption2) }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass).tint(Color.primary)
+            }
+        }
+    }
+
+    private func simboloAccion(_ k: AccionKind) -> String {
+        switch k {
+        case .aprobar:   return "checkmark"
+        case .adjuntar:  return "paperclip"
+        case .editar:    return "pencil"
+        case .devolver:  return "arrow.uturn.left"
+        case .restaurar: return "arrow.uturn.backward"
+        case .irAlCorte: return "chevron.right"
+        }
     }
 
     /// **Antes de aprobar: lo que se puede comprobar con lo que hay.** El
@@ -1055,7 +1107,8 @@ extension RevisarView {
             // El diseño decía «quedará marcado en el reporte», y el reporte no
             // marca nada: se dice la regla que sí existe, la del umbral.
             let necesita = m.monto >= CalculadoraRevisiones.umbralComprobante
-            c.append(Comprobacion(id: "recibo", estado: .falta, titulo: L.t("Falta el recibo", "Receipt missing"),
+            // Bajo el umbral no pide nada: va como espera, no como aviso.
+            c.append(Comprobacion(id: "recibo", estado: necesita ? .falta : .espera, titulo: L.t("Falta el recibo", "Receipt missing"),
                                   detalle: necesita
                                     ? L.t("Los gastos de \(Money.fmt(CalculadoraRevisiones.umbralComprobante)) o más lo necesitan para justificarse.",
                                           "Expenses of \(Money.fmt(CalculadoraRevisiones.umbralComprobante)) or more need one to be backed up.")
@@ -1065,7 +1118,7 @@ extension RevisarView {
             c.append(Comprobacion(id: "recibo", estado: .bien, titulo: L.t("Recibo adjunto", "Receipt attached"),
                                   detalle: (m.comprobante.map { ($0 as NSString).lastPathComponent }) ?? ""))
         }
-        if let linea = VistoEnBanco.para(m.id) {
+        if let linea = lineas[a.id] {
             c.append(Comprobacion(id: "banco", estado: .bien,
                                   titulo: L.t("Visto en el banco · \(Fechas.diaLegibleCorto(linea.fecha))",
                                               "Seen at the bank · \(Fechas.diaLegibleCorto(linea.fecha))"),

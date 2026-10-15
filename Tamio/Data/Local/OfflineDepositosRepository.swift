@@ -271,14 +271,20 @@ struct OfflineDepositosRepository: DepositosRepository {
     /// El monto va con la moneda, igual que el de `movEliminado`. La primera
     /// firma es quien registró el corte; si no se sabe, la clave no va.
     static func fotoDelCorte(_ corte: CorteFila, _ db: Database) throws -> [String: String] {
-        let fila = try Row.fetchOne(db, sql: """
-            select coalesce(sum(m.monto), 0) as total, count(*) as cuantos
+        // **La misma cifra que enseña Depósitos** (`Corte.montoTotal`): solo
+        // efectivo y cheques, que es lo que se lleva al banco. Una
+        // transferencia metida en el corte cuenta como entrada, no como monto.
+        let filas = try Row.fetchAll(db, sql: """
+            select m.monto as monto, m.metodo as metodo
             from corteMovimiento cm
             join movimiento m on m.id = cm.movimientoId and m.borrado = 0
             where cm.corteId = ? and cm.borrado = 0
             """, arguments: [corte.id])
-        let total: Int = fila?["total"] ?? 0
-        let cuantos: Int = fila?["cuantos"] ?? 0
+        let cuantos = filas.count
+        let total: Int = filas.reduce(0) { suma, f in
+            let clave = Catalogos.clave(deMetodo: f["metodo"] ?? "")
+            return clave == .efectivo || clave == .cheque ? suma + (f["monto"] as Int? ?? 0) : suma
+        }
         var datos = ["corte": corte.titulo, "corteId": corte.id,
                      "monto": "\(Money.fmt(total)) \(Money.codigo)",
                      "movimientos": String(cuantos)]
@@ -385,6 +391,9 @@ struct OfflineDepositosRepository: DepositosRepository {
         let depositado: Bool
         /// "YYYY-MM-DD": la de la ficha del banco, si se registró.
         let fechaDeposito: String?
+        /// El depósito del corte: el efectivo llega al banco emparejado con
+        /// él, no con cada ingreso.
+        let depositoId: String?
         let entradas: Int
     }
 
@@ -400,8 +409,9 @@ struct OfflineDepositosRepository: DepositosRepository {
         try? BaseLocal.compartida.cola.read { db -> CorteDeMovimiento? in
             guard let f = try Row.fetchOne(db, sql: """
                 select c.id as id, c.titulo as titulo, c.fecha as fecha, c.estado as estado,
-                       nullif(d.fecha, '') as fechaDeposito,
+                       nullif(d.fecha, '') as fechaDeposito, d.id as depositoId,
                        (select count(*) from corteMovimiento x
+                         join movimiento mx on mx.id = x.movimientoId and mx.borrado = 0
                          where x.corteId = c.id and x.borrado = 0) as entradas
                 from corteMovimiento cm
                 join corte c on c.id = cm.corteId and c.borrado = 0
@@ -412,7 +422,8 @@ struct OfflineDepositosRepository: DepositosRepository {
             let estado: String? = f["estado"]
             return CorteDeMovimiento(id: f["id"], titulo: f["titulo"] ?? "", fecha: f["fecha"] ?? "",
                                      depositado: estado == CorteFila.depositado,
-                                     fechaDeposito: f["fechaDeposito"], entradas: f["entradas"] ?? 0)
+                                     fechaDeposito: f["fechaDeposito"], depositoId: f["depositoId"],
+                                     entradas: f["entradas"] ?? 0)
         } ?? nil
     }
 

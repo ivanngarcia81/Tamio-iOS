@@ -34,6 +34,10 @@ struct MovimientoDetalle: View {
     @State private var corteInfo: OfflineDepositosRepository.CorteDeMovimiento?
     @State private var hayBanco = false
     @State private var sinLlegar = false
+    /// La línea del banco que lo vio: la del propio movimiento o, en un
+    /// ingreso en efectivo, la de su depósito (`porDeposito`).
+    @State private var lineaBanco: BancoLineaFila?
+    @State private var porDeposito = false
     /// En iPad el detalle es una COLUMNA, no la pantalla: una barra inferior
     /// propia ahí quedaría bajo la columna de la lista y compartiendo borde con
     /// ella. Las acciones se quedan donde están. Es la misma frontera que en
@@ -73,11 +77,18 @@ struct MovimientoDetalle: View {
         }
     }
 
+    /// Sin `guard !compacto`: una ficha que nace estrecha (Split View) y se
+    /// ensancha se quedaba sin corte ni banco.
     private func cargarRecorrido() {
-        guard !compacto else { return }
-        corteInfo = OfflineDepositosRepository.corteDelMovimiento(m.id)
+        let corte = OfflineDepositosRepository.corteDelMovimiento(m.id)
+        let marcas = BancoRepository.marcasDeLista()
+        let delDeposito = corte?.depositoId.flatMap { marcas.vistos[$0] }
+        corteInfo = corte
         hayBanco = BancoRepository.estado().hayBanco
-        sinLlegar = BancoRepository.marcasDeLista().sinLlegar.contains(m.id)
+        lineaBanco = marcas.vistos[m.id] ?? delDeposito
+        porDeposito = marcas.vistos[m.id] == nil && delDeposito != nil
+        sinLlegar = marcas.sinLlegar.contains(m.id)
+            || (corte?.depositoId.map { marcas.sinLlegar.contains($0) } ?? false)
     }
 
     private var contenidoTelefono: some View {
@@ -467,7 +478,7 @@ extension MovimientoDetalle {
         .padding(Esp.panel)
     }
 
-    private var linea: BancoLineaFila? { VistoEnBanco.para(m.id) }
+    private var linea: BancoLineaFila? { lineaBanco }
     private var tono: Color { m.esIngreso ? Paleta.brand : Paleta.negativo }
     /// Desde el Banco la ficha se abre solo para mirar: sin Editar, sin
     /// adjuntar y sin «Buscar en Banco», que es justo de donde se viene.
@@ -512,7 +523,8 @@ extension MovimientoDetalle {
                     }
                 }
                 HStack(alignment: .center, spacing: 14) {
-                    IconoMovimiento(m: m, simbolo: Paleta.iconoCategoria(m.claveCategoria, nombre: m.categoria),
+                    IconoMovimiento(linea: porDeposito ? nil : linea,
+                                    simbolo: Paleta.iconoCategoria(m.claveCategoria, nombre: m.categoria),
                                     color: color)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(nombreCabecera).font(.title.weight(.heavy))
@@ -619,18 +631,21 @@ extension MovimientoDetalle {
             return [
                 PasoRecorrido(id: 1, titulo: L.t("Registrado", "Recorded"), detalle: registrado, estado: .hecho),
                 PasoRecorrido(id: 2, titulo: L.t("En un corte", "In a batch"),
-                              detalle: c == nil ? L.t("Falta meterlo", "Not in one yet") : corteDia,
+                              // Llegó al banco sin pasar por un corte (una
+                              // transferencia): el paso se da por hecho.
+                              detalle: c == nil ? (enBanco ? L.t("No hizo falta", "Not needed") : L.t("Falta meterlo", "Not in one yet"))
+                                                : corteDia,
                               estado: (c?.depositado == true || enBanco) ? .hecho : .actual),
                 PasoRecorrido(id: 3, titulo: L.t("Depositado", "Deposited"),
                               detalle: c?.depositado == true
                                 ? (c?.fechaDeposito.map(Fechas.diaLegibleCorto) ?? L.t("Hecho", "Done"))
-                                : L.t("Falta la ficha", "Slip missing"),
+                                : enBanco ? L.t("No hizo falta", "Not needed") : L.t("Falta la ficha", "Slip missing"),
                               estado: (c?.depositado == true || enBanco) ? .hecho : .pendiente),
                 PasoRecorrido(id: 4, titulo: L.t("En el banco", "In the bank"),
                               detalle: linea.map { Fechas.diaLegibleCorto($0.fecha) }
                                 ?? (!hayBanco ? sinBanco : c?.depositado == true
                                     ? (sinLlegar ? L.t("Sin llegar", "Not there yet") : L.t("Aún no aparece", "Not showing yet"))
-                                    : L.t("Conciliado", "Reconciled")),
+                                    : L.t("Pendiente", "Pending")),
                               estado: enBanco ? .hecho : (c?.depositado == true && hayBanco ? .actual : .pendiente)),
             ]
         }
@@ -653,7 +668,7 @@ extension MovimientoDetalle {
                             ?? (!hayBanco ? sinBanco : sinLlegar ? L.t("Sin llegar", "Not there yet") : L.t("Aún no aparece", "Not showing yet")),
                           estado: linea != nil ? .hecho : (tieneComprobante && hayBanco ? .actual : .pendiente)),
             PasoRecorrido(id: 4, titulo: L.t("Conciliado", "Reconciled"),
-                          detalle: linea == nil ? L.t("Cuadra con el banco", "Matches the bank")
+                          detalle: linea == nil ? L.t("Pendiente", "Pending")
                             : cuadra ? L.t("Cuadra con el banco", "Matches the bank") : L.t("Hay diferencia", "Amounts differ"),
                           estado: linea == nil ? .pendiente : (cuadra ? .hecho : .actual)),
         ]
@@ -734,7 +749,18 @@ extension MovimientoDetalle {
     /// banco ya lo vio, en su lugar va la marca verde de siempre.
     @ViewBuilder
     private var pista: some View {
-        if let linea {
+        if let linea, porDeposito {
+            // Vio el DEPÓSITO, no este ingreso: la diferencia de montos no
+            // significa nada (el depósito lleva todo el corte).
+            Label {
+                Text(L.t("Llegó al banco con el depósito del corte · \(Fechas.diaLegibleCorto(linea.fecha))",
+                         "Reached the bank with the batch deposit · \(Fechas.diaLegibleCorto(linea.fecha))"))
+            } icon: { Image(systemName: "building.columns") }
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Paleta.brand)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Paleta.brand.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        } else if let linea {
             VistoEnBanco(linea: linea, monto: m.monto)
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -954,13 +980,15 @@ extension MovimientoDetalle {
 /// esquinas redondeadas como en el Banco. Si no —sin banco, sin pareja, sin
 /// logo o sin red—, el símbolo de su categoría en un círculo de su color.
 struct IconoMovimiento: View {
-    let m: Movimiento
+    /// La línea emparejada, ya leída por quien llama: buscarla aquí era una
+    /// consulta a la base en cada pintada de cada fila.
+    let linea: BancoLineaFila?
     let simbolo: String
     let color: Color
     var lado: CGFloat = 56
 
     var body: some View {
-        if let linea = VistoEnBanco.para(m.id), !linea.pendiente,
+        if let linea, !linea.pendiente,
            let texto = linea.logoUrl, let url = URL(string: texto) {
             AsyncImage(url: url) { fase in
                 if let imagen = fase.image {

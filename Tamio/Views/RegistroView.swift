@@ -562,6 +562,23 @@ extension RegistroView {
     /// no cabían y se recogieron en un menú (`2f3d53f`); la columna ancha sí
     /// los aguanta, y el menú de la barra se queda igual.
     var chipsFiltro: some View {
+        // Con letra grande no cabe: se desliza en vez de cortarse.
+        ViewThatFits(in: .horizontal) {
+            segmentadoFiltro
+            ScrollView(.horizontal) { segmentadoFiltro }.scrollIndicators(.hidden)
+        }
+        .padding(.horizontal, Esp.hueco)
+        .padding(.vertical, 6)
+        // Un filtro que deja fuera al apunte abierto lo cambia por el primero
+        // que sí se ve: la ficha enseñaba uno que ya no estaba en la lista.
+        .onChange(of: vm.filtro) { _, _ in
+            if !vm.visibles.contains(where: { $0.id == vm.seleccionId }) {
+                vm.seleccionId = vm.visibles.first?.id
+            }
+        }
+    }
+
+    private var segmentadoFiltro: some View {
         // Un segmentado en una sola cápsula, como el del handoff: cuatro
         // cápsulas de cristal sueltas no cabían y cortaban «Tesor…».
         HStack(spacing: 0) {
@@ -589,8 +606,6 @@ extension RegistroView {
         }
         .padding(3)
         .glassEffect(.regular, in: .capsule)
-        .padding(.horizontal, Esp.hueco)
-        .padding(.vertical, 6)
     }
 
     private func resumen(_ a: Apunte) -> ResumenApunte {
@@ -749,7 +764,7 @@ extension RegistroView {
                             .foregroundStyle(tono)
                             .frame(width: 38, height: 38).background(tono.opacity(0.14), in: Circle())
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(r.titulo).font(.title3.weight(.bold)).lineLimit(a.esNota ? 2 : 1)
+                            Text(r.titulo).font(.title3.weight(.bold)).lineLimit(2)
                             Text(r.subtitulo).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer(minLength: 6)
