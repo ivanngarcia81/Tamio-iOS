@@ -6,6 +6,7 @@ struct InformesMembresiaView: View {
     @State private var vm = InformesMembresiaViewModel()
     @State private var mostrarFiltros = false
     @State private var urlCSV: URL? = nil
+    @Environment(Navegacion.self) private var nav: Navegacion?
 
     private let informes = [
         (L.t("General", "General"), L.t("Distribuciones, altas por mes y movimientos", "Distributions, monthly additions & transfers")),
@@ -17,6 +18,11 @@ struct InformesMembresiaView: View {
     /// la pestaña prometía tres personas que atender y al entrar salía
     /// "Próximamente". Un número inventado al lado de una pantalla vacía.
     private var alertasSeguimiento: Int { vm.alertas.count }
+
+    /// Los vivos que no sirven en ningún ministerio.
+    private var sinMinisterio: Int {
+        vm.miembros.filter { !$0.estado.esBaja && $0.ministerios.isEmpty }.count
+    }
 
     private var compacto: Bool { sizeClass == .compact }
 
@@ -50,11 +56,10 @@ struct InformesMembresiaView: View {
             cuerpo
                 .navigationBarTitleDisplayMode(.inline)
         } else {
-            HStack(spacing: 0) {
-                sidebarInformes
-                Divider()
-                cuerpo
-            }
+            // **Sin columna del medio** (handoff 6, 4h): cuatro filas para
+            // elegir informe le quitaban 320 pt al informe. La elección sube
+            // a la fila de arriba, junto al periodo y las salidas.
+            cuerpo
             .encabezadoNav(L.t("Informes de membresía", "Membership reports"),
                            L.t("Panorama, seguimiento e informes del padrón",
                                "Overview, follow-up & roster reports"))
@@ -88,9 +93,9 @@ struct InformesMembresiaView: View {
         // columna izquierda y el título queda libre para la barra de navegación.
         if compacto {
             ToolbarItem(placement: .title) { menuInforme }
+            ToolbarItem(placement: .topBarTrailing) { botonFiltros }
+            ToolbarItem(placement: .topBarTrailing) { menuAcciones }
         }
-        ToolbarItem(placement: .topBarTrailing) { botonFiltros }
-        ToolbarItem(placement: .topBarTrailing) { menuAcciones }
     }
 
     // MARK: - Columna maestra (iPad)
@@ -128,6 +133,104 @@ struct InformesMembresiaView: View {
         // deducirlo.
         .background(Paleta.sueloLista(columna: true))
         .frame(width: Esp.columnaMaestra)
+    }
+
+    // MARK: - Fila de arriba (iPad)
+
+    /// **El informe, el periodo y las salidas, en una fila** (handoff 6, 4h).
+    /// Antes el informe se elegía en la columna y el periodo y las salidas
+    /// eran dos iconos sueltos en la barra.
+    private var filaArriba: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { selectorInforme; chipPeriodo; Spacer(); salidas }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) { selectorInforme; Spacer() }
+                HStack(spacing: 10) { chipPeriodo; Spacer(); salidas }
+            }
+        }
+    }
+
+    private var selectorInforme: some View {
+        GlassEffectContainer(spacing: Esp.hueco) {
+            HStack(spacing: Esp.hueco) {
+                ForEach(informes.indices, id: \.self) { idx in chipInforme(idx) }
+            }
+        }
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private func chipInforme(_ idx: Int) -> some View {
+        if vm.informeSeleccionado == idx {
+            Button { vm.informeSeleccionado = idx } label: { etiquetaChip(idx, activa: true) }
+                .buttonStyle(.glassProminent)
+                .tint(Paleta.brand)
+                .accessibilityAddTraits(.isSelected)
+        } else {
+            Button { vm.informeSeleccionado = idx } label: { etiquetaChip(idx, activa: false) }
+                .buttonStyle(.glass)
+                .tint(Color.primary)
+        }
+    }
+
+    /// El badge de seguimiento va pegado a su cápsula: dice qué hay al otro
+    /// lado antes de ir, como hacía en la fila de la columna.
+    private func etiquetaChip(_ idx: Int, activa: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text(informes[idx].0)
+                .font(.subheadline.weight(activa ? .semibold : .regular))
+                .lineLimit(1)
+            if idx == 3 && alertasSeguimiento > 0 {
+                Text("\(alertasSeguimiento)")
+                    .font(.caption.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(Paleta.sobreRelleno)
+                    .padding(.horizontal, 7).padding(.vertical, 1)
+                    .background(Paleta.aviso, in: Capsule())
+            }
+        }
+        .padding(.vertical, 5).padding(.horizontal, 4)
+    }
+
+    /// El periodo dicho con palabras: era el icono de filtro, que no decía
+    /// qué año se estaba mirando. Abre la misma hoja de siempre.
+    private var chipPeriodo: some View {
+        Button { mostrarFiltros = true } label: {
+            HStack(spacing: 6) {
+                Text(vm.etiquetaPeriodo).lineLimit(1)
+                if filtrosPuestos > 0 && vm.informeSeleccionado == 1 && vm.filtrosDePadron > 0 {
+                    Text("· \(vm.filtrosDePadron)").monospacedDigit()
+                }
+                Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Paleta.brand)
+        }
+        .buttonStyle(.glass)
+    }
+
+    /// Compartir (texto o CSV) e imprimir. Solo el General se puede sacar de
+    /// la pantalla, como antes en el menú «Más».
+    @ViewBuilder
+    private var salidas: some View {
+        Menu {
+            ShareLink(item: vm.textoInforme) {
+                Label(L.t("Como texto", "As text"), systemImage: "text.alignleft")
+            }
+            Button { prepararCSV() } label: {
+                Label(L.t("Como CSV", "As CSV"), systemImage: "tablecells")
+            }
+        } label: {
+            Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up")
+        }
+        .buttonStyle(.glass)
+        .tint(Color.secondary)
+        .disabled(vm.informeSeleccionado != 0)
+        Button { imprimirInforme() } label: {
+            Label(L.t("Imprimir", "Print"), systemImage: "printer").fontWeight(.semibold)
+        }
+        .buttonStyle(.glass)
+        .tint(Paleta.brand)
+        .disabled(vm.informeSeleccionado != 0)
     }
 
     /// El informe activo, que es estado y por eso vive en el título y no en el
@@ -507,6 +610,18 @@ struct InformesMembresiaView: View {
                 // Agrupadas por motivo: quien pastorea hace una cosa cada vez
                 // —llamar a los que no vienen, o completar expedientes—, no
                 // recorre una lista mezclada.
+                //
+                // **Una al lado de la otra si caben.** Sin la columna del
+                // medio cada tarjeta ocupaba los 1,000 pt del iPad para un
+                // nombre y una fecha (lo señaló Iván). En el teléfono sigue
+                // saliendo una debajo de otra: la rejilla la decide el ancho.
+                // Tantas columnas como motivos con alguien (hasta tres): con
+                // una rejilla adaptable, dos tarjetas dejaban un tercio vacío.
+                let motivos = InformesMembresiaViewModel.TipoAlerta.allCases
+                    .filter { t in alertas.contains { $0.tipo == t } }.count
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top),
+                                         count: compacto ? 1 : max(1, min(motivos, 3))),
+                          spacing: 16) {
                 ForEach(InformesMembresiaViewModel.TipoAlerta.allCases) { tipo in
                     let delTipo = alertas.filter { $0.tipo == tipo }
                     if !delTipo.isEmpty {
@@ -525,6 +640,7 @@ struct InformesMembresiaView: View {
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -872,6 +988,7 @@ struct InformesMembresiaView: View {
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if !compacto { filaArriba }
                 if vm.informeSeleccionado == 1 {
                     informeMiembros
                 } else if vm.informeSeleccionado == 2 {
@@ -882,7 +999,7 @@ struct InformesMembresiaView: View {
                 // Encabezado
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L.t("Panorama general", "General overview"))
-                        .font(.title3.weight(.semibold))
+                        .font(compacto ? .title3.weight(.semibold) : .title.weight(.heavy))
                     // **El periodo sale de `vm.etiquetaPeriodo`, no de
                     // `r.periodo`.** Al sacar los chips de periodo del
                     // contenido, esta línea pasa a ser el ÚNICO sitio donde se
@@ -903,7 +1020,7 @@ struct InformesMembresiaView: View {
                 // mitad— cada tarjeta se quedaba en unos 220 pt: la gráfica de
                 // altas metía doce meses ahí y los nombres salían al 70 % de
                 // un `.caption2`, o sea rayas.
-                let colsKPI = [GridItem(.adaptive(minimum: 300), spacing: 16)]
+                let colsKPI = [GridItem(.adaptive(minimum: compacto ? 300 : 280), spacing: 16)]
                 LazyVGrid(columns: colsKPI, spacing: 16) {
                     // Por estado
                     Tarjeta {
@@ -911,7 +1028,12 @@ struct InformesMembresiaView: View {
                             TituloSeccion(texto: L.t("MIEMBROS POR ESTADO", "MEMBERS BY STATUS"))
                             ForEach(r.porEstado, id: \.0) { nombre, valor in
                                 HStack(spacing: 8) {
-                                    Text(nombre).font(.subheadline).frame(minWidth: 80, alignment: .leading)
+                                    // El nombre manda sobre la barra: en un
+                                    // tercio del ancho «Mantenimiento» se
+                                    // partía en dos renglones.
+                                    Text(nombre).font(.subheadline).lineLimit(1)
+                                        .frame(minWidth: 80, alignment: .leading)
+                                        .layoutPriority(1)
                                     ZStack(alignment: .leading) {
                                         RoundedRectangle(cornerRadius: 4).fill(Paleta.brandMuted)
                                         RoundedRectangle(cornerRadius: 4).fill(Paleta.brand)
@@ -937,7 +1059,12 @@ struct InformesMembresiaView: View {
                             TituloSeccion(texto: L.t("MIEMBROS POR MINISTERIO", "MEMBERS BY MINISTRY"))
                             ForEach(r.porMinisterio, id: \.0) { nombre, valor in
                                 HStack(spacing: 8) {
-                                    Text(nombre).font(.subheadline).frame(minWidth: 80, alignment: .leading)
+                                    // El nombre manda sobre la barra: en un
+                                    // tercio del ancho «Mantenimiento» se
+                                    // partía en dos renglones.
+                                    Text(nombre).font(.subheadline).lineLimit(1)
+                                        .frame(minWidth: 80, alignment: .leading)
+                                        .layoutPriority(1)
                                     ZStack(alignment: .leading) {
                                         RoundedRectangle(cornerRadius: 4).fill(Paleta.brandMuted)
                                         RoundedRectangle(cornerRadius: 4).fill(Paleta.brand)
@@ -952,14 +1079,18 @@ struct InformesMembresiaView: View {
                                         .contentTransition(.numericText())
                                 }
                             }
+                            // Los que no sirven en nada también son un dato:
+                            // sin esta línea, tres barras de 1 parecían todo.
+                            if sinMinisterio > 0 {
+                                Text(L.t("\(sinMinisterio) miembro\(sinMinisterio == 1 ? "" : "s") sin ministerio",
+                                         "\(sinMinisterio) member\(sinMinisterio == 1 ? "" : "s") without a ministry"))
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
                         }
                         .frame(maxHeight: .infinity, alignment: .top)
                     }
                     .frame(maxHeight: .infinity)
-                }
 
-                // Expediente + Nuevos por mes — siempre 2 en iPad, 1 en iPhone
-                LazyVGrid(columns: colsKPI, spacing: 16) {
                     // Expediente
                     Tarjeta {
                         VStack(alignment: .leading, spacing: 12) {
@@ -983,11 +1114,25 @@ struct InformesMembresiaView: View {
                                 }
                                 Spacer()
                             }
+                            if r.expedienteIncompleto > 0 {
+                                // A dónde se resuelve: la ficha de cada uno,
+                                // en Membresía.
+                                Button { nav?.seccion = "membresia" } label: {
+                                    Text(L.t("Completar expedientes", "Complete files"))
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(Paleta.brand)
+                            }
                         }
                         .frame(maxHeight: .infinity, alignment: .top)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
 
+                // Nuevos por mes, a todo el ancho: doce meses en un tercio
+                // del ancho no se leen.
+                LazyVGrid(columns: [GridItem(.flexible())], spacing: 16) {
                     // Nuevos por mes
                     Tarjeta {
                         VStack(alignment: .leading, spacing: 12) {
@@ -1001,15 +1146,20 @@ struct InformesMembresiaView: View {
                                     VStack(spacing: 4) {
                                         Text("\(m.altas)")
                                             .font(.caption2.weight(.semibold))
-                                            .foregroundStyle(Paleta.brand)
+                                            .foregroundStyle(m.altas == 0 ? Color(.tertiaryLabel) : Paleta.brand)
                                             .contentTransition(.numericText())
+                                        // En el iPad, a todo el ancho, la barra
+                                        // crece; el mes sin altas deja un
+                                        // trazo gris para que se lea el cero.
+                                        let alto: CGFloat = compacto ? 36 : 80
                                         VStack(spacing: 0) {
                                             Spacer()
-                                            RoundedRectangle(cornerRadius: 3)
-                                                .fill(Paleta.brand)
-                                                .frame(height: 36 * CGFloat(m.altas) / CGFloat(maxAltas))
+                                            RoundedRectangle(cornerRadius: compacto ? 3 : 6)
+                                                .fill(m.altas == 0 ? Color(.tertiarySystemFill) : Paleta.brand)
+                                                .frame(height: m.altas == 0 ? 3 : alto * CGFloat(m.altas) / CGFloat(maxAltas))
                                         }
-                                        .frame(height: 36)
+                                        .frame(maxWidth: compacto ? .infinity : 36)
+                                        .frame(height: alto)
                                         // Doce meses en el ancho del teléfono
                                         // dan ~25 pt por columna, y "May",
                                         // "Aug", "Nov" y "Dec" se partían en
@@ -1065,6 +1215,25 @@ struct InformesMembresiaView: View {
                         // El teléfono ya tenía la respuesta: las mismas filas
                         // en vertical. Ahora la elige el ancho y sirve para
                         // los dos.
+                        if r.traslados.isEmpty {
+                            // Una tabla con su cabecera y ninguna fila parecía
+                            // a medio cargar.
+                            HStack(spacing: 12) {
+                                Image(systemName: "envelope")
+                                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
+                                    .frame(width: 34, height: 34)
+                                    .background(Color(.tertiarySystemFill), in: Circle())
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(L.t("Sin altas, bajas ni traslados en el periodo.",
+                                             "No additions, removals or transfers this period."))
+                                        .font(.subheadline)
+                                    Text(L.t("Aparecen aquí cuando registras una carta o un traslado.",
+                                             "They show up here when you record a letter or a transfer."))
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        } else {
                         ViewThatFits(in: .horizontal) {
                             tablaTraslados(r)
                             VStack(alignment: .leading, spacing: 0) {
@@ -1073,6 +1242,7 @@ struct InformesMembresiaView: View {
                                     if t.id != r.traslados.last?.id { Divider() }
                                 }
                             }
+                        }
                         }
                     }
                 }

@@ -39,15 +39,17 @@ struct CorteDetalle: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                cabecera
-                // 4a: antes de las firmas, para que quien firma segundo vea
-                // que el banco ya lo recibió (o con cuánto de diferencia).
-                if let deposito = corte.deposito, let visto = VistoEnBanco.para(deposito.id) {
-                    VistoEnBanco(linea: visto, monto: deposito.monto)
-                }
-                chips
-                if sizeClass == .compact {
+            if sizeClass != .compact {
+                ancho.padding(Esp.panel)
+            } else {
+                VStack(alignment: .leading, spacing: 20) {
+                    cabecera
+                    // 4a: antes de las firmas, para que quien firma segundo vea
+                    // que el banco ya lo recibió (o con cuánto de diferencia).
+                    if let deposito = corte.deposito, let visto = VistoEnBanco.para(deposito.id) {
+                        VistoEnBanco(linea: visto, monto: deposito.monto)
+                    }
+                    chips
                     // En iPhone el botón vive fijo abajo (`barraDepositar`), y la
                     // ficha del banco sube ANTES de "Se registrará así": antes
                     // quedaba debajo del botón, así que se podía confirmar el
@@ -55,15 +57,10 @@ struct CorteDetalle: View {
                     columnaIzquierda
                     tarjetaSegundaFirma
                     tarjetaFicha
-                    tarjetaRegistro(conBoton: false)
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .top, spacing: 16) { columnaIzquierda; columnaDerecha.frame(width: 300) }
-                        VStack(spacing: 16) { columnaIzquierda; columnaDerecha }
-                    }
+                    tarjetaRegistro
                 }
+                .padding(Esp.panel)
             }
-            .padding(Esp.panel)
         }
         .colchonInferior()
         .safeAreaInset(edge: .bottom) { barraDepositar }
@@ -106,6 +103,364 @@ struct CorteDetalle: View {
                 onDescuadre?(conteo)
             }
         }
+    }
+
+    // MARK: - iPad (handoff 6, 4f)
+
+    /// **El corte en el iPad, de arriba abajo en una columna** (handoff 6,
+    /// 4f). Lo que pedía el checklist «Antes de depositar» se reparte donde se
+    /// resuelve: el dinero que falta, como sugerencia dentro de «Este
+    /// depósito»; el periodo, con su nota en «Se registrará como». Solo los
+    /// avisos que piden algo —sin cuenta, movimientos por revisar— conservan
+    /// su tarjeta.
+    private var ancho: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            cabeceraAncha
+            if let deposito = corte.deposito, let visto = VistoEnBanco.para(deposito.id) {
+                VistoEnBanco(linea: visto, monto: deposito.monto)
+            }
+            tarjetaEsteDeposito
+            let avisos = corte.chequeos.filter { $0.tipo == .aviso }
+            if !avisos.isEmpty {
+                Tarjeta {
+                    VStack(alignment: .leading, spacing: 16) {
+                        TituloSeccion(texto: L.t("ANTES DE DEPOSITAR", "BEFORE DEPOSITING"))
+                        ForEach(avisos) { filaChequeo($0) }
+                    }
+                }
+            }
+            if !corte.movimientos.isEmpty { tarjetaMovimientos }
+            tarjetaRegistroAncha
+            tarjetaFirmaYFicha
+        }
+    }
+
+    /// Las pastillas arriba y el monto en grande al lado del nombre. «Nuevo
+    /// corte» ya está en la barra (el `+`), y el PDF sube a «Este depósito».
+    private var cabeceraAncha: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                if corte.sinDepositar {
+                    pastilla(L.t("Sin depositar", "Not deposited"), Paleta.aviso)
+                } else {
+                    pastilla(L.t("Depositado", "Deposited"), Paleta.brand)
+                }
+                pastilla(corte.sinCuenta ? L.t("Sin cuenta asignada", "No account assigned") : corte.registro.cuenta,
+                         .secondary)
+                pastilla(L.t("\(corte.cuantos) entrada\(corte.cuantos == 1 ? "" : "s")",
+                             "\(corte.cuantos) entr\(corte.cuantos == 1 ? "y" : "ies")"), .secondary)
+            }
+            HStack(alignment: .lastTextBaseline, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(corte.titulo).font(.largeTitle.weight(.heavy))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !corte.descripcion.isEmpty {
+                        Text(corte.descripcion).font(.body).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 8)
+                AmountText(cents: corte.montoTotal, size: 40,
+                           color: corte.montoTotal == 0 ? .secondary : .primary)
+                    .layoutPriority(1)
+            }
+        }
+    }
+
+    private func pastilla(_ texto: String, _ color: Color) -> some View {
+        Text(texto)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(color == .secondary ? Color.secondary : color)
+            .lineLimit(1)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background((color == .secondary ? Color(.tertiarySystemFill) : color.opacity(0.15)), in: Capsule())
+    }
+
+    private var tarjetaEsteDeposito: some View {
+        Tarjeta {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    TituloSeccion(texto: L.t("ESTE DEPÓSITO", "THIS DEPOSIT"))
+                    Spacer()
+                    Button { corteEnPDF = corte } label: {
+                        Label(L.t("Vista PDF", "PDF preview"), systemImage: "doc.text")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Paleta.enlace)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    filaChip(L.t("Efectivo", "Cash"),
+                             monto: corte.efectivoSeleccionado,
+                             sub: L.t("de \(Money.fmt(corte.efectivoEnCaja)) sin depositar en mano",
+                                      "of \(Money.fmt(corte.efectivoEnCaja)) undeposited on hand"))
+                    Divider()
+                    filaChip(L.t("Cheques (\(corte.chequesCount))", "Checks (\(corte.chequesCount))"),
+                             monto: corte.chequesMonto,
+                             sub: corte.chequesCount == 0 ? nil
+                                : L.t("Se depositan con la misma ficha", "Deposited on the same slip"))
+                    Divider()
+                    filaChip(L.t("Listo para depositar", "Ready to deposit"),
+                             monto: corte.listoParaDepositar, sub: nil, destacada: true)
+                }
+                if corte.sinDepositar, !sugeridos.isEmpty { sugerencia }
+            }
+        }
+    }
+
+    /// El dinero en mano que no está en ningún corte: efectivo y cheques, que
+    /// son los que se llevan al banco en una ficha. Una transferencia ya está
+    /// en el banco y no se «mete» en nada.
+    private var sugeridos: [Movimiento] {
+        libres.filter { $0.esEfectivo || $0.esCheque }
+    }
+
+    /// **La sugerencia de «Este depósito»**, con la forma del «Crear gasto»
+    /// del Banco (handoff 4): qué hay, por qué se propone, y el botón que lo
+    /// hace de un toque. «Elegir cuáles» abre la misma hoja de siempre.
+    private var sugerencia: some View {
+        let lista = sugeridos
+        let total = lista.reduce(0) { $0 + $1.monto }
+        let n = lista.count
+        let todoEfectivo = lista.allSatisfy(\.esEfectivo)
+        let titulo = todoEfectivo ? L.t("Meter el efectivo sin depositar", "Add the undeposited cash")
+                                  : L.t("Meter el dinero sin depositar", "Add the undeposited money")
+        let entradas = L.t("\(n) entrada\(n == 1 ? "" : "s") en mano", "\(n) entr\(n == 1 ? "y" : "ies") on hand")
+        let porque = corte.movimientos.isEmpty
+            ? L.t("El corte está vacío y hay \(entradas) que no \(n == 1 ? "está" : "están") en ningún corte.",
+                  "The batch is empty and there \(n == 1 ? "is" : "are") \(entradas) that \(n == 1 ? "isn't" : "aren't") in any batch.")
+            : L.t("Hay \(entradas) que no \(n == 1 ? "está" : "están") en ningún corte.",
+                  "There \(n == 1 ? "is" : "are") \(entradas) that \(n == 1 ? "isn't" : "aren't") in any batch.")
+        let dia = L.formateador("d MMM")
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundStyle(Paleta.sobreRelleno)
+                    .frame(width: 34, height: 34).background(Paleta.brand, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { Text(titulo).font(.title3.weight(.semibold)); etiquetaSugerido }
+                        VStack(alignment: .leading, spacing: 4) { Text(titulo).font(.title3.weight(.semibold)); etiquetaSugerido }
+                    }
+                    Text(porque).font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 12) {
+                GridRow {
+                    ForEach(lista.prefix(4)) { m in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(Catalogos.etiquetaDeCategoria(m.categoria)) · \(dia.string(from: m.fecha))")
+                                .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                            Text(Money.fmt(m.monto)).font(.body.weight(.semibold)).monospacedDigit()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                if n > 4 {
+                    GridRow {
+                        Text(L.t("y \(n - 4) más", "and \(n - 4) more"))
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .gridCellColumns(min(n, 4))
+                    }
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            HStack(spacing: 10) {
+                Button { onAgregarAlCorte?(lista.map(\.id)) } label: {
+                    Text(L.t("Agregar \(Money.fmt(total))", "Add \(Money.fmt(total))"))
+                        .fontWeight(.semibold).padding(.horizontal, 8).padding(.vertical, 4)
+                }
+                .buttonStyle(.glassProminent).tint(Paleta.brand)
+                Button { mostrarNuevoMovimiento = true } label: {
+                    Label(L.t("Elegir cuáles", "Choose which"), systemImage: "line.3.horizontal")
+                        .padding(.horizontal, 4).padding(.vertical, 4)
+                }
+                .buttonStyle(.glass)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Paleta.brand.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(Paleta.brand.opacity(0.35), lineWidth: 1.5))
+    }
+
+    private var etiquetaSugerido: some View {
+        Text(L.t("Sugerido", "Suggested")).font(.footnote.weight(.semibold)).foregroundStyle(Paleta.brand)
+            .padding(.horizontal, 8).padding(.vertical, 2)
+            .background(Paleta.brand.opacity(0.14), in: Capsule())
+    }
+
+    private var tarjetaMovimientos: some View {
+        Tarjeta {
+            VStack(alignment: .leading, spacing: 12) {
+                TituloSeccion(texto: L.t("ENTRADAS DEL CORTE", "ENTRIES IN THIS DEPOSIT"))
+                ForEach(Array(corte.movimientos.enumerated()), id: \.element.id) { i, m in
+                    filaMovimiento(m)
+                    if i < corte.movimientos.count - 1 { Divider() }
+                }
+            }
+        }
+    }
+
+    /// Cuenta, fecha, periodo y monto en dos columnas, y el botón con la razón
+    /// al lado cuando está apagado: un botón gris sin explicación parece roto.
+    private var tarjetaRegistroAncha: some View {
+        Tarjeta {
+            VStack(alignment: .leading, spacing: 14) {
+                TituloSeccion(texto: L.t("SE REGISTRARÁ COMO", "WILL BE RECORDED AS"))
+                Grid(alignment: .topLeading, horizontalSpacing: 20, verticalSpacing: 12) {
+                    GridRow {
+                        campo(L.t("Cuenta", "Account")) {
+                            if cuentas.isEmpty || !corte.sinDepositar {
+                                valorCampo(corte.registro.cuenta, editable: false)
+                            } else {
+                                menuCuentas { valorCampo(corte.registro.cuenta, editable: true) }
+                            }
+                        }
+                        campo(L.t("Fecha", "Date")) {
+                            if corte.sinDepositar {
+                                Button { mostrarFecha = true } label: {
+                                    valorCampo(Fechas.diaLegible(corte.registro.fecha), editable: true)
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                valorCampo(Fechas.diaLegible(corte.registro.fecha), editable: false)
+                            }
+                        }
+                    }
+                    GridRow {
+                        campo(L.t("Periodo contable", "Accounting period"),
+                              nota: corte.sinDepositar
+                                ? L.t("Suma al periodo que elijas, no a la fecha del banco.",
+                                      "Adds to the period you pick, not the bank date.") : nil) {
+                            if corte.sinDepositar {
+                                menuPeriodos { valorCampo(periodoTexto, editable: true) }
+                            } else {
+                                valorCampo(periodoTexto, editable: false)
+                            }
+                        }
+                        campo(L.t("Monto", "Amount")) {
+                            valorCampo(Money.fmt(corte.montoTotal), editable: false)
+                        }
+                    }
+                }
+                if corte.sinDepositar {
+                    HStack(spacing: 14) {
+                        botonDepositar(ancho: false)
+                        if let razon = razonApagado {
+                            Text(razon).font(.subheadline).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Un corte sin periodo guardado salía con el campo en blanco —también
+    /// en el teléfono—, y un hueco no se lee como algo que tocar.
+    private var periodoTexto: String {
+        let p = Fechas.periodoLegible(corte.registro.periodo)
+        return p.isEmpty ? L.t("Elegir periodo", "Pick a period") : p
+    }
+
+    private var razonApagado: String? {
+        if corte.sinCuenta {
+            return L.t("Se activa cuando elijas la cuenta.", "Turns on once you pick the account.")
+        }
+        if corte.montoTotal == 0 {
+            return L.t("Se activa cuando el corte tenga dinero.", "Turns on once the batch has money.")
+        }
+        return nil
+    }
+
+    private func campo<V: View>(_ rotulo: String, nota: String? = nil,
+                                @ViewBuilder _ valor: () -> V) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(rotulo).font(.footnote).foregroundStyle(.secondary)
+            valor()
+            if let nota {
+                Text(nota).font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Verde lo que se puede cambiar, como en «Registrar depósito».
+    private func valorCampo(_ texto: String, editable: Bool) -> some View {
+        Text(texto).font(.body.weight(.semibold)).monospacedDigit()
+            .foregroundStyle(editable ? Paleta.brand : .primary)
+            .lineLimit(1)
+    }
+
+    /// **La segunda firma y el recibo, en una tarjeta.** Los dos son lo que
+    /// pasa alrededor del depósito —quién más cuenta, qué papel trae el
+    /// banco—, y juntos dejan el corte entero a la vista.
+    private var tarjetaFirmaYFicha: some View {
+        Tarjeta {
+            VStack(alignment: .leading, spacing: 0) {
+                if corte.dobleFirmaPedida || corte.sinDepositar {
+                    HStack(spacing: 12) {
+                        iconoFila("person.2")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L.t("Segunda firma", "Second signature")).font(.body.weight(.semibold))
+                            Text(L.t("Otra persona cuenta sin ver el total; Tamio compara.",
+                                     "Someone else counts without seeing the total; Tamio compares."))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 8)
+                        if corte.sinDepositar, let onPedirSegundaFirma {
+                            Toggle("", isOn: Binding(get: { corte.dobleFirmaPedida },
+                                                     set: { onPedirSegundaFirma($0) }))
+                                .labelsHidden().tint(Paleta.brand)
+                        }
+                    }
+                    .padding(.vertical, 12)
+                    if corte.dobleFirmaPedida {
+                        VStack(alignment: .leading, spacing: 10) { estadoFirma }
+                            .padding(.bottom, 12).padding(.leading, 46)
+                    }
+                    Divider()
+                }
+                HStack(alignment: .top, spacing: 12) {
+                    iconoFila("camera")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L.t("Ficha del banco", "Bank slip")).font(.body.weight(.semibold))
+                        Text(textoFicha).font(.subheadline)
+                            .foregroundStyle(corte.deposito?.reciboSinSubir == true ? Paleta.aviso : .secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 12)
+            }
+        }
+    }
+
+    private var textoFicha: String {
+        guard let dep = corte.deposito else {
+            return L.t("Se pide al marcar depositado: la foto se toma en el banco.",
+                       "Asked for when marking it deposited: the photo is taken at the bank.")
+        }
+        var t = !dep.tieneRecibo
+            ? L.t("Este depósito se registró sin recibo.", "This deposit was recorded without a receipt.")
+            : dep.reciboSinSubir
+                ? L.t("Guardada en el teléfono · sube cuando haya señal", "Saved on the phone · uploads when there's signal")
+                : L.t("Guardada", "Saved")
+        if !dep.referencia.isEmpty { t += " · " + L.t("Referencia \(dep.referencia)", "Reference \(dep.referencia)") }
+        return t
+    }
+
+    private func iconoFila(_ simbolo: String) -> some View {
+        Image(systemName: simbolo).font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .frame(width: 34, height: 34)
+            .background(Color(.tertiarySystemFill), in: Circle())
+            .accessibilityHidden(true)
     }
 
     // MARK: - Cabecera
@@ -378,19 +733,9 @@ struct CorteDetalle: View {
         }
     }
 
-    // MARK: - Columna derecha (se registrará así + ficha)
+    // MARK: - Se registrará así (iPhone)
 
-    /// En regular (iPad) las dos tarjetas siguen juntas en su columna, con el
-    /// botón dentro. En compacto el cuerpo las coloca por separado.
-    private var columnaDerecha: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            tarjetaRegistro(conBoton: true)
-            tarjetaSegundaFirma
-            tarjetaFicha
-        }
-    }
-
-    private func tarjetaRegistro(conBoton: Bool) -> some View {
+    private var tarjetaRegistro: some View {
         Tarjeta {
             VStack(alignment: .leading, spacing: 0) {
                 TituloSeccion(texto: L.t("SE REGISTRARÁ ASÍ", "WILL BE RECORDED AS"))
@@ -402,10 +747,6 @@ struct CorteDetalle: View {
                 filaPeriodo
                 Divider()
                 filaRegistro(L.t("Importe", "Amount"), Money.fmt(corte.montoTotal), fuerte: true)
-
-                if conBoton, corte.sinDepositar {
-                    botonDepositar().padding(.top, 14)
-                }
             }
         }
     }
@@ -446,29 +787,33 @@ struct CorteDetalle: View {
                         }
                         .tint(Paleta.brand)
                     }
-                    if !corte.dobleFirmaPedida {
-                        // Apagado no hay nada más que contar: ni aviso, ni botón.
-                        EmptyView()
-                    } else if corte.tieneSegundaFirma {
-                        firmaDada
-                    } else if let contado = corte.segundaConteo {
-                        // Contó y NO cuadró: la cifra queda escrita aunque no
-                        // haya firma. Tirar ese número sería tirar justo el
-                        // dato por el que se cuenta dos veces.
-                        avisoFirma(.aviso,
-                                   L.t("No cuadra", "It does not add up"),
-                                   L.t("Se contó \(Money.fmt(contado)) y el corte dice \(Money.fmt(corte.montoTotal)). Quedó sin firmar.",
-                                       "\(Money.fmt(contado)) was counted and the batch says \(Money.fmt(corte.montoTotal)). It was left unsigned."))
-                        botonFirmar
-                    } else {
-                        avisoFirma(.aviso,
-                                   L.t("Falta la segunda firma", "Second signature missing"),
-                                   L.t("Este corte pidió que otra persona contara el dinero, y todavía nadie lo ha hecho.",
-                                       "This batch asked for someone else to count the money, and nobody has yet."))
-                        botonFirmar
-                    }
+                    if corte.dobleFirmaPedida { estadoFirma }
                 }
             }
+        }
+    }
+
+    /// Lo que dice la firma cuando se pidió: dada, contada sin cuadrar o por
+    /// dar. La usan la tarjeta del teléfono y la del iPad.
+    @ViewBuilder
+    private var estadoFirma: some View {
+        if corte.tieneSegundaFirma {
+            firmaDada
+        } else if let contado = corte.segundaConteo {
+            // Contó y NO cuadró: la cifra queda escrita aunque no
+            // haya firma. Tirar ese número sería tirar justo el
+            // dato por el que se cuenta dos veces.
+            avisoFirma(.aviso,
+                       L.t("No cuadra", "It does not add up"),
+                       L.t("Se contó \(Money.fmt(contado)) y el corte dice \(Money.fmt(corte.montoTotal)). Quedó sin firmar.",
+                           "\(Money.fmt(contado)) was counted and the batch says \(Money.fmt(corte.montoTotal)). It was left unsigned."))
+            botonFirmar
+        } else {
+            avisoFirma(.aviso,
+                       L.t("Falta la segunda firma", "Second signature missing"),
+                       L.t("Este corte pidió que otra persona contara el dinero, y todavía nadie lo ha hecho.",
+                           "This batch asked for someone else to count the money, and nobody has yet."))
+            botonFirmar
         }
     }
 
@@ -567,7 +912,7 @@ struct CorteDetalle: View {
     /// iPad, pero las dos ramas rellenaban de verde con el texto en blanco:
     /// `.glassProminent` y `.borderedProminent` acaban en lo mismo. Ahora las
     /// dos usan `.glass`, así que el parámetro no distinguía nada.
-    private func botonDepositar() -> some View {
+    private func botonDepositar(ancho: Bool = true) -> some View {
         let apagado = corte.sinCuenta || corte.montoTotal == 0
         // `.glass` y no `.glassProminent`: el prominente rellena de verde con
         // el texto en blanco, que es lo que se quitó de la app. Sigue siendo la
@@ -575,7 +920,8 @@ struct CorteDetalle: View {
         return Button { mostrarRegistro = true } label: {
             Text(L.t("Marcar depositado", "Mark deposited"))
                 .fontWeight(.semibold)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: ancho ? .infinity : nil)
+                .padding(.horizontal, ancho ? 0 : 12)
                 .apagadoLegible(apagado)
         }
             .buttonStyle(.glass)

@@ -24,8 +24,10 @@ struct DepositosView: View {
         GeometryReader { geo in
             if geo.size.width >= Esp.anchoMaestroDetalle {
                 HStack(spacing: 0) {
+                    // La columna de las demás listas con fila de vuelo
+                    // (handoff 6, 4f): a 320 la fila de dos renglones no cabe.
                     listaColumna(wide: true)
-                        .frame(width: Esp.columnaMaestra)
+                        .frame(width: Esp.columnaLista(geo.size.width))
                     Divider()
                     if let c = vm.seleccion {
                         detalle(c)
@@ -344,10 +346,25 @@ struct DepositosView: View {
         // Leídas aquí y pasadas a la fila: `List` construye las filas fuera de
         // este `body` y SwiftUI no apuntaba la dependencia (ver `MovimientosView`).
         let marcas = marcas
+        let items = vm.items
         return List {
             Section {
-                ForEach(vm.items) { c in
-                    fila(c, wide: wide, marcas: marcas)
+                if wide {
+                    // **En el iPad, la fila de vuelo** (handoff 6, 4f), en un
+                    // solo panel como Ingresos y el Banco.
+                    ForEach(Array(items.enumerated()), id: \.element.id) { i, c in
+                        let sel = c.id == vm.seleccionId
+                        let anteriorSel = i > 0 && items[i - 1].id == vm.seleccionId
+                        filaVuelo(c, marcas: marcas)
+                            .contentShape(Rectangle())
+                            .onTapGesture { vm.seleccionId = c.id; abierto = c }
+                            .filaDePanel(primera: i == 0, ultima: i == items.count - 1,
+                                         raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
+                    }
+                } else {
+                    ForEach(items) { c in
+                        fila(c, wide: wide, marcas: marcas)
+                    }
                 }
             }
             if vm.estado == .pendiente {
@@ -380,6 +397,49 @@ struct DepositosView: View {
                 )
             }
         }
+    }
+
+    /// **La fila del iPad: el día del corte a la izquierda**, la cuenta arriba
+    /// con el estado, el nombre del corte, y abajo el monto y cuántas entradas
+    /// lleva. «Vacío» en vez de «Sin depositar» cuando no agrupa nada: un corte
+    /// vacío no tiene dinero que llevar, y decir que está sin depositar lo
+    /// confundía con uno que sí lo tiene.
+    private func filaVuelo(_ c: Corte,
+                           marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>)) -> some View {
+        let fecha = Fechas.diaDeCalendario(c.registro.fecha)
+        let dia = fecha.map { String(Calendar.current.component(.day, from: $0)) } ?? "—"
+        let mes = fecha.map { L.formateador("MMM").string(from: $0).replacingOccurrences(of: ".", with: "").uppercased() } ?? ""
+        let n = c.cuantos
+        return FilaVuelo(
+            grande: dia,
+            rotuloGrande: mes,
+            simboloArriba: "building.columns",
+            arriba: c.sinCuenta ? L.t("Sin cuenta asignada", "No account assigned") : c.registro.cuenta,
+            estados: estadoVuelo(c, marcas: marcas).map { [$0] } ?? [],
+            titulo: c.titulo,
+            dato1: DatoFila(simbolo: "dollarsign",
+                            texto: Money.fmt(c.montoTotal),
+                            colorTexto: c.montoTotal == 0 ? .secondary : .primary),
+            dato2: DatoFila(simbolo: "square.stack",
+                            texto: L.t("\(n) entrada\(n == 1 ? "" : "s")", "\(n) entr\(n == 1 ? "y" : "ies")"))
+        )
+    }
+
+    private func estadoVuelo(_ c: Corte,
+                             marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>)) -> EstadoFila? {
+        if c.sinDepositar {
+            return c.cuantos == 0
+                ? EstadoFila(texto: L.t("Vacío", "Empty"), color: .secondary)
+                : EstadoFila(texto: L.t("Sin depositar", "Not deposited"), color: Paleta.aviso)
+        }
+        guard let d = c.deposito else { return nil }
+        if let linea = marcas.vistos[d.id] {
+            return EstadoFila(prefijo: L.t("Banco", "Bank"), texto: Fechas.diaLegibleCorto(linea.fecha), color: Paleta.brand)
+        }
+        if marcas.sinLlegar.contains(d.id) {
+            return EstadoFila(texto: L.t("Sin llegar al banco", "Not at the bank yet"), color: Paleta.aviso)
+        }
+        return EstadoFila(texto: L.t("Depositado", "Deposited"), color: .secondary)
     }
 
     private func fila(_ c: Corte, wide: Bool,

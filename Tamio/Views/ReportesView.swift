@@ -67,11 +67,10 @@ struct ReportesView: View {
     private var columnas: some View {
         GeometryReader { geo in
             if geo.size.width >= Esp.anchoMaestroDetalle {
-                HStack(spacing: 0) {
-                    listaColumna(empuja: false).frame(width: Esp.columnaMaestra)
-                    Divider()
-                    preview
-                }
+                // **Sin columna del medio** (handoff 6, 4g): eran dos filas
+                // para elegir entre dos reportes, y le quitaban 320 pt al
+                // reporte. La elección sube a la fila de filtros.
+                preview
             } else {
                 // **Quien decide si la fila empuja es el ANCHO, no la clase de
                 // tamaño.** Iba por `compacto`, así que en un iPad con la
@@ -555,11 +554,16 @@ struct ReportesView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             let cuando = t.id == "anual" ? vm.anioSel : vm.periodoEtiqueta
-            ContentUnavailableView(
-                L.t("Sin datos para \(cuando)", "No data for \(cuando)"),
-                systemImage: "chart.bar.doc.horizontal",
-                description: Text(L.t("Elige otro periodo en el selector de arriba.",
-                                      "Pick another period in the selector above.")))
+            VStack(alignment: .leading, spacing: 0) {
+                // Sin la columna, el selector es la única salida: si el
+                // reporte elegido no tiene cifras, hay que poder volver.
+                if !empujado { selectorReporte.padding(Esp.panel) }
+                ContentUnavailableView(
+                    L.t("Sin datos para \(cuando)", "No data for \(cuando)"),
+                    systemImage: "chart.bar.doc.horizontal",
+                    description: Text(L.t("Elige otro periodo en el selector de arriba.",
+                                          "Pick another period in the selector above.")))
+            }
         }
     }
 
@@ -632,15 +636,54 @@ struct ReportesView: View {
     private var barraFiltros: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
+                selectorReporte
                 filtrosDelEstado
                 Spacer()
                 accionesDelEstado
             }
             VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) { selectorReporte; filtrosDelEstado; Spacer() }
+                HStack(spacing: 10) { Spacer(); accionesDelEstado }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                selectorReporte
                 HStack(spacing: 10) { filtrosDelEstado; Spacer() }
                 HStack(spacing: 10) { Spacer(); accionesDelEstado }
             }
         }
+    }
+
+    /// **Qué reporte, en la fila de filtros** (handoff 6, 4g). Dos cápsulas y
+    /// no un menú: son dos, se ven las dos, y la elegida se distingue sin
+    /// abrir nada. Misma receta que Pendientes/Depositados en Depósitos.
+    private var selectorReporte: some View {
+        GlassEffectContainer(spacing: Esp.hueco) {
+            HStack(spacing: Esp.hueco) {
+                ForEach(vm.tipos) { t in chipReporte(t) }
+            }
+        }
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private func chipReporte(_ t: ReporteTipo) -> some View {
+        if t.id == vm.seleccionId {
+            Button { vm.seleccionId = t.id } label: { etiquetaReporte(t, activa: true) }
+                .buttonStyle(.glassProminent)
+                .tint(Paleta.brand)
+                .accessibilityAddTraits(.isSelected)
+        } else {
+            Button { vm.seleccionId = t.id } label: { etiquetaReporte(t, activa: false) }
+                .buttonStyle(.glass)
+                .tint(Color.primary)
+        }
+    }
+
+    private func etiquetaReporte(_ t: ReporteTipo, activa: Bool) -> some View {
+        Text(t.titulo)
+            .font(.subheadline.weight(activa ? .semibold : .regular))
+            .lineLimit(1)
+            .padding(.vertical, 5).padding(.horizontal, 4)
     }
 
     @ViewBuilder
@@ -907,12 +950,13 @@ struct ReportesView: View {
     private func barraFiltrosAnual(_ a: ReporteAnual) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
+                selectorReporte
                 menuAnio { chipFiltro(vm.anioSel) }.buttonStyle(.glass)
                 Spacer()
                 accionesDelAnual
             }
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) { menuAnio { chipFiltro(vm.anioSel) }.buttonStyle(.glass); Spacer() }
+                HStack(spacing: 10) { selectorReporte; menuAnio { chipFiltro(vm.anioSel) }.buttonStyle(.glass); Spacer() }
                 HStack(spacing: 10) { Spacer(); accionesDelAnual }
             }
         }
