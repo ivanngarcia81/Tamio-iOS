@@ -1,6 +1,6 @@
 # Para el siguiente chat · desde el 30 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-40 (15-oct, tarde y noche: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro y Por revisar —, los logos de Plaid, su QA y los aportes en Eastern)**, **§0.-39 (15-oct: el handoff 6 en el iPad, Depósitos, Reportes e Informes de membresía)**, **§0.-38 (14-oct, noche: el Banco del iPad con la ficha del handoff 4 y «Crear gasto» de un toque; el handoff 5, la línea emparejada del iPhone)**, **§0.-37 (14-oct, tarde: los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View)**, **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-41 (15-oct, más noche: el iPad en vertical y estrecho sin fichas apretadas, y el handoff 8 en el teléfono)**, **§0.-40 (15-oct, tarde y noche: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro y Por revisar —, los logos de Plaid, su QA y los aportes en Eastern)**, **§0.-39 (15-oct: el handoff 6 en el iPad, Depósitos, Reportes e Informes de membresía)**, **§0.-38 (14-oct, noche: el Banco del iPad con la ficha del handoff 4 y «Crear gasto» de un toque; el handoff 5, la línea emparejada del iPhone)**, **§0.-37 (14-oct, tarde: los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View)**, **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
 el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
 **§0.-28 (27-sep, noche: el solo lectura en
 los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
@@ -14,6 +14,21 @@ sigamos».
 
 ## Dónde está todo
 
+> **Al 15-oct, más noche:** `mac-target` en **`52c4869`** (+ este resumen), **sin empujar**; las
+> otras cuatro ramas en `89c71b6`. Detalle en `CONTEXTO.md` §0.-41:
+> - **iPad:** la sidebar se cierra sola en vertical (< 1100 pt); lista y ficha juntas desde 740 pt
+>   (antes 640); la cifra baja de renglón y los botones se apilan en fichas estrechas; un corte
+>   depositado dice «Depositado». Depósito emparejado visto (con una línea falsa solo local).
+> - **Handoff 8 en el teléfono:** Registro en tarjetas con filtros por acción, la entrada nueva,
+>   Depósitos con «Por depositar» y cortes en tarjeta, Por revisar con franja Recibo y las dos
+>   acciones al deslizar (decisiones de Iván).
+> - Visto en simuladores (iPad Pro 13 en vertical; iPhone 17 Pro Max claro y oscuro). Compilan
+>   iOS y Mac.
+> - **Lo primero:** instalar en el iPhone de Iván (estaba «unavailable») y reinstalar el iPad
+>   (tiene la Debug de `89c71b6`).
+> - **Sin ver:** inglés y letra grande del handoff 8, Aprobar/Editar tocados de verdad, el iPad en
+>   horizontal tras los cambios (el simulador no vuelve a girar).
+>
 > **Al 15-oct, noche:** **las cinco ramas en `e7df400`** (+ este resumen), **empujadas**; Tamio-plaid y
 > Tamio-tarjetas al día. Detalle en `CONTEXTO.md` §0.-40:
 > - **Handoff 7 entero en el iPad (4i a 4n):** fichas de Aportantes (Resumen, constancia mes a mes) y

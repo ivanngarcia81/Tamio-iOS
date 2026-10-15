@@ -5,13 +5,82 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **15 de octubre de 2026, noche** (§0.-40: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro con claves nuevas en los apuntes, Por revisar —, los logos de Plaid, su QA, los aportes en hora de Eastern y las cinco ramas unidas en `e7df400`). Antes, el mismo día (§0.-39: el handoff 6 en el iPad: Depósitos con la ficha que sugiere meter el efectivo suelto, y Reportes e Informes de membresía sin columna del medio). Antes: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **15 de octubre de 2026, más noche** (§0.-41: el iPad en vertical y en ventana estrecha sin fichas apretadas, y el handoff 8 en el teléfono — Registro, su entrada, Depósitos y Por revisar —). Antes, el mismo día (§0.-40: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro con claves nuevas en los apuntes, Por revisar —, los logos de Plaid, su QA, los aportes en hora de Eastern y las cinco ramas unidas en `e7df400`). Antes, el mismo día (§0.-39: el handoff 6 en el iPad: Depósitos con la ficha que sugiere meter el efectivo suelto, y Reportes e Informes de membresía sin columna del medio). Antes: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-41 El iPad estrecho sin fichas apretadas y el handoff 8 en el teléfono · 15 de octubre, más noche
+
+**El chat en una línea:** se instaló la Debug de `89c71b6` en el iPad Pro de Iván (el iPhone estaba
+«unavailable»), se miró el iPad en vertical, en ventana estrecha y con un depósito emparejado, se
+arregló lo que salió (Iván: «Todos», «Si») y después se aplicó el handoff 8, que es del teléfono.
+Todo en **`52c4869`** (Iván: «Comitealo»), sin empujar.
+
+### El iPad en vertical y estrecho
+
+- **Depósito emparejado, visto:** la ficha del ingreso dice «Llegó al banco con el depósito del corte
+  · 22 sep» con los cuatro pasos en verde, y la del corte «Visto en el banco». Se vio con una línea de
+  banco FALSA puesta solo en la base local del simulador (las líneas positivas de la Iglesia de prueba
+  son de la cuenta real de Iván); se borró al terminar. El servidor no se tocó.
+- **La sidebar fijada en vertical** dejaba ~430 pt a la ficha: «Prue-bas», «Dona-tivo», «$200.0 / 0».
+  `RootView` la cierra sola al elegir sección si la ventana mide < 1100 pt (`anchoParaSidebarFija`) y
+  vuelve a `.automatic` al ensanchar.
+- **`Esp.anchoMaestroDetalle` 640 → 740:** a la mitad del 13" en horizontal (~675 pt) la ficha quedaba
+  en ~310. Por debajo de 740 la lista ocupa todo y la ficha se empuja. Registro y Por revisar
+  estrechos, siendo regulares, usan ya la lista y la ficha del handoff 7 (caían en las del teléfono).
+- `RenglonCabecera` (Pieces): la cifra baja de renglón si al nombre no le quedan 200 pt; en las fichas
+  de Movimientos, Aportantes, Registro y Por revisar. `FilaOColumna`: los botones de «Aún no cuenta»
+  en fila si caben enteros, si no apilados.
+- Comprobante y notas se apilan si no hay ~270 pt para cada uno; «Agregar $N» en un renglón; un corte
+  ya depositado dice «Depositado» (también en el teléfono); la ficha de Ingresos/Gastos sigue al mes.
+- **No se vio el iPad en horizontal tras los cambios:** el simulador sin Simulator.app no vuelve de
+  vertical a horizontal. Los anchos de Split View se probaron en vertical estrechando la ventana.
+
+### El handoff 8 (solo teléfono)
+
+Solo cambió `Registro iPhone.dc.html` respecto al 7: 6a (que ya venía en el 7 y no se había hecho) y
+7a–7c. Todo con la `TarjetaLista` de Ingresos y Gastos.
+- **Registro:** tarjetas por mes, franja Folio/Hizo/Tipo (rojo eliminado o descuadre, verde cortes y
+  firmas, aviso notas, gris Secretaría). Filtros POR ACCIÓN con lo que existe (Iván): Todo ·
+  Eliminados · Depósitos · Membresía · Cartas y actas · Notas, solo los que tienen algo. El de área
+  sigue en el menú de la barra.
+- **Entrada:** la misma tarjeta, «Lo que se guardó» + «Texto original», nota de copia congelada y
+  acceso a Por revisar con su número. El ⋯ abre el corte o copia el texto.
+- **Depósitos:** título y subtítulo en la barra, segmentado con números, tarjeta «Por depositar»,
+  cortes en tarjeta (Entradas/Cuenta/Ficha). `DepositosViewModel`: `pendientesEntradas` y
+  `depositadosTotal` (aditivos).
+- **Por revisar:** tarjetas con franja Categoría/Tipo/Recibo (el diseño decía «Firmas 0 de 2», pero
+  un gasto se aprueba con una sola firma: Iván eligió Recibo). Al deslizar, las DOS acciones de cada
+  asunto (`swipeActions` del `List`, sin deslizar hasta el fondo). Filtros Todos · Gastos · Ingresos ·
+  Depósitos · Archivados.
+- **No hay folio de corte («D-12») ni se anotan ediciones o altas**: el diseño los dibuja.
+
+### Lo que no hay que redescubrir
+
+- **En la `safeAreaBar` de una lista, un `ScrollView` horizontal NO se dibuja** (se toca, no se ve;
+  con o sin `scrollEdgeEffectHidden`). `FilaCapsulasFiltro` usa `RenglonesQueSeParten` (bajan de
+  renglón) y cápsulas de cristal: lo que no es cristal queda bajo el desvanecido.
+- Pruebas: `TEST_RUNNER_ORIENTACION=vertical` (sin el prefijo no llega y el iPad no gira);
+  `QARediseno7IPadUITests` acepta `VENTANA=media|tercio|0.82` (≈675 pt) y `BARRA=abierta`;
+  `Handoff8TelefonoUITests` recorre las cuatro pantallas del teléfono. Tras pasar, el `xcodebuild` de
+  `aparato.sh` se queda colgado y retiene el cerrojo: matarlo.
+- En la base local del simulador, insertar en `bancoLinea` pide `comercio` no nulo (`''`).
+
+### Lo que sigue
+
+1. Instalar la Debug en el iPhone 17 Pro Max de Iván (en el mismo Wi-Fi) y reinstalar el iPad, que
+   tiene la de `89c71b6`.
+2. Sin ver: inglés y letra grande del handoff 8; tocar de verdad Aprobar/Editar al deslizar; el iPad
+   en horizontal tras estos cambios. El inspector del Mac sigue enseñando en crudo las claves nuevas
+   del Registro.
+3. `52c4869` + este resumen, solo en `mac-target`, sin empujar; las otras cuatro ramas en `89c71b6`.
+   Mac 1.0.5 (2026101101) en revisión; siguiente build > 2026101101.
 
 ---
 
