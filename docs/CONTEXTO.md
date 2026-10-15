@@ -5,13 +5,100 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **15 de octubre de 2026** (§0.-39: el handoff 6 en el iPad: Depósitos con la ficha que sugiere meter el efectivo suelto, y Reportes e Informes de membresía sin columna del medio). Antes: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **15 de octubre de 2026, tarde** (§0.-40: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro con claves nuevas en los apuntes, Por revisar — y los logos de Plaid). Antes, el mismo día (§0.-39: el handoff 6 en el iPad: Depósitos con la ficha que sugiere meter el efectivo suelto, y Reportes e Informes de membresía sin columna del medio). Antes: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-40 El handoff 7 en el iPad: Aportantes, Ingresos y Gastos, Registro y Por revisar · 15 de octubre, tarde
+
+**El chat en una línea:** se probó «Agregar $N» de Depósitos contra Supabase y después Iván trajo el
+handoff 7 (`Maestro Detalle iPad.dc.html`, pantallas 4i a 4n). Se aplicaron las seis en el iPad, una
+tras otra, con su visto bueno («Déjalo así», «Si»), más los logos de Plaid. Commit `749278d`, solo en
+`mac-target`, sin empujar.
+
+### «Agregar $N» contra Supabase
+
+- En el iPad (simulador `BEB1EA39`, Iglesia de prueba), corte «Pruebas»: la ficha propuso «Agregar
+  $930.00» (5 entradas en efectivo) y al tocarlo subieron las 5 filas de `corte_movimientos` y el
+  apunte `corteEntregado`.
+- **En iOS meter algo en un corte no dispara la subida:** la cola sale al arrancar o al volver al
+  frente. Las seis operaciones esperaron con 0 intentos hasta relanzar la app. Lo mismo pasa con un
+  ingreso nuevo. No se cambió.
+- Los $930 se sacaron después por SQL (`deleted = true`), dos veces (la segunda prueba fue la de las
+  claves del Registro). Quedan tres apuntes «Salió de la caja» de «Pruebas».
+- **El `periodo` de un corte es borrador local:** `cortes` no tiene esa columna en el servidor; viaja
+  al depósito. El «September 6» sin periodo es normal.
+
+### Lo que se hizo (todo en el iPad ancho; el teléfono no cambia salvo el logo)
+
+- **4k/4l Aportantes (`AportanteDetalle.contenidoAncho`):** secciones Resumen / Aportes / Familia /
+  Datos. Cabecera con franja: con ritmo, promedio al mes, meses con aporte y siguiente (o «Atraso N»,
+  la misma cifra que la lista); ocasional, promedio por aporte, aportes y días desde el último.
+  Constancia mes a mes: faltas en naranja solo desde el primer aporte, el mes en curso no es falta,
+  futuros rayados. Aportes recientes con folio (`Aporte.folio`, aditivo, de `OfflineMiembrosRepository`).
+- **4i/4j Ingresos y Gastos (`MovimientoDetalle.contenidoAncho`):** cabecera con franja (Método /
+  Registró / Banco), el camino al banco en cuatro pasos (ingreso: Registrado → En un corte →
+  Depositado → En el banco; gasto: Registrado → Comprobante → Retiro/Cargo en banco → Conciliado),
+  la frase de lo que falta con su botón (Ir a Depósitos, Ver corte, Buscar en Banco, Adjuntar),
+  comprobante y nota (y notas internas), e historial con solo lo que se guarda.
+  `OfflineDepositosRepository.corteDelMovimiento` y `existeCorte` (aditivos).
+- **4n Registro (`RegistroView` ancho):** filtros en un segmentado, separador por mes, filas de vuelo
+  (cápsula, nombre, tipo, cifra tachada si se eliminó, franja Folio / Hizo / Tipo) y la ficha «Lo que
+  se guardó · Copia del…» con «Abrir el corte».
+  - **Claves nuevas en los apuntes** (sin tocar el servidor; `datos` ya es JSON): `corteId`, `monto`,
+    `movimientos` y `primeraFirma` en los cuatro del corte (`fotoDelCorte`); `tipoMovimiento` en
+    `movEliminado`; `dispositivo` (`iphone`/`ipad`/`mac`) en todos, desde `anotarSuceso`.
+    Comprobado en Supabase con un `corteEntregado` nuevo. `primeraFirma` no salió: ese corte no tiene
+    `registradoPor`.
+  - Los apuntes viejos y los del web enseñan solo lo que guardaron. El web no escribe estas claves.
+- **4m Por revisar (`RevisarView` ancho):** Pendientes | Archivados con `Revision.archivado` (hoy, los
+  miembros dados de baja; lo ya aprobado no se guarda como asunto). Ficha con «Aún no cuenta» y sus
+  botones, «Antes de aprobar» (monto/fecha/categoría, recibo, banco) e historial. «Pedir recibo» es
+  «Adjuntar comprobante» (Iván: «Sí»). Las filas ya no llevan botones.
+- **Logos de Plaid:** `IconoMovimiento` en las fichas y Por revisar; en las listas de Ingresos y
+  Gastos, junto al nombre en el iPad (`FilaVuelo.icono`) y en el icono de la tarjeta del iPhone
+  (`IconoTarjetaMovimiento`). Solo si la línea emparejada trae logo.
+
+### Lo que el diseño pide y no se hizo igual
+
+- **Folio de un corte («D-12»):** no existe. **Hora de la primera firma:** no se guarda.
+- **El aparato en el historial de un movimiento («· iPad») y la fecha de subida del comprobante:** no se
+  guardan. «Buscar en Banco» abre el Banco, no la línea.
+- **«Quedará marcado en el reporte» (4m):** el reporte no marca nada; se dice la regla del umbral.
+- **Botón principal relleno de verde:** va en `.glass` con el verde (contraste en oscuro, regla de la casa).
+- «Entradas» en el Registro se queda «apuntes», y la hora en 24 h en español, como el resto.
+
+### Cómo se verificó
+
+- `Tamio` (simulador) y `TamioMac` compilan.
+- Visto en el iPad Pro 13 con la Iglesia de prueba y con la maqueta, en claro y en oscuro (Registro
+  solo en claro). Las tarjetas de Gastos del iPhone 17 Pro Max, en claro. Pruebas en `pruebas/`
+  (`FichaAportanteIPadUITests`, `FichaMovimientoIPadUITests`, `RegistroIPadUITests`,
+  `RevisarIPadUITests`, `GastosLogoTelefonoUITests`, `AgregarAlCorteIPadUITests`), con
+  `pruebas/aparato.sh`. Solo navegan, salvo la de «Agregar $N».
+- **Sin ver:** el ingreso en un corte sin depositar («Ver corte»), inglés, Split View, y la ficha del
+  teléfono de Aportantes y movimientos (mismo código que antes).
+
+### Lo que se vio y no hay que redescubrir
+
+- **El gasto 81 («ez pass», tarjeta, $80) estaba emparejado con un Zelle a Ivan Garcia:** lo destapó el
+  logo. Iván pidió deshacerlo; se hizo por SQL en `banco_movimientos` (lo mismo que «Deshacer
+  pareja»). El 82 (marcos, «Efectivo», $200) también es un Zelle: la pareja cuadra, el método no.
+- **En XCUITest, las filas de vuelo de Aportantes salen como `StaticText`**, no como botón, y el buscador
+  de la lista es un `TextField`. «Registro» a secas choca con «Registro de servicios».
+- `aparato.sh` copia también `build/` (3.9 GB); el disco quedó con ~22 GB libres.
+
+### Lo que sigue
+
+1. Que Iván lo vea en sus aparatos (no se instaló).
+2. `mac-target` va 1 por delante de origin con `749278d` (+ este resumen). Las otras cuatro ramas
+   siguen en `b90f6e1`. Mac 1.0.5 (2026101101) en revisión; siguiente build > 2026101101.
 
 ---
 
