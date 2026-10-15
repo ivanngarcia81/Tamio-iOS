@@ -198,10 +198,21 @@ enum CalculadoraReportes {
     /// La serie de la mini gráfica: los meses que preceden al elegido, sin
     /// pasarse de él. Antes se copiaba siempre la misma lista de la semilla,
     /// así que cambiar de mes movía los KPI y dejaba la gráfica en agosto.
+    ///
+    /// **Seis meses SEGUIDOS, con 0 en los que no tuvieron movimientos.** Antes
+    /// salían solo los meses con datos y sin año, así que la Iglesia de prueba
+    /// enseñaba «Mar Nov Ene Sep Oct» —de 2024 a 2026— y parecía un orden roto.
     private static func serie(_ filas: [FilaMensual], hasta i: Int) -> [MesAporte] {
-        filas[...i].suffix(mesesDeHistoria).map { f in
-            let fecha = Fechas.fechaDePeriodo(f.clave)
-            return MesAporte(mes: fecha.map(L.mesCorto) ?? f.clave, monto: f.balance)
+        let clave = filas[i].clave
+        guard let fin = Fechas.fechaDePeriodo(clave) else {
+            return [MesAporte(mes: clave, monto: filas[i].balance)]
+        }
+        let balances = Dictionary(uniqueKeysWithValues: filas.map { ($0.clave, $0.balance) })
+        return (0..<mesesDeHistoria).reversed().compactMap { atras in
+            guard let fecha = Calendar.current.date(byAdding: .month, value: -atras, to: fin)
+            else { return nil }
+            return MesAporte(mes: L.mesCorto(fecha),
+                             monto: balances[Fechas.clavePeriodo(fecha)] ?? 0)
         }
     }
 
