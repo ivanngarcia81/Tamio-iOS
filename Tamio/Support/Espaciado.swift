@@ -50,7 +50,13 @@ enum Esp {
     /// A partir de este ancho caben la columna maestra y el detalle a la vez;
     /// por debajo, la lista ocupa la pantalla y el detalle se empuja. Estaba
     /// escrito como `640` en las once pantallas que lo usan.
-    static let anchoMaestroDetalle: CGFloat = 640
+    ///
+    /// **740 y no 640 desde el 15-oct.** Con 640, una ventana a la mitad del
+    /// 13" en horizontal (~675 pt) dejaba a la ficha ~310 pt al lado de la
+    /// lista: pestañas «Res… Apo…», meses de la gráfica en «…», «Septem-ber 6».
+    /// 740 = 320 de lista + ~420 que pide la ficha ancha; el iPad mini en
+    /// vertical (744) sigue con las dos columnas.
+    static let anchoMaestroDetalle: CGFloat = 740
 
     /// Ancho de la columna maestra. Había **siete** valores para el mismo rol
     /// —296, 300, 320, 340, 360, 380 y 400— y todos detrás del mismo

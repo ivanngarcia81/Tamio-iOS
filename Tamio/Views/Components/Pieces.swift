@@ -1325,3 +1325,191 @@ enum SimboloMetodo {
         }
     }
 }
+
+// MARK: - Nombre y cifra de la cabecera de una ficha del iPad
+
+/// **Icono y nombre a la izquierda, cifra a la derecha, si al nombre le quedan
+/// `minimoNombre` pt; si no, la cifra baja a su propio renglón.**
+///
+/// Con la sidebar fijada en vertical, o en una ventana estrecha, a la ficha le
+/// quedaban ~430 pt y la cifra de 40 pt dejaba al nombre ~120: partía
+/// «Prue-bas» y «Dona-tivo» con guion, y «Ana / Torres» en dos. Un
+/// `ViewThatFits` no sirve: compara el nombre en UN renglón, así que en el
+/// iPad ancho bajaba la cifra de cualquier nombre largo que antes cabía bien
+/// en dos renglones. Aquí solo cuenta el sitio que le queda al nombre.
+///
+/// Dos subviews: el bloque del icono y el nombre, y la cifra. `minimoNombre`
+/// incluye el icono (56 + 14): con 200 caben enteras «Donativo» y «Pruebas» en
+/// `.title` grueso.
+struct RenglonCabecera: Layout {
+    var minimoNombre: CGFloat = 200
+    var espacio: CGFloat = 8
+    var espacioVertical: CGFloat = 10
+
+    private func apilar(_ ancho: CGFloat, _ cifra: CGSize) -> Bool {
+        ancho - cifra.width - espacio < minimoNombre
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        let cifra = subviews[1].sizeThatFits(.unspecified)
+        let ancho = proposal.width
+            ?? subviews[0].sizeThatFits(.unspecified).width + espacio + cifra.width
+        if apilar(ancho, cifra) {
+            let nombre = subviews[0].sizeThatFits(ProposedViewSize(width: ancho, height: nil))
+            return CGSize(width: ancho, height: nombre.height + espacioVertical + cifra.height)
+        }
+        let nombre = subviews[0].sizeThatFits(ProposedViewSize(width: ancho - cifra.width - espacio, height: nil))
+        return CGSize(width: ancho, height: max(nombre.height, cifra.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let cifra = subviews[1].sizeThatFits(.unspecified)
+        if apilar(bounds.width, cifra) {
+            let nombre = subviews[0].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nombre.height))
+            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + nombre.height + espacioVertical),
+                              proposal: ProposedViewSize(cifra))
+        } else {
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
+                              proposal: ProposedViewSize(width: bounds.width - cifra.width - espacio, height: nil))
+            subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
+                              proposal: ProposedViewSize(cifra))
+        }
+    }
+}
+
+/// **Botones en fila, repartiéndose el ancho, si caben enteros; si no, uno bajo
+/// el otro a todo lo ancho.** Mide cada botón a su tamaño ideal —con el relleno
+/// del estilo de cristal—, que es lo que `ViewThatFits` no hacía bien: daba por
+/// buena la fila cortando «Devolver al tes…» en el iPad en vertical.
+struct FilaOColumna: Layout {
+    var espacio: CGFloat = 10
+
+    private func cabe(_ ancho: CGFloat, _ subviews: Subviews) -> Bool {
+        let ideales = subviews.map { $0.sizeThatFits(.unspecified).width }
+        // Repartidos a partes iguales: el más ancho manda.
+        let mayor = ideales.max() ?? 0
+        return mayor * CGFloat(subviews.count) + espacio * CGFloat(max(subviews.count - 1, 0)) <= ancho
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let ancho = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width }
+            + espacio * CGFloat(subviews.count - 1)
+        if cabe(ancho, subviews) {
+            let cada = (ancho - espacio * CGFloat(subviews.count - 1)) / CGFloat(subviews.count)
+            let alto = subviews.map { $0.sizeThatFits(ProposedViewSize(width: cada, height: nil)).height }.max() ?? 0
+            return CGSize(width: ancho, height: alto)
+        }
+        let altos = subviews.map { $0.sizeThatFits(ProposedViewSize(width: ancho, height: nil)).height }
+        return CGSize(width: ancho, height: altos.reduce(0, +) + espacio * CGFloat(subviews.count - 1))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        if cabe(bounds.width, subviews) {
+            let cada = (bounds.width - espacio * CGFloat(subviews.count - 1)) / CGFloat(subviews.count)
+            var x = bounds.minX
+            for s in subviews {
+                s.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
+                        proposal: ProposedViewSize(width: cada, height: bounds.height))
+                x += cada + espacio
+            }
+        } else {
+            var y = bounds.minY
+            for s in subviews {
+                let alto = s.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+                s.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: alto))
+                y += alto + espacio
+            }
+        }
+    }
+}
+
+/// **La fila de filtros del teléfono, una cápsula por opción con su número**
+/// (handoff 8: Registro y Por revisar). La elegida, teñida de verde; las
+/// otras, de cristal. Si no caben en un renglón, bajan al siguiente.
+///
+/// **De cristal y no rellenas, como dibuja el diseño**: van en la
+/// `safeAreaBar` de una lista, y ahí lo que no es cristal queda DEBAJO del
+/// desvanecido del borde. Rellenas de blanco y verde no se veían (se tocaban,
+/// pero no se veían); es la misma regla que ya llevan las cabeceras de
+/// Depósitos y Membresía.
+struct FilaCapsulasFiltro<ID: Hashable>: View {
+    let opciones: [(id: ID, etiqueta: String, n: Int)]
+    @Binding var elegida: ID
+    @Environment(\.colorScheme) private var esquema
+
+    var body: some View {
+        // **Sin `ScrollView`: si no caben, bajan de renglón.** Dentro de la
+        // barra de la lista, una fila con scroll horizontal no se dibujaba
+        // (se tocaba, pero no se veía; medido en el iPhone 17 Pro Max el
+        // 15-oct, con y sin su propio desvanecido).
+        GlassEffectContainer(spacing: 8) {
+                RenglonesQueSeParten(espacio: 8) {
+                    ForEach(opciones, id: \.id) { o in
+                        let activa = o.id == elegida
+                        Button { withAnimation(.snappy) { elegida = o.id } } label: {
+                            HStack(spacing: 6) {
+                                Text(o.etiqueta).fontWeight(.semibold)
+                                Text("\(o.n)").fontWeight(.medium).opacity(0.75).monospacedDigit()
+                            }
+                            .font(.subheadline)
+                            .lineLimit(1)
+                            .foregroundStyle(activa ? Paleta.sobre(Paleta.brand, esquema) : Color.primary)
+                            .padding(.horizontal, 14).frame(minHeight: 36)
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(activa ? .regular.tint(Paleta.brand).interactive() : .regular.interactive(),
+                                     in: .capsule)
+                        .accessibilityAddTraits(activa ? .isSelected : [])
+                    }
+                }
+            }
+            .padding(.horizontal, Esp.pantalla)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Las vistas en fila, y la que no cabe baja al renglón siguiente, como las
+/// palabras de un párrafo. Para las cápsulas de `FilaCapsulasFiltro`.
+struct RenglonesQueSeParten: Layout {
+    var espacio: CGFloat = 8
+
+    private func renglones(_ ancho: CGFloat, _ subviews: Subviews) -> [[(Int, CGSize)]] {
+        var r: [[(Int, CGSize)]] = [[]]
+        var x: CGFloat = 0
+        for (i, s) in subviews.enumerated() {
+            let t = s.sizeThatFits(.unspecified)
+            if x > 0 && x + t.width > ancho { r.append([]); x = 0 }
+            r[r.count - 1].append((i, t))
+            x += t.width + espacio
+        }
+        return r
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ancho = proposal.width ?? .infinity
+        let r = renglones(ancho, subviews)
+        let alto = r.map { $0.map(\.1.height).max() ?? 0 }.reduce(0, +) + espacio * CGFloat(max(r.count - 1, 0))
+        let usado = r.map { $0.map(\.1.width).reduce(0, +) + espacio * CGFloat(max($0.count - 1, 0)) }.max() ?? 0
+        return CGSize(width: proposal.width ?? usado, height: alto)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for renglon in renglones(bounds.width, subviews) {
+            var x = bounds.minX
+            let alto = renglon.map(\.1.height).max() ?? 0
+            for (i, t) in renglon {
+                subviews[i].place(at: CGPoint(x: x, y: y + (alto - t.height) / 2), proposal: ProposedViewSize(t))
+                x += t.width + espacio
+            }
+            y += alto + espacio
+        }
+    }
+}

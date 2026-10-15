@@ -189,17 +189,24 @@ struct CorteDetalle: View {
                     .foregroundStyle(Paleta.enlace)
                 }
                 VStack(alignment: .leading, spacing: 0) {
+                    // **En un corte ya depositado no hay nada «en mano» ni
+                    // «listo»:** el efectivo suelto de la iglesia no es de este
+                    // corte, y decía «de $930.00 sin depositar en mano» y «Listo
+                    // para depositar» junto a «Visto en el banco».
                     filaChip(L.t("Efectivo", "Cash"),
                              monto: corte.efectivoSeleccionado,
-                             sub: L.t("de \(Money.fmt(corte.efectivoEnCaja)) sin depositar en mano",
-                                      "of \(Money.fmt(corte.efectivoEnCaja)) undeposited on hand"))
+                             sub: corte.sinDepositar
+                                ? L.t("de \(Money.fmt(corte.efectivoEnCaja)) sin depositar en mano",
+                                      "of \(Money.fmt(corte.efectivoEnCaja)) undeposited on hand")
+                                : nil)
                     Divider()
                     filaChip(L.t("Cheques (\(corte.chequesCount))", "Checks (\(corte.chequesCount))"),
                              monto: corte.chequesMonto,
                              sub: corte.chequesCount == 0 ? nil
                                 : L.t("Se depositan con la misma ficha", "Deposited on the same slip"))
                     Divider()
-                    filaChip(L.t("Listo para depositar", "Ready to deposit"),
+                    filaChip(corte.sinDepositar ? L.t("Listo para depositar", "Ready to deposit")
+                                                : L.t("Depositado", "Deposited"),
                              monto: corte.listoParaDepositar, sub: nil, destacada: true)
                 }
                 if corte.sinDepositar, !sugeridos.isEmpty { sugerencia }
@@ -251,7 +258,10 @@ struct CorteDetalle: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(Catalogos.etiquetaDeCategoria(m.categoria)) · \(dia.string(from: m.fecha))")
                                 .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                            // Un renglón: en una ficha estrecha la cifra se partía
+                            // en «$200.0 / 0».
                             Text(Money.fmt(m.monto)).font(.body.weight(.semibold)).monospacedDigit()
+                                .lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -266,17 +276,11 @@ struct CorteDetalle: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            HStack(spacing: 10) {
-                Button { onAgregarAlCorte?(lista.map(\.id)) } label: {
-                    Text(L.t("Agregar \(Money.fmt(total))", "Add \(Money.fmt(total))"))
-                        .fontWeight(.semibold).padding(.horizontal, 8).padding(.vertical, 4)
-                }
-                .buttonStyle(.glassProminent).tint(Paleta.brand)
-                Button { mostrarNuevoMovimiento = true } label: {
-                    Label(L.t("Elegir cuáles", "Choose which"), systemImage: "line.3.horizontal")
-                        .padding(.horizontal, 4).padding(.vertical, 4)
-                }
-                .buttonStyle(.glass)
+            // Lado a lado si caben; si no, uno bajo el otro, antes que partir
+            // «Agregar $930.00» en dos renglones.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { botonAgregar(lista, total); botonElegir }
+                VStack(alignment: .leading, spacing: 10) { botonAgregar(lista, total); botonElegir }
             }
         }
         .padding(16)
@@ -284,6 +288,22 @@ struct CorteDetalle: View {
         .background(Paleta.brand.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
             .strokeBorder(Paleta.brand.opacity(0.35), lineWidth: 1.5))
+    }
+
+    private func botonAgregar(_ lista: [Movimiento], _ total: Centavos) -> some View {
+        Button { onAgregarAlCorte?(lista.map(\.id)) } label: {
+            Text(L.t("Agregar \(Money.fmt(total))", "Add \(Money.fmt(total))"))
+                .fontWeight(.semibold).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 4)
+        }
+        .buttonStyle(.glassProminent).tint(Paleta.brand)
+    }
+
+    private var botonElegir: some View {
+        Button { mostrarNuevoMovimiento = true } label: {
+            Label(L.t("Elegir cuáles", "Choose which"), systemImage: "line.3.horizontal")
+                .lineLimit(1).padding(.horizontal, 4).padding(.vertical, 4)
+        }
+        .buttonStyle(.glass)
     }
 
     private var etiquetaSugerido: some View {
@@ -520,8 +540,11 @@ struct CorteDetalle: View {
                          monto: corte.efectivoSeleccionado,
                          // El efectivo en caja ya no se teclea: son los ingresos
                          // en efectivo que ningún corte depositado reclama.
-                         sub: L.t("De \(Money.fmt(corte.efectivoEnCaja)) sin depositar en caja",
-                                  "Of \(Money.fmt(corte.efectivoEnCaja)) undeposited on hand"))
+                         // Ya depositado, como en el iPad: nada «en caja».
+                         sub: corte.sinDepositar
+                            ? L.t("De \(Money.fmt(corte.efectivoEnCaja)) sin depositar en caja",
+                                  "Of \(Money.fmt(corte.efectivoEnCaja)) undeposited on hand")
+                            : nil)
                 Divider()
                 filaChip(L.t("Cheques (\(corte.chequesCount))", "Checks (\(corte.chequesCount))"),
                          monto: corte.chequesMonto,
@@ -529,7 +552,8 @@ struct CorteDetalle: View {
                             ? nil
                             : L.t("Se depositan con la misma ficha", "Deposited on the same slip"))
                 Divider()
-                filaChip(L.t("Listo para depositar", "Ready to deposit"),
+                filaChip(corte.sinDepositar ? L.t("Listo para depositar", "Ready to deposit")
+                                            : L.t("Depositado", "Deposited"),
                          monto: corte.listoParaDepositar,
                          sub: nil, destacada: true)
             }

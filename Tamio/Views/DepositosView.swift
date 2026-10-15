@@ -75,11 +75,8 @@ struct DepositosView: View {
         // ESTADOS de un corte, no secciones distintas, así que nombran la
         // pantalla igual que el título y gana el control, que además se toca.
         // Mismo criterio que Ingresos/Gastos y Aportantes.
-        if compacto {
-            ToolbarItem(placement: .title) {
-                pickerEstado.frame(maxWidth: 200)
-            }
-        }
+        // En el teléfono el segmentado ya no va en el lugar del título: baja
+        // bajo la barra con sus números y el título vuelve (handoff 8, 7b).
         // Item PROPIO, no un `ToolbarItemGroup` compartido con "Nuevo": dentro
         // de un grupo los dos comparten UNA cápsula, y el de ordenar se quedaba
         // sin fondo propio, pegado al `+`. Es el mismo arreglo que ya se hizo
@@ -136,20 +133,11 @@ struct DepositosView: View {
         .tint(Paleta.brand)
     }
 
-    private var pickerEstado: some View {
-        Picker(L.t("Estado", "Status"), selection: $vm.estado) {
-            Text(L.t("Pendientes", "Pending")).tag(EstadoDeposito.pendiente)
-            Text(L.t("Depositados", "Deposited")).tag(EstadoDeposito.depositado)
-        }
-        .pickerStyle(.segmented)
-    }
-
     /// **Dos cápsulas de cristal, y SOLO para la columna del iPad.**
     ///
-    /// `pickerEstado` sigue existiendo y sigue siendo un `Picker`: en el
-    /// teléfono vive en `ToolbarItem(placement: .title)`, donde el sistema ya le
-    /// pone su cápsula —glass dentro de glass es lo que Apple desaconseja—. Ese
-    /// no se toca. Aquí es al revés: esto va dentro de `cabeceraLista`, que se
+    /// El teléfono tenía un `Picker` en `ToolbarItem(placement: .title)`, donde
+    /// el sistema ya le pone su cápsula; desde el handoff 8 baja a la lista
+    /// (`segmentadoTelefono`). Aquí: esto va dentro de `cabeceraLista`, que se
     /// monta con `safeAreaBar`, y una `safeAreaBar` NO pone cápsula ninguna: el
     /// fondo opaco de UIKit del segmentado quedaba como un parche gris sobre el
     /// cristal.
@@ -291,55 +279,82 @@ struct DepositosView: View {
             .colchonInferior()
     }
 
-    /// **Solo en iPad.** En el teléfono el segmentado se fue al lugar del
-    /// título, y una cabecera con el material y nada dentro seguía comiéndose
-    /// su franja de alto y empujando la primera fila hacia abajo: por eso la
-    /// rama compacta no devuelve una cabecera vacía, sino ninguna.
+    /// **El segmentado, en los dos aparatos.** En el iPad, las dos cápsulas de
+    /// la columna; en el teléfono, desde el handoff 8, el segmentado con sus
+    /// números (antes vivía en el lugar del título y aquí iba solo la franja
+    /// de lo pendiente, que ahora es la tarjeta «Por depositar»).
     ///
-    /// En iPad se queda, y ahí el material tiene sentido: es lo que la lista
-    /// atraviesa al desplazarse. Vive en la CABECERA y no detrás de la columna
-    /// entera, donde no tenía nada que difuminar y se resolvía como gris plano.
+    /// Vive en la CABECERA y no detrás de la columna entera, donde no tenía
+    /// nada que difuminar y se resolvía como gris plano.
     @ViewBuilder
     private var cabeceraLista: some View {
         if !compacto {
             selectorEstadoColumna
                 .padding(.horizontal, Esp.pantalla).padding(.vertical, Esp.chip)
-        } else if vm.pendientesCount > 0 {
-            // **En el teléfono, lo que espera.** El segmentado se fue al lugar
-            // del título y aquí no quedaba nada, pero el pie sí decía algo que
-            // no está en ninguna otra parte de esta pantalla: cuánto dinero
-            // hay contado y sin depositar. Sube aquí, donde no se apila sobre
-            // la barra de pestañas ni corta la última fila.
-            //
-            // Con cero pendientes no se dibuja: una franja que dice "0" ocupa
-            // el mismo alto que una que avisa, y esta pantalla existe para
-            // avisar.
-            HStack {
-                Text(L.t("\(vm.pendientesCount) corte\(vm.pendientesCount == 1 ? "" : "s") pendiente\(vm.pendientesCount == 1 ? "" : "s")",
-                         "\(vm.pendientesCount) pending batch\(vm.pendientesCount == 1 ? "" : "es")"))
-                    .foregroundStyle(.secondary)
-                Spacer()
+        } else {
+            segmentadoTelefono
+                .padding(.horizontal, Esp.pantalla).padding(.vertical, Esp.hueco)
+        }
+    }
+
+    /// **Pendientes | Depositados, cada uno con su número**, en una sola
+    /// cápsula como el diseño. El dinero que espera, que vivía aquí, se va a
+    /// la tarjeta «Por depositar» del principio de la lista.
+    private var segmentadoTelefono: some View {
+        HStack(spacing: 0) {
+            segmento(.pendiente, L.t("Pendientes", "Pending"), vm.pendientesCount)
+            segmento(.depositado, L.t("Depositados", "Deposited"), vm.depositadosTotal)
+        }
+        .padding(3)
+        .glassEffect(.regular, in: .capsule)
+    }
+
+    private func segmento(_ valor: EstadoDeposito, _ nombre: String, _ n: Int) -> some View {
+        let activa = vm.estado == valor
+        return Button { vm.estado = valor } label: {
+            HStack(spacing: 6) {
+                Text(nombre).fontWeight(.semibold)
+                Text("\(n)").fontWeight(.medium).foregroundStyle(.secondary).monospacedDigit()
+            }
+            .font(.subheadline).lineLimit(1).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, minHeight: 34)
+            .background {
+                if activa {
+                    Capsule().fill(Paleta.superficieFila)
+                        .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(activa ? .isSelected : [])
+    }
+
+    /// Lo que espera en caja, al principio de la lista: el dato por el que se
+    /// abre esta pantalla, ahora en grande.
+    private var tarjetaPorDepositar: some View {
+        let n = vm.pendientesCount, e = vm.pendientesEntradas
+        return HStack(alignment: .bottom, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L.t("Por depositar", "To deposit"))
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 Text(Money.fmt(vm.pendientesMonto))
-                    .fontWeight(.semibold)
+                    .font(.largeTitle.weight(.heavy)).monospacedDigit()
                     .foregroundStyle(Paleta.aviso)
                     .lineLimit(1).minimumScaleFactor(0.5)
             }
-            .font(.footnote)
-            .monospacedDigit()
-            .padding(.horizontal, Esp.pantalla).padding(.vertical, Esp.hueco)
-        // **Cristal propio, por la regla del 16-sep.** `safeAreaBar` no pinta
-        // nada: reserva sitio y marca el borde bajo el que desvanecer, pero la
-        // superficie la trae el contenido. Esto es texto pelado —sin cápsulas
-        // que traigan su cristal—, así que se pintaba directamente sobre las
-        // filas que se desvanecen y los dos textos se peleaban.
-        //
-        // El §0.-4 dio esto por bueno —"comprobado que aguanta"— pero con los
-        // datos de muestra de entonces NO HABÍA NADA QUE DESPLAZAR. Con la
-        // lista desbordando, no aguanta: es el mismo fallo que se vio en los
-        // pies de Membresía y Aportantes.
-            .glassEffect(.regular, in: .capsule)
-            .padding(.horizontal, Esp.chip).padding(.vertical, 6)
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(L.t("\(n) corte\(n == 1 ? "" : "s")", "\(n) batch\(n == 1 ? "" : "es")"))
+                    .font(.headline)
+                Text(L.t("\(e) entrada\(e == 1 ? "" : "s")", "\(e) entr\(e == 1 ? "y" : "ies")"))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            .padding(.bottom, 6)
         }
+        .padding(.horizontal, 24).padding(.vertical, 18)
+        .background(Paleta.superficieFila, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     private func lista(wide: Bool) -> some View {
@@ -362,8 +377,14 @@ struct DepositosView: View {
                                          raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
                     }
                 } else {
+                    if vm.estado == .pendiente && vm.pendientesCount > 0 {
+                        tarjetaPorDepositar.tarjetaDeLista()
+                    }
                     ForEach(items) { c in
-                        fila(c, wide: wide, marcas: marcas)
+                        tarjetaCorte(c, marcas: marcas)
+                            .contentShape(Rectangle())
+                            .onTapGesture { vm.seleccionId = c.id; abierto = c }
+                            .tarjetaDeLista()
                     }
                 }
             }
@@ -373,6 +394,7 @@ struct DepositosView: View {
                              "A batch stays pending until you record the bank slip."))
                         .font(.caption).foregroundStyle(.secondary)
                         .listRowBackground(Color(.clear))
+                        .listRowSeparator(.hidden)
                 }
             }
         }
@@ -442,48 +464,66 @@ struct DepositosView: View {
         return EstadoFila(texto: L.t("Depositado", "Deposited"), color: .secondary)
     }
 
-    private func fila(_ c: Corte, wide: Bool,
-                      marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>)) -> some View {
-        // Misma convención que Ingresos/Gastos y Aportantes: tarjeta solo en
-        // compacto, y barra de selección solo donde la selección se ve (en
-        // compacto se navega fuera, así que no hay nada seleccionado a la vista).
-        let esSel = c.id == vm.seleccionId && wide
-        return Button {
-            vm.seleccionId = c.id
-            abierto = c
-        } label: {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(c.titulo).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    Text(c.subtitulo).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 6)
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text(Money.fmt(c.montoTotal)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                    if c.sinDepositar {
-                        Text(L.t("Sin depositar", "Not deposited"))
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(Paleta.aviso)
-                            .padding(.horizontal, Esp.hueco).padding(.vertical, 2)
-                            .background(Paleta.avisoFill, in: Capsule())
-                    } else if let d = c.deposito {
-                        // 4b: el banco lo vio (y cuándo) o todavía no llegó.
-                        MarcaBanco(linea: marcas.vistos[d.id], sinLlegar: marcas.sinLlegar.contains(d.id))
-                    }
-                }
+    /// **El corte en la tarjeta de Ingresos y Gastos** (handoff 8, 7b): el día
+    /// y su estado arriba, el nombre del corte en grande con su cuenta debajo
+    /// y el monto al lado; en la franja, cuántas entradas, a qué cuenta y si
+    /// ya tiene la ficha del banco.
+    private func tarjetaCorte(_ c: Corte,
+                              marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>)) -> some View {
+        // Un corte depositado sin ficha del banco (los importados) no tiene
+        // estado en la fila del iPad; en la tarjeta dice «Depositado» igual.
+        let estado = estadoVuelo(c, marcas: marcas)
+            ?? (c.sinDepositar ? nil : EstadoFila(texto: L.t("Depositado", "Deposited"), color: .secondary))
+        let cuenta = c.sinCuenta ? L.t("Sin cuenta asignada", "No account assigned") : c.registro.cuenta
+        let n = c.cuantos
+        let tono: TonoFranja = {
+            if c.sinDepositar { return n == 0 ? .gris : .aviso }
+            guard let d = c.deposito else { return .gris }
+            if marcas.vistos[d.id] != nil { return .verde }
+            return marcas.sinLlegar.contains(d.id) ? .aviso : .gris
+        }()
+        let colorEstado: Color = estado.map { $0.color == .secondary || $0.color == .primary
+            ? CapsulaTarjeta.grisTerminal : $0.color } ?? CapsulaTarjeta.grisTerminal
+        let ficha = c.deposito?.tieneRecibo == true ? L.t("Sí", "Yes") : L.t("Falta", "Missing")
+        return TarjetaLista(
+            cabecera: fechaTarjeta(c.registro.fecha),
+            capsulas: estado.map { [CapsulaTarjeta(texto: [$0.prefijo, $0.texto].filter { !$0.isEmpty }.joined(separator: " "),
+                                                   color: colorEstado)] } ?? [],
+            icono: IconoTarjeta(simbolo: "building.columns.fill",
+                                color: c.sinDepositar && n > 0 ? Paleta.aviso : (tono == .verde ? Paleta.brand : CapsulaTarjeta.grisTerminal)),
+            titulo: c.titulo,
+            detalle: cuenta,
+            cifra: Money.fmt(c.montoTotal),
+            colorCifra: c.montoTotal == 0 ? .secondary : .primary,
+            franja: [.init(rotulo: L.t("Entradas", "Entries"), valor: "\(n)"),
+                     .init(rotulo: L.t("Cuenta", "Account"), valor: c.sinCuenta ? "—" : Self.cuentaCorta(c.registro.cuenta)),
+                     .init(rotulo: L.t("Ficha", "Slip"), valor: ficha)],
+            tono: tono
+        ) {
+            Button { vm.seleccionId = c.id; abierto = c } label: {
+                Label(L.t("Abrir el corte", "Open the batch"), systemImage: "banknote")
             }
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        // La selección persistente es idioma de iPad, donde la lista y el
-        // detalle conviven. En el teléfono la fila NAVEGA, y al volver se
-        // quedaba pintada como si siguiera abierta —y en la bitácora de cultos
-        // encima prometía algo que el menú "Acciones" niega a propósito: sus
-        // tres acciones se apagan porque no hay culto delante—. Misma línea que
-        // ya llevan Ingresos y Aportantes.
-        .filaDeLista(seleccionada: esSel && !compacto, columna: wide)
+    }
+
+    /// «Key Smart Checking ••3610» → «Key ••3610»: en la franja cabe la marca
+    /// y la terminación; el nombre entero va debajo del título.
+    static func cuentaCorta(_ cuenta: String) -> String {
+        let partes = cuenta.split(separator: " ")
+        guard let primera = partes.first, partes.count > 2,
+              let cola = partes.last, cola.contains("•") || cola.contains("·") else { return cuenta }
+        return "\(primera) \(cola)"
+    }
+
+    /// «Dom, 6 sep» · «Sun, Sep 6»; con el año si no es el de ahora. Como en
+    /// las tarjetas de Ingresos.
+    private func fechaTarjeta(_ clave: String) -> String {
+        guard let d = Fechas.diaDeCalendario(clave) else { return clave }
+        let cal = Calendar.current
+        let esteAnio = cal.component(.year, from: d) == cal.component(.year, from: Date())
+        let formato = esteAnio ? L.t("EEE, d MMM", "EEE, MMM d") : L.t("EEE, d MMM yyyy", "EEE, MMM d, yyyy")
+        let s = L.formateador(formato).string(from: d).replacingOccurrences(of: ".", with: "")
+        return s.prefix(1).uppercased() + s.dropFirst()
     }
 }
 
@@ -502,7 +542,12 @@ private struct EncabezadoDepositos: ViewModifier {
 
     func body(content: Content) -> some View {
         if compacto {
-            content.navigationBarTitleDisplayMode(.inline)
+            // Con título otra vez (handoff 8, 7b): el segmentado bajó a la
+            // lista y el nombre de la pantalla ya no lo dice nadie más.
+            content
+                .encabezadoNav(L.t("Depósitos", "Deposits"),
+                               L.t("Cortes por cuenta de banco", "Batches by bank account"))
+                .navigationBarTitleDisplayMode(.inline)
         } else {
             content
                 .encabezadoNav(L.t("Depósitos", "Deposits"), subtitulo)

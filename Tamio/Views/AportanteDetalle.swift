@@ -685,20 +685,20 @@ extension AportanteDetalle {
                         Pill(texto: a.estado.etiqueta, color: a.estado.color)
                     }
                 }
-                HStack(alignment: .center, spacing: 14) {
-                    Avatar(iniciales: a.iniciales, color: a.estado.color, lado: 56)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(a.nombre).font(.title.weight(.heavy))
-                            .lineLimit(2).minimumScaleFactor(0.8)
-                        Text(subtituloCabecera).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                RenglonCabecera {
+                    HStack(alignment: .center, spacing: 14) {
+                        Avatar(iniciales: a.iniciales, color: a.estado.color, lado: 56)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(a.nombre).font(.title.weight(.heavy))
+                                .lineLimit(2).minimumScaleFactor(0.8)
+                            Text(subtituloCabecera).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
-                    Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 2) {
                         AmountText(cents: total, size: 40, color: total == 0 ? .secondary : Paleta.brand)
                         Text(L.t("Total \(String(anioEnCurso))", "Total \(String(anioEnCurso))"))
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
-                    .layoutPriority(1)
                 }
             }
             .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 18)

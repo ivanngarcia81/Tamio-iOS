@@ -12,6 +12,9 @@ struct RegistroView: View {
     /// La nota recién guardada, para bajar a ella: la lista se quedaba donde
     /// estaba y la nota, arriba y fuera de la vista (QA, 12-oct).
     @State private var recienEscrita: String?
+    /// El filtro por acción del teléfono (handoff 8, 6a). El de área
+    /// (`vm.filtro`) sigue en el menú de la barra: este va encima.
+    @State private var accion: AccionRegistro = .todo
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(Navegacion.self) private var nav: Navegacion?
 
@@ -35,7 +38,12 @@ struct RegistroView: View {
                     if let a = vm.seleccion { fichaAncha(a) } else { estadoVacio }
                 }
             } else {
-                listaColumna(ancha: false)
+                // **El iPad estrecho también con el handoff 7.** Desde que lista
+                // y ficha van juntas a partir de 740 pt (antes 640), a esta rama
+                // llega una ventana a la mitad del 13" en horizontal, que es
+                // regular: ahí las filas de vuelo y «Lo que se guardó» caben a
+                // todo lo ancho. El teléfono sigue con lo suyo.
+                listaColumna(ancha: !compacto)
                     .navigationDestination(item: $abierto) { a in
                         // **La ficha se busca por id, no se usa la copia que la abrió.**
                         // `abierto` guarda un VALOR, y un valor no cambia: lo
@@ -45,9 +53,12 @@ struct RegistroView: View {
                         // ficha decía "Folio P-9" —sin subir— mientras la lista
                         // y el servidor ya decían "Folio 9". Es el mismo
                         // remedio que ya usaban Depósitos y Membresía.
-                        apunteDetalle(vm.todos.first { $0.id == a.id } ?? a)
-                            .navigationTitle(L.t("Apunte", "Entry"))
-                            .navigationBarTitleDisplayMode(.inline)
+                        let vigente = vm.todos.first { $0.id == a.id } ?? a
+                        if compacto {
+                            entradaTelefono(vigente)
+                        } else {
+                            fichaAncha(vigente)
+                        }
                     }
             }
         }
@@ -136,7 +147,7 @@ struct RegistroView: View {
             // navegación. Se veía en la captura del 16-sep en claro: "Ana Lucía
             // Torres went from visitor…" legible a través de la barra.
             .safeAreaBar(edge: .top, spacing: 0) {
-                if ancha { chipsFiltro } else { cabeceraRegistro }
+                if ancha { chipsFiltro } else { chipsAccion }
             }
             // **Las dos cosas, porque son dos problemas.** Medido el 16-sep en
             // el iPhone, píxeles legibles en la franja bajo la barra de
@@ -161,35 +172,6 @@ struct RegistroView: View {
             .colchonInferior()
     }
 
-    /// **Qué va en la barra: lo que estás viendo.**
-    ///
-    /// Los filtros ya no pueden volver aquí —viven en el menú de la barra de
-    /// navegación desde `2f3d53f`, y devolverlos sería deshacer esa decisión—,
-    /// pero la pantalla necesita una barra de verdad o el desvanecido no
-    /// existe. Así que se reparte: **el botón dice lo que puedes CAMBIAR, y
-    /// esta cápsula dice lo que estás VIENDO**.
-    ///
-    /// Va siempre, también con "Todo": una barra que aparece y desaparece deja
-    /// el desvanecido funcionando a ratos, que es peor que no tenerlo porque el
-    /// fallo solo sale en algunas posturas.
-    private var cabeceraRegistro: some View {
-        HStack(spacing: 8) {
-            Text("\(vm.filtro.etiqueta) · \(vm.count(vm.filtro))")
-                .font(.caption.weight(.medium))
-                .lineLimit(1)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, Esp.pantalla)
-        .padding(.vertical, 8)
-        // Cristal propio, por lo mismo que los pies de Membresía y Aportantes:
-        // `safeAreaBar` no pinta, y el texto desnudo se peleaba con lo que
-        // pasaba por debajo. Con la cápsula, el borde suave vuelve a bastar.
-        .glassEffect(.regular, in: .capsule)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Esp.chip)
-        .padding(.vertical, 6)
-    }
-
     private func scrollApuntes(ancha: Bool) -> some View {
         ScrollViewReader { lector in
             ScrollView {
@@ -205,9 +187,18 @@ struct RegistroView: View {
                             }
                         }
                     } else {
-                        ForEach(vm.grupos, id: \.titulo) { grupo in
+                        // **El teléfono, en tarjetas y por mes** (handoff 8,
+                        // 6a): la tarjeta ya dice su día, como en Ingresos.
+                        ForEach(gruposTelefono, id: \.titulo) { grupo in
                             Section {
-                                ForEach(grupo.apuntes) { fila($0).id($0.id) }
+                                ForEach(grupo.apuntes) { a in
+                                    tarjetaApunte(a)
+                                        .contentShape(Rectangle())
+                                        .onTapGesture { vm.seleccionId = a.id; abierto = a }
+                                        .padding(.horizontal, Esp.pantalla)
+                                        .padding(.bottom, 14)
+                                        .id(a.id)
+                                }
                             } header: {
                                 encabezadoDia(grupo.titulo, grupo.apuntes.count)
                             }
@@ -227,8 +218,8 @@ struct RegistroView: View {
         // del filtro, porque "no hay nada" y "el filtro no deja ver nada" se
         // arreglan de formas distintas: uno se espera, el otro se quita.
         .overlay {
-            if vm.grupos.isEmpty {
-                if vm.filtro != .todo {
+            if compacto ? gruposTelefono.isEmpty : vm.grupos.isEmpty {
+                if vm.filtro != .todo || (compacto && accion != .todo) {
                     ContentUnavailableView(
                         L.t("Nada con este filtro", "Nothing with this filter"),
                         systemImage: "line.3.horizontal.decrease.circle",
@@ -335,107 +326,6 @@ struct RegistroView: View {
         // devuelta, el degradado hace el trabajo y esto sobra. Mismo caso que
         // las cabeceras de Servicios y la franja de Depósitos: texto pelado que
         // se apoya en el desvanecido, no en un fondo propio.
-    }
-
-    private func fila(_ a: Apunte) -> some View {
-        let sel = a.id == vm.seleccionId
-        return Button {
-            vm.seleccionId = a.id
-            abierto = a
-        } label: {
-            HStack(alignment: .top, spacing: 10) {
-                Circle().fill(color(a)).frame(width: 7, height: 7).padding(.top, 6)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(a.texto).font(.subheadline).foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 6) {
-                        if a.esNota {
-                            // Con `L.t` como el resto: era el único `Text` de
-                            // texto visible escrito a pelo en toda la carpeta
-                            // de vistas, y con la app en inglés la píldora
-                            // decía "NOTA" al lado de "Notes 2".
-                            Text(L.t("NOTA", "NOTE")).font(.caption2.weight(.bold)).foregroundStyle(Paleta.aviso)
-                                .padding(.horizontal, Esp.hueco).padding(.vertical, 1)
-                                .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 4))
-                        }
-                        Text(meta(a)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 6)
-            }
-            // El mismo trato que `filaDeLista` da a las otras diez listas:
-            // tarjeta redondeada sobre el suelo gris en los dos aparatos, con
-            // los márgenes de la columna un escalón más estrechos.
-            .padding(.horizontal, compacto ? Esp.fila : Esp.chip)
-            .padding(.vertical, compacto ? 11 : 11 + Esp.aireColumna)
-            .background(fondoFila(a, sel: sel),
-                        in: RoundedRectangle(cornerRadius: Esp.radioFila, style: .continuous))
-            .overlay(alignment: .leading) {
-                if sel { Rectangle().fill(Paleta.brand).frame(width: 3) }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: Esp.radioFila, style: .continuous))
-            .padding(.horizontal, compacto ? Esp.pantalla : Esp.hueco)
-            .padding(.bottom, Esp.hueco)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func meta(_ a: Apunte) -> String {
-        a.esNota ? "\(a.autor) · \(a.area.etiqueta) · \(a.hora)" : "\(a.autor) · \(a.hora)"
-    }
-
-    private func color(_ a: Apunte) -> Color {
-        if a.esNota { return Paleta.aviso }
-        if a.esAlerta { return Paleta.negativo }
-        return a.area == .tesoreria ? Paleta.brand : morado
-    }
-
-    private func fondoFila(_ a: Apunte, sel: Bool) -> Color {
-        if sel { return Paleta.brandFill }
-        if a.esNota { return Paleta.avisoFill }
-        if a.esAlerta { return Paleta.negativoFill }
-        // Sin tinte propio, la tarjeta blanca: en los dos aparatos, como en
-        // las demás listas desde el 11-sep.
-        return Paleta.superficieFila
-    }
-
-    // MARK: - Detalle de un apunte
-
-    private func apunteDetalle(_ a: Apunte) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(spacing: 8) {
-                    if a.esNota { Pill(texto: L.t("Nota", "Note"), color: Paleta.aviso) }
-                    else if let alerta = a.tipo.etiquetaAlerta { Pill(texto: alerta, color: Paleta.negativo) }
-                    else { Pill(texto: a.area.etiqueta, color: color(a)) }
-                    Spacer()
-                    Text("\(a.fecha) · \(a.hora)").font(.caption).foregroundStyle(.secondary)
-                }
-                Text(a.texto).font(.title3.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Tarjeta {
-                    VStack(alignment: .leading, spacing: 0) {
-                        TituloSeccion(texto: L.t("QUÉ QUEDÓ GUARDADO", "WHAT WAS SAVED"))
-                            .padding(.bottom, 8)
-                        FieldRow(label: L.t("Área", "Area"), value: a.area.etiqueta)
-                        Divider()
-                        FieldRow(label: L.t("Registrado por", "Logged by"), value: a.autor)
-                        Divider()
-                        FieldRow(label: L.t("Cuándo", "When"), value: "\(a.fecha) · \(a.hora)")
-                        if let folio = a.folio {
-                            Divider()
-                            FieldRow(label: L.t("Folio (copia)", "Folio (copy)"), value: folio)
-                        }
-                    }
-                }
-
-                tarjetaCopias
-            }
-            .padding(Esp.panel)
-        }
-        .background(Color(.systemGroupedBackground))
     }
 
     // MARK: - Estado vacío
@@ -823,21 +713,26 @@ extension RegistroView {
                             Pill(texto: a.area == .general ? L.t("Todos", "Everyone") : a.area.etiqueta, color: .secondary)
                             Pill(texto: r.capsula, color: r.colorCapsula)
                         }
-                        HStack(alignment: .center, spacing: 14) {
-                            Image(systemName: r.icono).font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(tono)
-                                .frame(width: 56, height: 56).background(tono.opacity(0.14), in: Circle())
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(r.titulo).font(.title.weight(.heavy)).lineLimit(a.esNota ? 6 : 2)
-                                    .minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-                                Text(r.subtitulo).font(.body).foregroundStyle(.secondary).lineLimit(2)
+                        RenglonCabecera {
+                            HStack(alignment: .center, spacing: 14) {
+                                Image(systemName: r.icono).font(.system(size: 22, weight: .semibold))
+                                    .foregroundStyle(tono)
+                                    .frame(width: 56, height: 56).background(tono.opacity(0.14), in: Circle())
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(r.titulo).font(.title.weight(.heavy)).lineLimit(a.esNota ? 6 : 2)
+                                        .minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                                    Text(r.subtitulo).font(.body).foregroundStyle(.secondary).lineLimit(2)
+                                }
                             }
-                            Spacer(minLength: 8)
+                            // Sin monto (una nota) la cifra es un hueco de ancho
+                            // cero: el nombre se queda con todo el renglón.
                             if let m = r.monto {
                                 Text(m).font(.system(size: 36, weight: .bold, design: .rounded)).monospacedDigit()
                                     .strikethrough(r.tachado)
                                     .foregroundStyle(r.tachado ? .secondary : .primary)
-                                    .lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
+                                    .lineLimit(1)
+                            } else {
+                                Color.clear.frame(width: 0, height: 0)
                             }
                         }
                     }
@@ -912,5 +807,219 @@ extension RegistroView {
             Text(valor).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - Teléfono · handoff 8 (6a y 7a)
+
+/// **Los filtros del teléfono, por lo que pasó.** El diseño pedía Eliminados,
+/// Editados, Depósitos y Creados, pero el registro no anota ediciones ni altas:
+/// van los que sí existen (Iván, 15-oct). Cada apunte cae en uno solo.
+private enum AccionRegistro: CaseIterable, Identifiable {
+    case todo, eliminados, depositos, membresia, cartasYActas, notas
+    var id: Self { self }
+
+    var etiqueta: String {
+        switch self {
+        case .todo:         return L.t("Todo", "All")
+        case .eliminados:   return L.t("Eliminados", "Deleted")
+        case .depositos:    return L.t("Depósitos", "Deposits")
+        case .membresia:    return L.t("Membresía", "Membership")
+        case .cartasYActas: return L.t("Cartas y actas", "Letters & minutes")
+        case .notas:        return L.t("Notas", "Notes")
+        }
+    }
+
+    func incluye(_ t: TipoSuceso) -> Bool {
+        switch self {
+        case .todo:         return true
+        case .eliminados:   return t == .movEliminado
+        case .depositos:    return [.corteEntregado, .corteDepositado, .segundaFirma, .descuadre].contains(t)
+        case .membresia:    return t == .estadoMiembro || t == .bajaMiembro
+        case .cartasYActas: return t == .cartaEmitida || t == .actaCerrada
+        case .notas:        return t == .nota
+        }
+    }
+}
+
+extension RegistroView {
+
+    /// Los del filtro de área y el de acción, por mes.
+    fileprivate var gruposTelefono: [(titulo: String, apuntes: [Apunte])] {
+        let f = L.formateador("LLLL yyyy")
+        var orden: [String] = []
+        var mapa: [String: [Apunte]] = [:]
+        for a in vm.visibles where accion.incluye(a.tipo) {
+            let mes = f.string(from: a.creadoEn).uppercased()
+            if mapa[mes] == nil { orden.append(mes) }
+            mapa[mes, default: []].append(a)
+        }
+        return orden.map { ($0, mapa[$0] ?? []) }
+    }
+
+    /// **Una fila de cápsulas, con su número.** Solo las que tienen algo
+    /// —a la secretaria no le salen Eliminados ni Depósitos—, salvo «Todo» y
+    /// la elegida, que no puede desaparecer bajo el dedo.
+    fileprivate var chipsAccion: some View {
+        let cuentas = Dictionary(grouping: vm.visibles) { a in
+            AccionRegistro.allCases.dropFirst().first { $0.incluye(a.tipo) } ?? .todo
+        }.mapValues(\.count)
+        let opciones = AccionRegistro.allCases
+            .filter { $0 == .todo || $0 == accion || (cuentas[$0] ?? 0) > 0 }
+            .map { (id: $0, etiqueta: $0.etiqueta, n: $0 == .todo ? vm.visibles.count : (cuentas[$0] ?? 0)) }
+        return FilaCapsulasFiltro(opciones: opciones, elegida: $accion)
+    }
+
+    /// El tono de la franja: rojo si se quitó dinero o no cuadró, verde si
+    /// salió de la caja, llegó al banco o se firmó, el de aviso en una nota y
+    /// gris en lo de Secretaría.
+    private func tonoFranja(_ a: Apunte) -> TonoFranja {
+        switch a.tipo {
+        case .movEliminado, .descuadre: return .rojo
+        case .corteEntregado, .corteDepositado, .segundaFirma: return .verde
+        case .nota: return .aviso
+        default: return .gris
+        }
+    }
+
+    /// La tarjeta de Ingresos y Gastos para un apunte: fecha y lo que pasó
+    /// arriba, el nombre de lo que habla en grande y la cifra al lado, y en la
+    /// franja folio, quién y de qué tipo.
+    fileprivate func tarjetaApunte(_ a: Apunte, enLaFicha: Bool = false) -> some View {
+        let r = resumen(a)
+        // Lo eliminado ya no cuenta: icono y cifra en gris, como el diseño.
+        let gris = a.tipo == .movEliminado
+        return TarjetaLista(
+            cabecera: fechaApunte(a, conAnio: enLaFicha),
+            capsulas: [CapsulaTarjeta(texto: r.capsula, color: r.colorCapsula)],
+            icono: IconoTarjeta(simbolo: r.icono, color: gris ? CapsulaTarjeta.grisTerminal : r.colorCapsula),
+            titulo: r.titulo,
+            detalle: r.subtitulo.isEmpty ? nil : r.subtitulo,
+            cifra: r.monto,
+            colorCifra: r.tachado ? .secondary : .primary,
+            franja: [.init(rotulo: "Folio", valor: r.folio ?? "—"),
+                     .init(rotulo: L.t("Hizo", "By"), valor: a.autor),
+                     .init(rotulo: L.t("Tipo", "Type"), valor: r.tipo)],
+            tono: tonoFranja(a),
+            // Una nota larga no se come la pantalla en la lista; entera, en su
+            // ficha.
+            renglonesTitulo: a.esNota && !enLaFicha ? 3 : nil
+        ) {
+            AnyView(accionesApunte(a, r, enLaFicha: enLaFicha))
+        }
+    }
+
+    @ViewBuilder
+    private func accionesApunte(_ a: Apunte, _ r: ResumenApunte, enLaFicha: Bool) -> some View {
+        if !enLaFicha {
+            Button { vm.seleccionId = a.id; abierto = a } label: {
+                Label(L.t("Ver el apunte", "View entry"), systemImage: "doc.text.magnifyingglass")
+            }
+        }
+        if let id = r.corteId, OfflineDepositosRepository.existeCorte(id) {
+            Button { abrirCorte(id) } label: {
+                Label(L.t("Abrir el corte", "Open the batch"), systemImage: "banknote")
+            }
+        }
+        Button { UIPasteboard.general.string = a.texto } label: {
+            Label(L.t("Copiar el texto", "Copy text"), systemImage: "doc.on.doc")
+        }
+    }
+
+    private func abrirCorte(_ id: String) {
+        nav?.corteDestacado = id
+        nav?.seccion = "depositos"
+        nav?.pestana = .tesoreria
+    }
+
+    // MARK: Entrada (7a)
+
+    /// **La entrada abre con la misma tarjeta de la lista**, y lo que explica
+    /// el registro baja a una nota corta: era un párrafo en una tarjeta.
+    fileprivate func entradaTelefono(_ a: Apunte) -> some View {
+        let r = resumen(a)
+        // La hora como la de la tarjeta de arriba (`a.hora`), no en otro formato.
+        let cuando = L.formateador(L.t("d MMM yyyy", "MMM d, yyyy")).string(from: a.creadoEn)
+            .replacingOccurrences(of: ".", with: "") + " · " + a.hora
+        let filas = [(L.t("Área", "Area"), a.area == .general ? L.t("Todos", "Everyone") : a.area.etiqueta)]
+            + r.guardado + [(L.t("Cuándo", "When"), cuando)]
+        let pendientes = RevisarViewModel.compartido.porRevisarCount
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                tarjetaApunte(a, enLaFicha: true)
+
+                Text(L.t("LO QUE SE GUARDÓ", "WHAT WAS SAVED"))
+                    .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    .padding(.horizontal, 6).padding(.top, 4)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(filas.enumerated()), id: \.offset) { i, f in
+                        HStack(alignment: .firstTextBaseline, spacing: 16) {
+                            Text(f.0).foregroundStyle(.secondary)
+                            Spacer(minLength: 0)
+                            Text(f.1).fontWeight(.semibold).multilineTextAlignment(.trailing)
+                        }
+                        .padding(.vertical, 13)
+                        .overlay(alignment: .top) { if i > 0 { Divider() } }
+                    }
+                    // La frase con la que se anotó, tal cual: es lo que leía la
+                    // lista de antes y lo que guarda el web.
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L.t("Texto original", "Original text"))
+                            .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(a.texto).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 13).padding(.bottom, 16)
+                    .overlay(alignment: .top) { Divider() }
+                }
+                .padding(.horizontal, 20).padding(.top, 2)
+                .background(Paleta.superficieFila, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "lock.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text(L.t("Una copia congelada: guarda el nombre y el folio como eran, aunque lo que nombra ya no exista. No se puede editar ni borrar.",
+                             "A frozen copy: it keeps the name and folio as they were, even if what it names no longer exists. It can't be edited or deleted."))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 6)
+
+                // Solo quien ve Tesorería: a la secretaria la pestaña no le existe.
+                if veRevisar {
+                    Button {
+                        nav?.seccion = "porRevisar"
+                        nav?.pestana = .revisar
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "tray.fill").foregroundStyle(Paleta.brand)
+                                .frame(width: 36, height: 36).background(Paleta.brandFill, in: Circle())
+                            Text(L.t("Lo pendiente está en Por revisar", "Pending work is in To review"))
+                                .fontWeight(.semibold).foregroundStyle(.primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if pendientes > 0 {
+                                Text("\(pendientes)").font(.footnote.bold()).foregroundStyle(.white)
+                                    .frame(minWidth: 22, minHeight: 22).padding(.horizontal, 3)
+                                    .background(Color.red, in: Capsule())
+                            }
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .background(Paleta.superficieFila, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(Esp.pantalla)
+        }
+        .background(Paleta.sueloLista(columna: false))
+        .encabezadoNav(L.t("Entrada", "Entry"), L.t("Registro · solo lectura", "Log · read only"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: a.texto) { Image(systemName: "square.and.arrow.up") }
+                    .tint(Paleta.brand)
+            }
+        }
     }
 }

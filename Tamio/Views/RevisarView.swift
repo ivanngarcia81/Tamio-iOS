@@ -28,6 +28,8 @@ struct RevisarView: View {
     /// en efectivo, la del depósito de su corte.
     @State private var lineas: [String: BancoLineaFila] = [:]
     @State private var hayBanco = false
+    /// El filtro del teléfono (handoff 8, 7c). El de tipo (`vm.filtro`) es del iPad.
+    @State private var filtroTelefono: FiltroTelefono = .todos
 
     var body: some View {
         GeometryReader { geo in
@@ -48,7 +50,14 @@ struct RevisarView: View {
                     if let a = vm.seleccion { fichaAncha(a) } else { vacio }
                 }
             } else {
-                listaPhone
+                // **El iPad estrecho también con el handoff 7** (como en el
+                // Registro): desde que lista y ficha van juntas a partir de
+                // 740 pt, una ventana a la mitad del 13" en horizontal llega
+                // aquí siendo regular, y caía en la lista del teléfono, sin
+                // Pendientes/Archivados.
+                Group {
+                    if sizeClass == .compact { listaPhone } else { listaAncha }
+                }
                     .background(Color(.systemGroupedBackground))
                     .navigationDestination(item: $abierto) { a in
                         // **El asunto se busca por id, no se usa la copia que
@@ -60,8 +69,14 @@ struct RevisarView: View {
                         // columna del iPad ya lo hacía bien porque lee
                         // `vm.seleccion`, que es una búsqueda por id.
                         // Barra vacía: el H1 del detalle ya dice el asunto.
-                        detalle(vm.todos.first { $0.id == a.id } ?? a)
-                            .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+                        let vigente = vm.todos.first { $0.id == a.id } ?? a
+                        if sizeClass == .compact {
+                            detalle(vigente)
+                                .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+                        } else {
+                            fichaAncha(vigente)
+                                .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+                        }
                     }
             }
         }
@@ -284,83 +299,143 @@ struct RevisarView: View {
         }
     }
 
-    // MARK: - Lista iPhone (tarjetas)
+    // MARK: - Lista iPhone (tarjetas) · handoff 8, 7c
 
-    private var listaPhone: some View {
-        ScrollView {
-            // Misma separación que las demás listas: la de `Esp`.
-            LazyVStack(spacing: Esp.hueco) {
-                ForEach(vm.visibles) { filaTargeta($0) }
+    /// Los filtros del teléfono. El diseño pedía Gastos, Depósitos y
+    /// Ediciones; las ediciones no son asuntos, y lo archivado, que en el iPad
+    /// va en su segmento, aquí es un filtro más.
+    fileprivate enum FiltroTelefono: CaseIterable {
+        case todos, gastos, ingresos, cortes, archivados
+        var etiqueta: String {
+            switch self {
+            case .todos:      return L.t("Todos", "All")
+            case .gastos:     return L.t("Gastos", "Expenses")
+            case .ingresos:   return L.t("Ingresos", "Income")
+            case .cortes:     return L.t("Depósitos", "Deposits")
+            case .archivados: return L.t("Archivados", "Archived")
             }
-            .padding(.horizontal, Esp.pantalla)
-            .padding(.vertical, 8)
         }
-        .scrollEdgeEffectStyle(.soft, for: .all)
-        .colchonInferior()
-        .overlay { bandejaVacia }
     }
 
-    private func filaTargeta(_ a: Revision) -> some View {
-        VStack(spacing: 0) {
-            Button {
-                vm.seleccionId = a.id
-                abierto = a
-            } label: {
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(a.concepto)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        if let imp = a.editImporte {
-                            // **El símbolo de la moneda, no un "$" pegado al
-                            // signo.** Este es el sexto sitio del "$" a mano y
-                            // el que más costó encontrar: iba dentro del mismo
-                            // literal que el signo ("−$"), así que no lo cazaba
-                            // ningún grep de `"$"` suelto. Es la fila de la
-                            // LISTA de la bandeja; la del detalle es la de
-                            // abajo, y estaban las dos.
-                            Text((a.esGasto ? "−" : "+") + Money.moneda.simbolo + imp)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(a.esGasto ? Paleta.negativo : Paleta.brand)
-                                .monospacedDigit()
-                        }
-                    }
-                    Text(a.detalleLista)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Text(a.tipo.etiquetaCorta)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(a.tipo.color)
-                        .padding(.horizontal, Esp.hueco).padding(.vertical, 3)
-                        .background(a.tipo.color.opacity(0.12), in: Capsule())
-                }
-                .padding(.horizontal, Esp.tarjeta).padding(.top, 14).padding(.bottom, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Divider()
-
-            HStack(spacing: 8) {
-                botonesTargeta(a)
-            }
-            .padding(.horizontal, Esp.tarjeta).padding(.vertical, 4)
+    private func cae(_ a: Revision, en f: FiltroTelefono) -> Bool {
+        switch f {
+        case .todos:      return !a.archivado
+        case .archivados: return a.archivado
+        case .cortes:     return !a.archivado && a.tipo == .faltaFirma
+        case .gastos:     return !a.archivado && movimientos[a.id].map { !$0.esIngreso } ?? (a.tipo != .faltaFirma && a.esGasto)
+        case .ingresos:   return !a.archivado && movimientos[a.id].map(\.esIngreso) ?? false
         }
-        // Mismo radio que `filaDeLista`: esta pantalla llevaba tarjetas de 16
-        // mientras las otras ocho iban a 10, y puestas una al lado de otra se
-        // leían como dos componentes distintos.
-        // **Sin sombra.** La separación del suelo la da el propio color de la
-        // tarjeta contra el fondo agrupado, que es como se separan las otras
-        // ocho pantallas; la sombra de 3 pt era el resto de un diseño de
-        // tarjetas de web y en oscuro no aporta nada —sombra negra sobre casi
-        // negro—. Comprobado en CLARO, que es donde sí se veía y donde podía
-        // perderse el borde.
-        .background(Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: Esp.radioFila, style: .continuous))
+    }
+
+    private var visiblesTelefono: [Revision] { vm.todos.filter { cae($0, en: filtroTelefono) } }
+
+    private var chipsTelefono: some View {
+        let opciones = FiltroTelefono.allCases.compactMap { f -> (id: FiltroTelefono, etiqueta: String, n: Int)? in
+            let n = vm.todos.filter { cae($0, en: f) }.count
+            // «Todos» siempre, y la elegida; las demás, solo si tienen algo.
+            return (f == .todos || f == filtroTelefono || n > 0) ? (f, f.etiqueta, n) : nil
+        }
+        return FilaCapsulasFiltro(opciones: opciones, elegida: $filtroTelefono)
+    }
+
+    private var listaPhone: some View {
+        List {
+            Section {
+                ForEach(visiblesTelefono) { a in
+                    tarjetaAsunto(a)
+                        .contentShape(Rectangle())
+                        .onTapGesture { vm.seleccionId = a.id; abierto = a }
+                        // **Las acciones, al deslizar** (handoff 8): ya no van
+                        // dentro de la tarjeta. Cada asunto enseña sus dos
+                        // principales —Aprobar y Editar en un visto bueno,
+                        // Adjuntar en un gasto sin recibo, Ir al corte…—; el
+                        // resto, en el ⋯. Sin deslizar hasta el fondo: aprobar
+                        // pone el dinero en los totales y no puede ser un
+                        // accidente.
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            ForEach(Array(accionesDe(a).prefix(2).enumerated()), id: \.offset) { i, ac in
+                                Button { activar(ac, a) } label: {
+                                    Label(ac.label, systemImage: simboloAccion(ac.kind))
+                                }
+                                .tint(i == 0 ? Paleta.brand : Color(.systemGray))
+                            }
+                        }
+                        .tarjetaDeLista()
+                }
+            }
+            if !visiblesTelefono.isEmpty && filtroTelefono != .archivados {
+                Section {
+                    Text(L.t("Desliza una tarjeta a la izquierda para ver sus acciones. Lo que apruebas entra en los totales del mes.",
+                             "Swipe a card left to see its actions. What you approve counts in the monthly totals."))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Paleta.sueloLista(columna: false))
+        .safeAreaBar(edge: .top, spacing: 0) { chipsTelefono }
+        .scrollEdgeEffectStyle(.soft, for: .all)
+        .colchonInferior()
+        .overlay {
+            if visiblesTelefono.isEmpty && !vm.todos.isEmpty && !vm.cargando {
+                ContentUnavailableView {
+                    Label(L.t("Nada con este filtro", "Nothing with this filter"),
+                          systemImage: "line.3.horizontal.decrease")
+                } actions: {
+                    Button(L.t("Ver todos", "Show all")) { filtroTelefono = .todos }
+                        .buttonStyle(.glass).tint(Paleta.brand)
+                }
+            } else {
+                bandejaVacia
+            }
+        }
+    }
+
+    /// **El asunto en la tarjeta de Ingresos y Gastos**: la fecha y qué espera
+    /// arriba, a quién o qué en grande con la cifra al lado, y en la franja la
+    /// categoría, el tipo y el recibo (el diseño ponía «Firmas 0 de 2», pero un
+    /// gasto se aprueba con una sola: Iván eligió el recibo, 15-oct).
+    private func tarjetaAsunto(_ a: Revision) -> some View {
+        let m = movimientos[a.id]
+        let colorCapsula = a.archivado ? CapsulaTarjeta.grisTerminal : a.tipo.color
+        let franja: [DatoFranja] = {
+            guard let m else {
+                return a.campos.prefix(3).map { DatoFranja(rotulo: $0.label, valor: $0.valor) }
+            }
+            let cat = Catalogos.etiquetaDeCategoria(m.categoria)
+            let tercero: DatoFranja = m.esIngreso
+                ? .init(rotulo: L.t("Banco", "Bank"), valor: lineas[a.id].map { Fechas.diaLegibleCorto($0.fecha) } ?? L.t("Aún no", "Not yet"))
+                : .init(rotulo: L.t("Recibo", "Receipt"), valor: m.comprobante == nil ? L.t("Falta", "Missing") : L.t("Adjunto", "Attached"))
+            return [.init(rotulo: L.t("Categoría", "Category"), valor: cat.isEmpty ? "—" : cat),
+                    .init(rotulo: L.t("Tipo", "Type"), valor: m.esIngreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense")),
+                    tercero]
+        }()
+        let detalle: String? = {
+            guard let m else { return a.detalleLista.isEmpty ? nil : a.detalleLista }
+            let partes = [Catalogos.etiquetaDeCategoria(m.categoria), m.registradoPor].filter { !$0.isEmpty }
+            return partes.isEmpty ? nil : partes.joined(separator: " · ")
+        }()
+        return TarjetaLista(
+            cabecera: m.map { fecha($0.fecha, anio: true) } ?? a.tipo.etiqueta,
+            capsulas: [CapsulaTarjeta(texto: capsula(a), color: colorCapsula)],
+            icono: iconoAsunto(a, m, lado: 44),
+            titulo: nombre(a, m),
+            detalle: detalle,
+            cifra: m.map { Money.firmado($0.monto, ingreso: $0.esIngreso) },
+            colorCifra: m.map { Money.color(ingreso: $0.esIngreso) } ?? .primary,
+            franja: franja,
+            tono: a.archivado ? .gris : .aviso
+        ) {
+            Button { vm.seleccionId = a.id; abierto = a } label: {
+                Label(L.t("Ver el asunto", "View item"), systemImage: "doc.text.magnifyingglass")
+            }
+            ForEach(accionesDe(a)) { ac in
+                Button { activar(ac, a) } label: { Label(ac.label, systemImage: simboloAccion(ac.kind)) }
+            }
+        }
     }
 
     /// **"Restaurar" reactiva a una persona del padrón**, y eso es de
@@ -371,44 +446,6 @@ struct RevisarView: View {
         Permisos.vigentes(sesion).administraPadron
             ? a.acciones
             : a.acciones.filter { $0.kind != .restaurar }
-    }
-
-    @ViewBuilder
-    private func botonesTargeta(_ a: Revision) -> some View {
-        let acciones = accionesDe(a)
-        if !acciones.isEmpty {
-            // **Sin relleno verde.** El botón se pintaba a mano: fondo
-            // `Paleta.brand` con el texto en blanco, que es lo que da ~2.4:1 en
-            // oscuro y por lo que se quitó del resto de la app. Ahora es glass
-            // con el verde de marca, y sigue siendo la acción principal por el
-            // peso de la tipografía.
-            //
-            // **Decía "era además el último sitio donde quedaba", y no lo era:**
-            // `filaCompacta` —esta misma fila en la lista del iPad— tenía el
-            // mismo relleno pintado a mano y no se vio, porque en el teléfono
-            // esa rama no se dibuja. Se arregló con esta misma receta.
-            let prim = acciones[0]
-            Button { activar(prim, a) } label: {
-                Text(prim.label)
-                    .font(.subheadline.weight(.semibold))
-                    // En un renglón: «Adjuntar comprobante» se partía en dos y
-                    // la tarjeta crecía solo por ese botón.
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glass)
-            .tint(Paleta.brand)
-            if acciones.count > 1 {
-                let sec = acciones[1]
-                Button { activar(sec, a) } label: {
-                    Text(sec.label)
-                        .font(.subheadline)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glass)
-                .tint(Color.secondary)
-            }
-        }
     }
 
     // MARK: - Lista iPad
@@ -489,8 +526,8 @@ struct RevisarView: View {
             // borde dibujado y un relleno plano no refractan nada: dentro del
             // cristal se leen como pegatinas de otra app.
             //
-            // Misma receta que `botonesTargeta`, que es esta misma fila en el
-            // teléfono: `.glass` con el verde de marca para la principal —y el
+            // La receta de los botones de la app: `.glass` con el verde de
+            // marca para la principal —y el
             // peso de la tipografía, no el relleno, es lo que dice que lo es— y
             // `.glass` destintado a `.secondary` para la otra.
             HStack(spacing: 10) {
@@ -947,15 +984,19 @@ extension RevisarView {
                             if let m { Pill(texto: "Folio \(m.folio)", color: .secondary) }
                             Pill(texto: capsula(a), color: a.tipo.color)
                         }
-                        HStack(alignment: .center, spacing: 14) {
-                            iconoAsunto(a, m, lado: 56)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(nombre(a, m)).font(.title.weight(.heavy)).lineLimit(2).minimumScaleFactor(0.8)
-                                Text(subtitulo(a, m)).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                        RenglonCabecera {
+                            HStack(alignment: .center, spacing: 14) {
+                                iconoAsunto(a, m, lado: 56)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(nombre(a, m)).font(.title.weight(.heavy)).lineLimit(2).minimumScaleFactor(0.8)
+                                    Text(subtitulo(a, m)).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                                }
                             }
-                            Spacer(minLength: 8)
+                            // Un asunto sin movimiento (una baja) no tiene cifra.
                             if let m {
-                                AmountText(cents: m.monto, size: 36, ingreso: m.esIngreso).layoutPriority(1)
+                                AmountText(cents: m.monto, size: 36, ingreso: m.esIngreso)
+                            } else {
+                                Color.clear.frame(width: 0, height: 0)
                             }
                         }
                     }
@@ -1029,13 +1070,15 @@ extension RevisarView {
             }
             if !acciones.isEmpty {
                 // Con letra de accesibilidad no caben tres en fila: se apilan.
-                // Por el tamaño y no con `ViewThatFits`, que daba por bueno
-                // el renglón cortando «Devolver al…».
+                // Y sin ella, en una ficha estrecha (el iPad en vertical con
+                // la sidebar, una ventana a la mitad), tampoco: `FilaOColumna`
+                // mide los botones enteros. No con `ViewThatFits`, que daba por
+                // bueno el renglón cortando «Devolver al…».
                 Group {
                     if tamanoLetra.isAccessibilitySize {
                         VStack(spacing: 8) { botonesQueFalta(a, acciones) }
                     } else {
-                        HStack(spacing: 10) { botonesQueFalta(a, acciones) }
+                        FilaOColumna(espacio: 10) { botonesQueFalta(a, acciones) }
                     }
                 }
                 .controlSize(.large)

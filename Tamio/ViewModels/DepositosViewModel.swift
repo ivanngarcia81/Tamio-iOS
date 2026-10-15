@@ -29,6 +29,11 @@ final class DepositosViewModel {
     /// que la pantalla exista, así que viaja con el conteo: un número de cortes
     /// no dice si lo que espera en caja son $300 o $15,000.
     private(set) var pendientesMonto: Centavos = 0
+    /// Cuántas entradas suman los pendientes, y cuántos cortes ya se
+    /// depositaron: los números del segmentado y de «Por depositar» en el
+    /// teléfono (handoff 8, 7b).
+    private(set) var pendientesEntradas: Int = 0
+    private(set) var depositadosTotal: Int = 0
     var seleccionId: String?
 
     /// Cuentas bancarias donde se puede depositar. **Vienen del repositorio**,
@@ -53,6 +58,9 @@ final class DepositosViewModel {
         let todosLospendientes = (try? await repo.cortes(estado: .pendiente)) ?? []
         pendientesTotal = todosLospendientes.count
         pendientesMonto = todosLospendientes.reduce(0) { $0 + $1.montoTotal }
+        pendientesEntradas = todosLospendientes.reduce(0) { $0 + $1.cuantos }
+        depositadosTotal = estado == .depositado
+            ? traidos.count : ((try? await repo.cortes(estado: .depositado))?.count ?? 0)
         cuentas = (try? await repo.cuentas()) ?? []
         await cargarLibres()
     }

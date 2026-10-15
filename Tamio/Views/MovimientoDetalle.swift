@@ -522,20 +522,20 @@ extension MovimientoDetalle {
                         if let e = estadoCabecera { Pill(texto: e.texto, color: e.color) }
                     }
                 }
-                HStack(alignment: .center, spacing: 14) {
-                    IconoMovimiento(linea: porDeposito ? nil : linea,
-                                    simbolo: Paleta.iconoCategoria(m.claveCategoria, nombre: m.categoria),
-                                    color: color)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(nombreCabecera).font(.title.weight(.heavy))
-                            .lineLimit(2).minimumScaleFactor(0.8)
-                        if !subtituloCabecera.isEmpty {
-                            Text(subtituloCabecera).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                RenglonCabecera {
+                    HStack(alignment: .center, spacing: 14) {
+                        IconoMovimiento(linea: porDeposito ? nil : linea,
+                                        simbolo: Paleta.iconoCategoria(m.claveCategoria, nombre: m.categoria),
+                                        color: color)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(nombreCabecera).font(.title.weight(.heavy))
+                                .lineLimit(2).minimumScaleFactor(0.8)
+                            if !subtituloCabecera.isEmpty {
+                                Text(subtituloCabecera).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                            }
                         }
                     }
-                    Spacer(minLength: 8)
                     AmountText(cents: m.monto, size: 40, ingreso: m.esIngreso)
-                        .layoutPriority(1)
                 }
             }
             .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 18)
@@ -853,11 +853,23 @@ extension MovimientoDetalle {
         if n.nota == nil && n.internas == nil {
             tarjetaComprobanteAncha
         } else {
-            HStack(alignment: .top, spacing: 14) {
-                tarjetaComprobanteAncha.frame(maxHeight: .infinity, alignment: .top)
-                tarjetaNota(n.nota, n.internas).frame(maxHeight: .infinity, alignment: .top)
+            // **Lado a lado solo si cada tarjeta tiene ~270 pt.** Más estrecha,
+            // el comprobante dejaba el punto de «Sin comprobante.» solo en un
+            // renglón. El `idealWidth` es lo que mide `ViewThatFits`: sin él
+            // compararía el texto de la nota en un solo renglón.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 14) {
+                    tarjetaComprobanteAncha.frame(minWidth: 0, idealWidth: 270, maxWidth: .infinity,
+                                                  maxHeight: .infinity, alignment: .top)
+                    tarjetaNota(n.nota, n.internas).frame(minWidth: 0, idealWidth: 270, maxWidth: .infinity,
+                                                          maxHeight: .infinity, alignment: .top)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 14) {
+                    tarjetaComprobanteAncha
+                    tarjetaNota(n.nota, n.internas)
+                }
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
 

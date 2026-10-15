@@ -201,6 +201,14 @@ struct MovimientosView: View {
                         )
                     }
                 }
+                // **La ficha sigue a la lista.** Al cambiar de mes (o de filtro,
+                // o al buscar) la ficha se quedaba con un movimiento que ya no
+                // estaba en la lista: se elegía septiembre y se seguía viendo
+                // el donativo de octubre. Solo aquí, en la columna ancha; en la
+                // estrecha la ficha la empuja un toque, no la selección.
+                .onChange(of: vm.itemsFiltrados.map(\.id)) { _, ids in
+                    if vm.seleccionId.map({ !ids.contains($0) }) ?? true { vm.seleccionId = ids.first }
+                }
             } else {
                 listaColumna
                     .navigationDestination(item: $abierto) { m in

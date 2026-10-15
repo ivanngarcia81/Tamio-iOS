@@ -14,6 +14,9 @@ struct RootView: View {
     // maestro-detalle interno de Movimientos no queda aplastado. Antes estaba
     // en `.all`, que forzaba las tres columnas a la vez en portrait.
     @State private var columnas: NavigationSplitViewVisibility = .automatic
+    /// Ancho de la ventana, para saber si la sidebar fijada le roba a la ficha
+    /// el sitio que necesita (ver `cerrarSidebarSiAprieta`).
+    @State private var anchoVentana: CGFloat = 0
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     @State private var cfg = ConfiguracionIglesiaViewModel.compartido
     private var permisos: Permisos {
@@ -37,9 +40,33 @@ struct RootView: View {
         }
     }
 
+    /// **Por debajo de este ancho la sidebar se cierra sola al elegir sección.**
+    /// Abierta se queda fijada y empuja lista y ficha: en el iPad de 13" en
+    /// vertical (1032 pt) a la ficha le quedaban ~430 pt y partía los nombres
+    /// («Prue-bas»), las cifras («$200.0 / 0») y los meses de la gráfica.
+    /// 250 de sidebar + 320 de lista + ~520 que pide la ficha ancha. En
+    /// horizontal (13" y 11") no corre: ahí caben las tres.
+    static let anchoParaSidebarFija: CGFloat = 1100
+
+    private func cerrarSidebarSiAprieta() {
+        guard sizeClass == .regular, anchoVentana > 0,
+              anchoVentana < Self.anchoParaSidebarFija, columnas != .detailOnly else { return }
+        withAnimation { columnas = .detailOnly }
+    }
+
     var body: some View {
         @Bindable var nav = nav
         contenido
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { ancho in
+                anchoVentana = ancho
+                // Al ensanchar (girar a horizontal, agrandar la ventana) se
+                // devuelve a `.automatic`: si no, el `.detailOnly` de vertical
+                // la dejaría escondida también donde sí cabe.
+                if ancho >= Self.anchoParaSidebarFija, columnas == .detailOnly { columnas = .automatic }
+            }
+            // Como Mail o Notas en vertical: quien abre la sidebar para cambiar
+            // de sección la quiere fuera en cuanto elige.
+            .onChange(of: nav.seccion) { cerrarSidebarSiAprieta() }
             // **Las dos formas de la app se pasan el sitio al cruzar.**
             //
             // En iPadOS 26 la ventana se estrecha con el asa de la esquina, y
@@ -97,7 +124,7 @@ struct RootView: View {
                 // empujar: tocar una fila la pintaba de verde y no pasaba nada
                 // más.
                 //
-                // Se ve en cuanto la columna baja de 640 pt sin que la app
+                // Se ve en cuanto la columna baja de 740 pt sin que la app
                 // salga de la clase regular: el iPad mini en vertical con la
                 // sidebar fijada (744 − 300), la app a la mitad en Split View,
                 // o cualquier ventana de Stage Manager. Medido en el mini:
