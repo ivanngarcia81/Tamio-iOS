@@ -5,13 +5,75 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **15 de octubre de 2026** (§0.-39: el handoff 6 en el iPad: Depósitos con la ficha que sugiere meter el efectivo suelto, y Reportes e Informes de membresía sin columna del medio). Antes: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-39 El handoff 6 en el iPad: Depósitos, Reportes e Informes de membresía · 15 de octubre
+
+**El chat en una línea:** Iván trajo el handoff 6 (`Maestro Detalle iPad.dc.html`, pantallas 4f,
+4g y 4h) y preguntó si se podía aplicar a Depósitos, Reportes e Informes de membresía. Se hizo
+primero la muestra en una copia («Haz la muestra primero y deja el cálculo de la web»). A media
+muestra pidió que las tarjetas de Seguimiento fueran lado a lado. Commit `b4d52d0`, solo en
+`mac-target`, sin empujar.
+
+### Lo que se hizo
+
+- **Depósitos (`DepositosView`, `CorteDetalle`):**
+  - En el iPad, las filas son de vuelo: día y mes, la cuenta arriba (o «Sin cuenta asignada»),
+    monto y entradas; a la derecha Vacío / Sin depositar / Banco + fecha / Sin llegar al banco.
+  - La ficha del iPad (`ancho`) se rehízo: cabecera con chips y el monto a 40 pt; «Este
+    depósito» con «Vista PDF» y la sugerencia «Meter el efectivo sin depositar» (de `vm.libres`,
+    solo efectivo o cheque; «Agregar $N» de un toque o «Elegir cuáles»); «Se registrará como» en
+    rejilla con el botón de depositar dentro; segunda firma y ficha del banco en una tarjeta.
+  - El iPhone no cambia. Se quitó la rama del iPad vieja (`columnaDerecha`, `conBoton`).
+- **Reportes:** sin columna del medio; «Estado financiero / Reporte anual» se elige con chips al
+  principio de la barra de filtros.
+- **Informes de membresía:** sin columna del medio. Arriba, los cuatro informes (Seguimiento con
+  su cuenta en naranja), el año, Compartir e Imprimir. En General, las tres tarjetas en una fila,
+  «N miembros sin ministerio», «Completar expedientes» (abre Membresía), «Nuevos por mes» a lo
+  ancho y un mensaje si no hay movimientos. En Seguimiento, las tarjetas lado a lado: tantas
+  columnas como motivos con gente, hasta tres.
+- **El Mac no cambia:** las vistas son solo de iOS.
+
+### Lo que el diseño pide y no se hizo igual
+
+- **«Vista PDF» en membresía:** no existe; va «Imprimir» y «Compartir» (texto o CSV), solo con
+  General elegido, como antes.
+- **Inactivos y Bajas en 0:** no salen; `porEstado` solo enseña estados con alguien.
+- **El % de gastos por categoría:** sigue contra ingresos, como la web (da 185 %). Decisión de
+  Iván.
+- **El checklist «Antes de depositar»:** se reparte entre la sugerencia y la nota del periodo; la
+  tarjeta solo sale con avisos que piden algo.
+
+### Cómo se verificó
+
+- **Compilado desde el repo:** `Tamio` para el simulador de iOS y `TamioMac`, los dos sin errores.
+- **Visto en la copia, en el iPad Pro 13 (simulador) con sesión en la Iglesia de prueba, en claro
+  y en oscuro:** las tres pantallas con un XCUITest que solo navega. Después de quitar la rama
+  vieja del iPad en `CorteDetalle` no se volvió a mirar el iPhone; el cuerpo del iPhone quedó con
+  las mismas cuatro tarjetas en el mismo orden.
+- **No se tocó «Agregar $N»:** escribiría en el servidor.
+
+### Lo que se vio y no hay que redescubrir
+
+- **El corte «September 6» tiene `periodo` vacío:** el campo salía en blanco, también en el
+  iPhone. En el iPad ahora dice «Elegir periodo». El dato sigue así.
+- **Los meses de «Saldo del periodo» no están desordenados:** son los únicos con movimientos
+  (mar-2024, nov-2024, ene-2025, sep-2026, oct-2026) y no llevan año. Ofrecido a Iván: rellenar
+  los meses vacíos con 0.
+- **En el XCUITest, el botón es «Reporte anual»,** no «Informe anual».
+
+### Lo que sigue
+
+1. Que Iván lo vea en sus aparatos (lo instalado es de `b1a73c2`, antes de esto).
+2. `b4d52d0` y este resumen, solo en `mac-target`, sin empujar.
 
 ---
 
