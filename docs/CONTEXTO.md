@@ -66,8 +66,8 @@ muestra pidió que las tarjetas de Seguimiento fueran lado a lado. Commit `b4d52
 - **El corte «September 6» tiene `periodo` vacío:** el campo salía en blanco, también en el
   iPhone. En el iPad ahora dice «Elegir periodo». El dato sigue así.
 - **Los meses de «Saldo del periodo» no están desordenados:** son los únicos con movimientos
-  (mar-2024, nov-2024, ene-2025, sep-2026, oct-2026) y no llevan año. Ofrecido a Iván: rellenar
-  los meses vacíos con 0.
+  (mar-2024, nov-2024, ene-2025, sep-2026, oct-2026) y no llevan año. Iván pidió rellenarlos con
+  0: `e5b5289` (abajo, «Después»).
 - **En el XCUITest, el botón es «Reporte anual»,** no «Informe anual».
 
 ### Lo que sigue
@@ -75,12 +75,23 @@ muestra pidió que las tarjetas de Seguimiento fueran lado a lado. Commit `b4d52
 1. **Que Iván lo pruebe en sus aparatos:** el Debug de `4c4f99b` quedó instalado el 15-oct en su
    iPhone 17 Pro Max y su iPad Pro. En el iPhone, Depósitos debe verse como antes: es lo único que
    no se volvió a mirar en pantalla.
-2. **Ofrecido, sin respuesta:** rellenar con 0 los meses vacíos de «Saldo del periodo» (y ponerles
-   el año).
-3. **Sin tocar:** el corte «September 6» sigue sin periodo en la base; «Agregar $N» de la
+2. **Sin tocar:** el corte «September 6» sigue sin periodo en la base; «Agregar $N» de la
    sugerencia no se probó contra Supabase.
-4. `mac-target` empujada con esto; las otras cuatro ramas siguen en `b90f6e1`. Nada de esto está
+3. `mac-target` empujada con esto; las otras cuatro ramas siguen en `b90f6e1`. Nada de esto está
    en una versión de tienda (Mac 1.0.5, 2026101101, sigue en revisión; siguiente build > 2026101101).
+
+### Después: «Saldo del periodo» con seis meses seguidos (`e5b5289`)
+
+- **`CalculadoraReportes.serie`** ya no toma las filas con datos: son los seis meses de calendario
+  que acaban en el elegido, con 0 en los que no tuvieron movimientos. En la Iglesia de prueba, en
+  octubre, salen May a Oct (mayo a agosto vacíos). Al ser seguidos no repiten nombre, así que no
+  llevan año.
+- **Está en `Tamio/Data`:** cambia en el iPhone, el iPad y el Mac.
+- **La tabla «Resumen mensual» no cambia:** sigue saltándose meses, pero lleva el año. Ofrecido
+  rellenarla también; Iván no lo pidió.
+- **Verificado:** visto en el simulador del iPad Pro 13 (Iglesia de prueba, claro). El Mac
+  compila; ni el iPhone ni el Mac se miraron en pantalla. Lo instalado en los aparatos de Iván es
+  de antes (`4c4f99b`).
 
 ---
 
