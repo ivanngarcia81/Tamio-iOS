@@ -14,8 +14,9 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 15-oct, más noche:** `mac-target` en **`52c4869`** (+ este resumen), **sin empujar**; las
-> otras cuatro ramas en `89c71b6`. Detalle en `CONTEXTO.md` §0.-41:
+> **Al 15-oct, más noche:** **las cinco ramas en `7d4db53`** (código `52c4869` + resumen),
+> **empujadas** (Iván: «Empújalo», «fusiónalo con las otras ramas», «Empújalo»); Tamio-plaid y
+> Tamio-tarjetas al día. Detalle en `CONTEXTO.md` §0.-41:
 > - **iPad:** la sidebar se cierra sola en vertical (< 1100 pt); lista y ficha juntas desde 740 pt
 >   (antes 640); la cifra baja de renglón y los botones se apilan en fichas estrechas; un corte
 >   depositado dice «Depositado». Depósito emparejado visto (con una línea falsa solo local).
@@ -24,8 +25,8 @@ sigamos».
 >   acciones al deslizar (decisiones de Iván).
 > - Visto en simuladores (iPad Pro 13 en vertical; iPhone 17 Pro Max claro y oscuro). Compilan
 >   iOS y Mac.
-> - **Lo primero:** instalar en el iPhone de Iván (estaba «unavailable») y reinstalar el iPad
->   (tiene la Debug de `89c71b6`).
+> - **Instalado** (Debug de `7d4db53`) en el iPhone 17 Pro Max y el iPad Pro de Iván. Falta que
+>   él lo pruebe.
 > - **Sin ver:** inglés y letra grande del handoff 8, Aprobar/Editar tocados de verdad, el iPad en
 >   horizontal tras los cambios (el simulador no vuelve a girar).
 >
