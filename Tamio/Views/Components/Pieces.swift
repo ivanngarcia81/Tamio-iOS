@@ -1065,7 +1065,12 @@ private struct CuerpoTarjeta: Layout {
             // Medio renglón de holgura: dos renglones no miden exactamente el
             // doble de uno, y con `+ 1` se iba la cifra abajo con nombres que
             // sí cabían en dos.
-            alLado = anchoAlLado > 60 && (cifraAlLado || altoAlLado < renglon * 2.5)
+            // **Y un ancho que crezca con la letra.** Con 60 pt fijos, en AX3
+            // «Pruebas» cabía en dos renglones… partido en «Prue-bas», y el
+            // detalle quedaba en «Corte de de…» (15-oct). Tres renglones y
+            // medio de alto son ~100 pt con la letra normal (la cifra sigue al
+            // lado de «Lucía Torres Beltrán») y ~210 en AX3.
+            alLado = anchoAlLado > max(60, renglon * 3.5) && (cifraAlLado || altoAlLado < renglon * 2.5)
             if alLado { anchoTexto = anchoAlLado }
         }
         let altoTitulo = titulo.sizeThatFits(ProposedViewSize(width: anchoTexto, height: nil)).height

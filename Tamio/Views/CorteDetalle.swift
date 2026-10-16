@@ -665,8 +665,12 @@ struct CorteDetalle: View {
     /// El número del cheque manda sobre todo lo demás: es lo que el banco pide
     /// en la ficha. Antes iba escondido dentro del texto de la hora.
     private func referencia(_ m: Movimiento) -> String {
-        let forma = m.numeroCheque.map { L.t("Cheque \($0)", "Check \($0)") } ?? m.metodo
-        return L.t("Folio \(m.folio) · \(forma)", "Folio \(m.folio) · \(forma)")
+        // El método leído del catálogo: el web guarda «Cash» y salía así en
+        // español. Sin folio (0 o vacío) no se escribe «Folio 0».
+        let forma = m.numeroCheque.map { L.t("Cheque \($0)", "Check \($0)") }
+            ?? Catalogos.etiquetaDeMetodo(m.metodo)
+        let folio = m.folio.isEmpty || m.folio == "0" ? nil : "Folio \(m.folio)"
+        return [folio, forma.isEmpty ? nil : forma].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// El enlace del checklist. Antes era `Text` con `Paleta.enlace` para todos

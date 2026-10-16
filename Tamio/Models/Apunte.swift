@@ -256,6 +256,57 @@ struct Apunte: Identifiable, Hashable {
         return Baja.etiquetaMotivo(limpio).lowercased()
     }
 
+    /// **«Lo que se guardó», leído.** Cada clave de `datos` con su nombre y su
+    /// valor en el idioma de quien mira: el inspector del Mac enseñaba
+    /// `tipoMovimiento · gasto` y `dispositivo · ipad` tal cual. Sigue saliendo
+    /// TODO lo guardado —es para auditar—, solo que legible; una clave que no
+    /// se conoce va cruda antes que esconderse. `corteId` no: es un UUID que
+    /// a quien audita no le dice nada, y el corte ya va por su nombre.
+    var guardadoLegible: [(etiqueta: String, valor: String)] {
+        let orden = ["concepto", "monto", "folio", "tipoMovimiento", "corte", "movimientos",
+                     "primeraFirma", "firmante", "quien", "modo", "contado", "nombre",
+                     "destinatario", "titulo", "de", "a", "motivo", "dispositivo"]
+        let claves = datos.keys.filter { $0 != "corteId" }.sorted { x, y in
+            let ix = orden.firstIndex(of: x) ?? orden.count
+            let iy = orden.firstIndex(of: y) ?? orden.count
+            return ix != iy ? ix < iy : x < y
+        }
+        // Las frases las quieren en minúscula («pasó de activo a…»); en una fila sola, no.
+        func mayuscula(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
+        return claves.map { k in
+            let v = datos[k] ?? ""
+            let etiqueta: String
+            var valor = v.isEmpty ? "—" : v
+            switch k {
+            case "concepto":     etiqueta = L.t("Concepto", "Description")
+            case "monto":        etiqueta = L.t("Monto", "Amount")
+            case "folio":        etiqueta = "Folio"
+            case "tipoMovimiento":
+                etiqueta = L.t("Era un", "It was")
+                if v == "ingreso" { valor = L.t("Ingreso", "Income") }
+                if v == "gasto"   { valor = L.t("Gasto", "Expense") }
+            case "corte":        etiqueta = L.t("Corte", "Batch")
+            case "movimientos":  etiqueta = L.t("Entradas", "Entries")
+            case "primeraFirma": etiqueta = L.t("Primera firma", "First signature")
+            case "firmante", "quien": etiqueta = L.t("Segunda firma", "Second signature")
+            case "modo":
+                etiqueta = L.t("Cómo firmó", "How it was signed")
+                if v == "conteo"   { valor = L.t("Contó el dinero", "Counted the money") }
+                if v == "revision" { valor = L.t("Revisó el registro", "Reviewed the record") }
+            case "contado":      etiqueta = L.t("Se contaron", "Counted")
+            case "nombre":       etiqueta = L.t("Nombre", "Name")
+            case "destinatario": etiqueta = L.t("Para", "To")
+            case "titulo":       etiqueta = L.t("Título", "Title")
+            case "de":           etiqueta = L.t("Antes", "Before"); valor = mayuscula(Self.estadoLeido(valor))
+            case "a":            etiqueta = L.t("Después", "After"); valor = mayuscula(Self.estadoLeido(valor))
+            case "motivo":       etiqueta = L.t("Motivo", "Reason"); valor = mayuscula(Self.motivoLeido(v))
+            case "dispositivo":  etiqueta = L.t("Dispositivo", "Device"); valor = dispositivo ?? "—"
+            default:             etiqueta = k
+            }
+            return (etiqueta, valor)
+        }
+    }
+
     /// `19:14` en español, `7:14 PM` en inglés: era `HH:mm` fijo, y en inglés
     /// el Mac ya enseñaba `7:14 PM` del mismo apunte.
     var hora: String {

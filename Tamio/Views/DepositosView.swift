@@ -340,7 +340,9 @@ struct DepositosView: View {
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 Text(Money.fmt(vm.pendientesMonto))
                     .font(.largeTitle.weight(.heavy)).monospacedDigit()
-                    .foregroundStyle(Paleta.aviso)
+                    // En cero no avisa de nada: dos cortes vacíos ponían
+                    // «$0.00» en naranja, como si hubiera dinero esperando.
+                    .foregroundStyle(vm.pendientesMonto == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(Paleta.aviso))
                     .lineLimit(1).minimumScaleFactor(0.5)
             }
             Spacer(minLength: 0)

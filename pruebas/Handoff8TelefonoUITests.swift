@@ -12,12 +12,16 @@ final class Handoff8TelefonoUITests: XCTestCase {
     var app: XCUIApplication!
     private var en: Bool { ProcessInfo.processInfo.environment["IDIOMA"] == "en" }
     private func t(_ es: String, _ en: String) -> String { self.en ? en : es }
+    /// `testDeslizar` aprueba de verdad: con la maqueta en memoria, para que la
+    /// iglesia sincronizada no pierda el asunto y la corrida siguiente lo tenga.
+    private var maqueta: Bool { name.contains("testDeslizar") }
 
     override func setUpWithError() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
         continueAfterFailure = true
         app = XCUIApplication()
         app.launchArguments = ["-prefs.bienvenidaVista", "1", "-bloqueo.biometrico", "NO",
+                               "-modoRevision", maqueta ? "YES" : "NO",
                                "-prefs.iglesiaConfigurada", "YES", "-prefs.traerDatosOfrecido", "YES",
                                "-prefs.idioma", en ? "ingles" : "espanol",
                                "-AppleLanguages", en ? "(en-US)" : "(es-MX)",
@@ -89,6 +93,43 @@ final class Handoff8TelefonoUITests: XCTestCase {
             parada("09-revisar-deslizada")
         } else {
             print("QA-AVISO: no está la tarjeta de Walmart")
+        }
+    }
+
+    /// **Las dos acciones al deslizar, tocadas** (pendiente de §0.-41). La
+    /// primera de una tarjeta (Aprobar) y la segunda de otra; con la maqueta.
+    func testDeslizar() {
+        pestana("Por revisar", "To review")
+        parada("10-revisar-maqueta")
+        let tarjetas = app.cells
+        guard tarjetas.firstMatch.waitForExistence(timeout: 8) else { print("QA-AVISO: no hay tarjetas"); return }
+        let titulo = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", t("por revisar", "to review"))).firstMatch
+        print("QA-INFO: antes «\(titulo.label)»")
+        // Por su nombre exacto: la barra lleva «Aprobar 1 de 13», que no es este.
+        tarjetas.element(boundBy: 0).swipeLeft(velocity: .slow); sleep(2)
+        let aprobar = app.buttons.matching(NSPredicate(format: "label == %@", t("Aprobar", "Approve"))).firstMatch
+        guard aprobar.waitForExistence(timeout: 4) else { print("QA-AVISO: no salió Aprobar"); return }
+        parada("11-deslizada")
+        aprobar.tap(); sleep(3)
+        print("QA-INFO: tras Aprobar «\(titulo.label)»")
+        parada("12-tras-aprobar")
+        tarjetas.element(boundBy: 0).swipeLeft(velocity: .slow); sleep(2)
+        let editar = app.buttons.matching(NSPredicate(format: "label == %@", t("Editar", "Edit"))).firstMatch
+        guard editar.waitForExistence(timeout: 4) else { print("QA-AVISO: no salió Editar"); return }
+        editar.tap(); sleep(3)
+        print("QA-INFO: tras Editar, hoja: \(app.navigationBars.staticTexts.allElementsBoundByIndex.map(\.label))")
+        parada("13-tras-editar")
+    }
+
+    /// Ingresos y Gastos, que comparten la tarjeta con el Registro: para ver
+    /// que la cifra sigue al lado del nombre con la letra normal.
+    func testIngresosYGastos() {
+        pestana("Tesorería", "Treasury")
+        if tocar(NSPredicate(format: "label BEGINSWITH %@", t("Movimientos", "Transactions")), en: app.buttons, "el mosaico de Movimientos") {
+            parada("20-ingresos")
+            if tocar(NSPredicate(format: "label BEGINSWITH %@", t("Gastos", "Expenses")), en: app.buttons, "Gastos") {
+                parada("21-gastos")
+            }
         }
     }
 }

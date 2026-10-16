@@ -200,20 +200,21 @@ struct InspectorTamio: View {
                     in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.top, 14)
 
-        // **Las piezas crudas, y no por capricho.** `texto` compone la frase a
-        // partir de `datos`, y si una clave falta la frase sale con un guión.
-        // Cuando alguien viene a auditar y la frase no cuadra, esto es lo
-        // único que dice qué se guardó de verdad.
-        if !a.datos.isEmpty {
+        // **Las piezas, y no por capricho.** `texto` compone la frase a partir
+        // de `datos`, y si una clave falta la frase sale con un guión. Cuando
+        // alguien viene a auditar y la frase no cuadra, esto es lo único que
+        // dice qué se guardó de verdad. Leídas (`guardadoLegible`), no crudas:
+        // salían `tipoMovimiento` y `ipad` tal cual.
+        let guardado = a.guardadoLegible
+        if !guardado.isEmpty {
             Text(L.t("LO QUE SE GUARDÓ", "WHAT WAS SAVED"))
                 .font(.system(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
             VStack(spacing: 0) {
-                let claves = a.datos.keys.sorted()
-                ForEach(Array(claves.enumerated()), id: \.element) { i, k in
-                    campo(k, a.datos[k] ?? "—", ultimo: i == claves.count - 1)
+                ForEach(Array(guardado.enumerated()), id: \.offset) { i, f in
+                    campo(f.etiqueta, f.valor, ultimo: i == guardado.count - 1)
                 }
             }
             .background(.quaternary.opacity(0.4),
