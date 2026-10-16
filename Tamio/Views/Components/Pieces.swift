@@ -1513,3 +1513,248 @@ struct RenglonesQueSeParten: Layout {
         }
     }
 }
+
+// MARK: - Secretaría en el iPad (handoff 9: Actas, Servicios y Cartas)
+
+/// Lo común a las tres fichas de Secretaría del iPad: el mismo patrón de filas
+/// que 4a–4n en la lista y, en la ficha, una cabecera con su estado, tarjetas
+/// blancas y lo que falta en naranja.
+enum SecretariaIPad {
+    /// «SEPTIEMBRE 2026» de «2026-09-21». En UTC, como todas las fechas de día
+    /// (ver `Fechas.diaLegible`).
+    static func tituloMes(_ fecha: String) -> String {
+        guard let d = Fechas.desdeTextoFlexible(fecha) else { return L.t("SIN FECHA", "NO DATE") }
+        let f = L.formateador("LLLL yyyy")
+        f.timeZone = TimeZone(identifier: "UTC")
+        return f.string(from: d).uppercased()
+    }
+
+    /// «lunes 21 de septiembre de 2026». La ficha la escribe entera: es la
+    /// fecha de un documento.
+    static func fechaLarga(_ fecha: String) -> String {
+        guard let d = Fechas.desdeTextoFlexible(fecha) else { return fecha }
+        let f = L.formateador(L.t("EEEE d 'de' MMMM 'de' yyyy", "EEEE, MMMM d, yyyy"))
+        f.timeZone = TimeZone(identifier: "UTC")
+        return f.string(from: d)
+    }
+
+    /// Por mes y en el orden en que vienen: la lista ya llega ordenada.
+    static func porMes<T>(_ xs: [T], fecha: (T) -> String) -> [(titulo: String, items: [T])] {
+        var grupos: [(titulo: String, items: [T])] = []
+        for x in xs {
+            let t = tituloMes(fecha(x))
+            if grupos.last?.titulo == t { grupos[grupos.count - 1].items.append(x) }
+            else { grupos.append((t, [x])) }
+        }
+        return grupos
+    }
+
+    /// El mes sobre su panel de filas.
+    static func rotuloMes(_ titulo: String) -> some View {
+        Text(titulo).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            .padding(.top, 10).padding(.bottom, 2)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 0, leading: Esp.pantalla + 4, bottom: 4, trailing: Esp.pantalla))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// «quién presidió y el secretario» · «who presided and the secretary».
+    static func enumerar(_ partes: [String]) -> String {
+        guard partes.count > 1 else { return partes.first ?? "" }
+        return partes.dropLast().joined(separator: ", ") + L.t(" y ", " and ") + (partes.last ?? "")
+    }
+}
+
+/// La cabecera de una ficha: estado y antetítulo, el nombre en grande y debajo
+/// de qué es y cuándo.
+struct CabeceraFichaIPad: View {
+    var estado: (texto: String, color: Color)? = nil
+    let antetitulo: String
+    let titulo: String
+    let subtitulo: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                if let estado { Pill(texto: estado.texto, color: estado.color) }
+                Text(antetitulo)
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Text(titulo)
+                .font(.title.weight(.heavy))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(subtitulo)
+                .font(.body).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// La tarjeta blanca de las fichas del iPad, la misma de 4n.
+    func tarjetaFicha(horizontal: CGFloat = 20, vertical: CGFloat = 16) -> some View {
+        self
+            .padding(.horizontal, horizontal).padding(.vertical, vertical)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    /// El rótulo en versalitas de una tarjeta o de un bloque («ACUERDOS»).
+    func rotuloFicha() -> some View {
+        self.font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+    }
+}
+
+/// Una barra de avance partida en tramos: «1 de 4 completos».
+struct BarraTramos: View {
+    let total: Int
+    let hechos: Int
+    var color: Color = Paleta.brand
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<max(total, 1), id: \.self) { i in
+                Capsule().fill(i < hechos ? color : Color(.systemFill)).frame(height: 5)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(L.t("\(hechos) de \(total)", "\(hechos) of \(total)"))
+    }
+}
+
+/// El botón con borde de rayas para añadir algo dentro de una tarjeta
+/// («Agregar acuerdo», «Carta personalizada»).
+struct BotonRayado: View {
+    let texto: String
+    var alto: CGFloat = 48
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            Label(texto, systemImage: "plus")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Paleta.brand)
+                .frame(maxWidth: .infinity, minHeight: alto)
+                .overlay(RoundedRectangle(cornerRadius: alto / 2, style: .continuous)
+                    .strokeBorder(Color(.separator), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// **Elegir a una persona del padrón o escribir un nombre.** Para «+ Asignar»
+/// en el acta y en el rol del culto. Los dos guardan TEXTO —como el web, que
+/// no exige ficha: quien toca el bajo un domingo puede no tenerla—, así que el
+/// padrón solo propone.
+struct HojaElegirPersona: View {
+    let titulo: String
+    let actual: String
+    let onElegir: (String) -> Void
+
+    @State private var texto = ""
+    @State private var padron: [PersonaDelPadron] = []
+    @Environment(\.dismiss) private var dismiss
+
+    private var escrito: String { texto.trimmingCharacters(in: .whitespaces) }
+    private var filtrado: [PersonaDelPadron] {
+        escrito.isEmpty ? padron : padron.filter { $0.nombre.localizedCaseInsensitiveContains(escrito) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    TextField(L.t("Escribe un nombre", "Type a name"), text: $texto)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .onSubmit { if !escrito.isEmpty { elegir(escrito) } }
+                    if !escrito.isEmpty && !padron.contains(where: { $0.nombre == escrito }) {
+                        Button { elegir(escrito) } label: {
+                            Label(L.t("Usar «\(escrito)»", "Use “\(escrito)”"), systemImage: "text.cursor")
+                        }
+                    }
+                }
+                if !filtrado.isEmpty {
+                    Section(L.t("Del padrón", "From the roster")) {
+                        ForEach(filtrado) { p in
+                            // En negro, como cualquier lista de nombres: el
+                            // verde de la hoja los pintaba como enlaces.
+                            Button { elegir(p.nombre) } label: {
+                                HStack {
+                                    Text(p.nombre).foregroundStyle(.primary)
+                                    Spacer()
+                                    if p.nombre == actual {
+                                        Image(systemName: "checkmark").foregroundStyle(Paleta.brand)
+                                    }
+                                }
+                            }
+                            .tint(.primary)
+                        }
+                    }
+                }
+                if !actual.isEmpty {
+                    Section {
+                        Button(L.t("Dejar sin asignar", "Leave unassigned"), role: .destructive) { elegir("") }
+                    }
+                }
+            }
+            .navigationTitle(titulo)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.t("Cancelar", "Cancel")) { dismiss() }
+                }
+            }
+        }
+        .task { padron = await padronParaSelector() }
+        .hojaFormulario()
+    }
+
+    private func elegir(_ nombre: String) {
+        onElegir(nombre)
+        dismiss()
+    }
+}
+
+/// Una hoja con un solo texto largo: el acuerdo nuevo de un acta.
+struct HojaEscribirTexto: View {
+    let titulo: String
+    let marcador: String
+    let onGuardar: (String) -> Void
+
+    @State private var texto = ""
+    @FocusState private var enfocado: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    private var limpio: String { texto.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField(marcador, text: $texto, axis: .vertical)
+                    .lineLimit(3...10)
+                    .focused($enfocado)
+            }
+            .navigationTitle(titulo)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.t("Cancelar", "Cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L.t("Agregar", "Add")) { onGuardar(limpio); dismiss() }
+                        .fontWeight(.semibold)
+                        .disabled(limpio.isEmpty)
+                        .tint(Paleta.brand)
+                }
+            }
+        }
+        .onAppear { enfocado = true }
+        .hojaFormulario()
+    }
+}

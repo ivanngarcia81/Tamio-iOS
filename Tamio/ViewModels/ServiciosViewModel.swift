@@ -64,6 +64,33 @@ final class ServiciosViewModel {
         Task { try? await repo.guardar(s) }
     }
 
+    /// **Un puesto a la vez**, desde su tarjeta (handoff 9, 4p). `puestoId`
+    /// nil es un puesto que el culto todavía no tiene: un culto sin rol enseña
+    /// los siete habituales, y al asignar el primero se le ponen todos —los
+    /// demás vacíos—, que es lo mismo que hace el alta de un culto nuevo.
+    @MainActor
+    func asignarPuesto(servicioId: String, puestoId: String?, clave: String, nombre: String) {
+        guard let idx = lista.firstIndex(where: { $0.id == servicioId }) else { return }
+        let limpio = nombre.trimmingCharacters(in: .whitespaces)
+        if let puestoId, let i = lista[idx].puestos.firstIndex(where: { $0.id == puestoId }) {
+            lista[idx].puestos[i].nombre = limpio
+        } else {
+            if lista[idx].puestos.isEmpty {
+                lista[idx].puestos = Puestos.habituales.map {
+                    PuestoServicio(id: UUID().uuidString, puesto: $0, nombre: "", miembroId: nil)
+                }
+            }
+            if let i = lista[idx].puestos.firstIndex(where: { $0.puesto == clave && !$0.asignado }) {
+                lista[idx].puestos[i].nombre = limpio
+            } else {
+                lista[idx].puestos.append(
+                    PuestoServicio(id: UUID().uuidString, puesto: clave, nombre: limpio, miembroId: nil))
+            }
+        }
+        let s = lista[idx]
+        Task { try? await repo.guardar(s) }
+    }
+
     /// Añade una entrada de asistencia al historial del servicio.
     @MainActor
     func registrarAsistencia(servicioId: String, presentes: Int, total: Int, fecha: String) {

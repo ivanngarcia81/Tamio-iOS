@@ -219,8 +219,10 @@ struct Sidebar: View {
             ("reportes", L.t("Reportes", "Reports"), "chart.bar", nil, false),
             ("depositos", L.t("Depósitos", "Deposits"), "building.columns", nil, false),
         ] + (banco.hay ? [("banco", L.t("Banco", "Bank"), "banknote", banco.pendientes, false)] : []) + [
+            // Sin el «0» rojo cuando no hay nada (handoff 9): un contador
+            // rojo en cero se lee como alarma.
             ("porRevisar", L.t("Por revisar", "To review"), "tray",
-             revisarVM.porRevisarCount, true),
+             revisarVM.porRevisarCount > 0 ? revisarVM.porRevisarCount : nil, true),
         ]
     }
 

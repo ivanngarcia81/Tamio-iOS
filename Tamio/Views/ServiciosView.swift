@@ -7,6 +7,9 @@ struct ServiciosView: View {
     /// vista no conviven: se abre la que SwiftUI decida, y la que se añadió
     /// aquí no llegaba a presentarse. Es el patrón que Ingresos ya usa.
     @State private var hoja: HojaServicio?
+    /// Las cápsulas de la lista del iPad (handoff 9, 4p).
+    @State private var filtroIPad: FiltroServicio = .todos
+    @State private var cfg = ConfiguracionIglesiaViewModel.compartido
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// Mismo criterio que Membresía, Ingresos, Aportantes y Depósitos: en el
@@ -27,6 +30,8 @@ struct ServiciosView: View {
         /// La hoja de culto en PDF. Lleva el culto y no tira de la selección:
         /// en el teléfono la ficha abierta es `abierto`, no `vm.seleccion`.
         case pdf(Servicio)
+        /// Un puesto del rol, desde su tarjeta en la ficha del iPad.
+        case puesto(PuestoVisible)
 
         var id: String {
             switch self {
@@ -35,6 +40,7 @@ struct ServiciosView: View {
             case .contar:  return "contar"
             case .lista(let c): return "lista-\(c.id)"
             case .pdf(let s): return "pdf-\(s.id)"
+            case .puesto(let p): return "puesto-\(p.id)"
             }
         }
     }
@@ -43,11 +49,12 @@ struct ServiciosView: View {
         GeometryReader { geo in
             if geo.size.width >= Esp.anchoMaestroDetalle {
                 HStack(spacing: 0) {
+                    // La columna de las listas con fila de vuelo (4a–4n).
                     listaColumna
-                        .frame(width: Esp.columnaMaestra)
+                        .frame(width: Esp.columnaLista(geo.size.width))
                     Divider()
                     if let s = vm.seleccion {
-                        detalleServicio(s)
+                        if compacto { detalleServicio(s) } else { fichaIPad(s) }
                     } else {
                         ContentUnavailableView(L.t("Selecciona un servicio", "Select a service"),
                                                systemImage: "book")
@@ -64,7 +71,12 @@ struct ServiciosView: View {
                         // ficha decía "Folio P-9" —sin subir— mientras la lista
                         // y el servidor ya decían "Folio 9". Es el mismo
                         // remedio que ya usaban Depósitos y Membresía.
-                        detalleServicio(vm.lista.first { $0.id == s.id } ?? s)
+                        let fresco = vm.lista.first { $0.id == s.id } ?? s
+                        Group {
+                            // El iPad estrecho también lleva la ficha del
+                            // handoff 9: sigue siendo un iPad, no un teléfono.
+                            if compacto { detalleServicio(fresco) } else { fichaIPad(fresco) }
+                        }
                             // **El nombre y la fecha del culto, a la barra.**
                             // Aquí el detalle ES la pantalla y su barra iba
                             // vacía, con solo el chevron, mientras el título
@@ -103,13 +115,27 @@ struct ServiciosView: View {
         //
         // En iPad se queda `.large`: allí la barra es de la pantalla entera y
         // el título no compite con ninguna cápsula.
-        .navigationBarTitleDisplayMode(compacto ? .inline : .large)
+        // En el iPad, en la barra (`.inlineLarge`) como Depósitos: con `.large`
+        // y la barra lateral abierta el título quedaba escondido tras las
+        // cápsulas de la lista (visto el 15-oct en horizontal).
+        .toolbarTitleDisplayMode(compacto ? .inline : .inlineLarge)
         // Una sola cápsula para toda la pantalla: ver `menuAcciones`.
         .toolbar { ToolbarItem(placement: .topBarTrailing) { menuAcciones } }
-        .task { await vm.cargar() }
+        .task { await vm.cargar(); await cfg.cargar() }
         .sincronizable { await vm.cargar() }
+        .onChange(of: vm.lista) { _, lista in
+            if filtroIPad != .todos && !lista.contains(where: { filtroIPad.incluye($0) }) {
+                filtroIPad = .todos
+            }
+        }
         .sheet(item: $hoja) { cual in
             switch cual {
+            case .puesto(let p):
+                if let s = vm.seleccion {
+                    HojaElegirPersona(titulo: Puestos.etiqueta(p.clave), actual: p.nombre) { nombre in
+                        vm.asignarPuesto(servicioId: s.id, puestoId: p.puestoId, clave: p.clave, nombre: nombre)
+                    }
+                }
             case .nuevo:
                 NuevoServicioSheet(proximoId: vm.proximoId) { vm.agregarServicio($0) }
             case .asignar:
@@ -149,6 +175,22 @@ struct ServiciosView: View {
 
     @ViewBuilder
     private var listaColumna: some View {
+        if compacto {
+            listaColumnaComun
+        } else {
+            listaColumnaComun
+                .scrollEdgeEffectStyle(.soft, for: .all)
+                // Con su sitio desde el principio: ver `ActasView.cabeceraActas`.
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    chipsIPad
+                        .opacity(vm.lista.isEmpty ? 0 : 1)
+                        .allowsHitTesting(!vm.lista.isEmpty)
+                }
+                .colchonInferior()
+        }
+    }
+
+    private var listaColumnaComun: some View {
         // Las dos ramas en `.plain`: el margen lo pone `filaDeLista`.
         listaColumnaCore
             .listStyle(.plain)
@@ -177,6 +219,10 @@ struct ServiciosView: View {
 
     @ViewBuilder
     private var listaColumnaCore: some View {
+        if compacto { listaTelefono } else { listaIPad }
+    }
+
+    private var listaTelefono: some View {
         List {
             Section {
                 ForEach(vm.lista) { s in
@@ -293,50 +339,7 @@ struct ServiciosView: View {
                 }
                 }
 
-                // Asistencia del último mes
-                if !s.historial.isEmpty {
-                Tarjeta {
-                    VStack(alignment: .leading, spacing: 12) {
-                        TituloSeccion(texto: L.t("ASISTENCIA DEL ÚLTIMO MES", "LAST MONTH ATTENDANCE"))
-                        HStack(alignment: .bottom, spacing: 8) {
-                            ForEach(s.historial) { a in
-                                VStack(spacing: 4) {
-                                    VStack(spacing: 0) {
-                                        Spacer()
-                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                            .fill(Paleta.brand)
-                                            .frame(height: 48 * a.pct)
-                                    }
-                                    .frame(height: 48)
-                                    // **El carril de detrás, que es el 100 %.**
-                                    // Sin él la barra no se ve fracción de
-                                    // nada: la asistencia de una iglesia vive
-                                    // entre el 75 y el 100 %, así que sobre 48
-                                    // pt un 78 % y un 94 % se separan ocho
-                                    // píxeles y las cuatro barras parecen
-                                    // iguales. Medido: 0.84, 0.94, 0.78 y 0.91
-                                    // —el cálculo estaba bien, lo que no se
-                                    // podía era leerlo—. El carril no añade
-                                    // ningún dato; enseña el que ya había.
-                                    //
-                                    // Y de paso arregla el caso del culto sin
-                                    // roster: con `total` a cero la barra mide
-                                    // cero y la columna desaparecía entera.
-                                    .background(RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                        .fill(Paleta.brand.opacity(0.12)))
-                                    Text(a.fecha).font(.caption2).foregroundStyle(.secondary)
-                                }
-                                // Las cifras que el ojo tiene que estimar,
-                                // dichas enteras para VoiceOver.
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(L.t("\(a.fecha): \(a.presentes) de \(a.total)",
-                                                        "\(a.fecha): \(a.presentes) of \(a.total)"))
-                                .frame(maxWidth: .infinity)
-                            }
-                        }
-                    }
-                }
-                }
+                asistenciaDelMes(s)
 
                 // **Lo que se capturó y no se veía.** El formulario pregunta
                 // el mensaje, la escuela bíblica, el conteo, los visitantes y
@@ -352,39 +355,94 @@ struct ServiciosView: View {
                 visitantes(s)
                 eventos(s)
 
-                // Orden del culto
-                if !s.orden.isEmpty {
-                Tarjeta {
-                    VStack(alignment: .leading, spacing: 0) {
-                        TituloSeccion(texto: L.t("ORDEN DEL CULTO", "SERVICE ORDER"))
-                            .padding(.bottom, 12)
-                        ForEach(s.orden) { punto in
-                            HStack(alignment: .top, spacing: 14) {
-                                Text(punto.hora)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Paleta.brand)
-                                    .monospacedDigit()
-                                    .frame(width: 44, alignment: .leading)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(punto.titulo).font(.subheadline)
-                                    // Quién lo hace, si está puesto: el
-                                    // servidor lo guarda y no se enseñaba.
-                                    if !punto.encargado.isEmpty {
-                                        Text(punto.encargado)
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .padding(.vertical, 7)
-                            if punto.id != s.orden.last?.id { Divider() }
-                        }
-                    }
-                }
-                }
+                ordenDelCulto(s)
             }
             .padding(Esp.panel)
         }
         .background(Color(.systemGroupedBackground))
+    }
+
+    // MARK: - Tarjetas que comparten el teléfono y el iPad
+
+    @ViewBuilder
+    private func asistenciaDelMes(_ s: Servicio) -> some View {
+        // Asistencia del último mes
+        if !s.historial.isEmpty {
+        Tarjeta {
+            VStack(alignment: .leading, spacing: 12) {
+                TituloSeccion(texto: L.t("ASISTENCIA DEL ÚLTIMO MES", "LAST MONTH ATTENDANCE"))
+                HStack(alignment: .bottom, spacing: 8) {
+                    ForEach(s.historial) { a in
+                        VStack(spacing: 4) {
+                            VStack(spacing: 0) {
+                                Spacer()
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(Paleta.brand)
+                                    .frame(height: 48 * a.pct)
+                            }
+                            .frame(height: 48)
+                            // **El carril de detrás, que es el 100 %.**
+                            // Sin él la barra no se ve fracción de
+                            // nada: la asistencia de una iglesia vive
+                            // entre el 75 y el 100 %, así que sobre 48
+                            // pt un 78 % y un 94 % se separan ocho
+                            // píxeles y las cuatro barras parecen
+                            // iguales. Medido: 0.84, 0.94, 0.78 y 0.91
+                            // —el cálculo estaba bien, lo que no se
+                            // podía era leerlo—. El carril no añade
+                            // ningún dato; enseña el que ya había.
+                            //
+                            // Y de paso arregla el caso del culto sin
+                            // roster: con `total` a cero la barra mide
+                            // cero y la columna desaparecía entera.
+                            .background(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(Paleta.brand.opacity(0.12)))
+                            Text(a.fecha).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        // Las cifras que el ojo tiene que estimar,
+                        // dichas enteras para VoiceOver.
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(L.t("\(a.fecha): \(a.presentes) de \(a.total)",
+                                                "\(a.fecha): \(a.presentes) of \(a.total)"))
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+        }
+        }
+    }
+
+    @ViewBuilder
+    private func ordenDelCulto(_ s: Servicio) -> some View {
+        // Orden del culto
+        if !s.orden.isEmpty {
+        Tarjeta {
+            VStack(alignment: .leading, spacing: 0) {
+                TituloSeccion(texto: L.t("ORDEN DEL CULTO", "SERVICE ORDER"))
+                    .padding(.bottom, 12)
+                ForEach(s.orden) { punto in
+                    HStack(alignment: .top, spacing: 14) {
+                        Text(punto.hora)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Paleta.brand)
+                            .monospacedDigit()
+                            .frame(width: 44, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(punto.titulo).font(.subheadline)
+                            // Quién lo hace, si está puesto: el
+                            // servidor lo guarda y no se enseñaba.
+                            if !punto.encargado.isEmpty {
+                                Text(punto.encargado)
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 7)
+                    if punto.id != s.orden.last?.id { Divider() }
+                }
+            }
+        }
+        }
     }
 
     /// **Las acciones del culto, en una sola cápsula de la barra.**
@@ -1461,5 +1519,278 @@ struct ListaAsistenciaSheet: View {
         }
         .padding(.vertical, 6)
         .filaDeLista(seleccionada: false, columna: false)
+    }
+}
+
+// MARK: - iPad · handoff 9 (4p)
+
+/// Las cápsulas de la lista del iPad; solo las que tienen algo.
+private enum FiltroServicio: Hashable, CaseIterable {
+    case todos, sinRol, parcial
+
+    var etiqueta: String {
+        switch self {
+        case .todos:   return L.t("Todos", "All")
+        case .sinRol:  return L.t("Sin rol", "No roster")
+        case .parcial: return L.t("Rol parcial", "Partial roster")
+        }
+    }
+
+    func incluye(_ s: Servicio) -> Bool {
+        switch self {
+        case .todos:   return true
+        case .sinRol:  return s.estadoRoster == .sinAsignar
+        case .parcial: return s.estadoRoster == .parcial
+        }
+    }
+}
+
+/// Un puesto como se enseña en la ficha. Un culto sin rol enseña los siete
+/// habituales sin que existan todavía: `puestoId` nil.
+struct PuestoVisible: Identifiable, Hashable {
+    let puestoId: String?
+    let clave: String
+    let nombre: String
+    var id: String { puestoId ?? "habitual-\(clave)" }
+    var asignado: Bool { !nombre.trimmingCharacters(in: .whitespaces).isEmpty }
+}
+
+extension ServiciosView {
+
+    // MARK: Lista
+
+    fileprivate var chipsIPad: some View {
+        let opciones = FiltroServicio.allCases.compactMap { f -> (id: FiltroServicio, etiqueta: String, n: Int)? in
+            let n = vm.lista.filter(f.incluye).count
+            return f == .todos || n > 0 ? (f, f.etiqueta, n) : nil
+        }
+        return FilaCapsulasFiltro(opciones: opciones, elegida: $filtroIPad)
+    }
+
+    fileprivate var listaIPad: some View {
+        let grupos = SecretariaIPad.porMes(vm.lista.filter(filtroIPad.incluye)) { $0.fecha }
+        let selId = vm.seleccionId
+        return List {
+            ForEach(grupos, id: \.titulo) { g in
+                Section {
+                    // El mes como un renglón más y no como cabecera de
+                    // sección: la cabecera fija de una lista `.plain` dejaba
+                    // el título grande escondido tras las cápsulas al entrar
+                    // (visto en el iPad en horizontal, 15-oct).
+                    SecretariaIPad.rotuloMes(g.titulo)
+                    ForEach(Array(g.items.enumerated()), id: \.element.id) { i, s in
+                        let sel = s.id == selId
+                        let anteriorSel = i > 0 && g.items[i - 1].id == selId
+                        filaVuelo(s)
+                            .contentShape(Rectangle())
+                            .onTapGesture { abrir(s) }
+                            .filaDePanel(primera: i == 0, ultima: i == g.items.count - 1,
+                                         raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
+                    }
+                }
+            }
+        }
+    }
+
+    private func filaVuelo(_ s: Servicio) -> some View {
+        let puestos = puestosVisibles(s)
+        let asignados = puestos.filter(\.asignado).count
+        let total = s.ninos + s.jovenes + s.adultos
+        return FilaVuelo(
+            grande: s.numDia,
+            rotuloGrande: s.diaSemana,
+            simboloArriba: "calendar",
+            arriba: s.fechaLegible,
+            estados: [estadoRol(s)],
+            titulo: s.titulo,
+            dato1: DatoFila(simbolo: "person.2",
+                            texto: total > 0 ? L.plural(total, es: "persona", en: "person", enPlural: "people")
+                                             : L.t("Sin conteo", "No headcount"),
+                            colorTexto: total > 0 ? .etiquetaSecundariaFuerte : .secondary),
+            dato2: DatoFila(simbolo: "list.bullet",
+                            texto: L.t("\(asignados) de \(puestos.count) roles", "\(asignados) of \(puestos.count) roles"),
+                            colorTexto: asignados == puestos.count ? Paleta.brand : Paleta.aviso)
+        )
+    }
+
+    /// En naranja lo que hay que hacer: un culto sin rol lo necesita antes del
+    /// domingo, no es un estado terminado.
+    private func estadoRol(_ s: Servicio) -> EstadoFila {
+        switch s.estadoRoster {
+        case .completo:   return EstadoFila(texto: L.t("Rol completo", "Full roster"), color: Paleta.brand)
+        case .parcial:    return EstadoFila(texto: L.t("Rol parcial", "Partial roster"), color: Paleta.aviso)
+        case .sinAsignar: return EstadoFila(texto: L.t("Sin rol", "No roster"), color: Paleta.aviso)
+        }
+    }
+
+    fileprivate func puestosVisibles(_ s: Servicio) -> [PuestoVisible] {
+        s.puestos.isEmpty
+            ? Puestos.habituales.map { PuestoVisible(puestoId: nil, clave: $0, nombre: "") }
+            : s.puestos.map { PuestoVisible(puestoId: $0.id, clave: $0.puesto, nombre: $0.nombre) }
+    }
+
+    // MARK: Ficha
+
+    fileprivate func fichaIPad(_ s: Servicio) -> some View {
+        let puestos = puestosVisibles(s)
+        let asignados = puestos.filter(\.asignado).count
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Spacer(minLength: 0)
+                    ShareLink(item: textoDelRol(s)) {
+                        Label(L.t("Compartir rol", "Share roster"), systemImage: "square.and.arrow.up")
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.glass).tint(Color.primary).fixedSize()
+                }
+                CabeceraFichaIPad(
+                    antetitulo: SecretariaIPad.fechaLarga(s.fecha).uppercased(),
+                    titulo: s.titulo,
+                    subtitulo: [cfg.config.nombre, cfg.config.ubicacionLegible]
+                        .filter { !$0.isEmpty }.joined(separator: " · "))
+                tarjetaAsistencia(s)
+
+                HStack(alignment: .firstTextBaseline) {
+                    Text(L.t("ROL DEL SERVICIO", "SERVICE ROSTER")).rotuloFicha()
+                    Spacer()
+                    Text(L.t("\(asignados) de \(puestos.count) asignados", "\(asignados) of \(puestos.count) assigned"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(asignados == puestos.count ? Paleta.brand : Paleta.aviso)
+                }
+                .padding(.horizontal, 6).padding(.top, 4)
+
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10)], spacing: 10) {
+                    ForEach(puestos) { tarjetaPuesto($0) }
+                }
+
+                // Lo demás que se capturó del culto, como en el teléfono.
+                mensaje(s)
+                escuela(s)
+                participaciones(s)
+                visitantes(s)
+                eventos(s)
+                asistenciaDelMes(s)
+                ordenDelCulto(s)
+            }
+            .padding(Esp.panel)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    /// El total grande y una barra con niños, jóvenes y adultos.
+    private func tarjetaAsistencia(_ s: Servicio) -> some View {
+        let grupos: [(String, Int, Color)] = [
+            (L.t("Niños", "Children"), s.ninos, Paleta.naranja),
+            (L.t("Jóvenes", "Youth"), s.jovenes, Paleta.placaEsmeralda.opacity(0.7)),
+            (L.t("Adultos", "Adults"), s.adultos, Paleta.brand),
+        ]
+        let total = s.ninos + s.jovenes + s.adultos
+        return HStack(alignment: .center, spacing: 28) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(L.t("ASISTENCIA", "ATTENDANCE")).rotuloFicha()
+                Text(total > 0 ? "\(total)" : "—")
+                    .font(.system(size: 48, weight: .heavy)).monospacedDigit()
+                    .foregroundStyle(total > 0 ? Paleta.brand : .secondary)
+                Text(total == 1 ? L.t("persona", "person") : L.t("personas", "people"))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            .fixedSize()
+            VStack(alignment: .leading, spacing: 12) {
+                if total > 0 {
+                    GeometryReader { geo in
+                        let visibles = grupos.filter { $0.1 > 0 }
+                        let huecos = CGFloat(max(visibles.count - 1, 0)) * 2
+                        HStack(spacing: 2) {
+                            ForEach(visibles, id: \.0) { g in
+                                Rectangle().fill(g.2)
+                                    .frame(width: max(0, (geo.size.width - huecos) * CGFloat(g.1) / CGFloat(total)))
+                            }
+                        }
+                    }
+                    .frame(height: 14)
+                    .clipShape(Capsule())
+                } else {
+                    Text(L.t("Este culto no tiene conteo por grupo.", "This service has no headcount by group."))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(grupos, id: \.0) { g in
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 6) {
+                                Circle().fill(g.2).frame(width: 8, height: 8)
+                                Text(g.0).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Text("\(g.1)").font(.title3.weight(.bold)).monospacedDigit()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
+        .tarjetaFicha(horizontal: 24, vertical: 20)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func tarjetaPuesto(_ p: PuestoVisible) -> some View {
+        Button { hoja = .puesto(p) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: simbolo(de: p.clave))
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(p.asignado ? Paleta.brand : .secondary)
+                    .frame(width: 40, height: 40)
+                    .background {
+                        if p.asignado {
+                            Circle().fill(Paleta.brandFill)
+                        } else {
+                            Circle().strokeBorder(Color(.separator), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        }
+                    }
+                VStack(alignment: .leading, spacing: 1) {
+                    // En un renglón: «Predica-ción» se partía con guion en
+                    // la tarjeta de media columna del iPad en vertical.
+                    Text(Puestos.etiqueta(p.clave)).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                    Text(p.asignado ? p.nombre : L.t("Sin asignar", "Unassigned"))
+                        .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Text(p.asignado ? L.t("Cambiar", "Change") : L.t("Asignar", "Assign"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Paleta.brand)
+                    .padding(.horizontal, 14).frame(height: 34)
+                    .background(Paleta.brandFill, in: Capsule())
+            }
+            .padding(.vertical, 12).padding(.leading, 14).padding(.trailing, 12)
+            .background(Color(.secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func simbolo(de clave: String) -> String {
+        switch clave {
+        case "predicacion": return "book"
+        case "alabanza":    return "music.note"
+        case "ujieres":     return "person"
+        case "ofrenda":     return "dollarsign.circle"
+        case "sonido":      return "speaker.wave.2"
+        case "ninos":       return "figure.and.child.holdinghands"
+        case "oracion":     return "heart"
+        default:            return "person.crop.circle"
+        }
+    }
+
+    /// **El rol en texto, para mandarlo por WhatsApp** (Iván, 15-oct): el
+    /// culto y su fecha, la iglesia, y cada puesto con quién lo lleva.
+    private func textoDelRol(_ s: Servicio) -> String {
+        var renglones = ["\(s.titulo) · \(SecretariaIPad.fechaLarga(s.fecha))"]
+        if !cfg.config.nombre.isEmpty { renglones.append(cfg.config.nombre) }
+        renglones.append("")
+        for p in puestosVisibles(s) {
+            renglones.append("\(Puestos.etiqueta(p.clave)): \(p.asignado ? p.nombre : L.t("sin asignar", "unassigned"))")
+        }
+        return renglones.joined(separator: "\n")
     }
 }

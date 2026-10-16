@@ -22,6 +22,12 @@ struct CartasView: View {
     /// ahí sale cuál punto se resalta. (La escribían también las flechas, que
     /// ya no existen.)
     @State private var plantillaVisible: String?
+    /// **«Firmar» en el iPad** (handoff 9, 4q; Iván, 15-oct: la firma
+    /// guardada). La firma ya no cuenta solo por tener un nombre escrito: hay
+    /// que tocar «Firmar», que usa la firma de esa persona guardada en
+    /// Ajustes o, si no hay, abre la hoja para firmar con el dedo.
+    @State private var firmada = false
+    @State private var firmandoCon: FirmasLocales.Firmante?
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// `Paleta.sobre` no lo puede leer solo: ver su comentario.
     @Environment(\.colorScheme) private var esquema
@@ -74,25 +80,28 @@ struct CartasView: View {
                 }
         } else {
             // iPad: sin tocar.
+            // Desde el handoff 9 (4q): plantillas agrupadas y la ficha con los
+            // campos antes que la vista previa.
             GeometryReader { geo in
                 if geo.size.width >= Esp.anchoMaestroDetalle {
                     HStack(spacing: 0) {
-                        listaColumna
-                            .frame(width: Esp.columnaMaestra)
+                        listaIPad
+                            .frame(width: Esp.columnaLista(geo.size.width))
                         Divider()
-                        detalleColumna
+                        fichaIPad
                     }
                 } else {
-                    listaColumna
+                    listaIPad
                         .navigationDestination(isPresented: $panelAbierto) {
-                            detalleColumna
+                            fichaIPad
                                 .navigationBarTitleDisplayMode(.inline)
                         }
                 }
             }
             .encabezadoNav(L.t("Cartas y traslados", "Letters & transfers"),
                            L.t("Plantillas, cartas emitidas y traslados", "Templates, issued letters & transfers"))
-            .navigationBarTitleDisplayMode(.large)
+            // En la barra, como Depósitos: ver `ActasView`.
+            .toolbarTitleDisplayMode(.inlineLarge)
         }
     }
 
@@ -672,87 +681,6 @@ struct CartasView: View {
 
     // MARK: - Lista
 
-    @ViewBuilder
-    private var listaColumna: some View {
-        // Las dos ramas en `.plain`: el margen lo pone `filaDeLista`.
-        listaColumnaCore
-            .tironDeRefresco { await vm.cargar() }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .background(Paleta.sueloLista(columna: sizeClass == .regular))
-    }
-
-    @ViewBuilder
-    private var listaColumnaCore: some View {
-        List {
-            Section {
-                // Las de la iglesia, no los casos del `enum`.
-                ForEach(vm.plantillas) { plantilla in
-                    filaPlantilla(plantilla)
-                }
-            } header: {
-                Text(L.t("Plantillas", "Templates"))
-                    .textCase(nil)
-            } footer: {
-                // El mismo aviso que el carrusel del teléfono: el iPad y el
-                // Mac leen la misma tabla y caen en el mismo respaldo.
-                if let motivo = vm.motivoDelRespaldo { avisoDeRespaldo(motivo) }
-            }
-
-            Section {
-                ForEach(vm.emitidas) { carta in
-                    filaEmitida(carta)
-                }
-            } header: {
-                Text(L.t("Emitidas este mes", "Issued this month"))
-                    .textCase(nil)
-            }
-        }
-    }
-
-    /// **La fila enseña el nombre que la iglesia le puso**, no la etiqueta del
-    /// `enum`: si en el web la plantilla se llama "Carta de traslado a otra
-    /// congregación", eso es lo que tiene que decir aquí. El icono y el
-    /// subtítulo siguen saliendo del tipo, que es lo que los tiene.
-    private func filaPlantilla(_ plantilla: Plantilla) -> some View {
-        let tipo = plantilla.tipo
-        let sel = tipo == vm.plantillaSeleccionada
-        return Button {
-            abrir(plantilla)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: tipo.icono)
-                    .font(.system(size: 15))
-                    .foregroundStyle(sel ? Paleta.brand : Color(.secondaryLabel))
-                    .frame(width: 32, height: 32)
-                    .background(
-                        (sel ? Paleta.brandFill : Color(.tertiarySystemFill)),
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    )
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(plantilla.titulo)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(sel ? Paleta.brand : .primary)
-                        .lineLimit(1)
-                    Text(tipo.subtitulo)
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption2).foregroundStyle(.tertiary)
-            }
-            .padding(.vertical, 10)
-        }
-        .buttonStyle(.plain)
-        // La selección persistente es idioma de iPad, donde la lista y el
-        // detalle conviven. En el teléfono la fila NAVEGA, y al volver se
-        // quedaba pintada como si siguiera abierta —y en la bitácora de cultos
-        // encima prometía algo que el menú "Acciones" niega a propósito: sus
-        // tres acciones se apagan porque no hay culto delante—. Misma línea que
-        // ya llevan Ingresos y Aportantes.
-        .filaDeLista(seleccionada: sel && sizeClass == .regular, columna: sizeClass == .regular)
-    }
-
     private func filaEmitida(_ carta: CartaEmitida) -> some View {
         HStack(spacing: 12) {
             Avatar(iniciales: carta.iniciales, color: Paleta.brand, lado: 34)
@@ -767,6 +695,10 @@ struct CartasView: View {
     // MARK: - Detalle
 
     private var detalleColumna: some View {
+        conPreviaYFirma(detalleTelefono)
+    }
+
+    private var detalleTelefono: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 // Progreso campos
@@ -872,6 +804,12 @@ struct CartasView: View {
         // volver atrás, encima del carrusel de plantillas—.
         //
         // La previa tenía el mismo defecto de origen y se mueve con ella.
+    }
+
+    /// La vista previa y el aviso de «Firmar y enviar», para la ficha del
+    /// teléfono y la del iPad.
+    fileprivate func conPreviaYFirma<V: View>(_ v: V) -> some View {
+        v
         .sheet(isPresented: $mostrarPrevia) {
             VistaPreviaSheet(carta: vm.carta,
                              tipo: vm.plantillaSeleccionada,
@@ -903,15 +841,20 @@ struct CartasView: View {
         }
     }
 
-    private var cuerpoPlantilla: String {
-        let destino = vm.carta.iglesiaDestino.isEmpty ? "___" : vm.carta.iglesiaDestino
-        let persona = vm.carta.aportante.isEmpty ? "___" : vm.carta.aportante
-        let desde   = vm.carta.miembroDesde.isEmpty ? "___" : vm.carta.miembroDesde
+    private var cuerpoPlantilla: String { cuerpo { _ in "___" } }
+
+    /// El texto de la carta con cada dato que falta escrito por `hueco`:
+    /// «___» en el papel y la vista previa, y una marca en la ficha del iPad
+    /// para pintarlo en naranja con su nombre.
+    private func cuerpo(hueco: (String) -> String) -> String {
+        let destino = vm.carta.iglesiaDestino.isEmpty ? hueco(labelCampo2) : vm.carta.iglesiaDestino
+        let persona = vm.carta.aportante.isEmpty ? hueco(labelCampo1) : vm.carta.aportante
+        let desde   = vm.carta.miembroDesde.isEmpty ? hueco(labelCampo3) : vm.carta.miembroDesde
         // El membrete ya salía de Ajustes y el cuerpo no: cuatro plantillas
         // certificaban pertenencia a la iglesia de maqueta. Si Ajustes no tiene
         // nombre va el hueco, como los otros tres de arriba; inventar una
         // congregación en un certificado de miembro es peor que dejarlo vacío.
-        let propia  = iglesia.nombre.isEmpty ? "___" : iglesia.nombre
+        let propia  = iglesia.nombre.isEmpty ? hueco(L.t("Iglesia", "Church")) : iglesia.nombre
 
         // **Con las variables sustituidas.** El cuerpo de una plantilla de la
         // iglesia llega del web con `{{miembro_nombre}}` y compañía dentro, y
@@ -923,9 +866,11 @@ struct CartasView: View {
         // resuelve con el contexto de verdad.
         var ctx = vm.carta.contextoVariables(iglesia)
         if vm.plantillaSeleccionada == .salarioPastoral {
-            for clave in ["miembro_nombre", "salario", "iglesia_nombre"]
+            let nombres = ["miembro_nombre": labelCampo1, "salario": L.t("Salario", "Salary"),
+                           "iglesia_nombre": L.t("Iglesia", "Church")]
+            for (clave, nombre) in nombres
             where (ctx[clave] ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
-                ctx[clave] = "___"
+                ctx[clave] = hueco(nombre)
             }
         }
         if !vm.carta.cuerpoTexto.isEmpty {
@@ -1404,4 +1349,425 @@ private struct VistaPreviaSheet: View {
 /// las dos listas a la vez.
 private enum PestañaCartas {
     case plantillas, emitidas
+}
+
+// MARK: - iPad · handoff 9 (4q)
+
+/// Los tres grupos del diseño. Lo que el diseño no dibuja se reparte por su
+/// parecido (Iván, 15-oct): bautismo, bienvenida y reconocimiento acreditan
+/// algo, como los certificados; autorización, solicitud y las plantillas
+/// propias de la iglesia son cartas.
+private enum GrupoPlantilla: CaseIterable {
+    case certificados, cartas, ministerio
+
+    var etiqueta: String {
+        switch self {
+        case .certificados: return L.t("Certificados", "Certificates")
+        case .cartas:       return L.t("Cartas", "Letters")
+        case .ministerio:   return L.t("Ministerio y traslados", "Ministry & transfers")
+        }
+    }
+
+    static func de(_ t: TipoPlantilla) -> GrupoPlantilla {
+        switch t {
+        case .certificadoMiembro, .certificadoServicio, .certificacion,
+             .bautismo, .bienvenida, .reconocimiento:
+            return .certificados
+        case .nombramiento, .salarioPastoral, .traslado:
+            return .ministerio
+        default:
+            return .cartas
+        }
+    }
+}
+
+/// Un campo de la carta en la ficha del iPad.
+private struct CampoCarta {
+    let titulo: String
+    let valor: Binding<String>
+    let marcador: String
+}
+
+extension CartasView {
+
+    // MARK: Lista
+
+    fileprivate var listaIPad: some View {
+        List {
+            if pestaña == .plantillas {
+                ForEach(GrupoPlantilla.allCases, id: \.self) { g in
+                    let items = plantillasEnGrupos.filter { GrupoPlantilla.de($0.tipo) == g }
+                    if !items.isEmpty {
+                        Section {
+                            ForEach(Array(items.enumerated()), id: \.element.id) { i, p in
+                                let sel = p.tipo == vm.plantillaSeleccionada
+                                let anteriorSel = i > 0 && items[i - 1].tipo == vm.plantillaSeleccionada
+                                filaPlantillaIPad(p, sel: sel)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { abrir(p) }
+                                    .filaDePanel(primera: i == 0, ultima: i == items.count - 1,
+                                                 raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
+                            }
+                        } header: {
+                            Text(g.etiqueta.uppercased()).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Section {
+                    BotonRayado(texto: L.t("Carta personalizada", "Custom letter")) {
+                        if let p = plantillaEnBlanco { abrir(p) } else { mostrarNueva = true }
+                    }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 8, leading: Esp.chip, bottom: 8, trailing: Esp.chip))
+                } footer: {
+                    // El iPad y el Mac leen la misma tabla y caen en el mismo respaldo.
+                    if let motivo = vm.motivoDelRespaldo { avisoDeRespaldo(motivo) }
+                }
+            } else {
+                Section {
+                    ForEach(Array(vm.emitidas.enumerated()), id: \.element.id) { i, c in
+                        filaEmitidaIPad(c)
+                            .filaDePanel(primera: i == 0, ultima: i == vm.emitidas.count - 1,
+                                         raya: i > 0, seleccionada: false)
+                    }
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Paleta.sueloLista(columna: true))
+        .overlay {
+            if pestaña == .emitidas && vm.emitidas.isEmpty && !vm.cargando {
+                ContentUnavailableView(
+                    L.t("Sin cartas emitidas", "No issued letters"),
+                    systemImage: "tray",
+                    description: Text(L.t("Las cartas que firmes y emitas aparecerán aquí.",
+                                          "Letters you sign and issue will appear here."))
+                )
+            }
+        }
+        .tironDeRefresco { await vm.cargar() }
+        .scrollEdgeEffectStyle(.soft, for: .all)
+        .safeAreaBar(edge: .top, spacing: 0) {
+            FilaCapsulasFiltro(opciones: [
+                (PestañaCartas.plantillas, L.t("Plantillas", "Templates"), plantillasEnGrupos.count),
+                (PestañaCartas.emitidas, L.t("Emitidas", "Issued"), vm.emitidas.count),
+            ], elegida: $pestaña)
+        }
+        .colchonInferior()
+    }
+
+    /// **La «Personalizada» genérica es el botón de rayas, no una fila más.**
+    /// Las personalizadas que la iglesia nombró en el web sí van en la lista.
+    private var plantillaEnBlanco: Plantilla? {
+        vm.plantillas.first { $0.tipo == .personalizada && $0.titulo == TipoPlantilla.personalizada.titulo }
+    }
+
+    private var plantillasEnGrupos: [Plantilla] {
+        vm.plantillas.filter { $0.id != plantillaEnBlanco?.id }
+    }
+
+    private func filaPlantillaIPad(_ p: Plantilla, sel: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: p.tipo.icono)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(sel ? Paleta.sobre(Paleta.brand, esquema) : Color.primary.opacity(0.8))
+                .frame(width: 32, height: 32)
+                .background(sel ? Paleta.brand : Color(.tertiarySystemFill), in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text(p.titulo)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(sel ? Paleta.brand : .primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(p.tipo.subtitulo).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 9).padding(.horizontal, 8)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func filaEmitidaIPad(_ c: CartaEmitida) -> some View {
+        HStack(spacing: 12) {
+            Avatar(iniciales: c.iniciales, color: Paleta.brand, lado: 34)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(c.persona).font(.body.weight(.semibold)).lineLimit(2)
+                Text("\(c.tipo.titulo) · \(Fechas.diaLegible(c.fechaEmision))")
+                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Text(c.folio).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .padding(.vertical, 10).padding(.horizontal, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Ficha
+
+    private var camposIPad: [CampoCarta] {
+        if vm.carta.tipo == .salarioPastoral {
+            return [
+                CampoCarta(titulo: labelCampo1, valor: $vm.carta.aportante,
+                           marcador: L.t("Escribe el nombre", "Type the name")),
+                CampoCarta(titulo: L.t("Salario", "Salary"), valor: $vm.carta.salario,
+                           marcador: L.t("p. ej. $700 por semana", "e.g. $700 per week")),
+                CampoCarta(titulo: L.t("Iglesia", "Church"), valor: $vm.carta.iglesiaPropia,
+                           marcador: iglesia.nombre.isEmpty ? L.t("Nombre de la iglesia", "Church name") : iglesia.nombre),
+            ]
+        }
+        return [
+            CampoCarta(titulo: labelCampo1, valor: $vm.carta.aportante,
+                       marcador: L.t("Escribe el nombre", "Type the name")),
+            CampoCarta(titulo: labelCampo2, valor: $vm.carta.iglesiaDestino, marcador: labelCampo2),
+            CampoCarta(titulo: labelCampo3, valor: $vm.carta.miembroDesde, marcador: labelCampo3),
+        ]
+    }
+
+    private func lleno(_ t: String) -> Bool { !t.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// Quién firma esta carta, para buscar su firma guardada. El PDF pone la
+    /// imagen cuando el nombre es el del pastor o el del tesorero de Ajustes
+    /// (`CartaHojaPDF.imagenFirma`); si es otro, por el tipo de carta.
+    private var firmanteDeLaCarta: FirmasLocales.Firmante {
+        let quien = vm.carta.firma
+        if !quien.isEmpty && quien == iglesia.tesoreroNombre { return .tesorero }
+        if !quien.isEmpty && quien == iglesia.pastorNombre { return .pastor }
+        return vm.carta.tipo == .salarioPastoral ? .tesorero : .pastor
+    }
+
+    /// **¿Quien firma es el pastor o el tesorero de Ajustes?** Solo entonces el
+    /// PDF pone su firma guardada (`CartaHojaPDF.imagenFirma`), así que solo
+    /// entonces se busca o se pide. Con otro nombre, «Firmar» marca la carta
+    /// para firmarla en papel.
+    private var firmaDeAjustes: Bool {
+        let quien = vm.carta.firma
+        return !quien.isEmpty && (quien == iglesia.tesoreroNombre || quien == iglesia.pastorNombre)
+    }
+
+    private var imagenFirma: UIImage? {
+        firmaDeAjustes ? FirmasLocales.compartidas.imagen(firmanteDeLaCarta) : nil
+    }
+
+    private var firmaLista: Bool { firmada && lleno(vm.carta.firma) }
+
+    private var hechosIPad: Int { camposIPad.filter { lleno($0.valor.wrappedValue) }.count + (firmaLista ? 1 : 0) }
+    private var totalIPad: Int { camposIPad.count + 1 }
+
+    private func firmar() {
+        if !firmaDeAjustes || imagenFirma != nil { firmada = true } else { firmandoCon = firmanteDeLaCarta }
+    }
+
+    fileprivate var fichaIPad: some View {
+        conPreviaYFirma(fichaIPadCuerpo)
+            .sheet(item: $firmandoCon, onDismiss: {
+                // Firmó en la hoja: ya hay firma guardada y la carta queda firmada.
+                if imagenFirma != nil { firmada = true }
+            }) { HojaFirma(firmante: $0) }
+            // Otra plantilla, otro firmante o una carta ya emitida: se vuelve a firmar.
+            .onChange(of: vm.plantillaSeleccionada) { firmada = false }
+            .onChange(of: vm.carta.firma) { firmada = false }
+            .onChange(of: vm.emitidas.count) { firmada = false }
+    }
+
+    private var fichaIPadCuerpo: some View {
+        let tipo = vm.plantillaSeleccionada
+        let plantilla = vm.plantillas.first { $0.tipo == tipo }
+        let completa = hechosIPad == totalIPad
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    Button { mostrarPrevia = true } label: {
+                        Label(L.t("Vista previa", "Preview"), systemImage: "eye").lineLimit(1)
+                    }
+                    .buttonStyle(.glass).tint(Color.primary).fixedSize()
+                    Button { mostrarFirmaAlert = true } label: {
+                        Label(L.t("Firmar y enviar", "Sign & send"), systemImage: "lock")
+                            .fontWeight(.semibold).lineLimit(1)
+                    }
+                    .buttonStyle(.glassProminent).tint(Paleta.brand).fixedSize()
+                    // No se firma una carta incompleta: lo que falta está en naranja.
+                    .disabled(!completa)
+                }
+                CabeceraFichaIPad(
+                    antetitulo: L.t("PLANTILLA · \(GrupoPlantilla.de(tipo).etiqueta.uppercased())",
+                                    "TEMPLATE · \(GrupoPlantilla.de(tipo).etiqueta.uppercased())"),
+                    titulo: plantilla?.titulo ?? tipo.titulo,
+                    subtitulo: tipo.subtitulo)
+
+                tarjetaCampos(completa: completa)
+
+                HStack(alignment: .firstTextBaseline) {
+                    Text(L.t("VISTA PREVIA", "PREVIEW")).rotuloFicha()
+                    Spacer()
+                    Text(L.t("Se actualiza al escribir", "Updates as you type"))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 6).padding(.top, 4)
+
+                previaIPad
+            }
+            .padding(Esp.panel)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func tarjetaCampos(completa: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(L.t("CAMPOS DE LA CARTA", "LETTER FIELDS")).rotuloFicha()
+                Spacer()
+                Text(L.t("\(hechosIPad) de \(totalIPad) completos", "\(hechosIPad) of \(totalIPad) complete"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(completa ? Paleta.brand : Paleta.aviso)
+            }
+            BarraTramos(total: totalIPad, hechos: hechosIPad)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12, alignment: .top)],
+                      alignment: .leading, spacing: 12) {
+                ForEach(Array(camposIPad.enumerated()), id: \.offset) { _, c in campoIPad(c) }
+                campoFirma
+            }
+        }
+        .tarjetaFicha(horizontal: 20, vertical: 18)
+    }
+
+    private func tituloCampo(_ t: String, hecho: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text(t).font(.subheadline.weight(.semibold)).foregroundStyle(Color.etiquetaSecundariaFuerte)
+            if hecho {
+                Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Paleta.brand)
+            }
+        }
+    }
+
+    private func campoIPad(_ c: CampoCarta) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            tituloCampo(c.titulo, hecho: lleno(c.valor.wrappedValue))
+            cajaTexto(c)
+        }
+    }
+
+    private func cajaTexto(_ c: CampoCarta) -> some View {
+        let hecho = lleno(c.valor.wrappedValue)
+        return TextField(c.titulo, text: c.valor,
+                      prompt: Text(c.marcador).foregroundStyle(hecho ? Color.secondary : Paleta.aviso))
+                .font(.body)
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                .padding(.horizontal, 14).frame(minHeight: 46)
+                .background(hecho ? Color(.tertiarySystemFill) : Paleta.avisoFill,
+                            in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(hecho ? Color.clear : Paleta.avisoStroke, lineWidth: 1.5))
+    }
+
+    /// La firma: un nombre y el gesto de firmar, no un texto más.
+    private var campoFirma: some View {
+        let titulo = firmanteDeLaCarta == .tesorero ? L.t("Firma del tesorero", "Treasurer signature")
+                                                    : L.t("Firma del pastor", "Pastor signature")
+        return VStack(alignment: .leading, spacing: 6) {
+            tituloCampo(titulo, hecho: firmaLista)
+            // **Sin nombre en Ajustes, el nombre se escribe aquí y el campo se
+            // queda**, con «Firmar» debajo. Si el campo dependía de lo escrito,
+            // con la primera letra se volvía el botón y no dejaba seguir
+            // (visto en el iPad el 15-oct).
+            if (firmanteDeLaCarta == .tesorero ? iglesia.tesoreroNombre : iglesia.pastorNombre).isEmpty {
+                cajaTexto(CampoCarta(titulo: titulo, valor: $vm.carta.firma,
+                                     marcador: L.t("Nombre de quien firma", "Signer's name")))
+            }
+            if firmaLista {
+                Button { firmada = false } label: {
+                    HStack(spacing: 10) {
+                        Text(vm.carta.firma).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
+                        Spacer(minLength: 4)
+                        if let img = imagenFirma {
+                            Image(uiImage: img).resizable().scaledToFit().frame(height: 28)
+                        }
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 46)
+                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(L.t("Quita la firma", "Removes the signature"))
+            } else if lleno(vm.carta.firma) {
+                Button { firmar() } label: {
+                    HStack(spacing: 8) {
+                        Text(L.t("Firmar", "Sign")).font(.body.weight(.semibold))
+                        Text(vm.carta.firma).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Image(systemName: "signature")
+                    }
+                    .foregroundStyle(Paleta.brand)
+                    .padding(.horizontal, 14).frame(minHeight: 46)
+                    .background(Paleta.brandFill.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Paleta.brandStroke, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    /// El texto con cada dato que falta como una chapa naranja con su nombre.
+    private var textoConHuecos: AttributedString {
+        let marca = "\u{2063}"
+        let crudo = cuerpo { "\(marca)\($0)\(marca)" }
+        var out = AttributedString()
+        for (i, trozo) in crudo.components(separatedBy: marca).enumerated() {
+            if i % 2 == 1 {
+                var chapa = AttributedString(" \(trozo) ")
+                chapa.backgroundColor = Paleta.avisoFill
+                chapa.foregroundColor = Paleta.aviso
+                chapa.font = .subheadline.weight(.semibold)
+                out += chapa
+            } else {
+                out += AttributedString(trozo)
+            }
+        }
+        return out
+    }
+
+    private var previaIPad: some View {
+        let rol = firmanteDeLaCarta == .tesorero ? L.t("Tesorero", "Treasurer") : L.t("Pastor", "Pastor")
+        return VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(iglesia.nombre).font(.headline)
+                    if !iglesia.ubicacionLegible.isEmpty {
+                        Text(iglesia.ubicacionLegible).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 8)
+                Text(Fechas.diaLegibleLargo(vm.carta.fechaEmision))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+            }
+            .padding(.bottom, 16)
+            .overlay(alignment: .bottom) { Divider() }
+
+            Text(textoConHuecos)
+                .font(.body)
+                .lineSpacing(7)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(alignment: .leading, spacing: 6) {
+                if firmaLista, let img = imagenFirma {
+                    Image(uiImage: img).resizable().scaledToFit().frame(height: 40)
+                }
+                Rectangle().fill(Color(.separator)).frame(height: 1)
+                Text(lleno(vm.carta.firma) ? vm.carta.firma : rol).font(.subheadline.weight(.semibold))
+                if lleno(vm.carta.firma) { Text(rol).font(.caption).foregroundStyle(.secondary) }
+                Text(firmaLista ? L.t("Firmada", "Signed") : L.t("Falta firma", "Not signed yet"))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(firmaLista ? Paleta.brand : Paleta.aviso)
+            }
+            .frame(maxWidth: 240, alignment: .leading)
+            .padding(.top, 20)
+        }
+        .tarjetaFicha(horizontal: 36, vertical: 28)
+    }
 }

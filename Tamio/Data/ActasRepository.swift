@@ -197,7 +197,7 @@ struct OfflineActasRepository: ActasRepository {
                  agenda: a.agenda,
                  resumen: a.resumen,
                  mociones: Self.jsonMociones(a.mociones),
-                 acuerdos: Self.jsonAcuerdos(a.items),
+                 acuerdos: Self.jsonAcuerdos(a.items, previos: previa?.acuerdos),
                  estado: a.estado.rawValue,
                  confidencial: a.confidencial,
                  fechaAprobacion: previa?.fechaAprobacion,
@@ -238,8 +238,17 @@ struct OfflineActasRepository: ActasRepository {
         return v.enumerated().map { AcuerdoActa(id: $0.offset + 1, texto: $0.element.texto) }
     }
 
-    static func jsonAcuerdos(_ items: [AcuerdoActa]) -> String {
-        let v = items.map { AcuerdoJSON(texto: $0.texto) }
+    /// **El responsable y la fecha límite que puso el web se conservan.**
+    /// Desde el handoff 9 se añaden acuerdos desde la ficha del iPad, y cada
+    /// guardado reescribe la lista entera: sin esto, añadir el cuarto borraba
+    /// lo que el web hubiera puesto en los tres primeros. Se casan por texto.
+    static func jsonAcuerdos(_ items: [AcuerdoActa], previos: String? = nil) -> String {
+        var antes: [AcuerdoJSON] = []
+        if let d = previos?.data(using: .utf8),
+           let v = try? JSONDecoder().decode([AcuerdoJSON].self, from: d) { antes = v }
+        let v = items.map { item in
+            antes.first { $0.texto == item.texto } ?? AcuerdoJSON(texto: item.texto)
+        }
         guard let d = try? JSONEncoder().encode(v),
               let s = String(data: d, encoding: .utf8) else { return "[]" }
         return s

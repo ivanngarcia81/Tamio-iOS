@@ -10,6 +10,11 @@ struct ActasView: View {
     /// `Bool` porque en iPad la hoja se abre sobre la seleccionada y en el
     /// teléfono sobre la que está en pantalla.
     @State private var actaEnPDF: Acta?
+    /// El filtro de las cápsulas del iPad (handoff 9, 4o). El del año se queda
+    /// para el teléfono.
+    @State private var filtroIPad: FiltroActa = .todas
+    /// Lo que se está completando del borrador desde la ficha del iPad.
+    @State private var edicion: EdicionActa?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// Mismo criterio que Membresía, Ingresos, Aportantes y Depósitos: en el
@@ -35,6 +40,7 @@ struct ActasView: View {
     }
 
     private var actasFiltradas: [Acta] {
+        if !compacto { return vm.lista.filter { filtroIPad.incluye($0.estado) } }
         guard let anioFiltro else { return vm.lista }
         return vm.lista.filter { $0.fecha.hasPrefix(anioFiltro) }
     }
@@ -46,11 +52,12 @@ struct ActasView: View {
         GeometryReader { geo in
             if geo.size.width >= Esp.anchoMaestroDetalle {
                 HStack(spacing: 0) {
+                    // La columna de las listas con fila de vuelo (4a–4n).
                     listaColumna
-                        .frame(width: Esp.columnaMaestra)
+                        .frame(width: Esp.columnaLista(geo.size.width))
                     Divider()
                     if let acta = vm.seleccion {
-                        detalle(acta)
+                        fichaIPad(acta)
                     } else {
                         ContentUnavailableView(L.t("Selecciona un acta", "Select minutes"),
                                                systemImage: "doc.text")
@@ -67,8 +74,13 @@ struct ActasView: View {
                         // ficha decía "Folio P-9" —sin subir— mientras la lista
                         // y el servidor ya decían "Folio 9". Es el mismo
                         // remedio que ya usaban Depósitos y Membresía.
-                        detalle(vm.lista.first { $0.id == acta.id } ?? acta)
-                            .navigationBarTitleDisplayMode(.inline)
+                        let fresca = vm.lista.first { $0.id == acta.id } ?? acta
+                        Group {
+                            // El iPad estrecho también lleva la ficha del
+                            // handoff 9: sigue siendo un iPad, no un teléfono.
+                            if compacto { detalle(fresca) } else { fichaIPad(fresca) }
+                        }
+                        .navigationBarTitleDisplayMode(.inline)
                     }
             }
         }
@@ -89,7 +101,10 @@ struct ActasView: View {
         //
         // En iPad se queda `.large`: allí la barra es de la pantalla entera y
         // el título no compite con ninguna cápsula.
-        .navigationBarTitleDisplayMode(compacto ? .inline : .large)
+        // En el iPad, en la barra (`.inlineLarge`) como Depósitos: con `.large`
+        // y la barra lateral abierta el título quedaba escondido tras las
+        // cápsulas de la lista (visto el 15-oct en horizontal).
+        .toolbarTitleDisplayMode(compacto ? .inline : .inlineLarge)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { mostrarNueva = true } label: {
@@ -127,6 +142,24 @@ struct ActasView: View {
         .sheet(item: $actaFirmando) { acta in
             FirmasSheet(acta: acta) { firmas in
                 Task { await vm.firmarActa(id: acta.id, firmas: firmas) }
+            }
+        }
+        .sheet(item: $edicion) { e in
+            switch e {
+            case .persona(let rol):
+                HojaElegirPersona(titulo: e.titulo, actual: vm.seleccion.map { nombre(de: rol, en: $0) } ?? "") {
+                    aplicar(e, $0)
+                }
+            case .acuerdo:
+                HojaEscribirTexto(titulo: e.titulo,
+                                  marcador: L.t("Se acuerda…", "It is agreed…")) { aplicar(e, $0) }
+            }
+        }
+        // Si el filtro elegido se queda sin actas (se cerró la última en
+        // borrador), su cápsula desaparece: se vuelve a «Todas».
+        .onChange(of: vm.lista) { _, lista in
+            if filtroIPad != .todas && !lista.contains(where: { filtroIPad.incluye($0.estado) }) {
+                filtroIPad = .todas
             }
         }
         .alert(L.t("Cerrar acta", "Close minutes"), isPresented: $mostrarCerrarAlert) {
@@ -167,7 +200,15 @@ struct ActasView: View {
     // hueco. En cuanto haya un acta, la cabecera vuelve sola.
     @ViewBuilder
     private var cabeceraActas: some View {
-        if !vm.lista.isEmpty {
+        if !compacto {
+            // **Con su sitio desde el principio**, aunque no haya actas: si la
+            // barra nace vacía y crece al cargar, la lista se queda corrida
+            // esa altura y el título grande arranca escondido (visto en el
+            // iPad el 15-oct: «Actas» salía solo al tirar de la lista).
+            chipsIPad
+                .opacity(vm.lista.isEmpty ? 0 : 1)
+                .allowsHitTesting(!vm.lista.isEmpty)
+        } else if !vm.lista.isEmpty {
             HStack(spacing: 8) {
                 // **El chip filtra de verdad.** Era `chipFiltro("2026")`: un
                 // año escrito a mano, con flecha de desplegable y sin menú
@@ -229,6 +270,10 @@ struct ActasView: View {
 
     @ViewBuilder
     private var listaActasCuerpo: some View {
+        if compacto { listaTelefono } else { listaIPad }
+    }
+
+    private var listaTelefono: some View {
         List {
             ForEach(actasFiltradas) { acta in
                 filaActa(acta)
@@ -785,7 +830,7 @@ private struct FirmasSheet: View {
         switch rol {
         case .preside:    return acta.preside.isEmpty ? nil : acta.preside
         case .secretario: return acta.secretario.isEmpty ? nil : acta.secretario
-        case .testigo:    return nil
+        case .testigo:    return acta.testigo.isEmpty ? nil : acta.testigo
         }
     }
 
@@ -898,5 +943,385 @@ private struct FirmasSheet: View {
             .padding(.vertical, 12)
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - iPad · handoff 9 (4o)
+
+/// Las cápsulas de la lista del iPad. Solo salen las que tienen algo, como los
+/// filtros del Registro: una cápsula «Cerradas 0» no filtra nada.
+private enum FiltroActa: Hashable, CaseIterable {
+    case todas, borrador, aprobadas, cerradas
+
+    var etiqueta: String {
+        switch self {
+        case .todas:     return L.t("Todas", "All")
+        case .borrador:  return L.t("Borrador", "Draft")
+        case .aprobadas: return L.t("Aprobadas", "Approved")
+        case .cerradas:  return L.t("Cerradas", "Closed")
+        }
+    }
+
+    /// Siete estados en cuatro cápsulas: lo pendiente con el borrador, lo
+    /// firmado o corregido con lo aprobado, y archivada con cerrada (para el
+    /// web son el mismo paso).
+    func incluye(_ e: EstadoActa) -> Bool {
+        switch self {
+        case .todas:     return true
+        case .borrador:  return e == .borrador || e == .pendienteAprobacion
+        case .aprobadas: return e == .aprobada || e == .firmada || e == .enmendada
+        case .cerradas:  return e == .cerrada || e == .archivada
+        }
+    }
+}
+
+/// Lo que se completa del borrador desde la ficha.
+private enum EdicionActa: Identifiable {
+    case persona(RolFirmaActa)
+    case acuerdo
+
+    var id: String {
+        switch self {
+        case .persona(let r): return "persona-\(r.rawValue)"
+        case .acuerdo:        return "acuerdo"
+        }
+    }
+
+    var titulo: String {
+        switch self {
+        case .persona(.preside):    return L.t("Quién presidió", "Who presided")
+        case .persona(.secretario): return L.t("Secretario de actas", "Recording secretary")
+        case .persona(.testigo):    return L.t("Testigo", "Witness")
+        case .acuerdo:              return L.t("Nuevo acuerdo", "New agreement")
+        }
+    }
+}
+
+extension ActasView {
+
+    // MARK: Lista
+
+    fileprivate var chipsIPad: some View {
+        let opciones = FiltroActa.allCases.compactMap { f -> (id: FiltroActa, etiqueta: String, n: Int)? in
+            let n = vm.lista.filter { f.incluye($0.estado) }.count
+            return f == .todas || n > 0 ? (f, f.etiqueta, n) : nil
+        }
+        return FilaCapsulasFiltro(opciones: opciones, elegida: $filtroIPad)
+    }
+
+    fileprivate var listaIPad: some View {
+        let grupos = SecretariaIPad.porMes(actasFiltradas) { $0.fecha }
+        let selId = vm.seleccionId
+        return List {
+            ForEach(grupos, id: \.titulo) { g in
+                Section {
+                    // El mes como un renglón más y no como cabecera de
+                    // sección: la cabecera fija de una lista `.plain` dejaba
+                    // el título grande escondido tras las cápsulas al entrar
+                    // (visto en el iPad en horizontal, 15-oct).
+                    SecretariaIPad.rotuloMes(g.titulo)
+                    ForEach(Array(g.items.enumerated()), id: \.element.id) { i, a in
+                        let sel = a.id == selId
+                        let anteriorSel = i > 0 && g.items[i - 1].id == selId
+                        filaVuelo(a)
+                            .contentShape(Rectangle())
+                            .onTapGesture { abrir(a) }
+                            .filaDePanel(primera: i == 0, ultima: i == g.items.count - 1,
+                                         raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
+                    }
+                }
+            }
+        }
+    }
+
+    /// El día grande, el folio y el estado arriba, el nombre entero en negrita,
+    /// y abajo los acuerdos y las firmas.
+    private func filaVuelo(_ a: Acta) -> some View {
+        let firmadas = firmadas(a)
+        return FilaVuelo(
+            grande: Fechas.numeroDeDia(a.fecha),
+            rotuloGrande: Fechas.diaSemanaCorto(a.fecha),
+            simboloArriba: "doc.text",
+            arriba: "\(a.folio) · \(a.tipo.etiqueta)",
+            estados: [EstadoFila(texto: a.estado.etiqueta, color: a.estado.color)],
+            titulo: a.titulo,
+            dato1: DatoFila(simbolo: "list.bullet",
+                            texto: a.acuerdos == 0 ? L.t("Sin acuerdos", "No agreements")
+                                : L.plural(a.acuerdos, es: "acuerdo", en: "agreement")),
+            dato2: DatoFila(simbolo: "signature",
+                            texto: L.t("\(firmadas) de 3", "\(firmadas) of 3"),
+                            colorTexto: firmadas == 3 ? Paleta.brand : .etiquetaSecundariaFuerte)
+        )
+    }
+
+    // MARK: Reglas
+
+    private func firmadas(_ a: Acta) -> Int { a.firmas.filter(\.firmado).count }
+
+    /// Se completa mientras es borrador o espera aprobación; firmada o
+    /// cerrada ya no se toca.
+    private func editable(_ a: Acta) -> Bool {
+        a.estado == .borrador || a.estado == .pendienteAprobacion
+    }
+
+    /// **Lo que impide cerrar** (Iván, 15-oct: editar y bloquear): quién
+    /// presidió y quién levanta el acta, los dos que la firman por su cargo.
+    private func faltan(_ a: Acta) -> [String] {
+        var f: [String] = []
+        if a.preside.trimmingCharacters(in: .whitespaces).isEmpty {
+            f.append(L.t("quién presidió", "who presided"))
+        }
+        if a.secretario.trimmingCharacters(in: .whitespaces).isEmpty {
+            f.append(L.t("el secretario", "the secretary"))
+        }
+        return f
+    }
+
+    fileprivate func nombre(de rol: RolFirmaActa, en a: Acta) -> String {
+        switch rol {
+        case .preside:    return a.preside
+        case .secretario: return a.secretario
+        case .testigo:    return a.testigo
+        }
+    }
+
+    fileprivate func aplicar(_ e: EdicionActa, _ valor: String) {
+        guard var a = vm.seleccion else { return }
+        switch e {
+        case .persona(.preside):    a.preside = valor
+        case .persona(.secretario): a.secretario = valor
+        case .persona(.testigo):    a.testigo = valor
+        case .acuerdo:
+            a.items.append(AcuerdoActa(id: (a.items.map(\.id).max() ?? 0) + 1, texto: valor))
+        }
+        Task { await vm.guardarCambios(a) }
+    }
+
+    // MARK: Ficha
+
+    fileprivate func fichaIPad(_ acta: Acta) -> some View {
+        let faltan = faltan(acta)
+        let editable = editable(acta)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    accionesIPad(acta, faltan: faltan)
+                }
+                CabeceraFichaIPad(
+                    estado: (acta.estado.etiqueta, acta.estado.color),
+                    antetitulo: acta.folio,
+                    titulo: acta.titulo,
+                    subtitulo: "\(acta.tipo.etiqueta) · \(SecretariaIPad.fechaLarga(acta.fecha))")
+                avance(acta, faltan: faltan, editable: editable)
+                documento(acta, editable: editable)
+            }
+            .padding(Esp.panel)
+        }
+        .background(Color(.systemGroupedBackground))
+        // Las chapas «+ Asignar» del texto son enlaces: se abren aquí.
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == "tamio-acta", let rol = RolFirmaActa(rawValue: url.host() ?? "") else {
+                return .systemAction
+            }
+            edicion = .persona(rol)
+            return .handled
+        })
+    }
+
+    @ViewBuilder
+    private func accionesIPad(_ acta: Acta, faltan: [String]) -> some View {
+        Button { actaEnPDF = acta } label: {
+            Label("PDF", systemImage: "doc.text").lineLimit(1)
+        }
+        .buttonStyle(.glass).tint(Color.primary).fixedSize()
+
+        if editable(acta) {
+            Button { actaFirmando = acta } label: {
+                Label(L.t("Pedir firmas", "Request signatures"), systemImage: "signature").lineLimit(1)
+            }
+            .buttonStyle(.glass).tint(Color.primary).fixedSize()
+        }
+        // **También firmada**: el tercer paso del avance es cerrarla, y antes
+        // el botón desaparecía justo al firmar.
+        if editable(acta) || acta.estado == .firmada {
+            Button { mostrarCerrarAlert = true } label: {
+                Label(L.t("Cerrar acta", "Close minutes"), systemImage: "lock")
+                    .fontWeight(.semibold).lineLimit(1)
+            }
+            .buttonStyle(.glassProminent).tint(Paleta.brand).fixedSize()
+            // No se cierra un acta incompleta: lo que falta lo dice el avance.
+            .disabled(!faltan.isEmpty)
+        }
+    }
+
+    /// Borrador → Firmas → Cerrada, y debajo lo que falta para cerrar.
+    private func avance(_ acta: Acta, faltan: [String], editable: Bool) -> some View {
+        let firmadas = firmadas(acta)
+        let cerrada = acta.estado == .cerrada || acta.estado == .archivada
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 8) {
+                // Un acta que ya pasó del borrador lo tiene hecho, aunque la
+                // del web no traiga quién presidió: ya no hay nada que
+                // completar aquí.
+                paso(L.t("Borrador", "Draft"),
+                     !editable ? L.t("Hecho", "Done")
+                     : faltan.isEmpty ? L.t("Datos completos", "Details complete")
+                     : faltan.count == 1 ? L.t("Falta 1 dato", "1 detail missing")
+                     : L.t("Faltan \(faltan.count) datos", "\(faltan.count) details missing"),
+                     color: faltan.isEmpty || !editable ? Paleta.brand : Paleta.aviso, activo: true)
+                paso(L.t("Firmas", "Signatures"), L.t("\(firmadas) de 3", "\(firmadas) of 3"),
+                     color: Paleta.brand, activo: firmadas == 3)
+                paso(L.t("Cerrada", "Closed"),
+                     cerrada ? L.t("Solo lectura", "Read-only") : L.t("Se vuelve solo lectura", "Becomes read-only"),
+                     color: Paleta.brand, activo: cerrada)
+            }
+            if editable {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Circle().fill(faltan.isEmpty ? Paleta.brand : Paleta.aviso)
+                        .frame(width: 8, height: 8)
+                    Text(lineaFaltan(faltan))
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 10)
+                .overlay(alignment: .top) { Divider() }
+            }
+        }
+        .tarjetaFicha()
+    }
+
+    private func paso(_ titulo: String, _ sub: String, color: Color, activo: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Capsule().fill(activo ? color : Color(.systemFill)).frame(height: 5)
+            Text(titulo).font(.subheadline.weight(.semibold))
+                .foregroundStyle(activo && color == Paleta.aviso ? Paleta.aviso : Color.primary)
+            Text(sub).font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func lineaFaltan(_ faltan: [String]) -> AttributedString {
+        guard !faltan.isEmpty else {
+            return AttributedString(L.t("Lista para cerrar: se puede pedir firmas y cerrar.",
+                                        "Ready to close: you can request signatures and close it."))
+        }
+        var s = AttributedString(L.t("Para cerrar faltan ", "Still needed to close: "))
+        for (i, f) in faltan.enumerated() {
+            if i > 0 { s += AttributedString(i == faltan.count - 1 ? L.t(" y ", " and ") : ", ") }
+            var parte = AttributedString(f)
+            parte.foregroundColor = Paleta.aviso
+            parte.font = .subheadline.weight(.semibold)
+            s += parte
+        }
+        s += AttributedString(".")
+        return s
+    }
+
+    /// El acta como documento, con lo que falta en naranja dentro del texto.
+    private func documento(_ acta: Acta, editable: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(spacing: 3) {
+                LogoMembrete(alto: 44)
+                Text(L.t("ACTA · \(acta.tipo.etiqueta.uppercased())",
+                         "MINUTES · \(acta.tipo.etiqueta.uppercased())"))
+                    .font(.subheadline.weight(.bold)).tracking(1)
+                    .multilineTextAlignment(.center)
+                Text("\(iglesia.nombre) · \(acta.folio)")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 16)
+            .overlay(alignment: .bottom) { Divider() }
+
+            Text(cuerpoConHuecos(acta, editable: editable))
+                .font(.body)
+                .lineSpacing(7)
+                // Los enlaces del texto son las chapas «+ Asignar».
+                .tint(Paleta.aviso)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L.t("ACUERDOS", "AGREEMENTS")).rotuloFicha()
+                ForEach(Array(acta.items.enumerated()), id: \.element.id) { idx, item in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("\(idx + 1).")
+                            .font(.body.weight(.semibold)).foregroundStyle(Paleta.brand)
+                            .frame(minWidth: 22, alignment: .trailing)
+                        Text(item.texto).font(.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if acta.items.isEmpty && !editable {
+                    Text(L.t("Sin acuerdos.", "No agreements.")).font(.body).foregroundStyle(.secondary)
+                }
+                if editable {
+                    BotonRayado(texto: L.t("Agregar acuerdo", "Add agreement")) { edicion = .acuerdo }
+                }
+            }
+
+            HStack(alignment: .top, spacing: 20) {
+                ForEach(RolFirmaActa.allCases) { rol in
+                    firmante(rol, acta, editable: editable)
+                }
+            }
+            .padding(.top, 24)
+        }
+        .tarjetaFicha(horizontal: 28, vertical: 28)
+    }
+
+    /// El cuerpo del acta con «+ Asignar» donde falta quién presidió o el
+    /// secretario. El texto lo sigue armando `Acta.cuerpo`: aquí solo se le
+    /// pone una marca en el hueco y se cambia por la chapa.
+    private func cuerpoConHuecos(_ acta: Acta, editable: Bool) -> AttributedString {
+        guard editable else { return AttributedString(acta.cuerpo) }
+        var copia = acta
+        let marcas: [(String, RolFirmaActa)] = [("\u{2063}preside\u{2063}", .preside),
+                                                ("\u{2063}secretario\u{2063}", .secretario)]
+        if copia.preside.trimmingCharacters(in: .whitespaces).isEmpty { copia.preside = marcas[0].0 }
+        if copia.secretario.trimmingCharacters(in: .whitespaces).isEmpty { copia.secretario = marcas[1].0 }
+        var s = AttributedString(copia.cuerpo)
+        for (marca, rol) in marcas {
+            while let r = s.range(of: marca) {
+                var chapa = AttributedString(L.t(" + Asignar ", " + Assign "))
+                chapa.link = URL(string: "tamio-acta://\(rol.rawValue)")
+                chapa.backgroundColor = Paleta.avisoFill
+                chapa.font = .subheadline.weight(.semibold)
+                s.replaceSubrange(r, with: chapa)
+            }
+        }
+        return s
+    }
+
+    /// Un renglón de firma: el nombre si lo hay, el cargo, y si firmó. Mientras
+    /// es borrador se toca para poner o cambiar a la persona.
+    @ViewBuilder
+    private func firmante(_ rol: RolFirmaActa, _ acta: Acta, editable: Bool) -> some View {
+        let quien = nombre(de: rol, en: acta)
+        let firmo = acta.firmas.contains { $0.rol == rol && $0.firmado }
+        let cuerpo = VStack(spacing: 5) {
+            Rectangle().fill(Color(.separator)).frame(height: 1)
+            Text(quien.isEmpty ? (editable ? L.t("+ Asignar", "+ Assign") : "—") : quien)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(quien.isEmpty && editable ? Paleta.aviso : Color.primary)
+                .multilineTextAlignment(.center)
+            Text(rol.etiqueta).font(.caption).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Text(firmo ? L.t("Firmado", "Signed") : L.t("Sin firmar", "Not signed"))
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(firmo ? Paleta.brand : Color.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        if editable {
+            Button { edicion = .persona(rol) } label: { cuerpo }
+                .buttonStyle(.plain)
+                .accessibilityHint(L.t("Cambia a la persona", "Changes the person"))
+        } else {
+            cuerpo
+        }
     }
 }

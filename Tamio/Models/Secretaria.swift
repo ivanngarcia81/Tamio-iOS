@@ -129,7 +129,9 @@ struct Acta: Identifiable, Hashable {
     /// agosto"— y con eso no se puede ordenar, ni filtrar, ni guardar.
     let fecha: String
     var estado: EstadoActa
-    let items: [AcuerdoActa]
+    /// `var`: desde el handoff 9 los acuerdos se añaden desde la ficha del
+    /// iPad, sobre el borrador.
+    var items: [AcuerdoActa]
     var tituloPersonalizado: String? = nil
 
     // Lo que el formulario recogía y se perdía.

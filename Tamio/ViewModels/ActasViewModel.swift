@@ -47,6 +47,16 @@ final class ActasViewModel {
         seleccionId = nueva.id
     }
 
+    /// **El borrador se completa desde la ficha** (handoff 9, 4o): quién
+    /// presidió, el secretario, el testigo y los acuerdos. Mismo camino que
+    /// el alta: el repositorio guarda la fila y la pone en la cola de subida.
+    @MainActor
+    func guardarCambios(_ acta: Acta) async {
+        try? await repo.guardar(acta)
+        await cargar()
+        seleccionId = acta.id
+    }
+
     @MainActor
     func cerrarActa(id: String) async {
         await cambiarEstado(id: id, a: .cerrada)
