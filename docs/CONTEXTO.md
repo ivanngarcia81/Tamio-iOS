@@ -5,13 +5,88 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **15 de octubre de 2026, más noche** (§0.-41: el iPad en vertical y en ventana estrecha sin fichas apretadas, y el handoff 8 en el teléfono — Registro, su entrada, Depósitos y Por revisar —). Antes, el mismo día (§0.-40: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro con claves nuevas en los apuntes, Por revisar —, los logos de Plaid, su QA, los aportes en hora de Eastern y las cinco ramas unidas en `e7df400`). Antes, el mismo día (§0.-39: el handoff 6 en el iPad: Depósitos con la ficha que sugiere meter el efectivo suelto, y Reportes e Informes de membresía sin columna del medio). Antes: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **15 de octubre de 2026, de madrugada** (§0.-42: el handoff 9 en el iPad — Actas, Registro de servicios y Cartas de Secretaría —, con el borrador del acta que se completa desde la ficha, el rol por puesto y «Firmar» en la carta). Antes, la misma noche (§0.-41: el iPad en vertical y en ventana estrecha sin fichas apretadas, y el handoff 8 en el teléfono — Registro, su entrada, Depósitos y Por revisar —). Antes, el mismo día (§0.-40: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro con claves nuevas en los apuntes, Por revisar —, los logos de Plaid, su QA, los aportes en hora de Eastern y las cinco ramas unidas en `e7df400`). Antes, el mismo día (§0.-39: el handoff 6 en el iPad: Depósitos con la ficha que sugiere meter el efectivo suelto, y Reportes e Informes de membresía sin columna del medio). Antes: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-42 El handoff 9 en el iPad: Actas, Registro de servicios y Cartas · 15 de octubre, de madrugada
+
+**El chat en una línea:** Iván pidió revisar si el handoff 9 (`Secretaria iPad.dc.html`, pantallas
+4o–4q) se podía hacer; se podía con lo que la app ya guarda, contestó cuatro preguntas y se hizo.
+El paquete trae también `Tamio Mac.dc.html` (8a–8m, rediseño del Mac): **queda para más adelante**
+(Iván). Nada commiteado todavía.
+
+### Lo que decidió Iván (15-oct)
+
+- **Actas: editar y bloquear.** El borrador se completa desde la ficha («+ Asignar» quién presidió y
+  el secretario, «Agregar acuerdo», y tocando cada renglón de firma) y «Cerrar acta» se apaga
+  mientras falten quién presidió o el secretario. Antes un acta no se podía editar después del alta.
+- **Carta: «Firmar» usa la firma guardada** en Ajustes; si no hay, abre `HojaFirma`.
+- **Plantillas que el diseño no dibuja, repartidas:** bautismo, bienvenida y reconocimiento en
+  Certificados; autorización, solicitud y las personalizadas con nombre en Cartas.
+- **«Compartir rol» como texto** (hoja de compartir: culto, fecha, iglesia y cada puesto).
+
+### Lo que entró (solo la rama del iPad; el teléfono y el Mac no cambian de forma)
+
+- **Las tres listas** con `FilaVuelo` en panel (`filaDePanel`), `Esp.columnaLista`, el mes como
+  renglón y cápsulas con número (`FilaCapsulasFiltro`), solo las que tienen algo: Actas Todas ·
+  Borrador · Aprobadas · Cerradas; Servicios Todos · Sin rol · Rol parcial; Cartas Plantillas ·
+  Emitidas (la «Personalizada» genérica es el botón de rayas, no una fila).
+- **Ficha del acta** (`ActasView.fichaIPad`): avance Borrador → Firmas → Cerrada, «Para cerrar
+  faltan…», el texto con chapas «+ Asignar» (enlaces `tamio-acta://` que abren `HojaElegirPersona`),
+  acuerdos con «Agregar acuerdo», tres renglones de firma. «Cerrar acta» también en una firmada.
+  `ActasViewModel.guardarCambios`; `Acta.items` pasó a `var`.
+- **Ficha del culto** (`ServiciosView.fichaIPad`): asistencia con barra niños/jóvenes/adultos, rol en
+  tarjetas con «Asignar»/«Cambiar» por puesto (`ServiciosViewModel.asignarPuesto`; un culto sin
+  puestos enseña los siete habituales y al asignar se le ponen), y debajo lo que ya había (mensaje,
+  escuela, visitantes, orden…). `asistenciaDelMes` y `ordenDelCulto` salieron a funciones.
+- **Ficha de la carta** (`CartasView.fichaIPad`): campos en rejilla con barra de avance y naranja en lo
+  que falta, la vista previa debajo con cada hueco como chapa con su nombre (`cuerpo(hueco:)`), y
+  «Firmar y enviar» apagado hasta tener los cuatro. La firma cuenta solo tras tocar «Firmar».
+- **Piezas nuevas en `Pieces.swift`:** `SecretariaIPad` (mes, fecha larga, agrupar), `CabeceraFichaIPad`,
+  `tarjetaFicha`, `BarraTramos`, `BotonRayado`, `HojaElegirPersona` (padrón o nombre escrito),
+  `HojaEscribirTexto`.
+- **Sidebar:** «Por revisar» ya no enseña un «0» rojo.
+- **Acuerdos:** `jsonAcuerdos(_:previos:)` conserva el `responsable` y la `fecha_limite` que puso el web
+  (cada guardado reescribe la lista entera).
+
+### Visto
+
+- Simulador del iPad Pro 13 (iOS 26.5) en horizontal: español claro, inglés oscuro; en vertical la
+  primera pasada. `pruebas/Secretaria9IPadUITests.swift` (`testSecretaria` solo navega y cancela;
+  `testEditar` y `testFirmarCarta` escriben). Compilan iOS y Mac.
+- **Probado contra Supabase:** ACTA-2026-005 quedó con secretario «PRUEBA Preside h9» y el acuerdo
+  «PRUEBA acuerdo del handoff 9»; el culto del 21-sep con Predicación «PRUEBA Predica h9». Subieron
+  al volver la app al frente.
+
+### Lo que no hay que redescubrir
+
+- **Título en el iPad: `.toolbarTitleDisplayMode(.inlineLarge)`, no `.large`.** Con `.large` y la
+  barra lateral fija, el título quedaba detrás de las cápsulas de la lista (salía al tirar hacia
+  abajo). Es lo que ya decía Depósitos desde el 12-oct; ahora también Actas, Servicios y Cartas.
+- **Un campo que depende de lo escrito no sirve**: el del firmante se volvía botón con la primera
+  letra (ni `@FocusState` ni un `@State` lo salvaron dentro del `LazyVGrid`). Se enseña si Ajustes no
+  tiene ese nombre, y «Firmar» va debajo.
+- **La imagen de la firma solo va si el nombre es el del pastor o el tesorero de Ajustes** (es lo que
+  hace `CartaHojaPDF`); con otro nombre «Firmar» marca la carta para firmarla en papel.
+- La fila de vuelo se lee entera en XCUITest («ACTA-… · Consejo, Borrador…»): buscar por folio, no
+  por «Borrador» (es también la cápsula). `pruebas/aparato.sh` sigue colgándose tras pasar: el guion
+  de esta sesión mataba el `xcodebuild` al ver `TEST SUCCEEDED`.
+
+### Lo que sigue
+
+1. Commit cuando Iván diga; instalar en el iPad.
+2. Sin ver: el iPhone (no cambia de forma, solo compila), letra grande, Split View, cerrar un acta de
+   verdad desde la ficha nueva, y el iPad en vertical tras los últimos arreglos.
+3. El rediseño del Mac (`Tamio Mac.dc.html`, 8a–8m), cuando Iván lo pida.
+4. Lo pendiente de §0.-41: inglés y letra grande del handoff 8, Aprobar/Editar al deslizar, el
+   inspector del Mac con las claves en crudo.
 
 ---
 

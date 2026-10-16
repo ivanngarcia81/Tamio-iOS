@@ -1,6 +1,6 @@
 # Para el siguiente chat · desde el 30 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-41 (15-oct, más noche: el iPad en vertical y estrecho sin fichas apretadas, y el handoff 8 en el teléfono)**, **§0.-40 (15-oct, tarde y noche: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro y Por revisar —, los logos de Plaid, su QA y los aportes en Eastern)**, **§0.-39 (15-oct: el handoff 6 en el iPad, Depósitos, Reportes e Informes de membresía)**, **§0.-38 (14-oct, noche: el Banco del iPad con la ficha del handoff 4 y «Crear gasto» de un toque; el handoff 5, la línea emparejada del iPhone)**, **§0.-37 (14-oct, tarde: los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View)**, **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-42 (15-oct, de madrugada: el handoff 9 en el iPad — Actas, Registro de servicios y Cartas —)**, **§0.-41 (15-oct, más noche: el iPad en vertical y estrecho sin fichas apretadas, y el handoff 8 en el teléfono)**, **§0.-40 (15-oct, tarde y noche: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro y Por revisar —, los logos de Plaid, su QA y los aportes en Eastern)**, **§0.-39 (15-oct: el handoff 6 en el iPad, Depósitos, Reportes e Informes de membresía)**, **§0.-38 (14-oct, noche: el Banco del iPad con la ficha del handoff 4 y «Crear gasto» de un toque; el handoff 5, la línea emparejada del iPhone)**, **§0.-37 (14-oct, tarde: los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View)**, **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
 el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
 **§0.-28 (27-sep, noche: el solo lectura en
 los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
@@ -14,6 +14,16 @@ sigamos».
 
 ## Dónde está todo
 
+> **Al 15-oct, de madrugada:** el **handoff 9 en el iPad** (Secretaría: Actas, Registro de servicios y
+> Cartas), **SIN COMMITEAR** sobre `3178196`. Detalle en `CONTEXTO.md` §0.-42:
+> - Actas: el borrador se completa desde la ficha y no se cierra incompleto. Servicios: asistencia
+>   arriba y rol por puesto, con «Compartir rol». Cartas: campos antes que la vista previa y
+>   «Firmar» con la firma guardada. «Por revisar» sin «0».
+> - Visto en el simulador del iPad (es claro, en oscuro); probado contra Supabase (ACTA-2026-005 y
+>   el culto del 21-sep). Compilan iOS y Mac.
+> - **El rediseño del Mac (`Tamio Mac.dc.html`) va más adelante** (Iván).
+> - Sin ver: iPhone, letra grande, Split View, cerrar un acta desde la ficha nueva.
+>
 > **Al 15-oct, más noche:** **las cinco ramas en `7d4db53`** (código `52c4869` + resumen),
 > **empujadas** (Iván: «Empújalo», «fusiónalo con las otras ramas», «Empújalo»); Tamio-plaid y
 > Tamio-tarjetas al día. Detalle en `CONTEXTO.md` §0.-41:
