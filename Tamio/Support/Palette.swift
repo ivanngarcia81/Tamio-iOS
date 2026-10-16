@@ -334,11 +334,13 @@ enum Paleta {
     static func iconoCategoria(_ clave: CategoriaClave?, nombre: String? = nil) -> String {
         if clave == nil, let nombre, !nombre.isEmpty { return iconoPropio(nombre) }
         switch clave {
-        case .diezmo:        return "hands.and.sparkles.fill"
+        // Diezmo y donativo, con símbolos de dinero (Iván, 16-oct): las manos
+        // —aplaudiendo, levantada— no decían que era dinero que entraba.
+        case .diezmo:        return "dollarsign.circle.fill"
         case .ofrenda:       return "gift.fill"
         case .misiones:      return "globe.americas.fill"
         case .eventos:       return "calendar"
-        case .donativo:      return "hand.raised.fill"
+        case .donativo:      return "banknote.fill"
         case .compensacion,
              .pastores:      return "person.crop.circle.fill"
         case .musicos:       return "music.note"
