@@ -28,7 +28,7 @@ final class PantallasIPadUITests: XCTestCase {
         XCUIDevice.shared.orientation = entorno["ORIENTACION"] == "vertical" ? .portrait : .landscapeLeft
         app = XCUIApplication()
         app.launchArguments = ["-prefs.bienvenidaVista", "1", "-bloqueo.biometrico", "NO",
-                               "-modoRevision", "NO",
+                               "-modoRevision", entorno["MAQUETA"] == "1" ? "YES" : "NO",
                                "-prefs.iglesiaConfigurada", "YES", "-prefs.traerDatosOfrecido", "YES",
                                "-prefs.idioma", en ? "ingles" : "espanol",
                                "-AppleLanguages", en ? "(en-US)" : "(es-MX)",
@@ -36,6 +36,9 @@ final class PantallasIPadUITests: XCTestCase {
         // El tamaño de letra de la propia app (Ajustes · Idioma y texto): en un
         // aparato el del sistema solo se cambia a mano, el de la app no.
         if let tamano = entorno["TAMANO"] { app.launchArguments += ["-prefs.tamano", tamano] }
+        // Con la maqueta (solo DEBUG, en memoria) hay actividades con hora en
+        // varios días, que la iglesia de prueba no tiene.
+
         app.launch()
         sleep(5)
         print("QA-VENTANA: \(Int(app.frame.width))x\(Int(app.frame.height))")
@@ -81,6 +84,38 @@ final class PantallasIPadUITests: XCTestCase {
         foto(nombre)
         app.swipeUp(velocity: .slow); sleep(1)
         foto("\(nombre)-abajo")
+    }
+
+    /// La Agenda del handoff v2 (4t): Mes, Semana y Lista. Solo navega; no
+    /// toca «Hecha», que escribe.
+    func testAgenda() {
+        let arranque = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", t("Inicio", "Home"))).firstMatch
+        if !arranque.waitForExistence(timeout: 20) { abrirBarraLateral() }
+        guard seccion("Agenda", "Calendar") else { return }
+        foto("agenda-mes")
+        for (es, en, nombre) in [("Semana", "Week", "agenda-semana"), ("Lista", "List", "agenda-lista"),
+                                 ("Mes", "Month", "agenda-mes-otra-vez")] {
+            let b = app.buttons.matching(NSPredicate(format: "label == %@", t(es, en))).firstMatch
+            guard b.waitForExistence(timeout: 4) else { print("QA-AVISO: sin el botón \(t(es, en))"); continue }
+            b.tap()
+            foto(nombre)
+        }
+        // Lo que escribe, solo con la maqueta (en memoria): «Hecha» en la
+        // lista y abrir una actividad tocando su cápsula del mes.
+        guard entorno["MAQUETA"] == "1" else { return }
+        app.buttons.matching(NSPredicate(format: "label == %@", t("Lista", "List"))).firstMatch.tap()
+        sleep(1)
+        let hecha = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", t("Hecha", "Done"))).firstMatch
+        if hecha.waitForExistence(timeout: 4) { hecha.tap(); sleep(2); foto("agenda-lista-tras-hecha") }
+        else { print("QA-AVISO: sin botón Hecha") }
+        app.buttons.matching(NSPredicate(format: "label == %@", t("Mes", "Month"))).firstMatch.tap()
+        sleep(1)
+        let chip = app.buttons.matching(NSPredicate(format: "label == %@", t("Revisar bandeja", "Review tray"))).firstMatch
+        if chip.waitForExistence(timeout: 4) {
+            chip.tap(); sleep(2); foto("agenda-hoja-de-la-capsula")
+            let cancelar = app.buttons.matching(NSPredicate(format: "label == %@", t("Cancelar", "Cancel"))).firstMatch
+            if cancelar.waitForExistence(timeout: 3) { cancelar.tap() }
+        } else { print("QA-AVISO: sin la cápsula Revisar bandeja") }
     }
 
     func testRecorrido() {

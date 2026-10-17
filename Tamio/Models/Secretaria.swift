@@ -971,7 +971,9 @@ struct EventoAgenda: Identifiable {
     let titulo: String
     let descripcion: String
     let tipo: TipoEvento
-    let completado: Bool
+    /// `var` para «Marcar como hecho» del calendario del iPad, que guarda la
+    /// misma actividad con esto en verdadero (el repositorio escribe el estado).
+    var completado: Bool
     // Campos extendidos (con defaults para no romper mock existente)
     var todoDia: Bool = false
     var horaFin: String? = nil

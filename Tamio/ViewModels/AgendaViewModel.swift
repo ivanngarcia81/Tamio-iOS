@@ -148,6 +148,46 @@ final class AgendaViewModel {
 
     var proximoId: String { UUID().uuidString }
 
+    // MARK: - Tramos que cruzan meses (calendario del iPad, handoff 4t)
+
+    /// **El mes de antes, este y el siguiente.** La semana del calendario del
+    /// iPad cruza meses —la del 27 de septiembre termina en octubre— y la
+    /// lista de `eventos` es de un mes solo. Con los dos vecinos cualquier
+    /// semana del mes que se mira sale entera.
+    private(set) var vecinos: [EventoAgenda] = []
+
+    /// **Lo que viene: de hoy al final del mes que sigue**, mire el mes que se
+    /// mire. Es la columna «Próximos» y la vista Lista del iPad; no depende de
+    /// `mesActual` porque «lo que viene» siempre se cuenta desde hoy.
+    private(set) var proximos: [EventoAgenda] = []
+
+    /// Los siete días, de domingo a sábado, de la semana del día elegido.
+    var diasDeSemanaSeleccionada: [Date] {
+        let f = fechaSeleccionada
+        let atras = cal.component(.weekday, from: f) - 1
+        guard let domingo = cal.date(byAdding: .day, value: -atras, to: cal.startOfDay(for: f)) else { return [] }
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: domingo) }
+    }
+
+    /// Las de un día cualquiera de la semana, aunque sea de otro mes.
+    func eventos(en fecha: Date) -> [EventoAgenda] {
+        let clave = Fechas.claveDia(fecha)
+        return vecinos.filter { $0.fecha == clave }
+    }
+
+    /// **Hecha.** Se guarda la misma actividad con `completado`: el
+    /// repositorio escribe `estado = "completada"`, y si es una fecha de una
+    /// serie la guarda como excepción de esa fecha y no toca las demás. No
+    /// pasa por `añadir` porque marcar algo de noviembre desde la lista no
+    /// tiene que llevar el calendario a noviembre.
+    func marcarHecha(_ ev: EventoAgenda) async {
+        var e = ev
+        e.completado = true
+        e.estadoEvento = "completada"
+        try? await repo.guardar(e)
+        await cargar()
+    }
+
     /// **Guarda de verdad y luego recarga.** Antes solo hacía `append` a un
     /// array: la actividad se veía hasta que se salía de la pantalla y
     /// entonces desaparecía sin decir nada, porque `cargar()` volvía a pedirle
@@ -194,6 +234,26 @@ final class AgendaViewModel {
     func cargar() async {
         cargando = true
         eventos = (try? await repo.eventos(mes: mesActual)) ?? []
+        await cargarTramos()
         cargando = false
+    }
+
+    /// Los meses se leen de la base local, así que son cuatro lecturas
+    /// baratas; se piden siempre para que nunca enseñen otra cosa que `eventos`.
+    private func cargarTramos() async {
+        func mes(_ desde: Date, _ n: Int) async -> [EventoAgenda] {
+            guard let m = cal.date(byAdding: .month, value: n, to: desde) else { return [] }
+            return (try? await repo.eventos(mes: m)) ?? []
+        }
+        // Una vez cada id: la maqueta da el mismo mes pida el que pida, y
+        // sin esto «Próximos» salía repetido.
+        func unaVez(_ xs: [EventoAgenda]) -> [EventoAgenda] {
+            var vistos = Set<String>()
+            return xs.filter { vistos.insert($0.id).inserted }
+        }
+        // El mes que se mira primero: si un id se repite, gana el suyo.
+        vecinos = unaVez(eventos + (await mes(mesActual, -1)) + (await mes(mesActual, 1)))
+        let hoy = Fechas.claveDia(Date())
+        proximos = unaVez(await mes(Date(), 0) + mes(Date(), 1)).filter { $0.fecha >= hoy }
     }
 }

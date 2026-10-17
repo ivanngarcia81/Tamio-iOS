@@ -15,6 +15,8 @@ struct AgendaView: View {
     /// carrusel y no se mueve: si el ancla cambiara, las páginas ya visitadas
     /// pasarían a significar otra semana.
     @State private var anclaSemana = AgendaView.domingoDe(Date())
+    /// Si se está enseñando el calendario grande del iPad (4t).
+    @State private var calendarioGrande = false
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// Mismo criterio que Membresía, Ingresos, Aportantes y Depósitos: en el
@@ -29,7 +31,15 @@ struct AgendaView: View {
 
     var body: some View {
         GeometryReader { geo in
-            if geo.size.width >= Esp.anchoMaestroDetalle {
+            if geo.size.width >= Esp.anchoMaestroDetalle && !compacto {
+                // El calendario grande del handoff v2 (4t): ver `panelIPad`.
+                HStack(spacing: 0) {
+                    columnaIPad
+                        .frame(width: Esp.columnaLista(geo.size.width))
+                    Divider()
+                    panelIPad
+                }
+            } else if geo.size.width >= Esp.anchoMaestroDetalle {
                 HStack(spacing: 0) {
                     // `Esp.columnaMaestra` como las otras doce pantallas de
                     // maestro-detalle. Este ancho se quedó fuera de la
@@ -48,6 +58,9 @@ struct AgendaView: View {
                             .navigationBarTitleDisplayMode(.inline)
                     }
             }
+        }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= Esp.anchoMaestroDetalle } action: {
+            calendarioGrande = $0 && !compacto
         }
         .encabezadoNav(
             L.t("Agenda", "Calendar"),
@@ -75,14 +88,18 @@ struct AgendaView: View {
         // título no se veía (12-oct, mismo arreglo que Banco y Depósitos).
         .toolbarTitleDisplayMode(compacto ? .inline : .inlineLarge)
         .toolbar {
+            // Con el calendario grande el botón vive en el panel, como
+            // «Nueva actividad» del diseño; dos «+» harían lo mismo.
             ToolbarItem(placement: .topBarTrailing) {
-                Button { mostrarNuevo = true } label: {
-                    Label(L.t("Nuevo", "New"), systemImage: "plus")
+                if !calendarioGrande {
+                    Button { mostrarNuevo = true } label: {
+                        Label(L.t("Nuevo", "New"), systemImage: "plus")
+                    }
+                    // Sin `.buttonStyle(.glass)`: en una barra la cápsula la pone
+                    // el sistema, y forzarla pinta un segundo anillo dentro del
+                    // primero. Ver la nota larga en `MovimientosView.botonNuevo`.
+                    .tint(Paleta.brand)
                 }
-                // Sin `.buttonStyle(.glass)`: en una barra la cápsula la pone
-                // el sistema, y forzarla pinta un segundo anillo dentro del
-                // primero. Ver la nota larga en `MovimientosView.botonNuevo`.
-                .tint(Paleta.brand)
             }
         }
         .task { await vm.cargar() }
@@ -1145,5 +1162,665 @@ private struct DialogoSerie: ViewModifier {
             }
             Button(L.t("Cancelar", "Cancel"), role: .cancel) { }
         }
+    }
+}
+
+// MARK: - Calendario del iPad (handoff «Secretaria iPad v2», 4t)
+
+/// **4t: la lista prioriza lo pendiente; el detalle es el calendario grande.**
+/// A la izquierda el selector de vista y «Próximos» —lo que queda por hacer de
+/// hoy al final del mes siguiente—; a la derecha el mes con los eventos
+/// escritos en cada día, la semana con su horario o la agenda por semanas.
+/// Solo en el iPad ancho: el teléfono y la ventana estrecha siguen con la
+/// rejilla pequeña y el día empujado de siempre.
+extension AgendaView {
+
+    // MARK: Columna izquierda
+
+    var columnaIPad: some View {
+        let pendientes = vm.proximos.filter { !$0.completado }
+        let sel = Fechas.claveDia(vm.fechaSeleccionada)
+        return List {
+            SecretariaIPad.rotuloMes(L.t("PRÓXIMOS", "COMING UP"))
+            if pendientes.isEmpty {
+                Text(L.t("Nada pendiente hasta el final de \(Self.nombreMes(1)).",
+                         "Nothing pending until the end of \(Self.nombreMes(1))."))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: Esp.pantalla + 4, bottom: 4, trailing: Esp.pantalla))
+            } else {
+                ForEach(Array(pendientes.enumerated()), id: \.element.id) { i, ev in
+                    let esSel = ev.fecha == sel
+                    let anteriorSel = i > 0 && pendientes[i - 1].fecha == sel
+                    filaProximo(ev)
+                        .contentShape(Rectangle())
+                        .onTapGesture { Task { await irA(ev.fecha) }; abrir(ev) }
+                        .modifier(globoSerie(ev))
+                        .filaDePanel(primera: i == 0, ultima: i == pendientes.count - 1,
+                                     raya: i > 0 && !esSel && !anteriorSel, seleccionada: esSel)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Paleta.sueloLista(columna: true))
+        .scrollEdgeEffectStyle(.soft, for: .all)
+        .safeAreaBar(edge: .top, spacing: 0) {
+            selectorVista.padding(.horizontal, Esp.pantalla).padding(.vertical, 10)
+        }
+        .colchonInferior()
+    }
+
+    /// La fila de «Próximos»: en naranja lo que le falta (hora, responsable),
+    /// como en las fichas de Actas y Servicios.
+    private func filaProximo(_ ev: EventoAgenda) -> some View {
+        FilaVuelo(
+            grande: Fechas.numeroDeDia(ev.fecha),
+            rotuloGrande: Fechas.diaSemanaCorto(ev.fecha),
+            simboloArriba: "calendar",
+            arriba: Self.cuando(ev),
+            estados: [Self.estado(ev)],
+            titulo: ev.titulo,
+            dato1: DatoFila(simbolo: "clock", texto: Self.textoHora(ev) ?? L.t("Sin hora", "No time"),
+                            colorTexto: ev.hora == nil ? Paleta.aviso : .etiquetaSecundariaFuerte),
+            dato2: DatoFila(simbolo: "person",
+                            texto: ev.responsable.isEmpty ? L.t("Sin responsable", "No one assigned") : ev.responsable,
+                            colorTexto: ev.responsable.isEmpty ? Paleta.aviso : .etiquetaSecundariaFuerte)
+        )
+    }
+
+    // MARK: Panel derecho
+
+    var panelIPad: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Spacer(minLength: 0)
+                Button { mostrarNuevo = true } label: {
+                    Label(L.t("Nueva actividad", "New event"), systemImage: "plus").lineLimit(1)
+                }
+                .buttonStyle(.glassProminent).tint(Paleta.brand).fixedSize()
+            }
+            CabeceraFichaIPad(antetitulo: cabecera.antetitulo, titulo: cabecera.titulo,
+                              subtitulo: cabecera.subtitulo)
+            switch vm.vistaActual {
+            case 1:  semanaGrande
+            case 2:  listaGrande
+            default: mesGrande
+            }
+        }
+        .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private var cabecera: (antetitulo: String, titulo: String, subtitulo: String) {
+        switch vm.vistaActual {
+        case 1:
+            let dias = vm.diasDeSemanaSeleccionada
+            let pend = dias.flatMap(vm.eventos(en:)).filter { !$0.completado }.count
+            let esta = dias.contains { Calendar.current.isDateInToday($0) }
+            let num = Calendar.current.component(.weekOfYear, from: vm.fechaSeleccionada)
+            let anio = Calendar.current.component(.yearForWeekOfYear, from: vm.fechaSeleccionada)
+            return ((esta ? L.t("ESTA SEMANA", "THIS WEEK") : L.t("SEMANA", "WEEK")) + " · "
+                        + Self.pendientes(pend).uppercased(),
+                    Self.rangoSemana(dias),
+                    L.t("Semana \(num) · \(anio)", "Week \(num) · \(anio)"))
+        case 2:
+            let pend = vm.proximos.filter { !$0.completado }.count
+            return (L.t("PRÓXIMAS", "UPCOMING") + " · " + Self.pendientes(pend).uppercased(),
+                    L.t("Agenda", "Agenda"),
+                    L.t("De hoy al final de \(Self.nombreMes(1))", "From today to the end of \(Self.nombreMes(1))"))
+        default:
+            let pend = vm.eventos.filter { !$0.completado }.count
+            let hechas = vm.eventos.count - pend
+            return (Self.pendientes(pend).uppercased() + " · "
+                        + L.plural(hechas, es: "hecha", en: "done", enPlural: "done").uppercased(),
+                    vm.etiquetaMes,
+                    L.t("Toca un día para ver o agregar actividades", "Tap a day to see or add events"))
+        }
+    }
+
+    // MARK: Mes
+
+    private var mesGrande: some View {
+        let filas = Int((Double(vm.primerDiaOffset + vm.diasEnMes) / 7).rounded(.up))
+        return VStack(spacing: 0) {
+            barraCalendario(anterior: { await vm.irAlMesAnterior() },
+                            siguiente: { await vm.irAlMesSiguiente() }, leyenda: true)
+            HStack(spacing: 0) {
+                ForEach(diasSemana, id: \.self) { d in
+                    Text(d).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.bottom, 8)
+            Divider()
+            GeometryReader { g in
+                let alto = g.size.height / CGFloat(max(filas, 1))
+                VStack(spacing: 0) {
+                    ForEach(0..<filas, id: \.self) { f in
+                        HStack(spacing: 0) {
+                            ForEach(0..<7, id: \.self) { c in
+                                let dia = f * 7 + c - vm.primerDiaOffset + 1
+                                celdaGrande(dia: (1...vm.diasEnMes).contains(dia) ? dia : nil, alto: alto)
+                                    .overlay(alignment: .trailing) { if c < 6 { Self.raya(vertical: true) } }
+                                    .overlay(alignment: .bottom) { if f < filas - 1 { Self.raya(vertical: false) } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .dynamicTypeSize(...Self.topeRejilla)
+        .tarjetaCalendario()
+    }
+
+    @ViewBuilder
+    private func celdaGrande(dia: Int?, alto: CGFloat) -> some View {
+        if let dia {
+            let sel = dia == vm.diaSeleccionado
+            let hoy = vm.diaHoy == dia
+            let evs = vm.eventos(dia: dia)
+            // Los que caben a 26 pt cada uno bajo el número; si no caben todos,
+            // el último hueco dice cuántos faltan.
+            let caben = max(0, Int((alto - 44) / 26))
+            let mostrados = evs.count > caben ? max(caben - 1, 0) : evs.count
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(dia)")
+                    .font(.subheadline.weight(sel || hoy ? .bold : .medium)).monospacedDigit()
+                    .foregroundStyle(hoy ? Color.white : Color.primary)
+                    .frame(minWidth: 28, minHeight: 28)
+                    .background { if hoy { Circle().fill(Paleta.brand) } }
+                ForEach(evs.prefix(mostrados)) { chipEvento($0) }
+                if evs.count > mostrados {
+                    Text(L.t("+\(evs.count - mostrados) más", "+\(evs.count - mostrados) more"))
+                        .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        .padding(.leading, 4)
+                }
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity, minHeight: alto, maxHeight: alto, alignment: .topLeading)
+            .background(sel ? Paleta.brandFill.opacity(0.5) : Color.clear)
+            .overlay { if sel { Rectangle().strokeBorder(Paleta.brand, lineWidth: 2) } }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                vm.diaSeleccionado = dia
+                // «Toca un día para ver o agregar»: lo que tiene se ve en la
+                // celda; si no tiene nada, tocarlo es para apuntar algo.
+                if evs.isEmpty { mostrarNuevo = true }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(sel ? .isSelected : [])
+        } else {
+            Color(.systemGroupedBackground).opacity(0.5)
+                .frame(maxWidth: .infinity, minHeight: alto, maxHeight: alto)
+        }
+    }
+
+    /// El evento como cápsula: naranja si queda por hacer, verde si está hecho.
+    private func chipEvento(_ ev: EventoAgenda) -> some View {
+        Button { abrir(ev) } label: {
+            Text(ev.titulo)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .foregroundStyle(ev.completado ? Paleta.brand : Paleta.aviso)
+                .strikethrough(ev.completado)
+                .padding(.horizontal, 7).padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(ev.completado ? Paleta.brandFill : Paleta.avisoFill,
+                            in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .modifier(globoSerie(ev))
+    }
+
+    /// ‹ › Hoy, y la leyenda de los dos colores.
+    private func barraCalendario(anterior: @escaping () async -> Void,
+                                 siguiente: @escaping () async -> Void,
+                                 leyenda: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button { Task { await anterior() } } label: { Self.circuloFlecha("chevron.left") }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L.t("Anterior", "Previous"))
+            Button { Task { await siguiente() } } label: { Self.circuloFlecha("chevron.right") }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L.t("Siguiente", "Next"))
+            Button { Task { await vm.irAHoy() } } label: {
+                Text(L.t("Hoy", "Today")).font(.subheadline.weight(.semibold)).foregroundStyle(Paleta.brand)
+                    .padding(.horizontal, 8)
+            }
+            .buttonStyle(.plain)
+            Spacer(minLength: 8)
+            if leyenda {
+                Self.muestra(L.t("Pendiente", "Pending"), Paleta.avisoFill, Paleta.avisoStroke)
+                Self.muestra(L.t("Hecha", "Done"), Paleta.brandFill, Paleta.brandStroke)
+                    .padding(.leading, 10)
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
+    }
+
+    // MARK: Semana
+
+    private var semanaGrande: some View {
+        let dias = vm.diasDeSemanaSeleccionada
+        return VStack(spacing: 0) {
+            barraCalendario(anterior: { await moverSemana(-1) },
+                            siguiente: { await moverSemana(1) }, leyenda: true)
+            HStack(spacing: 0) {
+                // Con alto cero: un `Color` sin alto se estira y dejaba la
+                // fila de los días flotando en medio de la tarjeta.
+                Color.clear.frame(width: Self.canal, height: 0)
+                ForEach(dias, id: \.self) { cabeceraDia($0) }
+            }
+            Divider()
+            HStack(alignment: .top, spacing: 0) {
+                Text(L.t("todo el día", "all-day"))
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    .lineLimit(2).multilineTextAlignment(.trailing)
+                    .frame(width: Self.canal - 10, alignment: .trailing)
+                    .padding(.trailing, 10).padding(.top, 12)
+                ForEach(dias, id: \.self) { d in
+                    VStack(spacing: 4) {
+                        ForEach(vm.eventos(en: d).filter { $0.hora == nil }) { chipEvento($0) }
+                    }
+                    .padding(5)
+                    .frame(maxWidth: .infinity, alignment: .top)
+                }
+            }
+            .frame(minHeight: 44)
+            Divider()
+            ScrollView { horario(dias) }
+        }
+        .dynamicTypeSize(...Self.topeRejilla)
+        .tarjetaCalendario()
+    }
+
+    private func cabeceraDia(_ d: Date) -> some View {
+        let cal = Calendar.current
+        let sel = cal.isDate(d, inSameDayAs: vm.fechaSeleccionada)
+        let hoy = cal.isDateInToday(d)
+        let i = cal.component(.weekday, from: d) - 1
+        return Button { Task { await vm.seleccionar(fecha: d) } } label: {
+            VStack(spacing: 4) {
+                Text(diasSemana[i]).font(.caption.weight(.semibold))
+                    .foregroundStyle(sel ? Paleta.brand : .secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text("\(cal.component(.day, from: d))")
+                    .font(.title3.weight(sel || hoy ? .bold : .medium)).monospacedDigit()
+                    .foregroundStyle(sel ? Color.white : (hoy ? Paleta.brand : Color.primary))
+                    .frame(width: 36, height: 36)
+                    .background {
+                        if sel { Circle().fill(Paleta.brand) }
+                        else if hoy { Circle().strokeBorder(Paleta.brand, lineWidth: 2) }
+                    }
+            }
+            .padding(.bottom, 10)
+            .frame(maxWidth: .infinity)
+            .background(sel ? Paleta.brandFill.opacity(0.5) : Color.clear,
+                        in: UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(sel ? .isSelected : [])
+    }
+
+    /// De 8 AM a 7 PM, y más si alguna actividad de la semana empieza antes o
+    /// acaba después.
+    private func horario(_ dias: [Date]) -> some View {
+        let conHora = dias.map { d in vm.eventos(en: d).filter { $0.hora != nil } }
+        let inicios = conHora.flatMap { $0 }.compactMap { Self.minutos($0.hora) }
+        // Sin hora de fin cuenta una hora, como el bloque que se dibuja.
+        let finales = conHora.flatMap { $0 }.compactMap { e in
+            Self.minutos(e.horaFin) ?? Self.minutos(e.hora).map { $0 + 60 }
+        }
+        let primera = min(8, (inicios.min() ?? 8 * 60) / 60)
+        let ultima = max(19, ((finales.max() ?? 19 * 60) + 59) / 60 - 1)
+        let horas = Array(primera...ultima)
+        let fila: CGFloat = 52
+        let sel = dias.firstIndex { Calendar.current.isDate($0, inSameDayAs: vm.fechaSeleccionada) }
+        let hoy = dias.firstIndex { Calendar.current.isDateInToday($0) }
+        return GeometryReader { g in
+            let ancho = (g.size.width - Self.canal) / 7
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<7, id: \.self) { i in
+                    Rectangle()
+                        .fill(i == sel ? Paleta.brandFill.opacity(0.5)
+                              : (i == hoy ? Paleta.brandFill.opacity(0.25) : Color.clear))
+                        .overlay(alignment: .leading) { Self.raya(vertical: true).opacity(0.6) }
+                        .frame(width: ancho, height: fila * CGFloat(horas.count))
+                        .offset(x: Self.canal + CGFloat(i) * ancho)
+                }
+                ForEach(Array(horas.enumerated()), id: \.offset) { n, h in
+                    HStack(spacing: 0) {
+                        Text(Self.etiquetaHora(h))
+                            .font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(width: Self.canal - 10, alignment: .trailing)
+                            .padding(.trailing, 10)
+                            .offset(y: -7)
+                        Self.raya(vertical: false)
+                    }
+                    .frame(height: fila, alignment: .top)
+                    .offset(y: CGFloat(n) * fila)
+                }
+                ForEach(Array(conHora.enumerated()), id: \.offset) { i, evs in
+                    ForEach(evs) { ev in
+                        let ini = Self.minutos(ev.hora) ?? primera * 60
+                        let fin = max(Self.minutos(ev.horaFin) ?? ini + 60, ini + 30)
+                        bloqueHorario(ev)
+                            .frame(width: ancho - 6, height: CGFloat(fin - ini) / 60 * fila - 2)
+                            .offset(x: Self.canal + CGFloat(i) * ancho + 3,
+                                    y: CGFloat(ini - primera * 60) / 60 * fila + 1)
+                    }
+                }
+            }
+        }
+        .frame(height: fila * CGFloat(horas.count) + 8)
+        .padding(.top, 8)
+    }
+
+    private func bloqueHorario(_ ev: EventoAgenda) -> some View {
+        Button { abrir(ev) } label: {
+            HStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(ev.completado ? Paleta.brand : Paleta.aviso).frame(width: 3)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(ev.titulo).font(.caption.weight(.semibold)).lineLimit(2)
+                    if let h = Self.textoHora(ev) {
+                        Text(h).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                .foregroundStyle(ev.completado ? Paleta.brand : Paleta.aviso)
+                Spacer(minLength: 0)
+            }
+            .padding(5)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(ev.completado ? Paleta.brandFill : Paleta.avisoFill,
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .modifier(globoSerie(ev))
+    }
+
+    private func moverSemana(_ n: Int) async {
+        guard let f = Calendar.current.date(byAdding: .day, value: 7 * n, to: vm.fechaSeleccionada) else { return }
+        await vm.seleccionar(fecha: f)
+    }
+
+    // MARK: Lista
+
+    private var listaGrande: some View {
+        let sel = Fechas.claveDia(vm.fechaSeleccionada)
+        let hechas = vm.proximos.filter(\.completado).count
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(Self.gruposLista(vm.proximos), id: \.titulo) { g in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(g.titulo).rotuloFicha()
+                            Spacer()
+                            Text(g.rango).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 6)
+                        if g.items.isEmpty {
+                            vacioGrupo(g.desde)
+                        } else {
+                            ForEach(g.items) { filaListaGrande($0, seleccionada: $0.fecha == sel) }
+                        }
+                    }
+                }
+                Label(L.t("Hechas de aquí a fin de \(Self.nombreMes(1)): \(hechas)",
+                          "Done through the end of \(Self.nombreMes(1)): \(hechas)"),
+                      systemImage: "checkmark")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+            }
+            .padding(.bottom, 16)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func filaListaGrande(_ ev: EventoAgenda, seleccionada: Bool) -> some View {
+        let faltan = Self.faltan(ev)
+        let partes = [ev.todoDia ? L.t("Todo el día", "All day") : Self.textoHora(ev),
+                      Self.relativo(ev.fecha)].compactMap { $0 } + (faltan.isEmpty
+                      ? [ev.lugar, ev.responsable].filter { !$0.isEmpty } : [])
+        return HStack(spacing: 16) {
+            VStack(spacing: 0) {
+                Text(Fechas.diaSemanaCorto(ev.fecha)).font(.caption.weight(.bold))
+                    .foregroundStyle(seleccionada ? Paleta.brand : .secondary)
+                Text(Fechas.numeroDeDia(ev.fecha)).font(.title.weight(.bold)).monospacedDigit()
+            }
+            .frame(width: 48)
+            RoundedRectangle(cornerRadius: 2)
+                .fill(ev.completado ? Paleta.brand : Paleta.aviso)
+                .frame(width: 4)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(ev.titulo).font(.headline).strikethrough(ev.completado)
+                (Text(partes.joined(separator: " · "))
+                 + Text(faltan.isEmpty ? "" : " · " + faltan)
+                    .foregroundStyle(Paleta.aviso).fontWeight(.semibold))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Pill(texto: Self.estado(ev).texto, color: Self.estado(ev).color)
+            if !ev.completado {
+                Button {
+                    Task { await vm.marcarHecha(ev); await subir() }
+                } label: {
+                    Label(L.t("Hecha", "Done"), systemImage: "checkmark")
+                        .font(.subheadline.weight(.semibold)).lineLimit(1)
+                        .foregroundStyle(Paleta.brand)
+                        .padding(.horizontal, 14).frame(minHeight: 38)
+                        .background(Paleta.brandFill, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+            }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 16)
+        .background(Color(.secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            if seleccionada {
+                RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Paleta.brand, lineWidth: 2)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .onTapGesture { abrir(ev) }
+        .modifier(globoSerie(ev))
+    }
+
+    private func vacioGrupo(_ desde: Date) -> some View {
+        HStack {
+            Text(L.t("Nada programado", "Nothing scheduled")).foregroundStyle(.secondary)
+            Spacer()
+            Button {
+                Task { await vm.seleccionar(fecha: desde); mostrarNuevo = true }
+            } label: {
+                Text(L.t("+ Agregar", "+ Add")).fontWeight(.semibold).foregroundStyle(Paleta.brand)
+            }
+            .buttonStyle(.plain)
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .background(Color(.secondarySystemGroupedBackground).opacity(0.6),
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(Color(.separator), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+    }
+
+    // MARK: Ayudantes
+
+    private func irA(_ clave: String) async {
+        if let f = Self.fechaLocal(clave) { await vm.seleccionar(fecha: f) }
+    }
+
+    /// Ancho del canal de las horas en la semana.
+    static let canal: CGFloat = 60
+
+    static func raya(vertical: Bool) -> some View {
+        Rectangle().fill(Color(.separator).opacity(0.5))
+            .frame(width: vertical ? 0.5 : nil, height: vertical ? nil : 0.5)
+    }
+
+    static func circuloFlecha(_ simbolo: String) -> some View {
+        Image(systemName: simbolo).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+            .frame(width: 34, height: 34)
+            .background(Color(.tertiarySystemFill), in: Circle())
+    }
+
+    static func muestra(_ texto: String, _ relleno: Color, _ borde: Color) -> some View {
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 3).fill(relleno)
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(borde, lineWidth: 1))
+                .frame(width: 10, height: 10)
+            Text(texto).font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    static func estado(_ ev: EventoAgenda) -> EstadoFila {
+        ev.completado ? EstadoFila(texto: L.t("Hecha", "Done"), color: Paleta.brand)
+                      : EstadoFila(texto: L.t("Pendiente", "Pending"), color: Paleta.aviso)
+    }
+
+    static func pendientes(_ n: Int) -> String {
+        L.plural(n, es: "pendiente", en: "pending", enPlural: "pending")
+    }
+
+    /// Lo que le falta, en el orden en que se dice: «sin hora, sin responsable».
+    static func faltan(_ ev: EventoAgenda) -> String {
+        guard !ev.completado else { return "" }
+        var f: [String] = []
+        if ev.hora == nil { f.append(L.t("sin hora", "no time")) }
+        if ev.responsable.isEmpty { f.append(L.t("sin responsable", "no one assigned")) }
+        return f.joined(separator: ", ")
+    }
+
+    static func textoHora(_ ev: EventoAgenda) -> String? {
+        ev.hora.map { h in ev.horaFin.map { "\(h) – \($0)" } ?? h }
+    }
+
+    /// «Mañana · todo el día», como la fila del diseño.
+    static func cuando(_ ev: EventoAgenda) -> String {
+        [relativo(ev.fecha), ev.todoDia ? L.t("todo el día", "all day") : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// «Hoy», «Mañana» o «sábado 24 oct». La fecha guardada es local
+    /// ("YYYY-MM-DD") y se compara como texto con la de hoy del aparato.
+    static func relativo(_ clave: String) -> String {
+        let cal = Calendar.current
+        if clave == Fechas.claveDia(Date()) { return L.t("Hoy", "Today") }
+        if let m = cal.date(byAdding: .day, value: 1, to: Date()), clave == Fechas.claveDia(m) {
+            return L.t("Mañana", "Tomorrow")
+        }
+        guard let d = fechaLocal(clave) else { return clave }
+        let texto = L.formateador(L.t("EEEE d MMM", "EEEE, MMM d")).string(from: d)
+        return texto.prefix(1).uppercased() + texto.dropFirst()
+    }
+
+    static func fechaLocal(_ clave: String) -> Date? {
+        let p = clave.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+    }
+
+    /// "19:30" → minutos desde medianoche.
+    static func minutos(_ hora: String?) -> Int? {
+        guard let p = hora?.split(separator: ":").compactMap({ Int($0) }), p.count >= 2 else { return nil }
+        return p[0] * 60 + p[1]
+    }
+
+    static func etiquetaHora(_ h: Int) -> String {
+        guard let d = Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date()) else { return "\(h)" }
+        return L.formateador(L.t("H:mm", "h a")).string(from: d)
+    }
+
+    /// El nombre del mes de aquí a `n` meses: «noviembre».
+    static func nombreMes(_ n: Int) -> String {
+        let d = Calendar.current.date(byAdding: .month, value: n, to: Date()) ?? Date()
+        return L.formateador("LLLL").string(from: d)
+    }
+
+    /// «11–17 de octubre» · «October 11–17»; si cruza de mes, los dos.
+    static func rangoSemana(_ dias: [Date]) -> String {
+        guard let a = dias.first, let b = dias.last else { return "" }
+        let cal = Calendar.current
+        let da = cal.component(.day, from: a), db = cal.component(.day, from: b)
+        if cal.isDate(a, equalTo: b, toGranularity: .month) {
+            let mes = L.formateador(L.t("MMMM", "MMMM")).string(from: a)
+            return L.t("\(da)–\(db) de \(mes)", "\(mes) \(da)–\(db)")
+        }
+        let f = L.formateador(L.t("d MMM", "MMM d"))
+        return "\(f.string(from: a)) – \(f.string(from: b))"
+    }
+
+    struct GrupoLista {
+        let titulo: String
+        let rango: String
+        let desde: Date
+        let items: [EventoAgenda]
+    }
+
+    /// Esta semana, la que viene, el resto del mes y el mes siguiente. Un
+    /// tramo que no tiene días (la semana que viene ya llega a fin de mes) no
+    /// sale.
+    static func gruposLista(_ eventos: [EventoAgenda]) -> [GrupoLista] {
+        let cal = Calendar.current
+        let hoy = cal.startOfDay(for: Date())
+        func dia(_ n: Int, _ desde: Date) -> Date { cal.date(byAdding: .day, value: n, to: desde) ?? desde }
+        let sabado = dia(7 - cal.component(.weekday, from: hoy), hoy)
+        let finProxima = dia(7, sabado)
+        guard let inicioMes = cal.date(from: cal.dateComponents([.year, .month], from: hoy)),
+              let inicioSiguiente = cal.date(byAdding: .month, value: 1, to: inicioMes),
+              let inicioOtro = cal.date(byAdding: .month, value: 2, to: inicioMes) else { return [] }
+        let finMes = dia(-1, inicioSiguiente), finSiguiente = dia(-1, inicioOtro)
+        let corto = L.formateador(L.t("d MMM", "MMM d"))
+        func rango(_ a: Date, _ b: Date) -> String {
+            cal.isDate(a, inSameDayAs: b) ? corto.string(from: a) : "\(corto.string(from: a)) – \(corto.string(from: b))"
+        }
+        func entre(_ a: Date, _ b: Date) -> [EventoAgenda] {
+            let ka = Fechas.claveDia(a), kb = Fechas.claveDia(b)
+            return eventos.filter { $0.fecha >= ka && $0.fecha <= kb }
+        }
+        var g: [GrupoLista] = [
+            GrupoLista(titulo: L.t("ESTA SEMANA", "THIS WEEK"), rango: rango(hoy, sabado), desde: hoy,
+                       items: entre(hoy, sabado)),
+        ]
+        let iniProxima = dia(1, sabado)
+        let finP = min(finProxima, finSiguiente)
+        g.append(GrupoLista(titulo: L.t("LA SEMANA QUE VIENE", "NEXT WEEK"), rango: rango(iniProxima, finP),
+                            desde: iniProxima, items: entre(iniProxima, finP)))
+        let iniResto = dia(1, finProxima)
+        if iniResto <= finMes {
+            let mes = L.formateador("LLLL").string(from: hoy).uppercased()
+            g.append(GrupoLista(titulo: L.t("RESTO DE \(mes)", "REST OF \(mes)"), rango: rango(iniResto, finMes),
+                                desde: iniResto, items: entre(iniResto, finMes)))
+        }
+        let iniSig = max(inicioSiguiente, dia(1, finProxima))
+        if iniSig <= finSiguiente {
+            let mes = L.formateador("LLLL").string(from: inicioSiguiente).uppercased()
+            g.append(GrupoLista(titulo: mes, rango: iniSig == inicioSiguiente ? "" : rango(iniSig, finSiguiente),
+                                desde: iniSig, items: entre(iniSig, finSiguiente)))
+        }
+        return g
+    }
+}
+
+private extension View {
+    /// La tarjeta blanca que llena lo que queda del panel.
+    func tarjetaCalendario() -> some View {
+        self
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Color(.secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
