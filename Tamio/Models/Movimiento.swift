@@ -143,7 +143,9 @@ struct Movimiento: Identifiable {
         if let persona, !persona.isEmpty { return "\(cat) · \(persona)" }
         return cat
     }
-    var subtitulo: String { "Folio \(folio) · \(metodo)" }
+    /// El método en el idioma de ahora: se guarda como se capturó, y en Inicio
+    /// salía «Folio 84 · Cash» con la app en español.
+    var subtitulo: String { "Folio \(folio) · \(Catalogos.etiquetaDeMetodo(metodo))" }
     var esIngreso: Bool { tipo == .ingreso }
 }
 

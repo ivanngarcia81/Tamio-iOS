@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ServiciosView: View {
     @State private var vm = ServiciosViewModel()
+    /// El ancho del bloque del día: 42 pt con la letra de fábrica.
+    @ScaledMetric(relativeTo: .title3) private var anchoDia: CGFloat = 42
     @State private var abierto: Servicio?
     /// **Una sola hoja y no cuatro apiladas.** Varios `.sheet` sobre la misma
     /// vista no conviven: se abre la que SwiftUI decida, y la que se añadió
@@ -252,24 +254,29 @@ struct ServiciosView: View {
 
     private func filaServicio(_ s: Servicio) -> some View {
         let sel = s.id == vm.seleccionId
-        return HStack(spacing: 12) {
-            // Badge día
-            VStack(spacing: 1) {
-                Text(s.diaSemana)
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(sel ? Paleta.brand : .secondary)
-                Text(s.numDia)
-                    .font(.title3.weight(.bold))
-                    .monospacedDigit()
-                    .foregroundStyle(sel ? Paleta.brand : .primary)
-            }
-            .frame(width: 42)
+        return FilaConCola(minimo: 4) {
+            HStack(spacing: 12) {
+                // Badge día. Crece con la letra, como el de la Agenda: en AX3
+                // salía «LU / N» y «2 / 1».
+                VStack(spacing: 1) {
+                    Text(s.diaSemana)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(sel ? Paleta.brand : .secondary)
+                        .lineLimit(1)
+                    Text(s.numDia)
+                        .font(.title3.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(sel ? Paleta.brand : .primary)
+                        .lineLimit(1)
+                }
+                .frame(width: anchoDia)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(s.titulo).font(.subheadline.weight(.medium)).lineLimit(1)
-                Text(s.subtitulo).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(s.titulo).font(.subheadline.weight(.medium)).renglones()
+                    Text(s.subtitulo).font(.caption).foregroundStyle(.secondary).renglones()
+                }
             }
-            Spacer(minLength: 4)
+        } cola: {
             Pill(texto: s.estadoRoster.etiqueta, color: s.estadoRoster.color)
                 .fixedSize()
         }

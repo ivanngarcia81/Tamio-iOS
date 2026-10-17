@@ -203,7 +203,9 @@ struct Acta: Identifiable, Hashable {
     /// cortaba el título —"Minutes 2026-07 · Asse…"—. Lo que queda es lo que la
     /// pastilla NO dice: cuándo fue y cuántos acuerdos salieron.
     var subtitulo: String {
-        let ac = acuerdos > 0 ? " · \(acuerdos) \(L.t("acuerdos", "agreements"))" : ""
+        let ac = acuerdos == 0 ? ""
+            : acuerdos == 1 ? " · 1 \(L.t("acuerdo", "agreement"))"
+            : " · \(acuerdos) \(L.t("acuerdos", "agreements"))"
         return "\(fechaLegible)\(ac)"
     }
 

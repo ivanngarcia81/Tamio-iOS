@@ -52,7 +52,7 @@ struct Tx: Identifiable {
         return Catalogos.etiquetaDeCategoria(concepto)
     }
     /// "Folio 1042 · Efectivo"
-    var subtitulo: String { "Folio \(folio) · \(metodo)" }
+    var subtitulo: String { "Folio \(folio) · \(Catalogos.etiquetaDeMetodo(metodo))" }
     /// Inicial para el avatar circular.
     var inicial: String { String(categoria.prefix(1)).uppercased() }
 }

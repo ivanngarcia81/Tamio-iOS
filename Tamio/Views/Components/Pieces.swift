@@ -47,8 +47,12 @@ struct Pill: View {
     var color: Color = .gray
 
     var body: some View {
+        // Un solo renglón: con letra de accesibilidad se partía con guion
+        // («Borra-dor», «Ac-tivo», «Sin deposi-tar»). Si no cabe, encoge.
         Text(texto)
             .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .foregroundStyle(color)
             .padding(.horizontal, Esp.chip)
             .padding(.vertical, 3)
@@ -63,17 +67,73 @@ struct Pill: View {
 struct FieldRow: View {
     let label: String
     let value: String
+    @Environment(\.dynamicTypeSize) private var tamano
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(width: 120, alignment: .leading)
-            Text(value).font(.subheadline)
-            Spacer(minLength: 8)
+        // Con letra de accesibilidad el rótulo va encima: en sus 120 pt
+        // salía «Telé-fono», «Cate-goría», «Naci-miento».
+        if tamano.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.subheadline).foregroundStyle(.secondary)
+                Text(value).font(.subheadline)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 10)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(label)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 120, alignment: .leading)
+                Text(value).font(.subheadline)
+                Spacer(minLength: 8)
+            }
+            .padding(.vertical, 10)
         }
-        .padding(.vertical, 10)
+    }
+}
+
+/// **Una fila de lista con algo a la derecha (la cifra, la pastilla) que, con
+/// letra de accesibilidad, baja a su propio renglón.** En fila, el título se
+/// quedaba en «PRUEB…» o «Zell…» y la cifra se partía en «$1,000. / 00»
+/// (AX3 en el iPhone 17 Pro Max, 17-oct). Abajo va a la derecha, como en las
+/// tarjetas.
+struct FilaConCola<Cabeza: View, Cola: View>: View {
+    var espacio: CGFloat = 12
+    var minimo: CGFloat = 8
+    @ViewBuilder let cabeza: Cabeza
+    @ViewBuilder let cola: Cola
+    @Environment(\.dynamicTypeSize) private var tamano
+
+    var body: some View {
+        if tamano.isAccessibilitySize {
+            VStack(alignment: .trailing, spacing: 4) {
+                cabeza.frame(maxWidth: .infinity, alignment: .leading)
+                cola
+            }
+        } else {
+            HStack(spacing: espacio) {
+                cabeza
+                Spacer(minLength: minimo)
+                cola
+            }
+        }
+    }
+}
+
+/// Un renglón con la letra normal; con la de accesibilidad, hasta `ax`. Para
+/// los títulos de las filas, que con `FilaConCola` ya tienen el ancho entero.
+private struct RenglonesSegunLetra: ViewModifier {
+    let normal: Int, ax: Int
+    @Environment(\.dynamicTypeSize) private var tamano
+    func body(content: Content) -> some View {
+        content.lineLimit(tamano.isAccessibilitySize ? ax : normal)
+    }
+}
+
+extension View {
+    func renglones(_ normal: Int = 1, ax: Int = 3) -> some View {
+        modifier(RenglonesSegunLetra(normal: normal, ax: ax))
     }
 }
 
@@ -1489,7 +1549,10 @@ struct RenglonesQueSeParten: Layout {
         var r: [[(Int, CGSize)]] = [[]]
         var x: CGFloat = 0
         for (i, s) in subviews.enumerated() {
-            let t = s.sizeThatFits(.unspecified)
+            // Lo que no cabe ni solo en un renglón se mide a ese ancho (un
+            // texto largo con letra grande baja de línea en vez de salirse).
+            var t = s.sizeThatFits(.unspecified)
+            if t.width > ancho { t = s.sizeThatFits(ProposedViewSize(width: ancho, height: nil)) }
             if x > 0 && x + t.width > ancho { r.append([]); x = 0 }
             r[r.count - 1].append((i, t))
             x += t.width + espacio

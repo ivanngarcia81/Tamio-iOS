@@ -317,6 +317,8 @@ struct DepositosView: View {
                 Text("\(n)").fontWeight(.medium).foregroundStyle(.secondary).monospacedDigit()
             }
             .font(.subheadline).lineLimit(1).minimumScaleFactor(0.8)
+            // Con letra grande «Pendientes 2Depositados 2» se tocaban.
+            .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: 34)
             .background {
                 if activa {

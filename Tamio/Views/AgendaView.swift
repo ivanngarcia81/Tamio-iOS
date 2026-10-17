@@ -166,7 +166,8 @@ struct AgendaView: View {
             // viajan con el scroll, un mes desplazado deja de decir qué
             // columna es cuál. Semana no los necesita —cada celda lleva el
             // suyo, ver `celdaSemana`— y Lista no tiene columnas.
-            if vm.vistaActual == 0 { filaDiasSemana }
+            // Con el tope de la rejilla: si no, «DOMLUNMAR» se pegaban.
+            if vm.vistaActual == 0 { filaDiasSemana.dynamicTypeSize(...Self.topeRejilla) }
         }
     }
 
@@ -311,8 +312,15 @@ struct AgendaView: View {
                 }
             }
             .padding(.horizontal, Esp.hueco)
+            .dynamicTypeSize(...Self.topeRejilla)
         }
     }
+
+    /// **La rejilla del mes no pasa del tamaño mayor que no es de accesibilidad**, como el Calendario del
+    /// sistema: siete columnas en 400 pt no dan para más. En AX3 el «17» de
+    /// hoy se salía de su círculo de 28 pt. Lo de cada día se lee entero al
+    /// tocarlo, en la hoja del día, que sí crece.
+    private static let topeRejilla = DynamicTypeSize.xxxLarge
 
     private func celdaDia(_ dia: Int) -> some View {
         let sel = dia == vm.diaSeleccionado

@@ -23,6 +23,7 @@ struct AportanteDetalle: View {
     /// Texto de la constancia anual, para compartir/exportar.
     @State private var documento: DocumentoAportanteView.Tipo?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     /// En iPad la ficha es la COLUMNA de detalle, no la pantalla: subir sus
     /// controles a la barra los alejaría de la ficha y los pondría junto a los
     /// de la lista. Misma frontera que en el resto de la app.
@@ -286,7 +287,10 @@ struct AportanteDetalle: View {
             Text(a.nombre).font(.title.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
             // Antes aquí salían el año de bautismo y los ministerios: son del
             // padrón, que lleva Secretaría, y no le dicen nada al tesorero.
-            HStack(spacing: 8) {
+            // Con letra de accesibilidad bajan de renglón: en fila salía
+            // «Ac-tivo», «dona-dor» y «ocasio-nal».
+            (tamanoLetra.isAccessibilitySize
+                ? AnyLayout(RenglonesQueSeParten(espacio: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
                 Pill(texto: a.estado.etiqueta, color: a.estado.color)
                 Text(a.rol).font(.caption).foregroundStyle(.secondary)
                 Text("·").foregroundStyle(.secondary)
@@ -481,9 +485,14 @@ struct AportanteDetalle: View {
     }
 
     private func filaDato(_ label: String, _ valor: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        // Con letra de accesibilidad el rótulo va encima, como en `FieldRow`:
+        // en sus 120 pt salía «Telé-fono» y «Naci-miento».
+        let disposicion = tamanoLetra.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return disposicion {
             Text(label).font(.subheadline).foregroundStyle(.secondary)
-                .frame(width: 120, alignment: .leading)
+                .frame(width: tamanoLetra.isAccessibilitySize ? nil : 120, alignment: .leading)
             Text(valor).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 10)

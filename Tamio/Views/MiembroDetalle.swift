@@ -20,6 +20,7 @@ struct MiembroDetalle: View {
     var onQuitarPariente: ((String) -> Void)? = nil
 
     @State private var mostrarNuevoPariente = false
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     var body: some View {
         ScrollView {
@@ -44,7 +45,10 @@ struct MiembroDetalle: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(miembro.nombre)
                     .font(.title3.weight(.semibold))
-                HStack(spacing: 8) {
+                // Con letra de accesibilidad bajan de renglón: en fila salía
+                // «Ac-tivo» y «Sin / fecha / de / ingreso» en cuatro.
+                (tamanoLetra.isAccessibilitySize
+                    ? AnyLayout(RenglonesQueSeParten(espacio: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
                     // **La pastilla decía "Miembro activo" siempre**, escrito
                     // a mano: quien estaba de baja aparecía como activo, y
                     // encima con el color de baja, así que el color y la
@@ -70,7 +74,15 @@ struct MiembroDetalle: View {
     }
 
     private var botonesMiembro: some View {
-        HStack(spacing: 10) {
+        // Uno bajo otro si no caben: con letra grande salía «Segui-miento».
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { botonesMiembroSueltos }
+            VStack(alignment: .leading, spacing: 10) { botonesMiembroSueltos }
+        }
+    }
+
+    private var botonesMiembroSueltos: some View {
+        Group {
             // Mismo par que en la ficha del aportante: glass en los dos, el
             // verde para el que cambia el dato. `.borderedProminent` daba
             // relleno verde con el texto en blanco.
@@ -92,13 +104,20 @@ struct MiembroDetalle: View {
                         Spacer()
                         Text("\(miembro.asistenciaPct)%").font(.title3.weight(.bold)).monospacedDigit()
                     }
-                    Chart(miembro.asistencia) { m in
-                        BarMark(x: .value("Mes", m.mes), y: .value("Asistencia", m.valor))
-                            .foregroundStyle(m.mes == miembro.asistencia.last?.mes ? Paleta.brand : Paleta.brandMuted)
-                            .cornerRadius(3)
+                    // Sin cultos con roster, la gráfica era un hueco blanco de
+                    // 90 pt que parecía que no había cargado.
+                    if miembro.asistencia.isEmpty {
+                        Text(L.t("Sin asistencia registrada en el periodo.", "No attendance recorded this period."))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        Chart(miembro.asistencia) { m in
+                            BarMark(x: .value("Mes", m.mes), y: .value("Asistencia", m.valor))
+                                .foregroundStyle(m.mes == miembro.asistencia.last?.mes ? Paleta.brand : Paleta.brandMuted)
+                                .cornerRadius(3)
+                        }
+                        .chartYAxis(.hidden)
+                        .frame(height: 90)
                     }
-                    .chartYAxis(.hidden)
-                    .frame(height: 90)
                     HStack(spacing: 20) {
                         stat(L.t("En roster", "In roster"), miembro.enRoster)
                         stat(L.t("Racha sin asistir", "Missed streak"), miembro.rachaSinAsistir)
@@ -106,7 +125,8 @@ struct MiembroDetalle: View {
                     }
                 }
             }
-            Tarjeta {
+            // Sin datos, la tarjeta salía vacía: una franja blanca sin nada.
+            if !miembro.datos.isEmpty { Tarjeta {
                 VStack(spacing: 0) {
                     ForEach(Array(miembro.datos.enumerated()), id: \.element.id) { i, d in
                         HStack {
@@ -118,7 +138,7 @@ struct MiembroDetalle: View {
                         if i < miembro.datos.count - 1 { Divider() }
                     }
                 }
-            }
+            } }
         }
     }
 
@@ -221,6 +241,10 @@ struct MiembroDetalle: View {
             Tarjeta {
                 VStack(alignment: .leading, spacing: 12) {
                     TituloSeccion(texto: L.t("MOVIMIENTOS DE MEMBRESÍA", "MEMBERSHIP HISTORY"))
+                    if miembro.movimientos.isEmpty {
+                        Text(L.t("Sin altas, bajas ni traslados.", "No joins, departures or transfers."))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     ForEach(Array(miembro.movimientos.enumerated()), id: \.element.id) { i, m in
                         HStack(alignment: .top, spacing: 10) {
                             Circle().fill(i == 0 ? Paleta.brand : Color.secondary.opacity(0.4))

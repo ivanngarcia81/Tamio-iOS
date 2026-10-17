@@ -25,6 +25,7 @@ struct MovimientoDetalle: View {
     @State private var abriendoComprobante = false
     @State private var errorComprobante: String?
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(Navegacion.self) private var nav: Navegacion?
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
@@ -108,7 +109,11 @@ struct MovimientoDetalle: View {
     }
 
     private var etiquetas: some View {
-        HStack(spacing: 8) {
+        // Con letra de accesibilidad las pastillas bajan de renglón en vez de
+        // partirse («Donati-vo», «Sin deposi-tar»).
+        let disposicion = tamanoLetra.isAccessibilitySize
+            ? AnyLayout(RenglonesQueSeParten(espacio: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return disposicion {
             // Lo guardado es la clave; aquí se lee la etiqueta del idioma de
             // ahora. Una categoría de la iglesia sale con su propio nombre.
             Pill(texto: Catalogos.etiquetaDeCategoria(m.categoria), color: color)
@@ -140,7 +145,7 @@ struct MovimientoDetalle: View {
             // la tarjeta cae por debajo del pliegue y esta línea es lo único
             // que dice el método y la hora al abrir, así que ahí se queda.
             if compacto {
-                Text("\(m.metodo) · \(m.hora)")
+                Text("\(Catalogos.etiquetaDeMetodo(m.metodo)) · \(m.hora)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -288,9 +293,15 @@ struct MovimientoDetalle: View {
                     FieldRow(label: L.t("ID fiscal", "Tax ID"), value: rfc)
                 }
                 Divider()
-                FieldRow(label: L.t("Método", "Method"), value: m.metodo)
+                FieldRow(label: L.t("Método", "Method"), value: Catalogos.etiquetaDeMetodo(m.metodo))
                 Divider()
-                FieldRow(label: L.t("Categoría", "Category"), value: m.categoriaCompleta)
+                // La primera parte es la categoría tal como se guardó («donativo»
+                // si vino del banco): se traduce; la subcategoría la escribió
+                // la iglesia y se deja como está.
+                FieldRow(label: L.t("Categoría", "Category"),
+                         value: m.categoriaCompleta.components(separatedBy: " · ").enumerated()
+                            .map { $0.offset == 0 ? Catalogos.etiquetaDeCategoria($0.element) : $0.element }
+                            .joined(separator: " · "))
                 if m.repiteMensual {
                     Divider()
                     FieldRow(label: L.t("Periodicidad", "Recurrence"),
@@ -324,7 +335,11 @@ struct MovimientoDetalle: View {
         // containerRelativeFrame + maxHeight:.infinity que colgaba la app):
         // ancho igual con maxWidth:.infinity, y alto igual midiendo la más alta
         // con un PreferenceKey y aplicándola como minHeight (converge, no cicla).
-        HStack(alignment: .top, spacing: 16) {
+        // Con letra de accesibilidad, una debajo de otra: lado a lado salía
+        // «AUDITO-RÍA» y «COMPRO-BANTE».
+        let disposicion = tamanoLetra.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        return disposicion {
             tarjetaIgualada { auditoria }
             tarjetaIgualada { comprobante }
         }

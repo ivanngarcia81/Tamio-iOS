@@ -10,24 +10,25 @@ struct TransactionRow: View {
     private var color: Color { esIngreso ? Paleta.brand : Paleta.negativo }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(tx.inicial)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(color)
-                .frame(width: 36, height: 36)
-                .background(color.opacity(0.12), in: Circle())
+        FilaConCola {
+            HStack(spacing: 12) {
+                Text(tx.inicial)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(color)
+                    .frame(width: 36, height: 36)
+                    .background(color.opacity(0.12), in: Circle())
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tx.titular).font(.subheadline.weight(.medium)).lineLimit(1)
-                Text(tx.subtitulo).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tx.titular).font(.subheadline.weight(.medium)).renglones()
+                    Text(tx.subtitulo).font(.caption).foregroundStyle(.secondary).renglones()
+                }
             }
-
-            Spacer(minLength: 8)
-
+        } cola: {
             Text((esIngreso ? "+" : "−") + Money.fmt(tx.monto))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(color)
+                .lineLimit(1)
         }
         .padding(.vertical, 8)
     }

@@ -1016,30 +1016,34 @@ struct BancoFilaLinea: View {
     var esPagoTarjeta = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            BancoIcono(linea: linea, esPagoTarjeta: esPagoTarjeta)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(esPagoTarjeta ? L.t("Pago a la tarjeta", "Card payment") : BancoTextos.titulo(linea))
-                        .font(.subheadline.weight(.semibold)).lineLimit(1)
-                    // La etiqueta nunca se parte en dos renglones (se montaba sobre
-                    // el título con «IGLESIA ••1411»): cede el título, con «…».
-                    // En azul, el de Banco, para que la tarjeta se distinga del texto.
-                    if let etiquetaCuenta {
-                        Text(etiquetaCuenta).font(.caption2.weight(.semibold)).foregroundStyle(Paleta.bancoTarjeta)
-                            .lineLimit(1).fixedSize()
-                            .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Paleta.bancoTarjeta.opacity(0.12), in: Capsule())
+        // Con letra de accesibilidad el monto y el día bajan de renglón: en
+        // fila el nombre se quedaba en «Zell…» (AX3, 17-oct).
+        FilaConCola(minimo: 6) {
+            HStack(spacing: 12) {
+                BancoIcono(linea: linea, esPagoTarjeta: esPagoTarjeta)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(esPagoTarjeta ? L.t("Pago a la tarjeta", "Card payment") : BancoTextos.titulo(linea))
+                            .font(.subheadline.weight(.semibold)).renglones(ax: 2)
+                        // La etiqueta nunca se parte en dos renglones (se montaba sobre
+                        // el título con «IGLESIA ••1411»): cede el título, con «…».
+                        // En azul, el de Banco, para que la tarjeta se distinga del texto.
+                        if let etiquetaCuenta {
+                            Text(etiquetaCuenta).font(.caption2.weight(.semibold)).foregroundStyle(Paleta.bancoTarjeta)
+                                .lineLimit(1).fixedSize()
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Paleta.bancoTarjeta.opacity(0.12), in: Capsule())
+                        }
+                    }
+                    if linea.pendiente {
+                        Text(L.t("Pendiente · aún no se asienta", "Pending · not posted yet"))
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    } else if esPagoTarjeta || !BancoTextos.repiteTitulo(linea) {
+                        Text(linea.nombre).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                if linea.pendiente {
-                    Text(L.t("Pendiente · aún no se asienta", "Pending · not posted yet"))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                } else if esPagoTarjeta || !BancoTextos.repiteTitulo(linea) {
-                    Text(linea.nombre).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
-                }
             }
-            Spacer(minLength: 6)
+        } cola: {
             VStack(alignment: .trailing, spacing: 2) {
                 // Lo que sale en rojo y lo que entra en verde, como en la Mac
                 // (Iván, 1-oct: se distingue de un vistazo).
@@ -1071,15 +1075,17 @@ struct BancoFilaApunte: View {
     var body: some View {
         let dias = Calendar.current.dateComponents([.day], from: apunte.dia, to: Date()).day ?? 0
         let cheque = Catalogos.clave(deMetodo: apunte.metodo) == .cheque
-        HStack(spacing: 12) {
-            BancoIconoApunte(apunte: apunte)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(apunte.titulo).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(L.t("Hace \(dias) días · \(cheque ? "sin cobrar" : "sigue sin llegar")",
-                         "\(dias) days ago · \(cheque ? "not cashed" : "still not in bank")"))
-                    .font(.caption).foregroundStyle(Paleta.aviso)
+        FilaConCola(minimo: 6) {
+            HStack(spacing: 12) {
+                BancoIconoApunte(apunte: apunte)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(apunte.titulo).font(.subheadline.weight(.semibold)).renglones(ax: 2)
+                    Text(L.t("Hace \(dias) días · \(cheque ? "sin cobrar" : "sigue sin llegar")",
+                             "\(dias) days ago · \(cheque ? "not cashed" : "still not in bank")"))
+                        .font(.caption).foregroundStyle(Paleta.aviso)
+                }
             }
-            Spacer(minLength: 6)
+        } cola: {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(BancoTextos.monto(apunte.monto)).font(.subheadline.weight(.semibold)).monospacedDigit()
                     .foregroundStyle(BancoTextos.color(apunte.monto))

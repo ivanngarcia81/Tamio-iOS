@@ -285,20 +285,22 @@ struct ActasView: View {
 
     private func filaActa(_ acta: Acta) -> some View {
         let sel = acta.id == vm.seleccionId
-        return HStack(spacing: 12) {
-            Image(systemName: "doc.text")
-                .font(.system(size: 18))
-                .foregroundStyle(sel ? Paleta.brand : Color(.secondaryLabel))
-                .frame(width: 36, height: 36)
-                .background(
-                    (sel ? Paleta.brandFill : Color(.tertiarySystemFill)),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                )
-            VStack(alignment: .leading, spacing: 3) {
-                Text(acta.titulo).font(.subheadline.weight(.medium)).lineLimit(1)
-                Text(acta.subtitulo).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        return FilaConCola(minimo: 6) {
+            HStack(spacing: 12) {
+                Image(systemName: "doc.text")
+                    .font(.system(size: 18))
+                    .foregroundStyle(sel ? Paleta.brand : Color(.secondaryLabel))
+                    .frame(width: 36, height: 36)
+                    .background(
+                        (sel ? Paleta.brandFill : Color(.tertiarySystemFill)),
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(acta.titulo).font(.subheadline.weight(.medium)).renglones()
+                    Text(acta.subtitulo).font(.caption).foregroundStyle(.secondary).renglones()
+                }
             }
-            Spacer(minLength: 6)
+        } cola: {
             Pill(texto: acta.estado.etiqueta, color: acta.estado.color)
         }
         .padding(.vertical, 11)
