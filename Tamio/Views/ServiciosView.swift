@@ -4,6 +4,9 @@ struct ServiciosView: View {
     @State private var vm = ServiciosViewModel()
     /// El ancho del bloque del día: 42 pt con la letra de fábrica.
     @ScaledMetric(relativeTo: .title3) private var anchoDia: CGFloat = 42
+    /// Ancho mínimo de la tarjeta de un puesto en la ficha del iPad: crece con
+    /// la letra para que «Asignar» no se quede en «Asig…» con «Muy grande».
+    @ScaledMetric(relativeTo: .body) var minimoPuesto: CGFloat = 260
     @State private var abierto: Servicio?
     /// **Una sola hoja y no cuatro apiladas.** Varios `.sheet` sobre la misma
     /// vista no conviven: se abre la que SwiftUI decida, y la que se añadió
@@ -1667,7 +1670,7 @@ extension ServiciosView {
                 }
                 .padding(.horizontal, 6).padding(.top, 4)
 
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: minimoPuesto), spacing: 10)], spacing: 10) {
                     ForEach(puestos) { tarjetaPuesto($0) }
                 }
 
@@ -1765,7 +1768,8 @@ extension ServiciosView {
                 Text(p.asignado ? L.t("Cambiar", "Change") : L.t("Asignar", "Assign"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Paleta.brand)
-                    .padding(.horizontal, 14).frame(height: 34)
+                    .lineLimit(1).fixedSize()
+                    .padding(.horizontal, 14).frame(minHeight: 34)
                     .background(Paleta.brandFill, in: Capsule())
             }
             .padding(.vertical, 12).padding(.leading, 14).padding(.trailing, 12)

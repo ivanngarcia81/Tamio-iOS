@@ -10,6 +10,8 @@ import XCTest
 /// `devicectl device copy from --domain-identifier
 /// church.tamio.native.PruebasUIAparato.xctrunner`.
 ///
+/// `TEST_RUNNER_TAMANO=muyGrande` usa el tamaño de letra de la app.
+///
 /// `pruebas/aparato.sh <udid-del-iPad> -only-testing:PruebasUIAparato/PantallasIPadUITests`
 final class PantallasIPadUITests: XCTestCase {
 
@@ -31,6 +33,9 @@ final class PantallasIPadUITests: XCTestCase {
                                "-prefs.idioma", en ? "ingles" : "espanol",
                                "-AppleLanguages", en ? "(en-US)" : "(es-MX)",
                                "-AppleLocale", en ? "en_US" : "es_MX"]
+        // El tamaño de letra de la propia app (Ajustes · Idioma y texto): en un
+        // aparato el del sistema solo se cambia a mano, el de la app no.
+        if let tamano = entorno["TAMANO"] { app.launchArguments += ["-prefs.tamano", tamano] }
         app.launch()
         sleep(5)
         print("QA-VENTANA: \(Int(app.frame.width))x\(Int(app.frame.height))")
