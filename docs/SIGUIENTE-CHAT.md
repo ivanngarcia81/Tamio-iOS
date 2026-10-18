@@ -14,7 +14,19 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 18-oct, noche (último):** **`mac-target` en `3ae3a77` + estas notas, SIN EMPUJAR** (las otras
+> **Al 18-oct, más noche (último): versiones nuevas de tienda, de `1965401`.** **iPhone/iPad 1.0.5
+> (2026101801)** y **Mac 1.0.6 (2026101801)** HECHAS y SUBIDAS por Iván a App Store Connect el
+> 18-oct (la Mac 1.0.5 ya estaba aprobada). `~/Desktop/Tamio-ipa/Tamio.ipa` (SHA `8c4e9fcd…8ac0`) y
+> `~/Desktop/Tamio-mac/Tamio.pkg` (SHA `946b1b8d…a478`, universal); los de antes en
+> `anterior-2026100102` y `anterior-2026101101`. **DMG 1.0.6 PUBLICADO** en tamio.church (release
+> `v1.0.0` de Tamio-app, `Tamio_universal.dmg`, SHA `40e93cab…7d12`, notarizado; hash comprobado
+> desde el enlace del web). «What's New» sin el banco (sigue apagado por iglesia). **Siguiente build
+> > 2026101801.** Receta: worktree limpio, `xcodebuild archive` con `MARKETING_VERSION` y
+> `CURRENT_PROJECT_VERSION` en la línea de comandos y `-clonedSourcePackagesDirPath` al
+> `SourcePackages` de `DerivedData/Tamio-ckzxhhdnzwnrhgdipcwebopsunqm` (LinkKit); `-exportArchive` con
+> los `ExportOptions*.plist` de esas carpetas; el DMG con `-exportNotarizedApp` y `hdiutil create`.
+>
+> **Al 18-oct, noche:** **`mac-target` en `3ae3a77` + estas notas, SIN EMPUJAR** (las otras
 > cuatro siguen en `f65c7d3`). Los seis primeros de «Queda» de §0.-48: el foco ya no salta a
 > «Filtrar», «a, b y c» en las hojas, Dirige/Predica con «Cambiar», el aviso del folio solo con
 > «P-N», «Desmarcar como hecha» y los renglones de firma del iPhone con nombres. De paso: la Agenda
