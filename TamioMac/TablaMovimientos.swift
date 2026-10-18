@@ -118,9 +118,14 @@ struct TablaMovimientos: View {
             // **El concepto con su icono y el detalle debajo**: el folio y
             // quién está al otro lado, que antes eran dos columnas más.
             TableColumn(L.t("Concepto", "Concept"), value: \.categoria) { m in
+                // El logo de Plaid, con la regla del iPhone: solo si la línea
+                // emparejada lo trae y ya no está pendiente.
                 CeldaPrincipalMac(glifo: m.esIngreso ? .ingreso : .gasto,
                                   titulo: Catalogos.etiquetaDeCategoria(m.categoria),
-                                  detalle: detalle(m))
+                                  detalle: detalle(m),
+                                  logo: marcas.vistos[m.id].flatMap { l in
+                                      l.pendiente ? nil : l.logoUrl.flatMap(URL.init(string:))
+                                  })
             }
             .width(min: 160, ideal: estrecha ? 220 : 320)
 

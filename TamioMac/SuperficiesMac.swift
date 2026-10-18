@@ -183,15 +183,26 @@ struct CeldaPrincipalMac: View {
     var detalle: String = ""
     /// El detalle con letra de máquina: es como escribe el banco.
     var detalleMono = false
+    /// **El logo del comercio que manda Plaid** (Walmart, E-ZPass), como en
+    /// las listas del iPhone y del iPad: va en lugar del glifo cuando la
+    /// línea del banco emparejada lo trae. Sin red o sin logo, el glifo.
+    var logo: URL? = nil
 
     var body: some View {
         HStack(spacing: 10) {
-            if let g = glifo {
-                Image(systemName: g.simbolo)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(g.tinta)
-                    .frame(width: 30, height: 30)
-                    .background(g.relleno, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            if let logo {
+                AsyncImage(url: logo) { fase in
+                    if let imagen = fase.image {
+                        imagen.resizable().scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    } else {
+                        vistaGlifo
+                    }
+                }
+                .frame(width: 30, height: 30)
+                .accessibilityHidden(true)
+            } else if glifo != nil {
+                vistaGlifo
             } else if let ini = iniciales {
                 Text(ini)
                     .font(.system(size: 12, weight: .bold))
@@ -208,6 +219,17 @@ struct CeldaPrincipalMac: View {
                         .lineLimit(1)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var vistaGlifo: some View {
+        if let g = glifo {
+            Image(systemName: g.simbolo)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(g.tinta)
+                .frame(width: 30, height: 30)
+                .background(g.relleno, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
     }
 }

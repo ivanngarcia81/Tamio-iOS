@@ -58,6 +58,8 @@ struct AccionInspector: Identifiable {
 struct InspectorTamio: View {
     let seccion: SeccionMac
     let ficha: FichaInspector
+    /// La línea del banco de cada movimiento, para el logo de Plaid.
+    @State private var marcas = MarcasBancoMac.compartido
 
     var body: some View {
         ScrollView {
@@ -91,12 +93,19 @@ struct InspectorTamio: View {
             .kerning(0.55)
             .foregroundStyle(.secondary)
 
-        Text(Money.firmado(m.monto, ingreso: m.esIngreso))
-            .font(.system(size: 30, weight: .heavy))
-            .kerning(-0.8)
-            .monospacedDigit()
-            .foregroundStyle(Money.color(ingreso: m.esIngreso))
-            .padding(.top, 3)
+        HStack(spacing: 10) {
+            // **El logo del comercio, como en la ficha del iPad**: solo cuando
+            // la línea emparejada lo trae; sin él la cabecera queda como era.
+            if let l = marcas.vistos[m.id], !l.pendiente, l.logoUrl != nil {
+                BancoIcono(linea: l, tamano: 36)
+            }
+            Text(Money.firmado(m.monto, ingreso: m.esIngreso))
+                .font(.system(size: 30, weight: .heavy))
+                .kerning(-0.8)
+                .monospacedDigit()
+                .foregroundStyle(Money.color(ingreso: m.esIngreso))
+        }
+        .padding(.top, 3)
 
         // En la lengua de la app, como la tabla: se guarda la clave
         // («diezmo»), y aquí salía tal cual con la app en inglés (24-sep).
