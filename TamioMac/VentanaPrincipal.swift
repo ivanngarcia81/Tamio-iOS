@@ -55,6 +55,8 @@ struct VentanaPrincipal: View {
         // poner el secretario en el acta, el texto cambiaba y la ficha seguía
         // diciendo «Falta», con «Cerrar acta» apagado (18-oct).
         let ficha = ficha
+        // El periodo de la barra, a los dos libros (ver `muestraPeriodo`).
+        let intervalo = estado.intervalo
 
         NavigationSplitView(columnVisibility: $columnas) {
             BarraLateral(seleccion: $estado.seccion)
@@ -135,6 +137,10 @@ struct VentanaPrincipal: View {
             set: { estado.inspectorAbierto = $0 }
         )) {
             InspectorTamio(seccion: estado.seccion, ficha: ficha)
+        }
+        .onChange(of: intervalo, initial: true) { _, i in
+            ingresos.intervalo = i
+            gastos.intervalo = i
         }
         .searchable(text: bindingFiltro, placement: .toolbar,
                     prompt: L.t("Filtrar", "Filter"))
@@ -327,6 +333,7 @@ struct VentanaPrincipal: View {
             return .aportante(a, anio: aportantes.anio)
         case .agenda:
             return fichaDeAgenda()
+
         case .actas:
             guard let a = actas.lista.first(where: { $0.id == selActa }) ?? actas.lista.first else { return .nada }
             return fichaDeActa(a)
@@ -605,18 +612,30 @@ struct VentanaPrincipal: View {
         // botones se pegaban al título y se montaban encima (Aportantes).
         ToolbarSpacer(.flexible)
 
-        // **El selector de periodo solo donde significa algo.** En Actas o en
-        // Configuración no hay nada que encuadrar en un mes.
+        // **El selector de periodo solo donde significa algo**: Ingresos y
+        // Gastos, que es donde lo lee alguien (`MovimientosViewModel.intervalo`).
+        // En Inicio, Reportes y Depósitos salía también y no hacía nada;
+        // Reportes ya tiene el suyo.
         if muestraPeriodo {
             ToolbarItem(placement: .principal) {
-                Picker("", selection: $estado.periodo) {
-                    ForEach(EstadoVentana.Periodo.allCases) { p in
-                        Text(p.titulo).tag(p)
+                HStack(spacing: 6) {
+                    Button { estado.moverPeriodo(-1) } label: { Image(systemName: "chevron.left") }
+                        .help(L.t("Periodo anterior", "Previous period"))
+                    Picker("", selection: $estado.periodo) {
+                        ForEach(EstadoVentana.Periodo.allCases) { p in
+                            Text(p.titulo).tag(p)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    Button { estado.moverPeriodo(1) } label: { Image(systemName: "chevron.right") }
+                        .help(L.t("Periodo siguiente", "Next period"))
+                    // Solo fuera del periodo de hoy: es el camino de vuelta.
+                    if !estado.esPeriodoActual {
+                        Button(L.t("Hoy", "Today")) { estado.ancla = Date() }
                     }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
             }
         }
 
@@ -680,7 +699,7 @@ struct VentanaPrincipal: View {
 
     private var muestraPeriodo: Bool {
         switch estado.seccion {
-        case .inicio, .ingresos, .gastos, .reportes, .depositos: return true
+        case .ingresos, .gastos: return true
         default: return false
         }
     }
@@ -722,6 +741,7 @@ struct VentanaPrincipal: View {
             // 14 records · $19,257.15"). Sin él, "14 registros · $19.257,15"
             // no dice de cuándo, y esta pantalla siempre está encuadrada en un
             // mes: es el dato que le da sentido a los otros dos.
+            if vm.intervalo != nil { return "\(estado.tituloPeriodo) · \(cuenta)" }
             guard let mes = vm.mes else { return cuenta }
             // Con `Fechas.periodoLegible`, como Reportes y la Agenda: con el
             // `formatted` del sistema salía «octubre de 2026» aquí y «Octubre

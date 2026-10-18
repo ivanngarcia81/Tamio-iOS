@@ -153,8 +153,47 @@ final class EstadoVentana {
     }
 
     /// El periodo del que se habla: lo que en la maqueta es el selector de tres
-    /// posiciones de la barra de herramientas.
+    /// posiciones de la barra de herramientas. Encuadra Ingresos y Gastos
+    /// (`MovimientosViewModel.intervalo`); hasta el 18-oct no lo leía nadie.
     var periodo: Periodo = .mes
+    /// Un día dentro del periodo que se ve. Las flechas ‹ › lo mueven una
+    /// semana, un mes o un año; cambiar de Semana a Año lo conserva, así que
+    /// septiembre pasa a 2026 y no al año en curso.
+    var ancla = Date()
+
+    /// La semana, el mes o el año de `ancla`, con el mismo calendario con que
+    /// el ViewModel cuenta los meses (`Fechas.inicioDeMes`).
+    var intervalo: DateInterval {
+        let cal = Calendar.current
+        let unidad: Calendar.Component = periodo == .semana ? .weekOfYear : periodo == .mes ? .month : .year
+        return cal.dateInterval(of: unidad, for: ancla) ?? DateInterval(start: ancla, duration: 0)
+    }
+
+    /// ¿Es el periodo de hoy? Si no, el título lo dice y «Hoy» vuelve.
+    var esPeriodoActual: Bool { intervalo.contains(Date()) }
+
+    /// «Octubre 2026», «2026» o «12 – 18 oct 2026».
+    var tituloPeriodo: String {
+        let i = intervalo
+        switch periodo {
+        case .mes:
+            return Fechas.periodoLegible(Fechas.clavePeriodo(i.start))
+        case .ano:
+            return L.formateador("yyyy").string(from: i.start)
+        case .semana:
+            let fin = i.end.addingTimeInterval(-1)
+            let mismoMes = Calendar.current.isDate(i.start, equalTo: fin, toGranularity: .month)
+            let desde = L.formateador(mismoMes ? "d" : L.t("d MMM", "MMM d")).string(from: i.start)
+            let hasta = L.formateador(L.t("d MMM yyyy", "MMM d, yyyy")).string(from: fin)
+            return "\(desde) – \(hasta)".replacingOccurrences(of: ".", with: "")
+        }
+    }
+
+    /// Una semana, un mes o un año hacia atrás (−1) o hacia delante (+1).
+    func moverPeriodo(_ paso: Int) {
+        let unidad: Calendar.Component = periodo == .semana ? .weekOfYear : periodo == .mes ? .month : .year
+        ancla = Calendar.current.date(byAdding: unidad, value: paso, to: ancla) ?? ancla
+    }
 
     /// El texto del campo "Filtrar" de la barra de herramientas. Es por sección
     /// a propósito: filtrar Ingresos y saltar a Aportantes no debe arrastrar el

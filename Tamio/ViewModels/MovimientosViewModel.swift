@@ -39,6 +39,11 @@ final class MovimientosViewModel {
     /// el chip anunciaban el mes en curso, así que el total del pie era el de
     /// siempre y no el del mes que se decía estar viendo.
     var mes: Date? = Fechas.inicioDeMes(Date())
+    /// **Un periodo libre, el del Mac** (Semana, Mes o Año con ‹ ›). Puesto,
+    /// manda sobre `mes`; el iPhone y el iPad no lo ponen y siguen con `mes`.
+    /// Antes el selector del Mac no hacía nada y no había forma de ver otro
+    /// mes que el en curso (18-oct).
+    var intervalo: DateInterval? = nil
 
     /// Las definiciones recurrentes VIVAS del tipo que se está viendo. Van
     /// aquí y no en una pantalla aparte porque es donde están en la app web, y
@@ -188,7 +193,7 @@ final class MovimientosViewModel {
     /// La lista tras aplicar buscador y chips.
     var itemsFiltrados: [Movimiento] {
         items.filter { m in
-            (mes == nil || Fechas.inicioDeMes(m.fecha) == mes)
+            enPeriodo(m)
             && (filtroCategoria == nil || m.categoria == filtroCategoria)
             && (!soloSinDepositar || m.sinDepositar)
             && (!soloPendientes || m.marcadoPendiente)
@@ -200,6 +205,11 @@ final class MovimientosViewModel {
                 || m.folio.contains(busqueda)
                 || (m.nota?.localizedCaseInsensitiveContains(busqueda) ?? false))
         }
+    }
+
+    private func enPeriodo(_ m: Movimiento) -> Bool {
+        if let intervalo { return m.fecha >= intervalo.start && m.fecha < intervalo.end }
+        return mes == nil || Fechas.inicioDeMes(m.fecha) == mes
     }
 
     var total: Centavos { itemsFiltrados.reduce(0) { $0 + $1.monto } }
