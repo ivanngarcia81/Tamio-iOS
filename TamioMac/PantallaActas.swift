@@ -335,7 +335,7 @@ struct PantallaActas: View {
                     if let c = Campo(rawValue: url.host() ?? "") { texto = ""; escribiendo = c }
                     return .handled
                 })
-                .popover(item: $escribiendo, arrowEdge: .bottom) { c in editor(c, acta: a) }
+                .popover(item: $escribiendo, arrowEdge: .bottom) { c in editor(c, acta: a).sueltaElFocoAlCerrar() }
 
             VStack(alignment: .leading, spacing: 8) {
                 RotuloMac(texto: L.t("ACUERDOS", "RESOLUTIONS"))
@@ -515,7 +515,13 @@ private struct FirmasActaMac: View {
     /// no sirve de nada si el acta ya dice quién presidió.
     private var faltan: [String] {
         roles.filter { !firmados.contains($0) }
-             .map { L.t("la firma de \(nombre($0))", "\(nombre($0))'s signature") }
+             .map { rol in
+                 // Sin nombre, el testigo es un papel: "la firma de Testigo"
+                 // se leía como si se llamara así.
+                 rol == .testigo && nombre(rol) == rol.etiqueta
+                     ? L.t("la firma del testigo", "the witness's signature")
+                     : L.t("la firma de \(nombre(rol))", "\(nombre(rol))'s signature")
+             }
     }
 
     var body: some View {

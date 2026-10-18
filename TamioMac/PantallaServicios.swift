@@ -207,7 +207,10 @@ struct PantallaServicios: View {
             if persona.isEmpty {
                 botonAsignar(L.t("+ Asignar", "+ Assign"), h, s, naranja: true)
             } else {
+                // Puesto una vez, no había forma de corregirlo: el nombre
+                // quedaba como texto suelto, sin botón.
                 Text(persona).font(.system(size: 13, weight: .semibold))
+                botonAsignar(L.t("Cambiar", "Change"), h, s, naranja: false, actual: persona, chico: true)
             }
         }
     }
@@ -311,7 +314,7 @@ struct PantallaServicios: View {
                     Spacer(minLength: 8)
                     if f.asignado { Text(f.nombre).font(.system(size: 13)).foregroundStyle(.secondary) }
                     botonAsignar(f.asignado ? L.t("Cambiar", "Change") : L.t("Asignar", "Assign"),
-                                 .puesto(clave: f.clave, id: f.id), s, naranja: false)
+                                 .puesto(clave: f.clave, id: f.id), s, naranja: false, actual: f.nombre)
                 }
                 .padding(.vertical, 7)
                 .overlay(alignment: .top) { if i > 0 { Divider() } }
@@ -334,19 +337,22 @@ struct PantallaServicios: View {
         }
     }
 
-    /// El botón que abre el cuadrito del nombre, colgado de sí mismo.
-    private func botonAsignar(_ t: String, _ h: Hueco, _ s: Servicio, naranja: Bool) -> some View {
-        Button { nombre = ""; asignando = h } label: {
+    /// El botón que abre el cuadrito del nombre, colgado de sí mismo. Al
+    /// cambiar, el cuadrito trae el nombre que ya está: casi siempre se
+    /// corrige una letra, no se escribe otro.
+    private func botonAsignar(_ t: String, _ h: Hueco, _ s: Servicio, naranja: Bool,
+                              actual: String = "", chico: Bool = false) -> some View {
+        Button { nombre = actual; asignando = h } label: {
             Text(t)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(naranja ? Paleta.aviso : Paleta.brand)
-                .padding(.horizontal, naranja ? 9 : 12).padding(.vertical, naranja ? 2 : 5)
+                .padding(.horizontal, naranja || chico ? 9 : 12).padding(.vertical, naranja || chico ? 2 : 5)
                 .background(naranja ? Paleta.avisoFill : Paleta.brandFill, in: Capsule())
         }
         .buttonStyle(.plain)
         .popover(isPresented: Binding(get: { asignando == h }, set: { if !$0 { asignando = nil } }),
                  arrowEdge: .bottom) {
-            editor(h, s)
+            editor(h, s).sueltaElFocoAlCerrar()
         }
     }
 
@@ -380,6 +386,17 @@ struct PantallaServicios: View {
         let n = nombre.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !n.isEmpty else { return }
         asignando = nil
+        // «Cambiar» trae el nombre puesto: guardarlo tal cual no es un cambio
+        // y no tiene que subir nada.
+        let antes: String = {
+            switch h {
+            case .dirige:  return s.dirige
+            case .predica: return s.predica
+            case .puesto(let clave, let id):
+                return filasDeRol(s).first { $0.clave == clave && $0.id == id }?.nombre ?? ""
+            }
+        }()
+        guard n != antes.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
         Task {
             switch h {
             case .dirige:

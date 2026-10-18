@@ -95,8 +95,8 @@ struct HojaMac<C: View>: View {
                 .foregroundStyle(Paleta.aviso)
             Text(faltan.count == 1
                  ? L.t("Falta \(faltan[0]).", "Missing \(faltan[0]).")
-                 : L.t("Faltan \(faltan.joined(separator: ", ")).",
-                       "Missing \(faltan.joined(separator: ", "))."))
+                 : L.t("Faltan \(listaDeFaltan(y: " y ")).",
+                       "Missing \(listaDeFaltan(y: " and "))."))
                 .font(.system(size: 12.5))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -106,6 +106,12 @@ struct HojaMac<C: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Paleta.aviso.opacity(0.12),
                     in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+    }
+
+    /// "a, b y c": con solo comas, "Faltan la firma de X, la firma de Y" se
+    /// leía como una frase cortada.
+    private func listaDeFaltan(y: String) -> String {
+        faltan.dropLast().joined(separator: ", ") + y + (faltan.last ?? "")
     }
 
     private var pie: some View {

@@ -74,13 +74,13 @@ final class AgendaViewModel {
     // **Cambiar de mes recarga.** La lista era de todos los eventos y la
     // rejilla los repartía por día, así que en octubre seguían viéndose los de
     // septiembre en los mismos números. Ahora cada mes pide los suyos.
-    func irAlMesSiguiente() async {
+    @MainActor func irAlMesSiguiente() async {
         mesActual = cal.date(byAdding: .month, value: 1, to: mesActual) ?? mesActual
         diaSeleccionado = 1
         await cargar()
     }
 
-    func irAlMesAnterior() async {
+    @MainActor func irAlMesAnterior() async {
         mesActual = cal.date(byAdding: .month, value: -1, to: mesActual) ?? mesActual
         diaSeleccionado = 1
         await cargar()
@@ -95,7 +95,7 @@ final class AgendaViewModel {
     /// y se vuelve a pedir la lista, igual que `irAlMesSiguiente`: los eventos
     /// se cargan por mes, así que sin recargar octubre enseñaría los de
     /// septiembre en los mismos números. Si no cruza, no se recarga.
-    func seleccionar(fecha: Date) async {
+    @MainActor func seleccionar(fecha: Date) async {
         let cambiaDeMes = !cal.isDate(fecha, equalTo: mesActual, toGranularity: .month)
         mesActual = fecha
         diaSeleccionado = cal.component(.day, from: fecha)
@@ -112,7 +112,7 @@ final class AgendaViewModel {
         return d
     }
 
-    func irAHoy() async {
+    @MainActor func irAHoy() async {
         let cambiaDeMes = !cal.isDate(mesActual, equalTo: Date(), toGranularity: .month)
         mesActual = Date()
         diaSeleccionado = cal.component(.day, from: Date())
@@ -180,10 +180,22 @@ final class AgendaViewModel {
     /// serie la guarda como excepción de esa fecha y no toca las demás. No
     /// pasa por `añadir` porque marcar algo de noviembre desde la lista no
     /// tiene que llevar el calendario a noviembre.
-    func marcarHecha(_ ev: EventoAgenda) async {
+    @MainActor func marcarHecha(_ ev: EventoAgenda) async {
         var e = ev
         e.completado = true
         e.estadoEvento = "completada"
+        try? await repo.guardar(e)
+        await cargar()
+    }
+
+    /// **Deshacer «Hecha».** Vuelve a `programada`, que es el estado con que
+    /// nace una actividad: el que tenía antes (`confirmada`, `borrador`) no se
+    /// guarda en ningún sitio al marcarla. No para una cancelada: también
+    /// cuenta como `completado`, pero no se «desmarca».
+    @MainActor func desmarcarHecha(_ ev: EventoAgenda) async {
+        var e = ev
+        e.completado = false
+        e.estadoEvento = "programada"
         try? await repo.guardar(e)
         await cargar()
     }
@@ -197,7 +209,7 @@ final class AgendaViewModel {
     /// repositorio ordena, filtra por mes y traduce el estado, y repetir aquí
     /// ese criterio es cómo se acaba con una pantalla que enseña una cosa
     /// antes de recargar y otra después.
-    func añadir(_ ev: EventoAgenda) async {
+    @MainActor func añadir(_ ev: EventoAgenda) async {
         try? await repo.guardar(ev)
         // La serie entera se queda donde se estaba mirando: su fecha es la
         // del primer culto, y saltar a enero por cambiar el lugar despista.
@@ -215,12 +227,12 @@ final class AgendaViewModel {
         diaSeleccionado = ev.dia
     }
 
-    func eliminar(id: String) async {
+    @MainActor func eliminar(id: String) async {
         try? await repo.eliminar(id: id)
         await cargar()
     }
 
-    func eliminar(_ e: EventoAgenda, alcance: AlcanceSerie) async {
+    @MainActor func eliminar(_ e: EventoAgenda, alcance: AlcanceSerie) async {
         try? await repo.eliminar(e, alcance: alcance)
         await cargar()
     }
@@ -231,7 +243,12 @@ final class AgendaViewModel {
         return try? await repo.evento(id: id)
     }
 
-    func cargar() async {
+    /// **En el hilo principal, como todo lo que cambia `eventos`.** Sin
+    /// `@MainActor` una función `async` de esta clase corre fuera de él, y en
+    /// el Mac «Marcar como hecha» guardaba bien pero el calendario y el
+    /// inspector seguían enseñando lo de antes hasta el siguiente clic
+    /// (18-oct): la lista cambiaba sin que SwiftUI se enterara.
+    @MainActor func cargar() async {
         cargando = true
         eventos = (try? await repo.eventos(mes: mesActual)) ?? []
         await cargarTramos()
@@ -240,7 +257,7 @@ final class AgendaViewModel {
 
     /// Los meses se leen de la base local, así que son cuatro lecturas
     /// baratas; se piden siempre para que nunca enseñen otra cosa que `eventos`.
-    private func cargarTramos() async {
+    @MainActor private func cargarTramos() async {
         func mes(_ desde: Date, _ n: Int) async -> [EventoAgenda] {
             guard let m = cal.date(byAdding: .month, value: n, to: desde) else { return [] }
             return (try? await repo.eventos(mes: m)) ?? []

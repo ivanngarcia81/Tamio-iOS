@@ -269,8 +269,14 @@ struct PantallaCartas: View {
     /// sin firmas guardadas se firma a mano encima del papel y sigue valiendo.
     /// Lo que no puede es firmarse sin que nadie lo haya dicho.
     private var mensajeDeEmitir: String {
-        let queda = L.t("Queda emitida y se anota en el Registro. El folio definitivo lo asigna el servidor al sincronizar.",
-                        "It becomes issued and is recorded in the Log. The definitive folio is assigned by the server when this Mac syncs.")
+        // Lo del folio, solo si todavía es «P-N»: con el CAR-2026-… ya puesto
+        // el aviso sobraba (y confundía).
+        let yaTieneFolio = aEmitir.map { FolioCarta.seqProvisional(de: $0.folio) == nil } ?? false
+        let queda = yaTieneFolio
+            ? L.t("Queda emitida y se anota en el Registro.",
+                  "It becomes issued and is recorded in the Log.")
+            : L.t("Queda emitida y se anota en el Registro. El folio definitivo lo asigna el servidor al sincronizar.",
+                  "It becomes issued and is recorded in the Log. The definitive folio is assigned by the server when this Mac syncs.")
         let huecos = faltaEnLaCarta
         guard !huecos.isEmpty else { return queda }
         let lista = huecos.count == 1

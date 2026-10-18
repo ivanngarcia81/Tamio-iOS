@@ -72,6 +72,8 @@ final class ActasConNombresUITests: XCTestCase {
         abrir("PRUEBA Acta con acuerdos", folio: "ACTA-2026-005")
         foto("iphone-acta-005")
         XCTAssertTrue(app.buttons["Recopilar firmas"].isEnabled, "### 005: Recopilar firmas apagado")
+        app.swipeUp(); sleep(1)
+        foto("iphone-acta-005-firmas")
         volver()
 
         // 007: firmada y completa → se puede cerrar (antes el botón no salía).
@@ -80,5 +82,10 @@ final class ActasConNombresUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Recopilar firmas"].exists, "### 007: sigue ofreciendo firmas")
         XCTAssertTrue(app.buttons["Cerrar acta"].exists && app.buttons["Cerrar acta"].isEnabled,
                       "### 007: Cerrar acta no está o está apagado")
+        // Los renglones de firma dicen quién firma, no «Pastor/Secretaria».
+        app.swipeUp(); sleep(1)
+        foto("iphone-acta-007-firmas")
+        XCTAssertTrue(app.staticTexts["PRUEBA Preside 007"].exists, "### 007: el renglón no dice quién preside")
+        XCTAssertFalse(app.staticTexts["Pastor"].exists, "### 007: sigue diciendo «Pastor»")
     }
 }

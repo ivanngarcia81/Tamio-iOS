@@ -458,3 +458,25 @@ struct RotuloMac: View {
             .foregroundStyle(.secondary)
     }
 }
+
+// MARK: - El foco al cerrar un popover
+
+extension View {
+    /// **Al cerrarse un popover el foco no salta a «Filtrar».** AppKit le
+    /// devuelve la ventana el foco a la primera vista que lo acepta, y en esta
+    /// ventana es el campo de `searchable` de la barra: tras guardar un nombre
+    /// el cursor parpadeaba en «Filtrar» y lo siguiente que se tecleaba
+    /// filtraba la lista. Se suelta el foco si acabó allí; si otra vista lo
+    /// tiene, no se toca. Va en el CONTENIDO del popover, que es lo que
+    /// desaparece al cerrarse.
+    func sueltaElFocoAlCerrar() -> some View {
+        onDisappear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                guard let ventana = NSApp.keyWindow,
+                      let editor = ventana.firstResponder as? NSText,
+                      editor.delegate is NSSearchField else { return }
+                ventana.makeFirstResponder(nil)
+            }
+        }
+    }
+}

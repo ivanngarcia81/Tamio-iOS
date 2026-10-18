@@ -445,10 +445,8 @@ struct ActasView: View {
                         Divider()
 
                         // Firmas
-                        HStack(spacing: 0) {
-                            firmaSlot(L.t("Pastor", "Pastor"))
-                            firmaSlot(L.t("Secretaria", "Secretary"))
-                            firmaSlot(L.t("Testigo", "Witness"))
+                        HStack(alignment: .top, spacing: 0) {
+                            ForEach(RolFirmaActa.allCases) { firmaSlot($0, acta) }
                         }
                     }
                 }
@@ -465,15 +463,33 @@ struct ActasView: View {
         })
     }
 
-    private func firmaSlot(_ titulo: String) -> some View {
-        VStack(spacing: 8) {
+    /// **El renglón dice quién firma, y debajo su papel.** Decía «Pastor»,
+    /// «Secretaria» y «Testigo» aunque el acta ya tuviera los nombres, y quien
+    /// preside no siempre es el pastor: los rótulos son los de `RolFirmaActa`,
+    /// como en el iPad y el Mac.
+    private func firmaSlot(_ rol: RolFirmaActa, _ acta: Acta) -> some View {
+        let nombre: String = {
+            switch rol {
+            case .preside:    return acta.preside
+            case .secretario: return acta.secretario
+            case .testigo:    return acta.testigo
+            }
+        }().trimmingCharacters(in: .whitespaces)
+        return VStack(spacing: 4) {
             Rectangle()
                 .fill(Color(.separator))
                 .frame(height: 0.5)
                 .padding(.horizontal, Esp.pantalla)
-            Text(titulo)
-                .font(.caption).foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+            if !nombre.isEmpty {
+                Text(nombre)
+                    .font(.caption.weight(.semibold))
+            }
+            Text(rol.etiqueta)
+                .font(nombre.isEmpty ? .caption : .caption2).foregroundStyle(.secondary)
         }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 2)
         .frame(maxWidth: .infinity)
     }
 

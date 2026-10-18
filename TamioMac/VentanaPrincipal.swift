@@ -507,9 +507,13 @@ struct VentanaPrincipal: View {
                 partes.append(L.t("Ojo: la carta \(otra.folio) ya se emitió con esos mismos huecos.",
                                   "Note: letter \(otra.folio) was already issued with the same gaps."))
             }
-            partes.append(L.t("El folio definitivo lo asigna el servidor al sincronizar.",
-                              "The definitive folio is assigned by the server when this Mac syncs."))
-            nota = partes.joined(separator: " ")
+            // Solo mientras el folio sea «P-N»: un borrador que ya subió trae
+            // su CAR-2026-… y el aviso decía lo contrario de lo que se veía.
+            if FolioCarta.seqProvisional(de: c.folio) != nil {
+                partes.append(L.t("El folio definitivo lo asigna el servidor al sincronizar.",
+                                  "The definitive folio is assigned by the server when this Mac syncs."))
+            }
+            nota = partes.isEmpty ? nil : partes.joined(separator: " ")
         }
         return .resumen(.init(
             antetitulo: [c.estadoLegible.uppercased(), c.folio].joined(separator: " · "),
@@ -581,14 +585,22 @@ struct VentanaPrincipal: View {
             estado: e.completado ? L.t("Hecha", "Done") : L.t("Sin hacer", "Not done"),
             tono: e.completado ? .ok : .aviso,
             nota: e.descripcion.isEmpty ? nil : e.descripcion,
-            acciones: e.completado ? [] : [
+            acciones: !e.completado ? [
                 AccionInspector(titulo: L.t("Marcar como hecha", "Mark as done"), principal: true) {
                     Task {
                         await agenda.marcarHecha(e)
                         await MotorSincronizacion.compartido.sincronizar()
                     }
                 },
-            ]))
+            ] : e.estadoEvento != "cancelada" ? [
+                // Un clic de más en «Marcar como hecha» no tenía vuelta atrás.
+                AccionInspector(titulo: L.t("Desmarcar como hecha", "Mark as not done")) {
+                    Task {
+                        await agenda.desmarcarHecha(e)
+                        await MotorSincronizacion.compartido.sincronizar()
+                    }
+                },
+            ] : []))
     }
 
     private func unico(_ sel: Set<Movimiento.ID>, en vm: MovimientosViewModel) -> Movimiento? {
