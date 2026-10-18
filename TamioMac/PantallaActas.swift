@@ -385,7 +385,9 @@ struct PantallaActas: View {
             if !nombre.isEmpty {
                 var x = AttributedString(nombre); x.inlinePresentationIntent = .stronglyEmphasized; return x
             }
-            var x = AttributedString(editable ? L.t(" + Asignar ", " + Assign ") : L.t(" Falta ", " Missing "))
+            // Espacios que no cortan: la línea no se parte dentro de la chapa.
+            var x = AttributedString(editable ? L.t("\u{00A0}+\u{00A0}Asignar\u{00A0}", "\u{00A0}+\u{00A0}Assign\u{00A0}")
+                                              : L.t("\u{00A0}Falta\u{00A0}", "\u{00A0}Missing\u{00A0}"))
             x.foregroundColor = Paleta.aviso
             x.backgroundColor = Paleta.avisoFill
             x.font = .system(size: 13, weight: .semibold)

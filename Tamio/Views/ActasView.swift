@@ -340,7 +340,11 @@ struct ActasView: View {
         }
         .buttonStyle(.glass).tint(Color.secondary).fixedSize()
 
-        if acta.estado == .borrador || acta.estado == .pendienteAprobacion {
+        // La misma regla que el iPad (18-oct): sin quién presidió y el
+        // secretario no se piden firmas ni se cierra, y firmada sigue
+        // pudiéndose cerrar.
+        let incompleta = !faltan(acta).isEmpty
+        if editable(acta) {
             // Pintados a mano: el primario iba con `Paleta.brand` de fondo y el
             // texto en blanco, los mismos ~2.4:1 en oscuro que se quitaron del
             // resto de la app. Ahora son botones de verdad, con el estilo que
@@ -351,11 +355,15 @@ struct ActasView: View {
                     .font(.subheadline.weight(.medium)).lineLimit(1)
             }
             .buttonStyle(.glass).tint(Color.secondary).fixedSize()
+            .disabled(incompleta)
+        }
+        if editable(acta) || firmada(acta) {
             Button { mostrarCerrarAlert = true } label: {
                 Text(L.t("Cerrar acta", "Close minutes"))
                     .font(.subheadline.weight(.semibold)).lineLimit(1)
             }
             .buttonStyle(.glass).tint(Paleta.brand).fixedSize()
+            .disabled(incompleta)
         }
     }
 
@@ -375,6 +383,13 @@ struct ActasView: View {
                         HStack(spacing: 10) { estadoActa(acta); Spacer() }
                         HStack(spacing: 10) { accionesActa(acta); Spacer() }
                     }
+                }
+                // Por qué están apagados los botones: lo que falta, y dónde
+                // se pone —las chapas del texto, aquí abajo—.
+                if admiteNombres(acta) && !faltan(acta).isEmpty {
+                    Text(lineaFaltan(faltan(acta)))
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 // Documento
@@ -400,10 +415,12 @@ struct ActasView: View {
 
                         Divider()
 
-                        // Cuerpo
-                        Text(acta.cuerpo)
+                        // Cuerpo, con «+ Asignar» donde falta un nombre: el
+                        // teléfono no tenía dónde ponerlo.
+                        Text(cuerpoConHuecos(acta, editable: admiteNombres(acta)))
                             .font(.subheadline)
                             .lineSpacing(5)
+                            .tint(Paleta.aviso)
 
                         // Acuerdos
                         if !acta.items.isEmpty {
@@ -439,6 +456,13 @@ struct ActasView: View {
             .padding(Esp.panel)
         }
         .background(Color(.systemGroupedBackground))
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == "tamio-acta", let rol = RolFirmaActa(rawValue: url.host() ?? "") else {
+                return .systemAction
+            }
+            edicion = .persona(rol)
+            return .handled
+        })
     }
 
     private func firmaSlot(_ titulo: String) -> some View {
@@ -1306,7 +1330,9 @@ extension ActasView {
         var s = AttributedString(copia.cuerpo)
         for (marca, rol) in marcas {
             while let r = s.range(of: marca) {
-                var chapa = AttributedString(L.t(" + Asignar ", " + Assign "))
+                // Espacios que no cortan: con los normales la línea se partía
+                // dentro de la chapa y dejaba su fondo naranja vacío al final.
+                var chapa = AttributedString(L.t("\u{00A0}+\u{00A0}Asignar\u{00A0}", "\u{00A0}+\u{00A0}Assign\u{00A0}"))
                 chapa.link = URL(string: "tamio-acta://\(rol.rawValue)")
                 chapa.backgroundColor = Paleta.avisoFill
                 chapa.font = .subheadline.weight(.semibold)
