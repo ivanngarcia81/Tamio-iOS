@@ -23,123 +23,25 @@ struct PantallaReportes: View {
     @State private var conciliaciones: [BancoRepository.Conciliacion] = []
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
 
-    /// **La lista de tipos se pliega cuando no cabe al lado** (handoff 8).
-    ///
-    /// Por debajo de lo que piden la lista y el contenido juntos (248 + 1 +
-    /// 560 = 809, unos 1030 de ventana con la barra de la app), la lista se
-    /// esconde y la abre un botón de la barra, flotando encima, como los
-    /// buzones de Mail. El diseño dibuja solo dos estados, pantalla completa y
-    /// 900; el corte es donde deja de caber, que es un dato y no una decisión
-    /// (`LO-QUE-EL-HANDOFF-NO-TRAE.md` §6).
-    @State private var tiposAbiertos = false
-    private static let anchoLista: CGFloat = 248
     private static let minimoContenido: CGFloat = 560
 
     var body: some View {
-        // **`ViewThatFits` y no medir el ancho**, y es por una caída.
-        //
-        // La primera versión medía con `onGeometryChange` y guardaba el ancho
-        // en un `@State`. Al cambiar de sección el inspector se pliega animado,
-        // el ancho cruzaba el corte a media animación y el estado cambiaba la
-        // vista DENTRO del layout de AppKit: la app se caía en
-        // `_postWindowNeedsUpdateConstraints` a la novena ida y vuelta entre
-        // Inicio y Reportes (24-sep). La versión anterior aguantó 25. Con
-        // `ViewThatFits` la elección es parte del layout y no cambia nada a
-        // mitad de él.
-        //
-        // Y de paso da el mínimo de ventana bueno: con propuesta cero no cabe
-        // ninguno y se queda con el último, el plegado.
-        //
-        // **`HStack` y no `HSplitView`**, por una medida: el `HSplitView` de
-        // macOS no comprime por debajo del tamaño IDEAL de sus paneles, y esta
-        // pantalla imponía más de 2000 puntos de ventana. Lo que se pierde es
-        // arrastrar el divisor.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) {
-                listaDeTipos
-                    .frame(width: Self.anchoLista)
-                Divider()
-                // **560 y no 260** (23-sep). Con 260 el contenido no cabía:
-                // truncaba los selectores («Septem…», «All cate…») y los
-                // rótulos de las tarjetas. Caber rompiendo es peor que no
-                // caber (`a3bb7b3`). El `idealWidth` es lo que mira
-                // `ViewThatFits` para decidir si la lista cabe al lado.
-                contenido(plegada: false)
-                    .frame(minWidth: Self.minimoContenido, idealWidth: Self.minimoContenido,
-                           maxWidth: .infinity, maxHeight: .infinity)
-            }
-            contenido(plegada: true)
-                .frame(minWidth: Self.minimoContenido, idealWidth: Self.minimoContenido,
-                       maxWidth: .infinity, maxHeight: .infinity)
-                .onDisappear { tiposAbiertos = false }
-        }
-        // Elegir un reporte cierra la lista flotante, como elegir un buzón.
-        .onChange(of: vm.seleccionId) { _, _ in tiposAbiertos = false }
+        // **Las pestañas arriba y no una lista al lado** (handoff 9, 8d):
+        // «Estado financiero» e «Informe anual» en un selector, como las
+        // pestañas de Banco y Membresía. La lista de tipos ocupaba 248 pt para
+        // elegir entre dos.
+        contenido
+            .frame(minWidth: Self.minimoContenido, idealWidth: Self.minimoContenido,
+                   maxWidth: .infinity, maxHeight: .infinity)
         .task { await vm.cargar() }
-    }
-
-    /// La lista de tipos, flotando sobre el contenido cuando no cabe al lado.
-    /// Va DEBAJO de la barra de selectores, para que el botón que la abre siga
-    /// a la vista y la cierre, como en Mail. Un clic fuera o Escape también.
-    private var tiposFlotando: some View {
-        ZStack(alignment: .topLeading) {
-            Color.black.opacity(0.001)
-                .contentShape(Rectangle())
-                .onTapGesture { tiposAbiertos = false }
-            listaDeTipos
-                .frame(width: Self.anchoLista)
-                .frame(maxHeight: .infinity)
-                // El fondo, hecho de vista y no de un color suelto: un color subía
-                // por detrás de la barra de herramientas y tapaba sus botones.
-                .background {
-                    Rectangle()
-                        .fill(Color(nsColor: .windowBackgroundColor))
-                        .shadow(color: .black.opacity(0.22), radius: 18, x: 6)
-                }
-                // **El borde, una línea vertical y no `Divider()`.** Fuera de un
-                // `HStack` un `Divider` es horizontal y se centraba a media altura:
-                // una raya gris de lado a lado de la capa (24-sep).
-                .overlay(alignment: .trailing) {
-                    Rectangle().fill(Color(nsColor: .separatorColor)).frame(width: 1)
-                }
-                .onKeyPress(.escape) { tiposAbiertos = false; return .handled }
-        }
-    }
-
-    // MARK: - Los reportes
-
-    private var listaDeTipos: some View {
-        // Cambiar de reporte NO recarga: `cargar()` trae el estado mensual y
-        // el anual a la vez, así que esto solo elige cuál se enseña.
-        List(selection: Binding(
-            get: { vm.seleccionId },
-            set: { vm.seleccionId = $0 ?? vm.seleccionId }
-        )) {
-            Section(L.t("TESORERÍA", "TREASURY")) {
-                ForEach(vm.tipos) { t in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(t.titulo).font(.system(size: 12.5, weight: .semibold))
-                        Text(t.subtitulo)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                    .padding(.vertical, 2)
-                    .tag(t.id)
-                }
-            }
-        }
     }
 
     // MARK: - Resumen u hoja
 
-    private func contenido(plegada: Bool) -> some View {
+    private var contenido: some View {
         VStack(spacing: 0) {
-            barra(plegada: plegada)
+            barra
             cuerpo
-                .overlay(alignment: .topLeading) {
-                    if plegada && tiposAbiertos { tiposFlotando }
-                }
         }
     }
 
@@ -173,22 +75,25 @@ struct PantallaReportes: View {
             }
                 .background(Color.suelo)
         } else {
-            ScrollView { resumen.padding(22) }
+            ScrollView {
+                resumen.padding(.leading, 22).padding(.trailing, 20).padding(.top, 6).padding(.bottom, 20)
+            }
                 .background(Color.suelo)
         }
     }
 
-    private func barra(plegada: Bool) -> some View {
+    private var barra: some View {
         HStack(spacing: 10) {
-            if plegada {
-                Button { tiposAbiertos.toggle() } label: {
-                    Image(systemName: "sidebar.left")
-                }
-                .buttonStyle(.bordered)
-                .font(.system(size: 12))
-                .help(L.t("Tipos de reporte", "Report types"))
-                .accessibilityLabel(L.t("Tipos de reporte", "Report types"))
+            Picker("", selection: Binding(
+                get: { vm.seleccionId },
+                set: { vm.seleccionId = $0 }
+            )) {
+                ForEach(vm.tipos) { t in Text(t.titulo).tag(t.id) }
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            Spacer(minLength: 8)
             // **Selectores de verdad, no rótulos.** El handoff los dibuja como
             // texto porque una maqueta no navega; aquí los periodos y los años
             // salen de los datos (`repo.periodos()`, `repo.anios()`), así que
@@ -249,12 +154,12 @@ struct PantallaReportes: View {
                 // secciones: Reportes era la única que no cabía.
                 .frame(maxWidth: 220)
             }
-            Spacer(minLength: 0)
             Button(verHoja ? L.t("Resumen en pantalla", "On-screen summary")
                            : L.t("Vista previa PDF", "PDF preview")) {
                 verHoja.toggle()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.borderedProminent)
+            .tint(Paleta.brand)
             .font(.system(size: 12))
             Button {
                 compartirPDF()
@@ -275,9 +180,9 @@ struct PantallaReportes: View {
             .disabled(vm.cargando || vm.sinDatos || (vm.esAnual ? vm.anual == nil : vm.estado == nil))
             .background(VistaAncla(ancla: anclaCompartir))
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 12)
-        .overlay(alignment: .bottom) { Divider() }
+        .padding(.leading, 22).padding(.trailing, 20)
+        .padding(.top, 6).padding(.bottom, 8)
+        .background(Color.suelo)
     }
 
     // MARK: - Compartir
@@ -312,11 +217,6 @@ struct PantallaReportes: View {
             cifras
             if pendientes > 0 { avisoPendientes }
             if vm.esAnual { cuerpoAnual } else { cuerpoMensual }
-            // D: el saldo del banco junto al de los libros, en el Estado
-            // financiero del mes. Solo con un banco conectado.
-            if !vm.esAnual, Permisos.vigentes(sesion).veBanco {
-                ForEach(conciliaciones) { TarjetaBancoYLibrosMac(c: $0) }
-            }
         }
         .task { conciliaciones = BancoRepository.conciliaciones() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
@@ -352,10 +252,7 @@ struct PantallaReportes: View {
 
     @ViewBuilder
     private var cifras: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            bandaDePantalla
-            filaDeCifras
-        }
+        filaDeCifras
     }
 
     @ViewBuilder
@@ -371,13 +268,13 @@ struct PantallaReportes: View {
                 cifra(L.t("Gastos del año", "Expenses for the year"),
                       Money.fmt(a.totalGastos), Paleta.negativo, nil, nil)
                 cifra(L.t("Balance del año", "Year balance"),
-                      Money.fmt(a.balance), Paleta.brand,
+                      Money.fmt(a.balance), a.balance >= 0 ? Color.primary : Paleta.negativo,
                       L.t("ingresos menos gastos", "income less expenses"), nil)
                 // La cuarta cifra del handoff. Va aparte y con su nota porque
                 // un depósito no es un ingreso: es efectivo que pasa de la caja
                 // al banco, y sumarlo de cabeza al balance lo inflaría.
                 cifra(L.t("Depositado", "Deposited"),
-                      Money.fmt(a.depositosTotal), Paleta.placaMorado,
+                      Money.fmt(a.depositosTotal), Color.primary,
                       L.t("no suma al balance", "not part of the balance"), nil)
             } else if let e = vm.estado {
                 cifra(L.t("Ingresos del mes", "Income this month"),
@@ -387,10 +284,10 @@ struct PantallaReportes: View {
                       Money.fmt(e.gastosMes), Paleta.negativo,
                       nota(e.deltaGastos, e), tintaDelta(e.deltaGastos, alRevés: true))
                 cifra(L.t("Balance neto", "Net balance"),
-                      Money.fmt(e.balanceNeto), Paleta.brand,
+                      Money.fmt(e.balanceNeto), e.balanceNeto >= 0 ? Color.primary : Paleta.negativo,
                       nota(e.deltaBalance, e), tintaDelta(e.deltaBalance, alRevés: false))
                 cifra(L.t("Saldo al cierre", "Ending balance"),
-                      Money.fmt(e.saldoFinal), Paleta.placaMorado,
+                      Money.fmt(e.saldoFinal), e.saldoFinal >= 0 ? Color.primary : Paleta.negativo,
                       L.t("incluye el saldo anterior", "including previous balance"), nil)
             }
         }
@@ -412,40 +309,19 @@ struct PantallaReportes: View {
         return bueno ? Paleta.brand : Paleta.negativo
     }
 
-    /// **Lo de pantalla no es lo del papel, y hay que decirlo.**
-    ///
-    /// El handoff pone esta banda sobre las cuatro cifras. Sin ella, quien mira
-    /// el resumen da por hecho que el PDF que va a firmar dice lo mismo, y el
-    /// PDF lleva otra cosa: el estado de cuenta, no las comparativas contra el
-    /// mes pasado.
-    private var bandaDePantalla: some View {
-        HStack(spacing: 8) {
-            Text(L.t("RESUMEN EN PANTALLA", "ON-SCREEN SUMMARY"))
-                .font(.system(size: 11, weight: .bold))
-                .kerning(0.5)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 0)
-            Text(L.t("No se incluye en el PDF", "Not included in the PDF"))
-                .font(.system(size: 11))
-                .foregroundStyle(.tertiary)
-        }
-    }
-
     private func cifra(_ k: String, _ v: String, _ barra: Color,
                        _ nota: String?, _ notaTinta: Color?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            // La barra de color de la maqueta, que es lo que deja distinguir
-            // las cuatro tarjetas de un vistazo sin leer el rótulo.
-            Capsule().fill(barra).frame(width: 34, height: 3)
-            // **Hasta dos líneas, no una** (23-sep): al ancho mínimo, «Income
-            // this month» salía «Income this…». Un rótulo partido en dos
-            // renglones se lee; uno truncado obliga a adivinar.
-            Text(k).font(.system(size: 12)).foregroundStyle(.secondary)
-                .padding(.top, 10).lineLimit(2)
+            // Como las tarjetas de totales de las tablas (8d): sin la barra de
+            // color, la cifra en su color. **Hasta dos líneas** el rótulo: al
+            // ancho mínimo, «Income this month» salía «Income this…».
+            Text(k).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             Text(v)
-                .font(.system(size: 21, weight: .bold)).monospacedDigit()
-                .padding(.top, 4).lineLimit(1).minimumScaleFactor(0.6)
+                .font(.system(size: 24, weight: .bold)).kerning(-0.5).monospacedDigit()
+                .foregroundStyle(barra)
+                .padding(.top, 2).lineLimit(1).minimumScaleFactor(0.6)
             if let nota {
                 Text(nota)
                     .font(.system(size: 11.5))
@@ -456,7 +332,7 @@ struct PantallaReportes: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(14)
+        .padding(.horizontal, 16).padding(.vertical, 12)
         .tarjetaMac(14)
     }
 
@@ -465,12 +341,33 @@ struct PantallaReportes: View {
     @ViewBuilder
     private var cuerpoMensual: some View {
         if let e = vm.estado {
-            if !e.saldoSerie.isEmpty { saldoDelPeriodo(e) }
-            HStack(alignment: .top, spacing: 12) {
-                panel(L.t("INGRESOS POR CATEGORÍA", "INCOME BY CATEGORY")) {
-                    dona(e.composicion)
+            // El balance de los meses y, con banco, el banco junto a los
+            // libros, en la misma fila (8d).
+            let bancos = Permisos.vigentes(sesion).veBanco ? conciliaciones : []
+            if !e.saldoSerie.isEmpty || !bancos.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 12) {
+                        if !e.saldoSerie.isEmpty {
+                            saldoDelPeriodo(e).frame(minWidth: 360).layoutPriority(1.5)
+                        }
+                        if !bancos.isEmpty {
+                            VStack(spacing: 12) { ForEach(bancos) { TarjetaBancoYLibrosMac(c: $0) } }
+                                .frame(minWidth: 320)
+                        }
+                    }
+                    VStack(spacing: 12) {
+                        if !e.saldoSerie.isEmpty { saldoDelPeriodo(e) }
+                        ForEach(bancos) { TarjetaBancoYLibrosMac(c: $0) }
+                    }
                 }
-                panel(L.t("GASTOS POR CATEGORÍA", "EXPENSES BY CATEGORY")) {
+            }
+            HStack(alignment: .top, spacing: 12) {
+                panel(L.t("INGRESOS POR CATEGORÍA", "INCOME BY CATEGORY"),
+                      cifra: Money.fmt(e.ingresosMes), tinta: Paleta.brand) {
+                    barraApilada(e.composicion)
+                }
+                panel(L.t("GASTOS POR CATEGORÍA", "EXPENSES BY CATEGORY"),
+                      cifra: Money.fmt(e.gastoTotal), tinta: Paleta.negativo) {
                     barras(e.gastosPorCategoria, total: e.gastoTotal, tinta: Paleta.negativo)
                 }
             }
@@ -522,12 +419,10 @@ struct PantallaReportes: View {
     /// marca y las anteriores apagadas, como en el iPhone, para que se vea de
     /// un vistazo cuál es "este" mes.
     private func saldoDelPeriodo(_ e: EstadoFinanciero) -> some View {
-        panel(L.t("SALDO DEL PERIODO", "PERIOD BALANCE")) {
+        panel(L.t("BALANCE DEL PERIODO", "PERIOD BALANCE"),
+              cifra: Money.fmt(e.balanceNeto),
+              tinta: e.balanceNeto >= 0 ? Color.primary : Paleta.negativo) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(Money.fmt(e.balanceNeto))
-                    .font(.system(size: 21, weight: .bold)).monospacedDigit()
-                    .foregroundStyle(e.balanceNeto >= 0 ? Color.primary : Paleta.negativo)
-                    .lineLimit(1).minimumScaleFactor(0.6)
                 Chart(e.saldoSerie) { m in
                     BarMark(x: .value("Mes", m.mes),
                             y: .value("Saldo", Double(m.monto) / 100))
@@ -536,7 +431,7 @@ struct PantallaReportes: View {
                         .cornerRadius(3)
                 }
                 .chartYAxis(.hidden)
-                .frame(height: 70)
+                .frame(height: 130)
             }
             .padding(.top, 10)
         }
@@ -548,8 +443,9 @@ struct PantallaReportes: View {
     private var cuerpoAnual: some View {
         if let a = vm.anual {
             HStack(alignment: .top, spacing: 12) {
-                panel(L.t("INGRESOS POR CATEGORÍA", "INCOME BY CATEGORY")) {
-                    dona(a.ingresosPorCategoria)
+                panel(L.t("INGRESOS POR CATEGORÍA", "INCOME BY CATEGORY"),
+                      cifra: Money.fmt(a.totalIngresos), tinta: Paleta.brand) {
+                    barraApilada(a.ingresosPorCategoria)
                 }
                 panel(L.t("GASTOS POR CATEGORÍA", "EXPENSES BY CATEGORY")) {
                     barras(a.gastosPorCategoria, total: a.totalGastos, tinta: Paleta.negativo)
@@ -677,43 +573,43 @@ struct PantallaReportes: View {
 
     // MARK: - Piezas
 
-    private func dona(_ cats: [CategoriaMonto]) -> some View {
+    /// **Una barra partida y la lista debajo** (8d): el reparto se lee de
+    /// izquierda a derecha y cada renglón dice su parte y su monto.
+    private func barraApilada(_ cats: [CategoriaMonto]) -> some View {
         Group {
             if cats.isEmpty {
                 Text(L.t("Sin ingresos en el periodo", "No income this period"))
                     .font(.system(size: 12)).foregroundStyle(.tertiary)
                     .padding(.vertical, 26)
             } else {
-                let total = cats.reduce(0) { $0 + $1.monto }
-                // Un color por categoría, sin repetir dentro de la dona.
+                let total = max(1, cats.reduce(0) { $0 + $1.monto })
                 let colores = Paleta.coloresSinRepetir(cats.map(\.nombre))
-                Chart(cats) { c in
-                    SectorMark(angle: .value("Importe", Double(c.monto) / 100),
-                               innerRadius: .ratio(0.62), angularInset: 1.5)
-                        .foregroundStyle(colores[c.nombre] ?? Paleta.pizarra)
-                        .cornerRadius(3)
-                }
-                .chartBackground { _ in
-                    Text(Money.compact(total))
-                        .font(.system(size: 14, weight: .bold)).monospacedDigit()
-                }
-                .frame(height: 150)
-                .padding(.top, 12)
-                // **La leyenda**, como en el Inicio: sin ella la dona dice que
-                // hay un reparto y no de qué (QA, 3-oct).
-                VStack(spacing: 7) {
+                VStack(alignment: .leading, spacing: 12) {
+                    GeometryReader { g in
+                        HStack(spacing: 2) {
+                            ForEach(cats) { c in
+                                Rectangle().fill(colores[c.nombre] ?? Paleta.pizarra)
+                                    .frame(width: max(2, (g.size.width - CGFloat(cats.count - 1) * 2)
+                                                     * CGFloat(c.monto) / CGFloat(total)))
+                            }
+                        }
+                    }
+                    .frame(height: 12)
+                    .clipShape(Capsule())
                     ForEach(cats) { c in
                         HStack(spacing: 8) {
-                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
                                 .fill(colores[c.nombre] ?? Paleta.pizarra)
                                 .frame(width: 9, height: 9)
-                            Text(c.nombre).font(.system(size: 12)).lineLimit(1)
+                            Text(c.nombre).font(.system(size: 13)).lineLimit(1)
                             Spacer(minLength: 6)
-                            Text(Money.fmt(c.monto)).font(.system(size: 12)).monospacedDigit()
-                            Text(total > 0 ? "\(Int((Double(c.monto) / Double(total) * 100).rounded()))%" : "—")
-                                .font(.system(size: 12)).monospacedDigit()
+                            Text("\(Int((Double(c.monto) / Double(total) * 100).rounded()))%")
+                                .font(.system(size: 13)).monospacedDigit()
                                 .foregroundStyle(.secondary)
-                                .frame(width: 38, alignment: .trailing)
+                                .frame(width: 40, alignment: .trailing)
+                            Text(Money.fmt(c.monto))
+                                .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                                .frame(width: 90, alignment: .trailing)
                         }
                     }
                 }
@@ -756,11 +652,19 @@ struct PantallaReportes: View {
         }
     }
 
-    private func panel<C: View>(_ titulo: String, @ViewBuilder c: () -> C) -> some View {
+    private func panel<C: View>(_ titulo: String, cifra: String? = nil, tinta: Color = .primary,
+                                @ViewBuilder c: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(titulo)
-                .font(.system(size: 11, weight: .bold)).kerning(0.5)
-                .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline) {
+                Text(titulo)
+                    .font(.system(size: 12, weight: .semibold)).kerning(0.4)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                if let cifra {
+                    Text(cifra).font(.system(size: 15, weight: .bold)).monospacedDigit()
+                        .foregroundStyle(tinta)
+                }
+            }
             c()
         }
         .frame(maxWidth: .infinity, alignment: .leading)

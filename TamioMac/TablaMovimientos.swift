@@ -46,14 +46,23 @@ struct TablaMovimientos: View {
     /// vista a mitad del layout de AppKit y tumbaba la app (`PantallaReportes`).
     /// El `idealWidth` es la suma de los anchos ideales de las seis columnas y
     /// sus márgenes: por debajo, la completa tendría que desplazarse.
-    private static let anchoCompleto: CGFloat = 96 + 84 + 320 + 110 + 128 + 130 + 6 * 17 + 20
+    private static let anchoCompleto: CGFloat = 48 + 320 + 120 + 130 + 90 + 120 + 6 * 17 + 32
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            tabla(estrecha: false)
-                .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
-            tabla(estrecha: true)
+        VStack(spacing: 14) {
+            FranjaKPIMac(kpis: kpis)
+            ViewThatFits(in: .horizontal) {
+                tabla(estrecha: false)
+                    .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
+                tabla(estrecha: true)
+            }
+            .tablaEnTarjetaMac()
+            // La tarjeta mide lo que sus filas (handoff 9: «ya no hay filas
+            // vacías»); con muchas, llega abajo y la tabla se desplaza.
+            .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, 50)))
+            Spacer(minLength: 0)
         }
+        .margenPantallaMac()
         // **El ⌘D tiene que funcionar sin abrir el menú.** Un atajo dentro de
         // un menú contextual solo responde mientras el menú está abierto; este
         // botón invisible es el que lo cumple con la fila seleccionada, igual
@@ -95,63 +104,39 @@ struct TablaMovimientos: View {
     private func tabla(estrecha: Bool) -> some View {
         Table(filas, selection: $seleccion, sortOrder: $orden) {
 
-            TableColumn(L.t("Fecha", "Date"), value: \.fecha) { m in
-                Text(m.fecha.formatted(.dateTime.day().month(.abbreviated)))
-                    .foregroundStyle(.secondary)
+            // **El día grande a la izquierda** (handoff 9): «MIÉ» y «7». Sin
+            // rótulo, como en el diseño; se sigue ordenando por fecha.
+            TableColumn("", value: \.fecha) { m in
+                DiaMac(fecha: m.fecha)
                     // **El alto de fila se fija en la PRIMERA columna.**
-                    //
                     // `Table` no tiene ajuste de alto de fila: la fila mide lo
-                    // que mida su celda más alta, así que basta con dárselo a
-                    // una. Va aquí y no en las seis para no repetir el mismo
-                    // modificador seis veces.
-                    .frame(height: estado.altoDeFila)
+                    // que mida su celda más alta, así que basta con una.
+                    .frame(height: max(estado.altoDeFila, 50))
             }
-            .width(min: 70, ideal: estrecha ? 78 : 96, max: 140)
+            .width(min: 44, ideal: 48, max: 56)
 
-            TableColumn(L.t("Folio", "Folio"), value: \.folio) { m in
-                Text(m.folio)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            .width(min: 60, ideal: estrecha ? 74 : 84, max: 120)
-
+            // **El concepto con su icono y el detalle debajo**: el folio y
+            // quién está al otro lado, que antes eran dos columnas más.
             TableColumn(L.t("Concepto", "Concept"), value: \.categoria) { m in
-                HStack(spacing: 8) {
-                    // El punto de color de la categoría, igual que en la app de
-                    // iOS: es lo que deja leer la columna de un vistazo sin
-                    // llegar a leer la palabra.
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(Paleta.categoria(m.claveCategoria, nombre: m.categoria))
-                        .frame(width: 8, height: 8)
-                    // En la lengua de la app: se guarda la clave (`diezmo`).
-                    Text(Catalogos.etiquetaDeCategoria(m.categoria)).fontWeight(.semibold)
-                    if !quien(m).isEmpty {
-                        Text("· \(quien(m))")
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
+                CeldaPrincipalMac(glifo: m.esIngreso ? .ingreso : .gasto,
+                                  titulo: Catalogos.etiquetaDeCategoria(m.categoria),
+                                  detalle: detalle(m))
             }
-            .width(min: 140, ideal: estrecha ? 200 : 320)
+            .width(min: 160, ideal: estrecha ? 220 : 320)
 
             // El método ya sale en el inspector: es la que se suelta.
             if !estrecha {
                 TableColumn(L.t("Método", "Method"), value: \.metodo) { m in
-                    Text(m.metodo).foregroundStyle(.secondary)
+                    Text(Catalogos.etiquetaDeMetodo(m.metodo)).font(.system(size: 13))
                 }
-                .width(min: 88, ideal: 110, max: 160)
+                .width(min: 88, ideal: 120, max: 160)
             }
 
             TableColumn(L.t("Estado", "Status"), value: \.ordenDeEstado) { m in
                 let e = EstadoFila(m)
-                Text(e.texto)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(e.tinta)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(e.tinta.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                PildoraMac(texto: e.texto, tono: e.tono)
             }
-            .width(min: 104, ideal: estrecha ? 118 : 128, max: 180)
+            .width(min: 104, ideal: estrecha ? 118 : 130, max: 180)
 
             if marcas.hayBanco && Permisos.vigentes(sesion).veBanco {
                 TableColumn(L.t("Banco", "Bank")) { m in
@@ -160,17 +145,17 @@ struct TablaMovimientos: View {
                 .width(min: 70, ideal: 90, max: 130)
             }
 
-            TableColumn(L.t("Importe", "Amount"), value: \.monto) { m in
+            TableColumn(L.t("Monto", "Amount"), value: \.monto) { m in
                 // A la derecha y con cifras de ancho fijo: una columna de
                 // dinero que no alinea las unidades no se puede recorrer con
                 // la vista, que es justo para lo que se mira.
                 Text(Money.firmado(m.monto, ingreso: m.esIngreso))
+                    .font(.system(size: 14, weight: .bold))
                     .monospacedDigit()
-                    .fontWeight(.semibold)
                     .foregroundStyle(Money.color(ingreso: m.esIngreso))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 100, ideal: estrecha ? 112 : 130, max: 180)
+            .width(min: 100, ideal: estrecha ? 112 : 120, max: 180)
         }
         // **Sin rayas alternas, y no es capricho.**
         //
@@ -180,6 +165,7 @@ struct TablaMovimientos: View {
         // alterna solo las filas que existen y deja el resto limpio, y entre
         // las dos cosas la que más se parece es no alternar.
         .tableStyle(.inset)
+        .alternatingRowBackgrounds(.disabled)
         // **El menú contextual del handoff, con lo que de verdad funciona.**
         //
         // El diseño lista ocho órdenes: Aprobar ⌘R, Marcar depositado ⇧⌘B,
@@ -232,6 +218,53 @@ struct TablaMovimientos: View {
                 }
             }
         }
+    }
+
+    /// «Folio 25 · Ana Torres», o «sin aportante» si no hay nadie.
+    private func detalle(_ m: Movimiento) -> String {
+        let q = quien(m)
+        return "\(L.t("Folio", "Folio")) \(m.folio) · "
+            + (q.isEmpty ? (m.esIngreso ? L.t("sin aportante", "no contributor") : L.t("sin beneficiario", "no payee")) : q)
+    }
+
+    // MARK: Totales de arriba
+
+    /// **Los totales que importan** (8a/8b): lo recibido o gastado, lo que
+    /// queda por hacer y, con banco, cuánto ya se vio allí.
+    private var kpis: [KPIMac] {
+        let items = vm.itemsFiltrados
+        let n = items.count
+        let registros = n == 1 ? L.t("1 registro", "1 record") : L.t("\(n) registros", "\(n) records")
+        var k: [KPIMac] = []
+        if vm.tipo == .ingreso {
+            k.append(KPIMac(rotulo: L.t("Recibido", "Received"), valor: Money.fmt(vm.total),
+                            color: Paleta.brand, detalle: registros))
+            let sin = items.filter(\.sinDepositar)
+            let monto = sin.reduce(0) { $0 + $1.monto }
+            k.append(KPIMac(rotulo: L.t("Sin depositar", "Not deposited"), valor: Money.fmt(monto),
+                            color: monto > 0 ? Paleta.aviso : .primary,
+                            detalle: monto > 0 ? L.t("Arma un depósito", "Build a deposit")
+                                               : L.t("Todo depositado", "All deposited")))
+        } else {
+            k.append(KPIMac(rotulo: L.t("Gastado", "Spent"), valor: Money.fmt(vm.total),
+                            color: Paleta.negativo, detalle: registros))
+            let pendientes = items.filter(\.marcadoPendiente).count
+            k.append(KPIMac(rotulo: L.t("Contabilizados", "Posted"),
+                            valor: L.t("\(n - pendientes) de \(n)", "\(n - pendientes) of \(n)"),
+                            detalle: pendientes > 0 ? L.t("\(pendientes) en revisión", "\(pendientes) in review") : nil,
+                            colorDetalle: Paleta.aviso))
+        }
+        if marcas.hayBanco && Permisos.vigentes(sesion).veBanco {
+            let vistos = items.filter { marcas.vistos[$0.id] != nil }.count
+            let falta = items.sorted { $0.fecha > $1.fecha }.first { marcas.vistos[$0.id] == nil }
+            k.append(KPIMac(rotulo: L.t("Visto en el banco", "Seen at the bank"),
+                            valor: L.t("\(vistos) de \(n)", "\(vistos) of \(n)"),
+                            detalle: falta.map {
+                                L.t("\(Catalogos.etiquetaDeCategoria($0.categoria)) del \(L.formateador("d MMM").string(from: $0.fecha)) sin línea",
+                                    "\(Catalogos.etiquetaDeCategoria($0.categoria)) on \(L.formateador("MMM d").string(from: $0.fecha)) not seen")
+                            }))
+        }
+        return k
     }
 
     private var seleccionPendiente: [Movimiento] {
@@ -330,6 +363,7 @@ struct TablaMovimientos: View {
 struct EstadoFila {
     let texto: String
     let tinta: Color
+    var tono: TonoMac { tinta == Paleta.aviso ? .aviso : .ok }
 
     init(_ m: Movimiento) {
         if m.marcadoPendiente {
@@ -342,7 +376,8 @@ struct EstadoFila {
             texto = L.t("Depositado", "Deposited")
             tinta = Paleta.brand
         } else {
-            texto = L.t("Asentado", "Posted")
+            // «Contabilizado», como lo llama el handoff 9 (8b).
+            texto = L.t("Contabilizado", "Posted")
             tinta = Paleta.brand
         }
     }

@@ -60,38 +60,43 @@ struct InspectorTamio: View {
 
     @ViewBuilder
     private func fichaMovimiento(_ m: Movimiento) -> some View {
-        Text(m.esIngreso ? L.t("INGRESO", "INCOME") : L.t("GASTO", "EXPENSE"))
+        // **La cabecera del handoff 9 (8a/8b)**: qué es y su folio, la cifra
+        // grande, de qué y cuándo, y el estado en su cápsula.
+        Text((m.esIngreso ? L.t("INGRESO", "INCOME") : L.t("GASTO", "EXPENSE"))
+             + " · " + L.t("FOLIO", "FOLIO") + " \(m.folio)")
             .font(.system(size: 11, weight: .bold))
             .kerning(0.55)
             .foregroundStyle(.secondary)
 
         Text(Money.firmado(m.monto, ingreso: m.esIngreso))
-            .font(.system(size: 22, weight: .bold))
+            .font(.system(size: 30, weight: .heavy))
+            .kerning(-0.8)
             .monospacedDigit()
             .foregroundStyle(Money.color(ingreso: m.esIngreso))
-            .padding(.top, 4)
+            .padding(.top, 3)
 
         // En la lengua de la app, como la tabla: se guarda la clave
         // («diezmo»), y aquí salía tal cual con la app en inglés (24-sep).
-        Text("\(Catalogos.etiquetaDeCategoria(m.categoria)) · \(L.t("folio", "folio")) \(m.folio)")
-            .font(.system(size: 12.5))
+        Text("\(Catalogos.etiquetaDeCategoria(m.categoria)) · "
+             + L.formateador(L.t("EEEE d MMM yyyy", "EEEE, MMM d, yyyy")).string(from: m.fecha)
+             + (m.hora.isEmpty ? "" : ", \(m.hora)"))
+            .font(.system(size: 13))
             .foregroundStyle(.secondary)
-            .padding(.top, 2)
+            .padding(.top, 3)
 
-        // Los campos, en el mismo orden que la maqueta.
+        PildoraMac(texto: EstadoFila(m).texto, tono: EstadoFila(m).tono)
+            .padding(.top, 8)
+
+        // Los datos que no dice la cabecera.
         VStack(spacing: 0) {
-            campo(L.t("Fecha", "Date"),
-                  m.fecha.formatted(.dateTime.day().month(.abbreviated).year()))
-            campo(L.t("Hora", "Time"), m.hora)
-            campo(L.t("Método", "Method"), m.metodo)
+            campo(L.t("Método", "Method"), Catalogos.etiquetaDeMetodo(m.metodo))
             campo(m.esIngreso ? L.t("Aportante", "Contributor")
                               : L.t("Beneficiario", "Payee"),
-                  (m.esIngreso ? m.persona : m.pagadoA) ?? "—")
-            campo(L.t("Estado", "Status"), EstadoFila(m).texto, tinta: EstadoFila(m).tinta)
-            campo(L.t("Registrado por", "Recorded by"), m.registradoPor, ultimo: true)
+                  ((m.esIngreso ? m.persona : m.pagadoA) ?? "").isEmpty ? "—"
+                      : ((m.esIngreso ? m.persona : m.pagadoA) ?? ""))
+            campo(L.t("Registró", "Recorded by"), m.registradoPor, ultimo: true)
         }
-        .background(.quaternary.opacity(0.4),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .tarjetaMac(14)
         .padding(.top, 14)
 
         // M4: con qué línea del banco casa, o que todavía no llega.
@@ -148,17 +153,18 @@ struct InspectorTamio: View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(rotulo)
-                    .font(.system(size: 12))
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .frame(width: 104, alignment: .leading)
                 Text(valor)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(tinta ?? .primary)
+                    .multilineTextAlignment(.trailing)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .padding(.horizontal, 13)
-            .padding(.vertical, 8)
-            if !ultimo { Divider().padding(.leading, 13) }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            if !ultimo { Divider().padding(.horizontal, 14) }
         }
     }
 
@@ -196,8 +202,7 @@ struct InspectorTamio: View {
                 campo(L.t("Folio", "Folio"), folio, ultimo: true)
             }
         }
-        .background(.quaternary.opacity(0.4),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .tarjetaMac(14)
         .padding(.top, 14)
 
         // **Las piezas, y no por capricho.** `texto` compone la frase a partir
@@ -217,8 +222,7 @@ struct InspectorTamio: View {
                     campo(f.etiqueta, f.valor, ultimo: i == guardado.count - 1)
                 }
             }
-            .background(.quaternary.opacity(0.4),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .tarjetaMac(14)
             .padding(.top, 8)
         }
     }
@@ -250,8 +254,7 @@ struct InspectorTamio: View {
             campo(L.t("Texto", "Scripture"),
                   s.textoBiblico.isEmpty ? "—" : s.textoBiblico, ultimo: true)
         }
-        .background(.quaternary.opacity(0.4),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .tarjetaMac(14)
         .padding(.top, 14)
 
         if !s.tituloMensaje.isEmpty {
@@ -289,8 +292,7 @@ struct InspectorTamio: View {
                 campo(L.t("Total", "Total"), "\(s.totalAsistencia)",
                       tinta: Paleta.brand, ultimo: true)
             }
-            .background(.quaternary.opacity(0.4),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .tarjetaMac(14)
             .padding(.top, 8)
         }
 
@@ -333,8 +335,7 @@ struct InspectorTamio: View {
                           ultimo: i == s.puestos.count - 1)
                 }
             }
-            .background(.quaternary.opacity(0.4),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .tarjetaMac(14)
             .padding(.top, 8)
         }
 
@@ -370,7 +371,11 @@ struct InspectorTamio: View {
 
     @ViewBuilder
     private func fichaAportante(_ a: Aportante, anio: Int) -> some View {
-        encabezado(L.t("APORTANTE", "CONTRIBUTOR"), a.nombre, a.estado.etiqueta)
+        let t = a.total(anio: anio)
+        encabezado(L.t("APORTANTE", "CONTRIBUTOR"), a.nombre, a.estado.etiqueta,
+                   detalle: a.frecuencia.etiqueta + " · "
+                       + (t > 0 ? L.t("\(Money.fmt(t)) en \(String(anio))", "\(Money.fmt(t)) in \(String(anio))")
+                                : L.t("sin aportes en \(String(anio))", "no gifts in \(String(anio))")))
 
         VStack(spacing: 0) {
             campo(L.t("Acumulado \(anio)", "\(anio) total"), Money.fmt(a.total(anio: anio)),
@@ -381,8 +386,7 @@ struct InspectorTamio: View {
             campo(L.t("Congrega desde", "Attending since"),
                   a.congregaDesde.isEmpty ? "—" : a.congregaDesde, ultimo: true)
         }
-        .background(.quaternary.opacity(0.4),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .tarjetaMac(14)
         .padding(.top, 14)
 
         contacto(telefono: a.telefono, correo: a.correo, direccion: a.direccion)
@@ -406,8 +410,7 @@ struct InspectorTamio: View {
             campo(L.t("Bautizado", "Baptized"),
                   m.bautizadoAgua ? L.t("Sí", "Yes") : L.t("No", "No"), ultimo: true)
         }
-        .background(.quaternary.opacity(0.4),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .tarjetaMac(14)
         .padding(.top, 14)
 
         contacto(telefono: m.telefono, correo: m.correo, direccion: m.direccion)
@@ -417,30 +420,31 @@ struct InspectorTamio: View {
 
     @ViewBuilder
     private func fichaCorte(_ c: Corte) -> some View {
-        Text(L.t("CORTE", "CUT"))
+        // La cabecera del handoff 9 (8e): qué es, la cifra grande, de dónde y
+        // el estado en su cápsula.
+        Text(L.t("CORTE", "BATCH") + (c.titulo.isEmpty ? "" : " · \(c.titulo.uppercased())"))
             .font(.system(size: 11, weight: .bold))
             .kerning(0.55)
             .foregroundStyle(.secondary)
+            .lineLimit(1)
         Text(Money.fmt(c.suma))
-            .font(.system(size: 22, weight: .bold))
+            .font(.system(size: 30, weight: .heavy))
+            .kerning(-0.8)
             .monospacedDigit()
-            .padding(.top, 4)
-        Text(c.titulo.isEmpty ? c.registro.cuenta : c.titulo)
-            .font(.system(size: 12.5))
+            .padding(.top, 3)
+        Text([c.registro.cuenta, c.registro.fecha.isEmpty ? "" : Fechas.diaLegible(c.registro.fecha)]
+                .filter { !$0.isEmpty }.joined(separator: " · "))
+            .font(.system(size: 13))
             .foregroundStyle(.secondary)
-            .padding(.top, 2)
+            .padding(.top, 3)
+        PildoraMac(texto: c.pastilla.0, tono: c.pastilla.1 == Paleta.aviso ? .aviso : .ok)
+            .padding(.top, 8)
 
         VStack(spacing: 0) {
-            campo(L.t("Cuenta", "Account"),
-                  c.registro.cuenta.isEmpty ? "—" : c.registro.cuenta)
-            campo(L.t("Fecha", "Date"),
-                  c.registro.fecha.isEmpty ? "—" : Fechas.diaLegible(c.registro.fecha))
             campo(L.t("Folios", "Folios"), c.rangoDeFolios)
-            campo(L.t("Movimientos", "Items"), "\(c.cuantosMovimientos)")
-            campo(L.t("Estado", "Status"), c.pastilla.0, tinta: c.pastilla.1, ultimo: true)
+            campo(L.t("Partidas", "Items"), "\(c.cuantosMovimientos)", ultimo: true)
         }
-        .background(.quaternary.opacity(0.4),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .tarjetaMac(14)
         .padding(.top, 14)
 
         // 4a: antes de lo que lleva, para ver de un vistazo si el banco ya lo recibió.
@@ -461,8 +465,7 @@ struct InspectorTamio: View {
                           ultimo: i == c.movimientos.count - 1)
                 }
             }
-            .background(.quaternary.opacity(0.4),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .tarjetaMac(14)
             .padding(.top, 8)
         }
     }
@@ -471,15 +474,14 @@ struct InspectorTamio: View {
 
     @ViewBuilder
     private func fichaResumen(_ r: FichaInspector.Resumen) -> some View {
-        encabezado(r.antetitulo, r.titulo, r.subtitulo)
+        encabezado(r.antetitulo, r.titulo, nil, detalle: r.subtitulo)
         if !r.campos.isEmpty {
             VStack(spacing: 0) {
                 ForEach(Array(r.campos.enumerated()), id: \.offset) { i, c in
                     campo(c.0, c.1, ultimo: i == r.campos.count - 1)
                 }
             }
-            .background(.quaternary.opacity(0.4),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .tarjetaMac(14)
             .padding(.top, 14)
         }
     }
@@ -487,7 +489,10 @@ struct InspectorTamio: View {
     // MARK: - Piezas compartidas
 
     @ViewBuilder
-    private func encabezado(_ antetitulo: String, _ nombre: String, _ estado: String) -> some View {
+    /// La cabecera del handoff 9: antetítulo, el nombre, de qué va y el estado
+    /// en su cápsula.
+    private func encabezado(_ antetitulo: String, _ nombre: String, _ estado: String?,
+                            detalle: String = "", tono: TonoMac = .ok) -> some View {
         Text(antetitulo)
             .font(.system(size: 11, weight: .bold))
             .kerning(0.55)
@@ -495,11 +500,17 @@ struct InspectorTamio: View {
         Text(nombre)
             .font(.system(size: 19, weight: .bold))
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 5)
-        Text(estado)
-            .font(.system(size: 12.5))
-            .foregroundStyle(.secondary)
-            .padding(.top, 2)
+            .padding(.top, 3)
+        if !detalle.isEmpty {
+            Text(detalle)
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .padding(.top, 3)
+        }
+        if let estado {
+            PildoraMac(texto: estado, tono: tono)
+                .padding(.top, 8)
+        }
     }
 
     /// **Solo si hay algo.** Un bloque de contacto con tres guiones ocupa el
@@ -519,8 +530,7 @@ struct InspectorTamio: View {
                 if !correo.isEmpty { campo(L.t("Correo", "Email"), correo) }
                 if !direccion.isEmpty { campo(L.t("Dirección", "Address"), direccion) }
             }
-            .background(.quaternary.opacity(0.4),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .tarjetaMac(14)
             .padding(.top, 8)
         }
     }

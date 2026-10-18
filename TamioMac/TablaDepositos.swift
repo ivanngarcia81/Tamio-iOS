@@ -25,37 +25,73 @@ struct TablaDepositos: View {
     /// inspector»). `Table` nace en el ancho ideal de sus columnas y no las
     /// encoge, así que por debajo de esa suma las últimas quedaban fuera de la
     /// vista. `ViewThatFits` y no medir el ancho, como en `TablaMovimientos`.
-    private static let anchoCompleto: CGFloat = 140 + 220 + 140 + 108 + 136 + 140 + 6 * 17 + 20
+    private static let anchoCompleto: CGFloat = 48 + 300 + 140 + 108 + 136 + 140 + 6 * 17 + 32
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            tabla(estrecha: false)
-                .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
-            tabla(estrecha: true)
+        VStack(spacing: 14) {
+            FranjaKPIMac(kpis: kpis)
+            ViewThatFits(in: .horizontal) {
+                tabla(estrecha: false)
+                    .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
+                tabla(estrecha: true)
+            }
+            .tablaEnTarjetaMac()
+            .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, 50)))
+            Spacer(minLength: 0)
         }
+        .margenPantallaMac()
         .sheet(item: $corteEnPDF) { c in
             VistaPreviaCorteMac(corte: c)
         }
     }
 
+    /// Lo que sigue en caja, lo que hay que llevar al banco y lo depositado
+    /// este mes (8e).
+    private var kpis: [KPIMac] {
+        let enCaja = vm.items.filter { $0.estado == .pendiente }
+        let porDepositar = enCaja.reduce(0) { $0 + $1.suma }
+        let mes = Fechas.claveMes(Date())
+        let depositado = vm.items
+            .filter { $0.estado == .depositado && $0.registro.fecha.hasPrefix(mes) }
+            .reduce(0) { $0 + $1.suma }
+        return [
+            KPIMac(rotulo: L.t("En caja", "In the cash box"),
+                   valor: enCaja.count == 1 ? L.t("1 lote", "1 batch") : L.t("\(enCaja.count) lotes", "\(enCaja.count) batches"),
+                   color: enCaja.isEmpty ? .primary : Paleta.aviso),
+            KPIMac(rotulo: L.t("Por depositar", "To deposit"), valor: Money.fmt(porDepositar),
+                   detalle: !enCaja.isEmpty && porDepositar == 0
+                       ? L.t("Los lotes en caja están vacíos", "The batches in the box are empty") : nil),
+            KPIMac(rotulo: L.t("Depositado este mes", "Deposited this month"), valor: Money.fmt(depositado)),
+        ]
+    }
+
     private func tabla(estrecha: Bool) -> some View {
         Table(filas, selection: $seleccion, sortOrder: $orden) {
 
-            TableColumn(L.t("Fecha", "Date"), value: \.registro.fecha) { c in
-                Text(c.registro.fecha.isEmpty ? "—" : Fechas.diaLegible(c.registro.fecha))
-                    .foregroundStyle(.secondary)
-                    // El alto de fila se fija en la primera columna: `Table` no
-                    // tiene ajuste propio y la fila mide lo que su celda más alta.
-                    .frame(height: estado.altoDeFila)
+            // El día grande y la cuenta con su detalle debajo (8e).
+            TableColumn("", value: \.registro.fecha) { c in
+                Group {
+                    if let d = Fechas.desdeTexto(c.registro.fecha) {
+                        DiaMac(fecha: d, enUTC: true)
+                    } else {
+                        Text("—").foregroundStyle(.secondary)
+                    }
+                }
+                // El alto de fila se fija en la primera columna: `Table` no
+                // tiene ajuste propio y la fila mide lo que su celda más alta.
+                .frame(height: max(estado.altoDeFila, 50))
             }
-            .width(min: 96, ideal: estrecha ? 104 : 140, max: 190)
+            .width(min: 44, ideal: 48, max: 56)
 
             TableColumn(L.t("Cuenta", "Bank account"), value: \.registro.cuenta) { c in
-                Text(c.registro.cuenta.isEmpty ? "—" : c.registro.cuenta)
-                    .fontWeight(.semibold)
-                    .lineLimit(1)
+                CeldaPrincipalMac(
+                    glifo: GlifoMac(simbolo: "building.columns",
+                                    tinta: c.estado == .pendiente ? Paleta.aviso : Paleta.brand,
+                                    relleno: c.estado == .pendiente ? Paleta.avisoFill : Paleta.brandFill),
+                    titulo: c.registro.cuenta.isEmpty ? "—" : c.registro.cuenta,
+                    detalle: c.titulo)
             }
-            .width(min: 120, ideal: estrecha ? 170 : 220)
+            .width(min: 160, ideal: estrecha ? 220 : 300)
 
             // Los folios ya salen en el inspector: es la que se suelta.
             if !estrecha {
@@ -68,7 +104,7 @@ struct TablaDepositos: View {
                 .width(min: 110, ideal: 140, max: 200)
             }
 
-            TableColumn(L.t("Movimientos", "Items"), value: \.cuantosMovimientos) { c in
+            TableColumn(L.t("Partidas", "Items"), value: \.cuantosMovimientos) { c in
                 Text("\(c.cuantosMovimientos)")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -78,13 +114,7 @@ struct TablaDepositos: View {
 
             TableColumn(L.t("Estado", "Status"), value: \.ordenDeEstado) { c in
                 let (texto, tinta) = c.pastilla
-                Text(texto)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(tinta)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(tinta.opacity(0.14),
-                                in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                PildoraMac(texto: texto, tono: tinta == Paleta.aviso ? .aviso : .ok)
             }
             .width(min: 104, ideal: estrecha ? 118 : 136, max: 190)
 
@@ -96,10 +126,10 @@ struct TablaDepositos: View {
                 .width(min: 70, ideal: 90, max: 130)
             }
 
-            TableColumn(L.t("Importe", "Amount"), value: \.suma) { c in
+            TableColumn(L.t("Monto", "Amount"), value: \.suma) { c in
                 Text(Money.fmt(c.suma))
+                    .font(.system(size: 14, weight: .bold))
                     .monospacedDigit()
-                    .fontWeight(.semibold)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .width(min: 100, ideal: estrecha ? 112 : 140, max: 190)
@@ -108,6 +138,7 @@ struct TablaDepositos: View {
         // TODO el alto de la tabla, también donde no hay datos: con dos filas
         // en pantalla la ventana se llenaba de renglones rayados vacíos.
         .tableStyle(.inset)
+        .alternatingRowBackgrounds(.disabled)
         // **El papel del corte, desde el menú de la fila y con doble clic.**
         // La tabla no tiene un detalle propio donde poner el botón —el
         // inspector es de `VentanaPrincipal`—, y el menú contextual es donde

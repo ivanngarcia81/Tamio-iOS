@@ -86,3 +86,182 @@ struct VistaAncla: NSViewRepresentable {
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }
+
+// MARK: - Las piezas de las tablas del handoff 9 (8a–8m)
+
+/// Los cuatro tonos de cápsula del handoff: verde cuando está hecho, naranja
+/// cuando pide algo, rojo cuando se perdió algo y gris para lo neutro.
+enum TonoMac {
+    case ok, aviso, neg, neu
+
+    var tinta: Color {
+        switch self {
+        case .ok:    return Paleta.brand
+        case .aviso: return Paleta.aviso
+        case .neg:   return Paleta.negativo
+        case .neu:   return Color.primary.opacity(0.78)
+        }
+    }
+
+    var relleno: Color {
+        switch self {
+        case .ok:    return Paleta.brandFill
+        case .aviso: return Paleta.avisoFill
+        case .neg:   return Paleta.negativoFill
+        case .neu:   return Color.primary.opacity(0.08)
+        }
+    }
+}
+
+/// Una cápsula de estado: «Sin depositar», «Contabilizado», «En caja».
+struct PildoraMac: View {
+    let texto: String
+    let tono: TonoMac
+
+    var body: some View {
+        Text(texto)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(tono.tinta)
+            .lineLimit(1)
+            .padding(.horizontal, 9).padding(.vertical, 3)
+            .background(tono.relleno, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .fixedSize()
+    }
+}
+
+/// **El día grande a la izquierda de la fila**: «MIÉ» encima y «7» debajo.
+struct DiaMac: View {
+    let fecha: Date
+    /// Para las fechas guardadas como día de calendario ("2026-10-07"), que se
+    /// leen en UTC para no correrlas un día al oeste de Greenwich.
+    var enUTC = false
+
+    var body: some View {
+        let cal = enUTC ? Fechas.calendarioUTC : Calendar.current
+        let f = L.formateador("EEE")
+        if enUTC { f.timeZone = TimeZone(identifier: "UTC") }
+        return VStack(spacing: 0) {
+            Text(f.string(from: fecha).uppercased().replacingOccurrences(of: ".", with: ""))
+                .font(.system(size: 10, weight: .bold)).kerning(0.3)
+                .foregroundStyle(.secondary)
+            Text("\(cal.component(.day, from: fecha))")
+                .font(.system(size: 20, weight: .bold)).monospacedDigit()
+        }
+        .frame(width: 40)
+    }
+}
+
+/// El icono de la fila, en su cuadro de color.
+struct GlifoMac {
+    let simbolo: String
+    let tinta: Color
+    let relleno: Color
+
+    static let ingreso = GlifoMac(simbolo: "arrow.down", tinta: Paleta.brand, relleno: Paleta.brandFill)
+    static let gasto = GlifoMac(simbolo: "arrow.up", tinta: Paleta.negativo, relleno: Paleta.negativoFill)
+}
+
+/// **La columna principal**: el icono o las iniciales, el nombre en negrita y
+/// el detalle debajo.
+struct CeldaPrincipalMac: View {
+    var glifo: GlifoMac? = nil
+    var iniciales: String? = nil
+    var inicialesActivas = false
+    let titulo: String
+    var detalle: String = ""
+    /// El detalle con letra de máquina: es como escribe el banco.
+    var detalleMono = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let g = glifo {
+                Image(systemName: g.simbolo)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(g.tinta)
+                    .frame(width: 30, height: 30)
+                    .background(g.relleno, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            } else if let ini = iniciales {
+                Text(ini)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(inicialesActivas ? Paleta.brand : .secondary)
+                    .frame(width: 30, height: 30)
+                    .background(inicialesActivas ? Paleta.brandFill : Color.primary.opacity(0.06), in: Circle())
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(titulo).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                if !detalle.isEmpty {
+                    Text(detalle)
+                        .font(detalleMono ? .system(size: 12, design: .monospaced) : .system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+}
+
+/// Una de las tarjetas de totales de arriba de la tabla.
+struct KPIMac: Identifiable {
+    let rotulo: String
+    let valor: String
+    var color: Color = .primary
+    var detalle: String? = nil
+    var colorDetalle: Color = .secondary
+    var id: String { rotulo }
+}
+
+/// **Arriba de cada tabla, los totales que importan** (handoff 9: «ya no hay
+/// filas vacías rayadas: arriba de cada tabla van los totales que importan»).
+struct FranjaKPIMac: View {
+    let kpis: [KPIMac]
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(kpis) { k in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(k.rotulo).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Text(k.valor)
+                        .font(.system(size: 24, weight: .bold)).kerning(-0.5).monospacedDigit()
+                        .foregroundStyle(k.color)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    if let d = k.detalle {
+                        Text(d).font(.system(size: 12)).foregroundStyle(k.colorDetalle).lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .tarjetaMac(14)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension View {
+    /// La tabla dentro de su tarjeta blanca, como en 8a–8m.
+    func tablaEnTarjetaMac() -> some View {
+        self
+            .scrollContentBackground(.hidden)
+            .padding(.horizontal, 6).padding(.top, 4).padding(.bottom, 6)
+            .tarjetaMac(16)
+    }
+
+    /// El margen del contenido de una pantalla de tabla.
+    func margenPantallaMac() -> some View {
+        self
+            .padding(.leading, 22).padding(.trailing, 20)
+            .padding(.top, 6).padding(.bottom, 20)
+            .background(Color.suelo)
+    }
+}
+
+/// **Cuánto mide una tabla con sus filas**, para que la tarjeta no se estire
+/// hasta abajo con dos movimientos. La cabecera y el margen de `.inset` más
+/// cada fila con su separación; medido en la ventana de 1440 (17-oct).
+enum AltoTablaMac {
+    static func para(filas: Int, alto: CGFloat) -> CGFloat {
+        guard filas > 0 else { return 180 }
+        return 56 + CGFloat(filas) * (alto + 12)
+    }
+}

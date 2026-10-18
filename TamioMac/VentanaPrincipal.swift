@@ -84,10 +84,19 @@ struct VentanaPrincipal: View {
                                 .transition(.move(edge: .trailing))
                         }
                     }
-                BarraEstado(estado: textoEstado, hayInspector: seccionAlimentaElInspector)
+                // **Solo cuando hay algo que decir** (handoff 9: la ventana ya
+                // no lleva pie). Se queda para «Cargando…» y los errores, que
+                // no tienen otro sitio donde salir.
+                if !textoEstado.isEmpty {
+                    BarraEstado(estado: textoEstado)
+                }
             }
+            // El título del sistema se sigue declarando —es el del menú
+            // Ventana y el de Misión Control—, pero no se dibuja: en la barra
+            // va el grande con su subtítulo (handoff 9).
             .navigationTitle(estado.seccion.titulo)
             .navigationSubtitle(subtitulo)
+            .toolbar(removing: .title)
             .toolbar { barraDeHerramientas }
         }
         // **El inspector está en todas las pantallas QUE LO ALIMENTAN.**
@@ -386,6 +395,34 @@ struct VentanaPrincipal: View {
     private var barraDeHerramientas: some ToolbarContent {
         @Bindable var estado = estado
 
+        // **El título grande con su subtítulo** (handoff 9, 8a–8m: «título
+        // grande con subtítulo»): 20 pt en negrita y debajo de qué va la
+        // pantalla, como en el iPad. Sin la cápsula de cristal que el sistema
+        // pone a cada elemento de la barra: es un rótulo, no un botón.
+        ToolbarItem(placement: .navigation) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(estado.seccion.titulo)
+                    .font(.system(size: 20, weight: .bold))
+                    .kerning(-0.3)
+                if !subtitulo.isEmpty {
+                    Text(subtitulo)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
+            // **Un hueco fijo y alineado a la izquierda.** Con `fixedSize` la
+            // barra guardaba el ancho del título de la pantalla anterior: uno
+            // más largo se salía por la izquierda, encima del botón de la
+            // barra lateral (Aportantes), y uno más corto quedaba corrido.
+            .frame(width: 340, alignment: .leading)
+            .padding(.leading, 6)
+        }
+        .sharedBackgroundVisibility(.hidden)
+        // Empuja lo demás a su sitio: sin selector de periodo en medio, los
+        // botones se pegaban al título y se montaban encima (Aportantes).
+        ToolbarSpacer(.flexible)
+
         // **El selector de periodo solo donde significa algo.** En Actas o en
         // Configuración no hay nada que encuadrar en un mes.
         if muestraPeriodo {
@@ -526,7 +563,8 @@ struct VentanaPrincipal: View {
         if let vm = vmActual {
             let n = vm.itemsFiltrados.count
             let registros = n == 1 ? L.t("registro", "record") : L.t("registros", "records")
-            let cuenta = "\(n) \(registros) · \(Money.fmt(vm.total))"
+            // Sin el total: lo dicen las tarjetas de arriba de la tabla.
+            let cuenta = "\(n) \(registros)"
             // **El periodo va DELANTE**, como en el handoff ("September 2026 ·
             // 14 records · $19,257.15"). Sin él, "14 registros · $19.257,15"
             // no dice de cuándo, y esta pantalla siempre está encuadrada en un
@@ -554,7 +592,7 @@ struct VentanaPrincipal: View {
             let n = aportantes.itemsFiltrados.count
             let atrasados = aportantes.atrasadosCount
             let p = n == 1 ? L.t("aportante", "contributor") : L.t("aportantes", "contributors")
-            let base = "\(n) \(p) · \(Money.fmt(aportantes.total))"
+            let base = "\(n) \(p)"
             return atrasados == 0 ? base
                 : L.t("\(base) · \(atrasados) atrasados", "\(base) · \(atrasados) behind")
         }
@@ -635,12 +673,6 @@ struct VentanaPrincipal: View {
         if let vm = vmActual {
             if vm.cargando { return L.t("Cargando…", "Loading…") }
             if let e = vm.error { return e }
-            return L.t("\(vm.items.count) movimientos en el aparato",
-                       "\(vm.items.count) movements on this device")
-        }
-        if estado.seccion == .registro {
-            return L.t("\(registro.totalCount) apuntes en el aparato",
-                       "\(registro.totalCount) entries on this device")
         }
         // **Nada, y no un cartel de obra.** Decía «Andamiaje: esta pantalla
         // todavía no lee del motor» en todas las secciones sin contador

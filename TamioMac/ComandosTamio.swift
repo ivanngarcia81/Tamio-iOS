@@ -139,10 +139,17 @@ struct ComandosTamio: Commands {
 
         // MARK: Ir
         //
-        // La maqueta no dibuja este menú —enseña los ⌘1…⌘9 escritos al lado de
-        // cada fila de la barra lateral, y ahí es donde están declarados—.
-        // Aquí solo vive Configuración, porque su ⌘, es el del sistema entero
-        // y tiene que funcionar aunque la barra lateral esté oculta.
+        // **Los ⌘1…⌘9 viven aquí desde el handoff 9** (8a–8m: «sin atajos
+        // visibles, siguen en el menú»). Antes colgaban de las filas de la
+        // barra lateral, escritos al lado de cada rótulo; ahora la barra va
+        // limpia y el menú es el que los enseña. Configuración sigue con su ⌘,
+        // en el menú de la app.
+        CommandMenu(L.t("Ir", "Go")) {
+            ForEach(SeccionMac.allCases.filter { $0 != .config }, id: \.self) { s in
+                Button(s.titulo) { estado.seccion = s }
+                    .modifier(AtajoDeSeccion(tecla: s.atajo))
+            }
+        }
         // MARK: Ayuda
         //
         // De los cuatro del handoff solo entra éste: "Tamio Help", "Keyboard
@@ -173,6 +180,20 @@ struct ComandosTamio: Commands {
                 estado.seccion = .config
                 estado.pidiendoCierreSesion = true
             }
+        }
+    }
+}
+
+/// `keyboardShortcut` no acepta `nil`, y «sin atajo» es lo que les pasa a
+/// Agenda, Servicios, Cartas, Informes y Banco.
+private struct AtajoDeSeccion: ViewModifier {
+    let tecla: Character?
+
+    func body(content: Content) -> some View {
+        if let tecla {
+            content.keyboardShortcut(KeyEquivalent(tecla), modifiers: .command)
+        } else {
+            content
         }
     }
 }

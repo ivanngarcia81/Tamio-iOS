@@ -189,9 +189,6 @@ struct BarraLateral: View {
                         .padding(.vertical, 1)
                         .background(Paleta.negativo, in: Capsule())
                 }
-                Text(s.atajoEscrito)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.tertiary)
             }
             .foregroundStyle(activa ? Paleta.brand : Color.primary)
             .padding(.horizontal, 8)
@@ -201,13 +198,9 @@ struct BarraLateral: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // **El atajo cuelga de la fila y no de un menú "Ir".**
-        //
-        // La maqueta enseña ⌘1…⌘9 escrito al lado de cada rótulo, que es donde
-        // alguien los va a buscar. Colgarlo del botón hace las dos cosas a la
-        // vez: registra el atajo mientras la ventana está al frente y lo
-        // documenta donde se ve.
-        .modifier(AtajoSeccion(tecla: s.atajo))
+        // **Sin el ⌘1…⌘9 escrito al lado** (handoff 9, 8a–8m: «sin atajos
+        // visibles, siguen en el menú»). Viven en el menú Ir de
+        // `ComandosTamio`, que es donde un Mac los enseña.
     }
 
     // MARK: - Quién ha entrado
@@ -245,21 +238,6 @@ struct BarraLateral: View {
         case .administrador: return L.t("Administrador", "Administrator")
         case .tesorero:      return L.t("Tesorero", "Treasurer")
         case .secretaria:    return L.t("Secretaría", "Secretary")
-        }
-    }
-}
-
-/// `keyboardShortcut` no acepta `nil`, y "sin atajo" es justo lo que les pasa
-/// a Agenda y Configuración. Un modificador resuelve lo que un `if` dentro del
-/// `body` no puede sin cambiar el tipo de la vista.
-private struct AtajoSeccion: ViewModifier {
-    let tecla: Character?
-
-    func body(content: Content) -> some View {
-        if let tecla {
-            content.keyboardShortcut(KeyEquivalent(tecla), modifiers: .command)
-        } else {
-            content
         }
     }
 }

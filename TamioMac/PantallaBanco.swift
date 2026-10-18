@@ -511,6 +511,9 @@ struct PantallaBanco: View {
     @State private var lista: Lista = .sinApuntar
     @State private var filtro = BancoRepository.Filtro(cuentaId: nil, mes: Fechas.claveMes())
     @State private var sinApuntar: [BancoLineaFila] = []
+    /// «Tamio sugiere» de cada línea (8f), calculado una vez por lista y no
+    /// en cada celda: buscar candidatos lee la base, y una tabla pinta muchas.
+    @State private var sugerencias: [String: SugerenciaFila] = [:]
     @State private var pendientes: [BancoLineaFila] = []
     @State private var pagosTarjeta: [BancoLineaFila] = []
     @State private var sinLlegar: [BancoRepository.Apunte] = []
@@ -829,6 +832,7 @@ struct PantallaBanco: View {
             }
         }
         .tableStyle(.inset)
+        .alternatingRowBackgrounds(.disabled)
     }
 
     /// Sin permiso, una sola fila elegible (para ver el inspector «Podría ser»).
@@ -840,47 +844,75 @@ struct PantallaBanco: View {
 
     private var tablaSinApuntar: some View {
         Table(filasSinApuntar, selection: acciones ? $seleccion : seleccionUna) {
-                TableColumn(L.t("Fecha", "Date")) { l in
-                    HStack(spacing: 5) {
-                        if l.emparejadoTipo == "linea" { Image(systemName: "arrow.left.arrow.right").foregroundStyle(.secondary) }
-                        Text(Fechas.diaLegibleCorto(l.fecha))
+                // El día grande (8f).
+                TableColumn("") { l in
+                    Group {
+                        if let d = Fechas.desdeTexto(l.fecha) { DiaMac(fecha: d, enUTC: true) }
+                        else { Text(Fechas.diaLegibleCorto(l.fecha)) }
                     }
-                    .foregroundStyle(l.pendiente ? .tertiary : .primary)
-                    .frame(height: ventana.altoDeFila)
+                    .opacity(l.pendiente ? 0.45 : 1)
+                    .frame(height: max(ventana.altoDeFila, 48))
                 }
-                .width(min: 64, ideal: 78, max: 110)
-                // Fecha, comercio y después como lo escribe el banco (Iván, 3-oct):
-                // el nombre limpio con su logo es lo que se busca con la vista.
-                TableColumn(L.t("Comercio", "Merchant")) { l in
-                    HStack(spacing: 6) {
-                        // El mismo icono que en el iPhone (2-oct).
-                        BancoIcono(linea: l, esPagoTarjeta: l.emparejadoTipo == "linea", tamano: 20)
-                        Text(l.comercio.isEmpty ? "—" : l.comercio).fontWeight(l.pendiente ? .regular : .semibold)
-                        if l.pendiente {
-                            Text(L.t("PENDIENTE", "PENDING"))
-                                .font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.secondary)
-                                .padding(.horizontal, 5).padding(.vertical, 1)
-                                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(style: StrokeStyle(lineWidth: 0.8, dash: [2, 2])).foregroundStyle(.secondary))
+                .width(min: 44, ideal: 48, max: 56)
+                // **El nombre limpio con su logo y, debajo, como lo escribe el
+                // banco** (8f): las dos cosas que antes eran dos columnas. El
+                // nombre es lo que se busca con la vista (Iván, 3-oct); el
+                // texto del banco, lo que se cuadra contra el estado de cuenta.
+                TableColumn(L.t("Movimiento · como lo escribe el banco", "Entry · as the bank writes it")) { l in
+                    HStack(spacing: 10) {
+                        BancoIcono(linea: l, esPagoTarjeta: l.emparejadoTipo == "linea", tamano: 30)
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 6) {
+                                if l.emparejadoTipo == "linea" {
+                                    Image(systemName: "arrow.left.arrow.right").foregroundStyle(.secondary)
+                                }
+                                Text(l.comercio.isEmpty ? l.nombre.capitalized : l.comercio)
+                                    .font(.system(size: 14, weight: l.pendiente ? .regular : .semibold))
+                                if l.pendiente {
+                                    Text(L.t("PENDIENTE", "PENDING"))
+                                        .font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.secondary)
+                                        .padding(.horizontal, 5).padding(.vertical, 1)
+                                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(style: StrokeStyle(lineWidth: 0.8, dash: [2, 2])).foregroundStyle(.secondary))
+                                }
+                            }
+                            Text(l.nombre).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
                         }
+                        .lineLimit(1)
                     }
-                    .lineLimit(1)
                     .foregroundStyle(l.pendiente ? .tertiary : .primary)
                 }
-                .width(min: 110, ideal: 170)
-                TableColumn(L.t("Como lo escribe el banco", "As the bank writes it")) { l in
-                    Text(l.nombre).font(.system(size: 12, design: .monospaced)).lineLimit(1)
-                        .foregroundStyle(l.pendiente ? .tertiary : .primary)
-                }
-                .width(min: 150, ideal: 230)
+                .width(min: 200, ideal: 330)
                 TableColumn(L.t("Cuenta", "Account")) { l in etiquetaCuenta(l) }
-                    .width(min: 70, ideal: 100, max: 140)
-                TableColumn(L.t("Importe", "Amount")) { l in
-                    Text(BancoTextos.monto(l.monto)).monospacedDigit().fontWeight(.semibold)
+                    .width(min: 60, ideal: 70, max: 120)
+                TableColumn(L.t("Tamio sugiere", "Tamio suggests")) { l in
+                    if let s = sugerencias[l.id] { PildoraMac(texto: s.texto, tono: s.tono) }
+                    else { Text("—").foregroundStyle(.tertiary) }
+                }
+                .width(min: 110, ideal: 170, max: 240)
+                TableColumn(L.t("Monto", "Amount")) { l in
+                    Text(BancoTextos.monto(l.monto)).font(.system(size: 14, weight: .bold)).monospacedDigit()
                         .foregroundStyle(l.pendiente ? Color.secondary : (l.monto > 0 ? Paleta.brand : Paleta.negativo))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .width(min: 90, ideal: 110, max: 140)
             }
+            .task(id: filasSinApuntar.map(\.id)) { calcularSugerencias() }
+    }
+
+    /// Lo primero que casa en Tamio, en verde; si no hay, lo que se crearía.
+    private func calcularSugerencias() {
+        var d: [String: SugerenciaFila] = [:]
+        for l in filasSinApuntar where !l.pendiente && l.emparejadoTipo != "linea" {
+            if let c = BancoRepository.candidatos(para: l, maximo: 1).first {
+                d[l.id] = SugerenciaFila(texto: c.apunte.titulo, tono: .ok)
+            } else {
+                let p = BancoRepository.propuesta(para: l)
+                d[l.id] = p.categoria.isEmpty
+                    ? SugerenciaFila(texto: l.monto < 0 ? L.t("Crear gasto", "Create expense") : L.t("Crear ingreso", "Create income"), tono: .neu)
+                    : SugerenciaFila(texto: Catalogos.etiquetaDeCategoria(p.categoria), tono: .neu)
+            }
+        }
+        sugerencias = d
     }
 
     private var tablaSinLlegar: some View {
@@ -2026,4 +2058,10 @@ private struct VistaPreviaConciliacionMac: View {
             op.run()
         }
     }
+}
+
+/// Lo que la columna «Tamio sugiere» enseña de una línea.
+struct SugerenciaFila: Equatable {
+    let texto: String
+    let tono: TonoMac
 }

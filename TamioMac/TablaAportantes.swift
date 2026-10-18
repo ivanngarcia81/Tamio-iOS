@@ -26,14 +26,47 @@ struct TablaAportantes: View {
     /// inspector»). `Table` nace en el ancho ideal de sus columnas y no las
     /// encoge, así que por debajo de esa suma las últimas quedaban fuera de la
     /// vista. `ViewThatFits` y no medir el ancho, como en `TablaMovimientos`.
-    private static let anchoCompleto: CGFloat = 260 + 120 + 124 + 120 + 140 + 5 * 17 + 20
+    private static let anchoCompleto: CGFloat = 300 + 120 + 120 + 140 + 4 * 17 + 32
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            tabla(estrecha: false)
-                .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
-            tabla(estrecha: true)
+        VStack(spacing: 14) {
+            FranjaKPIMac(kpis: kpis)
+            ViewThatFits(in: .horizontal) {
+                tabla(estrecha: false)
+                    .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
+                tabla(estrecha: true)
+            }
+            .tablaEnTarjetaMac()
+            .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, 44)))
+            Spacer(minLength: 0)
         }
+        .margenPantallaMac()
+    }
+
+    /// Lo aportado en el año, cuántos aportaron y cómo suelen hacerlo (8c).
+    private var kpis: [KPIMac] {
+        let todos = vm.itemsFiltrados
+        let con = todos.filter { $0.total(anio: anio) > 0 }.count
+        let total = todos.reduce(0) { $0 + $1.total(anio: anio) }
+        let porFrecuencia = Dictionary(grouping: todos, by: \.frecuencia)
+        let comun = porFrecuencia.max { $0.value.count < $1.value.count }
+        let frecuencia: KPIMac
+        if let comun, comun.value.count == todos.count {
+            frecuencia = KPIMac(rotulo: L.t("Frecuencia", "Frequency"), valor: comun.key.etiqueta,
+                                detalle: L.t("Todos los aportantes", "Every contributor"))
+        } else if let comun {
+            frecuencia = KPIMac(rotulo: L.t("Frecuencia más común", "Most common frequency"), valor: comun.key.etiqueta,
+                                detalle: L.t("\(comun.value.count) de \(todos.count)", "\(comun.value.count) of \(todos.count)"))
+        } else {
+            frecuencia = KPIMac(rotulo: L.t("Frecuencia", "Frequency"), valor: "—")
+        }
+        return [
+            KPIMac(rotulo: L.t("Aportado en \(String(anio))", "Given in \(String(anio))"),
+                   valor: Money.fmt(total), color: Paleta.brand),
+            KPIMac(rotulo: L.t("Con aportes este año", "Gave this year"),
+                   valor: L.t("\(con) de \(todos.count)", "\(con) of \(todos.count)")),
+            frecuencia,
+        ]
     }
 
     private func tabla(estrecha: Bool) -> some View {
@@ -41,7 +74,11 @@ struct TablaAportantes: View {
 
             TableColumn(L.t("Nombre", "Name"), value: \.nombre) { a in
                 HStack(spacing: 8) {
-                    Text(a.nombre).fontWeight(.semibold).lineLimit(1)
+                    // Las iniciales y la frecuencia debajo del nombre (8c); en
+                    // verde quien ya aportó este año.
+                    CeldaPrincipalMac(iniciales: a.iniciales,
+                                      inicialesActivas: a.total(anio: anio) > 0,
+                                      titulo: a.nombre, detalle: a.frecuencia.etiqueta)
                     // **Quién lleva tiempo sin aportar, marcado en la fila.**
                     // Es la pregunta que trae a alguien a esta pantalla, y
                     // enterrarla en una columna aparte la esconde.
@@ -57,9 +94,9 @@ struct TablaAportantes: View {
                 }
                 // El alto de fila se fija en la primera columna: `Table` no
                 // tiene ajuste propio y la fila mide lo que su celda más alta.
-                .frame(height: estado.altoDeFila)
+                .frame(height: max(estado.altoDeFila, 44))
             }
-            .width(min: 140, ideal: estrecha ? 220 : 260)
+            .width(min: 160, ideal: estrecha ? 240 : 300)
 
             // Ya sale en el inspector: es la que se suelta.
             if !estrecha {
@@ -70,11 +107,6 @@ struct TablaAportantes: View {
                 .width(min: 100, ideal: 120, max: 170)
             }
 
-            TableColumn(L.t("Frecuencia", "Frequency"), value: \.frecuencia.rawValue) { a in
-                Text(a.frecuencia.etiqueta).foregroundStyle(.secondary)
-            }
-            .width(min: 90, ideal: estrecha ? 104 : 124, max: 170)
-
             TableColumn(L.t("Último aporte", "Last gift"), value: \.ordenUltimoAporte) { a in
                 // En la zona de la iglesia (Eastern), como en el iPhone y el iPad.
                 Text(a.ultimoAporte.map {
@@ -84,11 +116,11 @@ struct TablaAportantes: View {
             }
             .width(min: 80, ideal: estrecha ? 90 : 120, max: 170)
 
-            TableColumn(L.t("Acumulado", "Year to date"), value: \.nombre) { a in
+            TableColumn(L.t("Total \(String(anio))", "Total \(String(anio))"), value: \.nombre) { a in
                 let t = a.total(anio: anio)
                 Text(t == 0 ? "—" : Money.fmt(t))
                     .monospacedDigit()
-                    .fontWeight(t == 0 ? .regular : .semibold)
+                    .font(.system(size: 14, weight: t == 0 ? .regular : .bold))
                     .foregroundStyle(t == 0 ? .tertiary : .primary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -98,6 +130,7 @@ struct TablaAportantes: View {
         // TODO el alto de la tabla, también donde no hay datos: con dos filas
         // en pantalla la ventana se llenaba de renglones rayados vacíos.
         .tableStyle(.inset)
+        .alternatingRowBackgrounds(.disabled)
         // **Importar cuelga del menú contextual, también sobre el hueco.** Con
         // `forSelectionType` el menú sale igual al pulsar donde no hay filas
         // (`ids` vacío), que es justo donde se busca en una tabla vacía: la

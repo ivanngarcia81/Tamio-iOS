@@ -230,12 +230,6 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Cómo se escribe el atajo al lado del rótulo, como en la maqueta.
-    var atajoEscrito: String {
-        if let atajo { return "⌘\(atajo)" }
-        return self == .config ? "⌘," : ""
-    }
-
     /// Las de un grupo, en orden de declaración.
     static func del(_ grupo: Grupo) -> [SeccionMac] {
         allCases.filter { $0.grupo == grupo }
