@@ -1,17 +1,15 @@
 import SwiftUI
 import Charts
 
-/// **Registro de servicios, según el handoff.**
+/// **Registro de servicios, según el handoff 9 (8i): maestro y detalle.**
 ///
-/// La primera versión fue una tabla, hecha cuando el handoff no dibujaba esta
-/// pantalla. Ahora la dibuja y es maestro-detalle: la lista de cultos a la
-/// izquierda en 300 pt, y a la derecha todo lo del culto elegido —los conteos,
-/// el roster de los puestos habituales, el orden del culto, los visitantes y
-/// el histórico de asistencia—.
+/// A la izquierda los cultos en tarjetas, con las pestañas Todos y Sin equipo.
+/// A la derecha el culto elegido: quién dirige y predica, la asistencia en una
+/// barra partida, el rol del servicio puesto por puesto y, debajo, el orden,
+/// las visitas y el historial.
 ///
-/// Es mejor forma que la tabla para esto, y se ve el porqué en el contenido:
-/// un culto tiene siete puestos, un orden con horas y una lista de visitantes.
-/// Nada de eso entra en una fila.
+/// Lo que falta se asigna donde se ve: «+ Asignar» abre un cuadrito con el
+/// nombre y se guarda en el culto, como la tarjeta de puesto del iPad (4p).
 struct PantallaServicios: View {
     let vm: ServiciosViewModel
     @Binding var seleccion: String?
@@ -25,28 +23,50 @@ struct PantallaServicios: View {
     /// El culto cuya hoja de culto se está mirando antes de compartirla.
     @State private var hojaDeCulto: Servicio?
 
+    @State private var pestana: Pestana = .todos
+    @State private var asignando: Hueco?
+    @State private var nombre = ""
+
+    enum Pestana: Hashable { case todos, sinEquipo }
+
+    /// Lo que se está asignando: quién dirige, quién predica o un puesto.
+    enum Hueco: Hashable {
+        case dirige, predica
+        case puesto(clave: String, id: String?)
+    }
+
+    private var filtrados: [Servicio] {
+        pestana == .todos ? vm.lista : vm.lista.filter { $0.estadoRoster != .completo }
+    }
+
     private var elegido: Servicio? {
-        vm.lista.first { $0.id == seleccion } ?? vm.lista.first
+        vm.lista.first { $0.id == seleccion } ?? filtrados.first
+    }
+
+    /// «SEPTIEMBRE 2026» si todos caen en un mes; si no, «CULTOS».
+    private var rotulo: String {
+        RotuloMesMac.de(vm.lista.map(\.fecha), siVarios: L.t("CULTOS", "SERVICES"))
+    }
+
+    static func tono(_ e: EstadoRoster) -> TonoMac { e == .completo ? .ok : .aviso }
+
+    static func etiqueta(_ e: EstadoRoster) -> String {
+        e == .sinAsignar ? L.t("Sin equipo", "No team") : e.etiqueta
     }
 
     var body: some View {
-        // **`HStack` y no `HSplitView`, y es por una medida.**
-        //
-        // El `HSplitView` de macOS no comprime por debajo del tamaño IDEAL de
-        // sus paneles, así que esta pantalla imponía un ancho mínimo de ventana
-        // de más de **2000 puntos** —más que la pantalla de Iván— y la ventana
-        // se quedaba estancada: no se podía achicar ni ajustar. Medido con
-        // `set size` en las quince secciones; las tres que usaban `HSplitView`
-        // —Reportes, Cartas y Registro de servicios— eran las únicas que no
-        // cedían, contra los 964 de una tabla.
-        //
-        // Lo que se pierde es arrastrar el divisor. Lo que se gana es que la
-        // ventana se pueda usar en media pantalla, que es como se trabaja con
-        // dos ventanas al lado.
+        // **`HStack` y no `HSplitView`, y es por una medida.** El `HSplitView`
+        // no comprime por debajo del tamaño IDEAL de sus paneles: esta pantalla
+        // imponía más de 2000 pt de ventana. Se pierde arrastrar el divisor.
         HStack(spacing: 0) {
-            lista
-                .frame(width: 268)
-                    Divider()
+            ColumnaMaestraMac(
+                pestanas: [(.todos, L.t("Todos", "All"), vm.lista.count),
+                           (.sinEquipo, L.t("Sin equipo", "No team"),
+                            vm.lista.filter { $0.estadoRoster != .completo }.count)],
+                pestana: $pestana, rotulo: rotulo
+            ) {
+                ForEach(filtrados) { tarjeta($0) }
+            }
             detalle
                 .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
                 // En el detalle y no junto a las otras dos hojas: tres
@@ -55,6 +75,20 @@ struct PantallaServicios: View {
                 .sheet(item: $hojaDeCulto) { culto in
                     VistaPreviaHojaCulto(servicio: culto)
                 }
+        }
+        .background(Color.suelo)
+        .onChange(of: estado.pedido) {
+            switch estado.pedido {
+            case .asistenciaServicio:
+                tomandoLista = elegido; estado.pedido = nil
+            case .equipoServicio:
+                // «Asignar equipo» abre el primer puesto que falta.
+                if let s = elegido, let h = filasDeRol(s).first(where: { !$0.asignado }) {
+                    nombre = ""; asignando = .puesto(clave: h.clave, id: h.id)
+                }
+                estado.pedido = nil
+            default: break
+            }
         }
         .sheet(isPresented: Binding(
             get: { estado.pidiendoAlta },
@@ -75,69 +109,34 @@ struct PantallaServicios: View {
                 }
             }
         }
-        .toolbar {
-            // **"Tomar asistencia" cuelga del culto elegido**, no de la
-            // sección: es lo que se le hace a UNO, como el seguimiento de una
-            // persona. Por eso no va en el ⌥⌘N, que crea.
-            ToolbarItem(placement: .automatic) {
-                Button(L.t("Tomar asistencia…", "Take attendance…")) {
-                    tomandoLista = elegido
-                }
-                .disabled(elegido == nil)
-            }
-            // Al lado de «Tomar asistencia», como lo dibuja el handoff: el
-            // papel es del culto elegido, igual que la lista.
-            ToolbarItem(placement: .automatic) {
-                Button(L.t("Hoja de culto (PDF)", "Service sheet (PDF)")) {
-                    hojaDeCulto = elegido
-                }
-                .disabled(elegido == nil)
-            }
-        }
     }
 
-    // MARK: - La lista
+    // MARK: - La columna
 
-    private var lista: some View {
-        List(vm.lista, selection: $seleccion) { s in
-            HStack(spacing: 12) {
-                // El bloque de fecha, como en la maqueta: día de la semana
-                // arriba y número debajo.
-                VStack(spacing: 0) {
-                    Text(s.diaSemana)
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.secondary)
-                    Text(s.numDia)
-                        .font(.system(size: 16, weight: .semibold))
-                        .monospacedDigit()
-                }
-                .frame(width: 34)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(s.titulo)
-                        .font(.system(size: 13, weight: .semibold))
-                        .lineLimit(1)
-                    Text(s.fechaLegible)
-                        .font(.system(size: 11.5))
+    private func tarjeta(_ s: Servicio) -> some View {
+        let el = elegido?.id == s.id
+        let filas = filasDeRol(s)
+        return TarjetaMaestraMac(elegida: el, accion: { seleccion = s.id }) {
+            DiaMaestroMac(clave: s.fecha, elegida: el)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text(Fechas.diaLegible(s.fecha))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                    Spacer(minLength: 0)
+                    PildoraMac(texto: Self.etiqueta(s.estadoRoster), tono: Self.tono(s.estadoRoster), chica: true)
                 }
-                Spacer(minLength: 0)
-                pastillaRoster(s.estadoRoster)
+                Text(s.titulo).font(.system(size: 14, weight: .bold)).lineLimit(1)
+                Text([s.totalAsistencia == 0 ? "" : L.t("\(s.totalAsistencia) personas", "\(s.totalAsistencia) people"),
+                      L.t("\(filas.filter(\.asignado).count) de \(filas.count) roles",
+                          "\(filas.filter(\.asignado).count) of \(filas.count) roles")]
+                        .filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            .padding(.vertical, 3)
-            .tag(s.id)
         }
-    }
-
-    private func pastillaRoster(_ e: EstadoRoster) -> some View {
-        Text(e.etiqueta)
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(e.estadoVisual.color)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 1)
-            .background(e.estadoVisual.color.opacity(0.14),
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
     // MARK: - El detalle
@@ -147,19 +146,24 @@ struct PantallaServicios: View {
         if let s = elegido {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 10) {
+                        Spacer(minLength: 0)
+                        // **"Tomar asistencia" cuelga del culto elegido**, no de
+                        // la sección: es lo que se le hace a UNO. Por eso no va
+                        // en el ⌥⌘N, que crea.
+                        Button(L.t("Tomar asistencia…", "Take attendance…")) { tomandoLista = s }
+                        Button(L.t("Hoja del servicio (PDF)", "Service sheet (PDF)")) { hojaDeCulto = s }
+                    }
                     encabezado(s)
-                    conteos(s)
-                    // **Lado a lado si caben, y si no uno debajo del otro.**
-                    // A media pantalla (900 pt) cada panel se quedaba en ~160
-                    // pt, y con la etiqueta fija de 110 el nombre partía
-                    // «Assign person» letra por letra (24-sep). `ViewThatFits`
-                    // elige dentro del layout, sin medir ni guardar anchos.
-                    parDePaneles { roster(s) } _: { orden(s) }
-                    parDePaneles { visitantes(s) } _: { historico(s) }
+                    asistencia(s)
+                    rol(s)
+                    tresTarjetas(s)
                 }
-                .padding(22)
+                .frame(maxWidth: 900)
+                .frame(maxWidth: .infinity)
+                .padding(.leading, 22).padding(.trailing, 20)
+                .padding(.top, 8).padding(.bottom, 20)
             }
-            .background(Color.suelo)
         } else {
             ContentUnavailableView {
                 Label(L.t("Ningún culto elegido", "No service selected"), systemImage: "book")
@@ -167,256 +171,322 @@ struct PantallaServicios: View {
                 Text(L.t("Elige uno de la lista para ver su ficha.",
                          "Pick one from the list to see its details."))
             }
-            .background(Color.suelo)
         }
     }
 
     private func encabezado(_ s: Servicio) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(s.titulo).font(.system(size: 20, weight: .bold))
-            Text(s.fechaLegible)
-                .font(.system(size: 12.5))
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Fechas.desdeTexto(s.fecha).map {
+                    let f = L.formateador(L.t("EEEE d MMM yyyy", "EEEE, MMM d, yyyy"))
+                    f.timeZone = TimeZone(identifier: "UTC")
+                    return f.string(from: $0).uppercased()
+                 } ?? s.fechaLegible)
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.secondary)
-                .padding(.top, 2)
-
+            Text(s.titulo)
+                .font(.system(size: 24, weight: .heavy)).kerning(-0.5)
             if !s.tituloMensaje.isEmpty || !s.textoBiblico.isEmpty {
-                VStack(alignment: .leading, spacing: 3) {
-                    if !s.tituloMensaje.isEmpty {
-                        Text(s.tituloMensaje).font(.system(size: 14, weight: .semibold))
-                    }
-                    if !s.textoBiblico.isEmpty {
-                        Text(s.textoBiblico)
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.top, 12)
+                Text([s.tituloMensaje, s.textoBiblico].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
             }
-
             HStack(spacing: 18) {
-                quien(L.t("Dirige", "Led by"), s.dirige)
-                quien(L.t("Predica", "Preacher"), s.predica)
+                quien(L.t("Dirige", "Leads"), s.dirige, .dirige, s)
+                quien(L.t("Predica", "Preaches"), s.predica, .predica, s)
             }
-            .padding(.top, 12)
+            .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .tarjetaMac(14)
+        .padding(.horizontal, 18).padding(.vertical, 16)
+        .tarjetaMac(16)
     }
 
-    private func quien(_ rotulo: String, _ nombre: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(rotulo).font(.system(size: 11)).foregroundStyle(.secondary)
-            Text(nombre.isEmpty ? "—" : nombre)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(nombre.isEmpty ? .tertiary : .primary)
-        }
-    }
-
-    /// Los cuatro conteos y, debajo, la proporción contra el padrón.
-    private func conteos(_ s: Servicio) -> some View {
-        let datos = [
-            (L.t("Niños", "Children"), s.ninos),
-            (L.t("Jóvenes", "Youth"), s.jovenes),
-            (L.t("Adultos", "Adults"), s.adultos),
-            (L.t("Total presentes", "Total present"), s.totalAsistencia),
-        ]
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                ForEach(Array(datos.enumerated()), id: \.offset) { i, d in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(d.0).font(.system(size: 11.5)).foregroundStyle(.secondary)
-                        // **Cero no es lo mismo que "no se contó".** Un culto al
-                        // que no vino nadie no existe; lo que existe es un culto
-                        // cuya asistencia nadie apuntó.
-                        Text(s.totalAsistencia == 0 ? "—" : "\(d.1)")
-                            .font(.system(size: 21, weight: .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(i == 3 ? Paleta.brand : .primary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-            if let a = s.contraPadron {
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack {
-                        Text("\(Int(a.pct * 100))%")
-                            .font(.system(size: 13, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(Paleta.brand)
-                        Spacer(minLength: 6)
-                        Text(L.t("\(a.presentes) de \(a.total) en el padrón",
-                                 "\(a.presentes) of \(a.total) on the roster"))
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
-                    }
-                    GeometryReader { g in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(.quaternary)
-                            Capsule().fill(Paleta.brand)
-                                .frame(width: g.size.width * CGFloat(min(1, a.pct)))
-                        }
-                    }
-                    .frame(height: 8)
-                }
-                .padding(.top, 14)
-            }
-        }
-        .padding(16)
-        .tarjetaMac(14)
-    }
-
-    private func parDePaneles<A: View, B: View>(@ViewBuilder _ a: () -> A,
-                                                 @ViewBuilder _ b: () -> B) -> some View {
-        let a = a(), b = b()
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 12) { a; b }
-            VStack(alignment: .leading, spacing: 12) { a; b }
-        }
-    }
-
-    private func roster(_ s: Servicio) -> some View {
-        panel(L.t("ROSTER", "ROSTER")) {
-            if s.puestos.isEmpty {
-                nada(L.t("Este culto no tiene puestos definidos.",
-                         "This service has no posts defined."))
+    private func quien(_ rotulo: String, _ persona: String, _ h: Hueco, _ s: Servicio) -> some View {
+        HStack(spacing: 6) {
+            Text(rotulo).font(.system(size: 13)).foregroundStyle(.secondary)
+            if persona.isEmpty {
+                botonAsignar(L.t("+ Asignar", "+ Assign"), h, s, naranja: true)
             } else {
-                VStack(spacing: 0) {
-                    ForEach(s.puestos) { p in
-                        HStack(spacing: 10) {
-                            Text(p.etiqueta)
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 110, alignment: .leading)
-                            // Los huecos se dicen, y en ámbar: es lo que hay
-                            // que resolver antes del domingo.
-                            Text(p.asignado ? p.nombre : L.t("Asignar encargado", "Assign person"))
-                                .font(.system(size: 12.5, weight: p.asignado ? .medium : .regular))
-                                .foregroundStyle(p.asignado ? .primary : Color.secondary)
-                            Spacer(minLength: 0)
+                Text(persona).font(.system(size: 13, weight: .semibold))
+            }
+        }
+    }
+
+    /// La asistencia grande y la barra partida por edades.
+    private func asistencia(_ s: Servicio) -> some View {
+        let grupos: [(String, Int, Color)] = [
+            (L.t("Niños", "Children"), s.ninos, Color(red: 0xF2 / 255, green: 0xA6 / 255, blue: 0x5A / 255)),
+            (L.t("Jóvenes", "Youth"), s.jovenes, Color(red: 0x4F / 255, green: 0xA7 / 255, blue: 0x7B / 255)),
+            (L.t("Adultos", "Adults"), s.adultos, Paleta.brand),
+        ]
+        let total = s.totalAsistencia
+        return HStack(spacing: 22) {
+            VStack(alignment: .leading, spacing: 0) {
+                RotuloMac(texto: L.t("ASISTENCIA", "ATTENDANCE"))
+                // **Cero no es lo mismo que "no se contó".**
+                Text(total == 0 ? "—" : "\(total)")
+                    .font(.system(size: 40, weight: .heavy)).kerning(-1).monospacedDigit()
+                    .foregroundStyle(total == 0 ? Color.secondary : Paleta.brand)
+                Text(s.contraPadron.map { L.t("personas · \(Int($0.pct * 100))% del padrón",
+                                              "people · \(Int($0.pct * 100))% of the roster") }
+                     ?? (total == 0 ? L.t("sin contar", "not counted") : L.t("personas", "people")))
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            .fixedSize()
+            VStack(alignment: .leading, spacing: 10) {
+                GeometryReader { g in
+                    HStack(spacing: 2) {
+                        ForEach(Array(grupos.enumerated()), id: \.offset) { _, x in
+                            if x.1 > 0 {
+                                Rectangle().fill(x.2)
+                                    .frame(width: max(0, (g.size.width - 4) * CGFloat(x.1) / CGFloat(max(total, 1))))
+                            }
                         }
-                        .padding(.vertical, 6)
-                        .overlay(alignment: .bottom) { Divider() }
+                        if total == 0 { Rectangle().fill(Color.primary.opacity(0.08)) }
+                    }
+                    .clipShape(Capsule())
+                }
+                .frame(height: 12)
+                HStack(spacing: 8) {
+                    ForEach(Array(grupos.enumerated()), id: \.offset) { _, x in
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(spacing: 5) {
+                                Circle().fill(x.2).frame(width: 8, height: 8)
+                                Text(x.0).font(.system(size: 12)).foregroundStyle(.secondary)
+                            }
+                            Text(total == 0 ? "—" : "\(x.1)")
+                                .font(.system(size: 18, weight: .bold)).monospacedDigit()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .padding(.top, 10)
             }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 16)
+        .tarjetaMac(16)
+    }
+
+    struct FilaRol: Identifiable {
+        let clave: String
+        let id: String?
+        let nombre: String
+        var asignado: Bool { !nombre.trimmingCharacters(in: .whitespaces).isEmpty }
+        var etiqueta: String { Puestos.etiqueta(clave) }
+    }
+
+    /// Los puestos del culto, o los siete habituales si aún no tiene ninguno.
+    func filasDeRol(_ s: Servicio) -> [FilaRol] {
+        s.puestos.isEmpty
+            ? Puestos.habituales.map { FilaRol(clave: $0, id: nil, nombre: "") }
+            : s.puestos.map { FilaRol(clave: $0.puesto, id: $0.id, nombre: $0.nombre) }
+    }
+
+    private func rol(_ s: Servicio) -> some View {
+        let filas = filasDeRol(s)
+        let hechos = filas.filter(\.asignado).count
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                RotuloMac(texto: L.t("ROL DEL SERVICIO", "SERVICE ROSTER"))
+                Spacer(minLength: 6)
+                Text(L.t("\(hechos) de \(filas.count) asignados", "\(hechos) of \(filas.count) assigned"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(hechos == filas.count ? Paleta.brand : Paleta.aviso)
+            }
+            .padding(.bottom, 6)
+            ForEach(Array(filas.enumerated()), id: \.offset) { i, f in
+                HStack(spacing: 12) {
+                    Image(systemName: Self.icono(f.clave))
+                        .font(.system(size: 13))
+                        .foregroundStyle(f.asignado ? Paleta.brand : .secondary)
+                        .frame(width: 30, height: 30)
+                        .background {
+                            if f.asignado {
+                                Circle().fill(Paleta.brandFill)
+                            } else {
+                                Circle().strokeBorder(Color.primary.opacity(0.3),
+                                                      style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                            }
+                        }
+                    Text(f.etiqueta).font(.system(size: 14, weight: .semibold))
+                    Spacer(minLength: 8)
+                    if f.asignado { Text(f.nombre).font(.system(size: 13)).foregroundStyle(.secondary) }
+                    botonAsignar(f.asignado ? L.t("Cambiar", "Change") : L.t("Asignar", "Assign"),
+                                 .puesto(clave: f.clave, id: f.id), s, naranja: false)
+                }
+                .padding(.vertical, 7)
+                .overlay(alignment: .top) { if i > 0 { Divider() } }
+            }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .tarjetaMac(16)
+    }
+
+    static func icono(_ clave: String) -> String {
+        switch clave {
+        case "predicacion": return "book"
+        case "alabanza":    return "music.note"
+        case "ujieres":     return "person"
+        case "ofrenda":     return "dollarsign.circle"
+        case "sonido":      return "speaker.wave.2"
+        case "ninos":       return "figure.and.child.holdinghands"
+        case "oracion":     return "heart"
+        default:            return "person.crop.circle"
+        }
+    }
+
+    /// El botón que abre el cuadrito del nombre, colgado de sí mismo.
+    private func botonAsignar(_ t: String, _ h: Hueco, _ s: Servicio, naranja: Bool) -> some View {
+        Button { nombre = ""; asignando = h } label: {
+            Text(t)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(naranja ? Paleta.aviso : Paleta.brand)
+                .padding(.horizontal, naranja ? 9 : 12).padding(.vertical, naranja ? 2 : 5)
+                .background(naranja ? Paleta.avisoFill : Paleta.brandFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: Binding(get: { asignando == h }, set: { if !$0 { asignando = nil } }),
+                 arrowEdge: .bottom) {
+            editor(h, s)
+        }
+    }
+
+    private func editor(_ h: Hueco, _ s: Servicio) -> some View {
+        let titulo: String = {
+            switch h {
+            case .dirige:  return L.t("¿Quién dirige?", "Who leads?")
+            case .predica: return L.t("¿Quién predica?", "Who preaches?")
+            case .puesto(let c, _): return Puestos.etiqueta(c)
+            }
+        }()
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(titulo).font(.system(size: 13, weight: .semibold))
+            TextField(L.t("Nombre", "Name"), text: $nombre)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 260)
+                .onSubmit { guardar(h, s) }
+            HStack {
+                Spacer()
+                Button(L.t("Cancelar", "Cancel")) { asignando = nil }
+                    .keyboardShortcut(.cancelAction)
+                Button(L.t("Guardar", "Save")) { guardar(h, s) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(nombre.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(14)
+    }
+
+    private func guardar(_ h: Hueco, _ s: Servicio) {
+        let n = nombre.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty else { return }
+        asignando = nil
+        Task {
+            switch h {
+            case .dirige:
+                var x = s; x.dirige = n
+                await vm.guardarServicioEsperando(x)
+            case .predica:
+                var x = s; x.predica = n
+                await vm.guardarServicioEsperando(x)
+            case .puesto(let clave, let id):
+                // `asignarPuesto` es el del iPad y guarda por detrás; se vuelve
+                // a guardar esperando para que la sincronización lo encuentre.
+                vm.asignarPuesto(servicioId: s.id, puestoId: id, clave: clave, nombre: n)
+                if let x = vm.lista.first(where: { $0.id == s.id }) { await vm.guardarServicioEsperando(x) }
+            }
+            await MotorSincronizacion.compartido.sincronizar()
+        }
+    }
+
+    // MARK: - Orden, visitas e historial
+
+    private func tresTarjetas(_ s: Servicio) -> some View {
+        let a = orden(s), b = visitas(s), c = historial(s)
+        // En fila desde 450 pt: el ancho ideal se fija a mano porque el de
+        // los textos sueltos en una línea pasaba siempre a la columna.
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 12) { a; b; c }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 0, idealWidth: 450, maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 12) { a; b; c }
         }
     }
 
     private func orden(_ s: Servicio) -> some View {
-        panel(L.t("ORDEN DEL CULTO", "ORDER OF SERVICE")) {
+        panel(L.t("ORDEN DEL SERVICIO", "ORDER OF SERVICE")) {
             if s.orden.isEmpty {
-                nada(L.t("Sin orden anotado.", "No order recorded."))
+                nada(L.t("Aún no hay orden registrado.", "No order recorded yet."))
             } else {
-                VStack(spacing: 0) {
-                    ForEach(s.orden.sorted { $0.posicion < $1.posicion }) { o in
-                        HStack(alignment: .top, spacing: 10) {
-                            Text(o.hora.isEmpty ? "—" : o.hora)
-                                .font(.system(size: 11.5))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .frame(width: 48, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(o.titulo).font(.system(size: 12.5, weight: .medium))
-                                if !o.encargado.isEmpty {
-                                    Text(o.encargado)
-                                        .font(.system(size: 11.5))
-                                        .foregroundStyle(.secondary)
-                                }
+                ForEach(s.orden.sorted { $0.posicion < $1.posicion }) { o in
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(o.hora.isEmpty ? "—" : o.hora)
+                            .font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                            .frame(width: 44, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(o.titulo).font(.system(size: 13, weight: .medium))
+                            if !o.encargado.isEmpty {
+                                Text(o.encargado).font(.system(size: 12)).foregroundStyle(.secondary)
                             }
-                            Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 6)
-                        .overlay(alignment: .bottom) { Divider() }
                     }
                 }
-                .padding(.top, 10)
             }
         }
     }
 
-    private func visitantes(_ s: Servicio) -> some View {
-        panel(L.t("VISITANTES", "VISITORS")) {
+    private func visitas(_ s: Servicio) -> some View {
+        panel(L.t("VISITAS", "VISITORS")) {
             if s.visitantes.isEmpty {
-                // Las palabras del handoff: **"nadie NUEVO"**, que es distinto
-                // de "nadie". Un culto sin visitantes anotados no dice que no
-                // viniera nadie de fuera: dice que no se apuntó a nadie.
-                nada(L.t("No se anotó a nadie nuevo en este culto.",
-                         "Nobody new was logged in this service."))
+                // **"nadie NUEVO"**, que es distinto de "nadie".
+                nada(L.t("Nadie nuevo en este servicio.", "Nobody new at this service."))
             } else {
-                VStack(spacing: 0) {
-                    ForEach(s.visitantes) { v in
-                        HStack(spacing: 9) {
-                            Text(v.nombre).font(.system(size: 12.5, weight: .medium))
-                            // Quien viene por primera vez es a quien hay que
-                            // llamar esta semana.
-                            if v.primeraVisita {
-                                Text(L.t("Primera visita", "First visit"))
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(Paleta.brand)
-                                    .padding(.horizontal, 6).padding(.vertical, 1)
-                                    .background(Paleta.brandFill,
-                                                in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                            }
-                            Spacer(minLength: 0)
-                            if let por = v.invitadoPor, !por.isEmpty {
-                                Text(L.t("Invitó \(por)", "Invited by \(por)"))
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(.tertiary)
-                            }
-                        }
-                        .padding(.vertical, 6)
-                        .overlay(alignment: .bottom) { Divider() }
+                ForEach(s.visitantes) { v in
+                    HStack(spacing: 6) {
+                        Text(v.nombre).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                        if v.primeraVisita { PildoraMac(texto: L.t("Primera visita", "First visit"), tono: .ok, chica: true) }
                     }
                 }
             }
-            // **Lo mismo que dice la hoja al anotarlos**, y aquí importa más:
-            // quien mira la lista puede creer que esas personas ya están en el
-            // padrón, y no lo están.
-            Text(L.t("Un visitante sin ficha se guarda con el culto, no en el padrón. Darlo de alta es otro paso.",
-                     "A visitor without a file is saved with the service, not in the roster. Adding them to the registry is a separate step."))
-                .font(.system(size: 11))
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
+            // Las visitas se anotan en la hoja de asistencia, que ya las recoge.
+            Button(L.t("+ Registrar visita", "+ Log a visitor")) { tomandoLista = s }
+                .buttonStyle(.plain)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Paleta.brand)
         }
     }
 
-    private func historico(_ s: Servicio) -> some View {
-        panel(L.t("HISTÓRICO DE ASISTENCIA", "ATTENDANCE HISTORY")) {
-            if s.historial.isEmpty {
-                nada(L.t("Todavía no hay con qué comparar.", "Nothing to compare with yet."))
+    private func historial(_ s: Servicio) -> some View {
+        panel(L.t("HISTORIAL DE ASISTENCIA", "ATTENDANCE HISTORY")) {
+            if s.historial.count < 2 {
+                nada(L.t("Todavía no hay otro servicio con qué comparar.",
+                         "No other service to compare with yet."))
             } else {
                 Chart(s.historial) { a in
-                    BarMark(x: .value("Fecha", a.fecha),
-                            y: .value("Presentes", a.presentes))
+                    BarMark(x: .value("Fecha", a.fecha), y: .value("Presentes", a.presentes))
                         .foregroundStyle(Paleta.brand)
                         .cornerRadius(3)
                 }
-                .frame(height: 130)
-                .padding(.top, 12)
+                .frame(height: 110)
             }
         }
-        .frame(width: 320)
     }
 
     // MARK: - Piezas
 
     private func panel<C: View>(_ titulo: String, @ViewBuilder c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(titulo)
-                .font(.system(size: 11, weight: .bold)).kerning(0.5)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            RotuloMac(texto: titulo)
             c()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .tarjetaMac(14)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .tarjetaMac(16)
     }
 
     private func nada(_ t: String) -> some View {
-        Text(t).font(.system(size: 12)).foregroundStyle(.tertiary).padding(.vertical, 18)
+        Text(t).font(.system(size: 13)).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

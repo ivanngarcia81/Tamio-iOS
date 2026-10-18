@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// **El panel de la derecha.**
 ///
@@ -29,7 +30,29 @@ enum FichaInspector {
         let titulo: String
         let subtitulo: String
         let campos: [(String, String)]
+        /// La cápsula de estado debajo (8h–8m).
+        var estado: String? = nil
+        var tono: TonoMac = .ok
+        /// Tinta propia de algún valor, por su rótulo. «Falta» ya sale en
+        /// naranja y «—» en gris sin decirlo.
+        var tintas: [String: Color] = [:]
+        /// Una segunda tarjeta con su título: FIRMAS, LO QUE SE GUARDÓ.
+        var titulo2: String? = nil
+        var campos2: [(String, String)] = []
+        var nota: String? = nil
+        var acciones: [AccionInspector] = []
     }
+}
+
+/// Un botón del inspector. El primero `principal` va en verde; uno apagado
+/// dice por qué en su `ayuda`.
+struct AccionInspector: Identifiable {
+    let titulo: String
+    var principal = false
+    var activa = true
+    var ayuda: String? = nil
+    let hacer: () -> Void
+    var id: String { titulo }
 }
 
 struct InspectorTamio: View {
@@ -152,10 +175,14 @@ struct InspectorTamio: View {
                        tinta: Color? = nil, ultimo: Bool = false) -> some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
+                // El rótulo entero en una línea («Fecha de membresía»); el
+                // valor es el que se parte si no cabe.
                 Text(rotulo)
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
-                    .frame(width: 104, alignment: .leading)
+                    .lineLimit(1)
+                    .frame(minWidth: 104, alignment: .leading)
+                    .fixedSize()
                 Text(valor)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(tinta ?? .primary)
@@ -172,30 +199,16 @@ struct InspectorTamio: View {
 
     @ViewBuilder
     private func fichaApunte(_ a: Apunte) -> some View {
-        Text(a.esNota ? L.t("NOTA", "NOTE") : a.area.etiqueta.uppercased())
-            .font(.system(size: 11, weight: .bold))
-            .kerning(0.55)
-            .foregroundStyle(.secondary)
-
-        // **La frase entera, sin recortar.** En la tabla va a una línea porque
-        // una fila no puede crecer; aquí es donde se lee completa, y por eso
-        // esta ficha existe.
-        Text(a.texto)
-            .font(.system(size: 15, weight: .medium))
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 6)
-
-        if let aviso = a.tipo.etiquetaAlerta {
-            Label(aviso, systemImage: "exclamationmark.triangle.fill")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Paleta.negativo)
-                .padding(.top, 10)
-        }
+        // La cabecera del 8m: de qué área y qué folio, qué pasó, cuándo y
+        // quién, y la acción en su cápsula (la alerta, si la hay).
+        let antetitulo = (a.esNota ? L.t("NOTA", "NOTE") : a.area.etiqueta.uppercased())
+            + (a.folio.map { " · " + L.t("FOLIO", "FOLIO") + " \($0)" } ?? "")
+        let cuando = L.formateador(L.t("EEEE d MMM yyyy, H:mm", "EEEE, MMM d, yyyy, h:mm a")).string(from: a.creadoEn)
+        encabezado(antetitulo, a.resumen, a.tipo.etiquetaAlerta ?? a.accion.0,
+                   detalle: [cuando, a.autor].filter { !$0.isEmpty }.joined(separator: " · "),
+                   tono: a.accion.1)
 
         VStack(spacing: 0) {
-            campo(L.t("Cuándo", "When"),
-                  a.creadoEn.formatted(.dateTime.day().month(.abbreviated).year()
-                                       .hour().minute()))
             campo(L.t("Quién", "Who"), a.autor.isEmpty ? "—" : a.autor)
             campo(L.t("Área", "Area"), a.area.etiqueta, ultimo: a.folio == nil)
             if let folio = a.folio {
@@ -208,8 +221,7 @@ struct InspectorTamio: View {
         // **Las piezas, y no por capricho.** `texto` compone la frase a partir
         // de `datos`, y si una clave falta la frase sale con un guión. Cuando
         // alguien viene a auditar y la frase no cuadra, esto es lo único que
-        // dice qué se guardó de verdad. Leídas (`guardadoLegible`), no crudas:
-        // salían `tipoMovimiento` y `ipad` tal cual.
+        // dice qué se guardó de verdad.
         let guardado = a.guardadoLegible
         if !guardado.isEmpty {
             Text(L.t("LO QUE SE GUARDÓ", "WHAT WAS SAVED"))
@@ -225,6 +237,25 @@ struct InspectorTamio: View {
             .tarjetaMac(14)
             .padding(.top, 8)
         }
+
+        // Lo que decía el pie de la tabla, aquí donde se mira un apunte.
+        Text(L.t("Copia congelada: conserva el nombre y el folio como estaban, aunque el registro ya no exista. No se puede editar ni borrar.",
+                 "Frozen copy: it keeps the name and folio as they were, even if the record no longer exists. It can't be edited or deleted."))
+            .font(.system(size: 12.5))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 14)
+
+        Button {
+            let ref = [antetitulo, a.texto, cuando, a.autor].filter { !$0.isEmpty }.joined(separator: " · ")
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(ref, forType: .string)
+        } label: {
+            Text(L.t("Copiar referencia", "Copy reference")).frame(maxWidth: .infinity)
+        }
+        .controlSize(.large)
+        .buttonStyle(.bordered)
+        .padding(.top, 18)
     }
 
     // MARK: - Un servicio
@@ -396,17 +427,24 @@ struct InspectorTamio: View {
 
     @ViewBuilder
     private func fichaMiembro(_ m: Miembro) -> some View {
-        encabezado(L.t("MIEMBRO", "MEMBER"), m.nombre, m.estado.etiqueta)
+        // 8g: debajo del nombre, lo que hay que ir a arreglar.
+        encabezado(L.t("MIEMBRO", "MEMBER"), m.nombre, m.estado.etiqueta,
+                   detalle: m.expedienteCompleto ? L.t("Expediente completo", "Complete file")
+                                                 : L.t("Expediente incompleto", "Incomplete file"),
+                   tono: TonoMac(m.estado.estadoVisual))
 
         VStack(spacing: 0) {
-            campo(L.t("Cargo", "Role"), m.cargoLegible)
-            campo(L.t("Ministerio", "Ministry"), m.ministerioLegible)
+            campo(L.t("Cargo", "Role"), m.cargoLegible, tinta: m.cargos.isEmpty ? .secondary : nil)
+            campo(L.t("Ministerio", "Ministry"), m.ministerioLegible,
+                  tinta: m.ministerios.isEmpty ? .secondary : nil)
             campo(L.t("Asistencia", "Attendance"),
                   m.asistenciaResumen == nil ? L.t("Sin listas", "No lists")
                                              : "\(m.asistenciaPct)%",
-                  tinta: m.asistenciaResumen == nil ? nil : m.tintaDeAsistencia)
-            campo(L.t("Ingreso", "Joined"),
-                  m.fechaIngreso.isEmpty ? "—" : Fechas.diaLegible(m.fechaIngreso))
+                  tinta: m.asistenciaResumen == nil ? .secondary : m.tintaDeAsistencia)
+            // Lo que falta, en naranja y dicho: «Falta», no un guion.
+            campo(L.t("Ingresó", "Joined"),
+                  m.fechaIngreso.isEmpty ? L.t("Falta", "Missing") : Fechas.diaLegible(m.fechaIngreso),
+                  tinta: m.fechaIngreso.isEmpty ? Paleta.aviso : nil)
             campo(L.t("Bautizado", "Baptized"),
                   m.bautizadoAgua ? L.t("Sí", "Yes") : L.t("No", "No"), ultimo: true)
         }
@@ -474,16 +512,58 @@ struct InspectorTamio: View {
 
     @ViewBuilder
     private func fichaResumen(_ r: FichaInspector.Resumen) -> some View {
-        encabezado(r.antetitulo, r.titulo, nil, detalle: r.subtitulo)
+        encabezado(r.antetitulo, r.titulo, r.estado, detalle: r.subtitulo, tono: r.tono)
         if !r.campos.isEmpty {
-            VStack(spacing: 0) {
-                ForEach(Array(r.campos.enumerated()), id: \.offset) { i, c in
-                    campo(c.0, c.1, ultimo: i == r.campos.count - 1)
+            tarjetaDeCampos(r.campos, tintas: r.tintas).padding(.top, 14)
+        }
+        if let t = r.titulo2, !r.campos2.isEmpty {
+            Text(t)
+                .font(.system(size: 11, weight: .bold))
+                .kerning(0.55)
+                .foregroundStyle(.secondary)
+                .padding(.top, 18)
+            tarjetaDeCampos(r.campos2, tintas: r.tintas).padding(.top, 8)
+        }
+        if let n = r.nota {
+            Text(n)
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 14)
+        }
+        if !r.acciones.isEmpty {
+            VStack(spacing: 8) {
+                ForEach(r.acciones) { a in
+                    Button(action: a.hacer) {
+                        Text(a.titulo)
+                            .frame(maxWidth: .infinity)
+                            .modifier(EtiquetaPrincipal(activa: a.principal && a.activa))
+                    }
+                    .controlSize(.large)
+                    .modifier(TintePrincipal(principal: a.principal && a.activa))
+                    .disabled(!a.activa)
+                    .help(a.ayuda ?? "")
                 }
             }
-            .tarjetaMac(14)
-            .padding(.top, 14)
+            .padding(.top, 18)
         }
+    }
+
+    private func tarjetaDeCampos(_ cs: [(String, String)], tintas: [String: Color]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(cs.enumerated()), id: \.offset) { i, c in
+                campo(c.0, c.1, tinta: tintas[c.0] ?? tintaPorValor(c.1), ultimo: i == cs.count - 1)
+            }
+        }
+        .tarjetaMac(14)
+    }
+
+    /// Lo que falta, en naranja y dicho; lo que no hay, en gris.
+    private func tintaPorValor(_ v: String) -> Color? {
+        if v == L.t("Falta", "Missing") { return Paleta.aviso }
+        if v == "—" || v == L.t("Pendiente", "Pending") || v == L.t("Sin hora", "No time")
+            || v == L.t("Sin asignar", "Unassigned") || v == L.t("Sin listas", "No lists") { return .secondary }
+        return nil
     }
 
     // MARK: - Piezas compartidas
@@ -575,5 +655,24 @@ struct InspectorTamio: View {
             return L.t("Esta pantalla todavía no alimenta el inspector",
                        "This screen does not feed the inspector yet")
         }
+    }
+}
+
+/// El botón principal del inspector, verde y con la etiqueta legible encima.
+private struct TintePrincipal: ViewModifier {
+    let principal: Bool
+    func body(content: Content) -> some View {
+        if principal {
+            content.buttonStyle(.borderedProminent).tint(Paleta.brand)
+        } else {
+            content.buttonStyle(.bordered)
+        }
+    }
+}
+
+private struct EtiquetaPrincipal: ViewModifier {
+    let activa: Bool
+    func body(content: Content) -> some View {
+        if activa { content.etiquetaSobreRelleno() } else { content }
     }
 }

@@ -111,19 +111,31 @@ enum TonoMac {
         case .neu:   return Color.primary.opacity(0.08)
         }
     }
+
+    /// El tono del estado de la app (`Paleta.Estado`): lo informativo y lo
+    /// terminal van en gris, como en el handoff.
+    init(_ e: Paleta.Estado) {
+        switch e {
+        case .correcto:  self = .ok
+        case .pendiente: self = .aviso
+        case .informativo, .terminal: self = .neu
+        }
+    }
 }
 
 /// Una cápsula de estado: «Sin depositar», «Contabilizado», «En caja».
 struct PildoraMac: View {
     let texto: String
     let tono: TonoMac
+    /// La de las tarjetas de la columna maestra, un punto más chica (8h).
+    var chica = false
 
     var body: some View {
         Text(texto)
-            .font(.system(size: 12, weight: .semibold))
+            .font(.system(size: chica ? 11 : 12, weight: .semibold))
             .foregroundStyle(tono.tinta)
             .lineLimit(1)
-            .padding(.horizontal, 9).padding(.vertical, 3)
+            .padding(.horizontal, chica ? 8 : 9).padding(.vertical, chica ? 2 : 3)
             .background(tono.relleno, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .fixedSize()
     }
@@ -207,6 +219,9 @@ struct KPIMac: Identifiable {
     var color: Color = .primary
     var detalle: String? = nil
     var colorDetalle: Color = .secondary
+    /// Los totales que filtran la tabla (8g): el elegido lleva el aro verde.
+    var elegido = false
+    var accion: (() -> Void)? = nil
     var id: String { rotulo }
 }
 
@@ -214,27 +229,47 @@ struct KPIMac: Identifiable {
 /// filas vacías rayadas: arriba de cada tabla van los totales que importan»).
 struct FranjaKPIMac: View {
     let kpis: [KPIMac]
+    /// Los rótulos a su ancho entero, para que `ViewThatFits` pase a dos filas
+    /// antes que cortarlos (8g, seis totales).
+    var enteros = false
 
     var body: some View {
         HStack(spacing: 10) {
             ForEach(kpis) { k in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(k.rotulo).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Text(k.valor)
-                        .font(.system(size: 24, weight: .bold)).kerning(-0.5).monospacedDigit()
-                        .foregroundStyle(k.color)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                    if let d = k.detalle {
-                        Text(d).font(.system(size: 12)).foregroundStyle(k.colorDetalle).lineLimit(1)
-                    }
+                if let accion = k.accion {
+                    Button(action: accion) { tarjeta(k) }
+                        .buttonStyle(.plain)
+                } else {
+                    tarjeta(k)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .tarjetaMac(14)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func tarjeta(_ k: KPIMac) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(k.rotulo).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize(horizontal: enteros, vertical: false)
+            Text(k.valor)
+                .font(.system(size: 24, weight: .bold)).kerning(-0.5).monospacedDigit()
+                .foregroundStyle(k.color)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            if let d = k.detalle {
+                Text(d).font(.system(size: 12)).foregroundStyle(k.colorDetalle).lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .tarjetaMac(14)
+        .overlay {
+            if k.elegido {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Paleta.brand, lineWidth: 2)
+            }
+        }
+        .contentShape(Rectangle())
     }
 }
 
@@ -263,5 +298,141 @@ enum AltoTablaMac {
     static func para(filas: Int, alto: CGFloat) -> CGFloat {
         guard filas > 0 else { return 180 }
         return 56 + CGFloat(filas) * (alto + 12)
+    }
+}
+
+// MARK: - Maestro y detalle (8h, 8i, 8k)
+
+/// **La columna de la izquierda de Actas, Servicios y Cartas**: las pestañas
+/// con su cuenta, el rótulo del grupo y las tarjetas, sobre el gris de columna.
+struct ColumnaMaestraMac<Pestana: Hashable, Contenido: View>: View {
+    let pestanas: [(Pestana, String, Int?)]
+    @Binding var pestana: Pestana
+    let rotulo: String
+    @ViewBuilder let contenido: Contenido
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if pestanas.count > 1 {
+                PestanasMac(pestanas: pestanas, pestana: $pestana)
+            }
+            if !rotulo.isEmpty {
+                Text(rotulo)
+                    .font(.system(size: 12, weight: .bold)).kerning(0.4)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4).padding(.top, 4)
+            }
+            ScrollView {
+                LazyVStack(spacing: 10) { contenido }
+                    .padding(3)
+            }
+            .scrollIndicators(.never)
+        }
+        .padding(.top, 8).padding(.leading, 18).padding(.trailing, 14)
+        .frame(width: 300)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Paleta.sueloColumna)
+        .overlay(alignment: .trailing) {
+            Rectangle().fill(Color(nsColor: .separatorColor)).frame(width: 0.5)
+        }
+    }
+}
+
+/// **Las pestañas de la columna maestra, hechas a mano**: el control
+/// segmentado del sistema no encoge por debajo de su ancho y empujaba la
+/// columna. Estas reparten el ancho y la elegida va en verde, como en el 8h.
+struct PestanasMac<Pestana: Hashable>: View {
+    let pestanas: [(Pestana, String, Int?)]
+    @Binding var pestana: Pestana
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(pestanas, id: \.0) { p in
+                let on = p.0 == pestana
+                Button { pestana = p.0 } label: {
+                    HStack(spacing: 4) {
+                        Text(p.1)
+                        if let n = p.2 { Text("\(n)").fontWeight(.medium).opacity(0.7) }
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                    .foregroundStyle(on ? Color.white : Color.primary)
+                    .padding(.vertical, 6).padding(.horizontal, 4)
+                    .frame(maxWidth: .infinity)
+                    .background(on ? Paleta.brand : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(Color.tarjeta.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.filo.opacity(0.08), lineWidth: 0.5))
+    }
+}
+
+/// Una tarjeta de la columna maestra: blanca, y la elegida con el aro verde.
+struct TarjetaMaestraMac<Contenido: View>: View {
+    let elegida: Bool
+    let accion: () -> Void
+    @ViewBuilder let contenido: Contenido
+
+    var body: some View {
+        Button(action: accion) {
+            HStack(alignment: .top, spacing: 12) { contenido }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .tarjetaMac(14)
+                .overlay {
+                    if elegida {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Paleta.brand, lineWidth: 2)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// El día de la tarjeta maestra: como `DiaMac`, en verde si está elegida.
+struct DiaMaestroMac: View {
+    let clave: String
+    var elegida = false
+
+    var body: some View {
+        let fecha = Fechas.desdeTexto(clave)
+        let f = L.formateador("EEE")
+        f.timeZone = TimeZone(identifier: "UTC")
+        return VStack(spacing: 0) {
+            Text(fecha.map { f.string(from: $0).uppercased().replacingOccurrences(of: ".", with: "") } ?? "—")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(elegida ? Paleta.brand : .secondary)
+            Text(fecha.map { "\(Fechas.calendarioUTC.component(.day, from: $0))" } ?? "")
+                .font(.system(size: 20, weight: .bold)).monospacedDigit()
+        }
+        .frame(width: 34)
+    }
+}
+
+/// El rótulo de la columna maestra: «SEPTIEMBRE 2026» si todo cae en un mes.
+enum RotuloMesMac {
+    static func de(_ fechas: [String], siVarios: String) -> String {
+        let meses = Set(fechas.map { String($0.prefix(7)) })
+        guard meses.count == 1, let f = Fechas.desdeTexto(fechas.first) else { return siVarios }
+        let x = L.formateador("MMMM yyyy")
+        x.timeZone = TimeZone(identifier: "UTC")
+        return x.string(from: f).uppercased()
+    }
+}
+
+/// La cabecera de una tarjeta de documento: el rótulo pequeño en mayúsculas.
+struct RotuloMac: View {
+    let texto: String
+    var body: some View {
+        Text(texto)
+            .font(.system(size: 12, weight: .semibold)).kerning(0.4)
+            .foregroundStyle(.secondary)
     }
 }

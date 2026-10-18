@@ -1,24 +1,27 @@
 import SwiftUI
 
-/// **Agenda, según el handoff**: la rejilla del mes a siete columnas, con los
-/// eventos dentro de cada día y el día de hoy marcado en un círculo.
+/// **Agenda, según el handoff 9 (8l)**: el mes entero en una tarjeta que
+/// llena la ventana, con los días de los meses vecinos en gris, hoy en un
+/// círculo verde y el día elegido con su aro. Cada actividad es una cápsula
+/// naranja mientras está sin hacer y verde cuando ya se hizo; al pulsarla
+/// llena el inspector, que es donde se marca como hecha.
 struct PantallaAgenda: View {
     let vm: AgendaViewModel
+    /// La actividad que se mira en el inspector.
+    @Binding var seleccion: String?
 
     /// **El testigo de la hoja no es `@State` de esta vista.** Lo dispara la
     /// orden del menú Archivo, que es una escena hermana de la ventana y no
     /// alcanza el estado privado de una vista — ver `EstadoVentana`.
     @Environment(EstadoVentana.self) private var estado
 
-    private let dias = [GridItem](repeating: GridItem(.flexible(), spacing: 1), count: 7)
-
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
             cabecera
-            ScrollView {
-                rejilla.padding(.horizontal, 26).padding(.bottom, 26)
-            }
+            rejilla
         }
+        .padding(.leading, 22).padding(.trailing, 20).padding(.top, 6).padding(.bottom, 20)
+        .background(Color.suelo)
         .sheet(isPresented: Binding(
             get: { estado.pidiendoAlta },
             set: { estado.pidiendoAlta = $0 }
@@ -41,123 +44,174 @@ struct PantallaAgenda: View {
     // MARK: - Mes y navegación
 
     private var cabecera: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             // **Asíncronos**: cambiar de mes vuelve a pedir sus eventos, no
             // solo mueve la fecha.
-            Button { Task { await vm.irAlMesAnterior() } } label: {
-                Image(systemName: "chevron.left")
+            HStack(spacing: 2) {
+                Button { Task { await vm.irAlMesAnterior() } } label: {
+                    Image(systemName: "chevron.left").frame(width: 24, height: 24)
+                }
+                Button(L.t("Hoy", "Today")) { Task { await vm.irAHoy() } }
+                    .font(.system(size: 13, weight: .semibold))
+                    .padding(.horizontal, 6)
+                Button { Task { await vm.irAlMesSiguiente() } } label: {
+                    Image(systemName: "chevron.right").frame(width: 24, height: 24)
+                }
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
+            .padding(.horizontal, 4)
+            .frame(height: 32)
+            .tarjetaMac(9)
             Text(vm.etiquetaMes)
-                .font(.system(size: 15, weight: .semibold))
-                .frame(minWidth: 170)
-            Button { Task { await vm.irAlMesSiguiente() } } label: {
-                Image(systemName: "chevron.right")
-            }
-            .buttonStyle(.borderless)
-            Button(L.t("Hoy", "Today")) { Task { await vm.irAHoy() } }
-                .buttonStyle(.borderless)
-                .font(.system(size: 12))
+                .font(.system(size: 22, weight: .bold))
             Spacer(minLength: 0)
-            // **Dice a qué día apunta.** El alta nace en el día elegido de la
-            // rejilla, no en hoy, así que el botón tiene que decir cuál es: un
-            // "Nueva actividad" a secas, con el 3 seleccionado y mirando el mes
-            // que viene, no deja adivinar dónde va a caer.
+            if vm.pendientesMes > 0 {
+                PildoraMac(texto: L.t("\(vm.pendientesMes) sin hacer", "\(vm.pendientesMes) not done"),
+                           tono: .aviso)
+            }
+            // El alta nace en el día elegido, que es el que lleva el aro.
             Button {
                 estado.pidiendoAlta = true
             } label: {
-                Label(L.t("Nueva actividad · día \(vm.diaSeleccionado)",
-                          "New activity · day \(vm.diaSeleccionado)"),
-                      systemImage: "plus")
+                Label(L.t("Nueva actividad", "New activity"), systemImage: "plus").etiquetaSobreRelleno()
             }
-            if vm.pendientesMes > 0 {
-                Text(L.t("\(vm.pendientesMes) sin completar",
-                         "\(vm.pendientesMes) not done"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(Paleta.aviso)
-            }
+            .buttonStyle(.borderedProminent)
+            .tint(Paleta.brand)
+            .help(L.t("En el día \(vm.diaSeleccionado)", "On day \(vm.diaSeleccionado)"))
         }
-        .padding(.horizontal, 26)
-        .padding(.vertical, 14)
     }
 
     // MARK: - La rejilla
 
-    private var rejilla: some View {
-        LazyVGrid(columns: dias, spacing: 1) {
-            ForEach(Array(nombresDeDia.enumerated()), id: \.offset) { _, n in
-                Text(n)
-                    .font(.system(size: 11, weight: .bold))
-                    .kerning(0.5)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(Color.secondary.opacity(0.10))
-            }
-            ForEach(vm.celdasDelMes) { celda in
-                celdaDelDia(celda)
-            }
-        }
-        .background(Color.secondary.opacity(0.18))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .stroke(Color.secondary.opacity(0.22), lineWidth: 0.5))
+    /// Una casilla: un día del mes o uno de los vecinos, en gris.
+    private struct Casilla: Identifiable {
+        let id: Int
+        let numero: Int
+        let delMes: Bool
     }
 
-    /// Los siete rótulos, del calendario del sistema y NO escritos a mano:
-    /// así siguen al idioma y a qué día empieza la semana donde se use.
+    /// El mes con los días del anterior delante y del siguiente detrás, hasta
+    /// cerrar la última semana.
+    private var casillas: [Casilla] {
+        let cal = Calendar.current
+        let antes = vm.primerDiaOffset
+        let anterior = cal.date(byAdding: .month, value: -1, to: vm.mesActual) ?? vm.mesActual
+        let diasAnterior = cal.range(of: .day, in: .month, for: anterior)?.count ?? 30
+        var c = (0..<antes).map { Casilla(id: -100 - $0, numero: diasAnterior - antes + 1 + $0, delMes: false) }
+        c += (1...max(1, vm.diasEnMes)).map { Casilla(id: $0, numero: $0, delMes: true) }
+        var n = 1
+        while c.count % 7 != 0 { c.append(Casilla(id: 100 + n, numero: n, delMes: false)); n += 1 }
+        return c
+    }
+
+    private var rejilla: some View {
+        let semanas = stride(from: 0, to: casillas.count, by: 7).map { Array(casillas[$0..<min($0 + 7, casillas.count)]) }
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(Array(nombresDeDia.enumerated()), id: \.offset) { _, n in
+                    Text(n)
+                        .font(.system(size: 11, weight: .bold)).kerning(0.4)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                }
+            }
+            .frame(height: 30)
+            .overlay(alignment: .bottom) { Divider() }
+            ForEach(Array(semanas.enumerated()), id: \.offset) { i, semana in
+                HStack(spacing: 0) {
+                    ForEach(Array(semana.enumerated()), id: \.element.id) { j, c in
+                        casilla(c)
+                            .overlay(alignment: .trailing) {
+                                if j < 6 { Rectangle().fill(Color.primary.opacity(0.07)).frame(width: 1) }
+                            }
+                    }
+                }
+                .frame(maxHeight: .infinity)
+                .overlay(alignment: .bottom) {
+                    if i < semanas.count - 1 { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
+                }
+            }
+        }
+        .frame(maxHeight: .infinity)
+        .tarjetaMac(16)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    /// Los siete rótulos del sistema, de domingo a sábado: la rejilla empieza
+    /// en domingo (`primerDiaOffset`), así que los rótulos también.
     private var nombresDeDia: [String] {
         let f = DateFormatter()
-        f.locale = Locale.current
-        let simbolos = f.shortStandaloneWeekdaySymbols ?? ["S","M","T","W","T","F","S"]
-        let primero = Calendar.current.firstWeekday - 1
-        return (0..<7).map { simbolos[($0 + primero) % 7].uppercased() }
+        f.locale = L.locale
+        let simbolos = f.shortStandaloneWeekdaySymbols ?? ["S", "M", "T", "W", "T", "F", "S"]
+        return simbolos.map { $0.uppercased().replacingOccurrences(of: ".", with: "") }
     }
 
     @ViewBuilder
-    private func celdaDelDia(_ celda: AgendaViewModel.CeldaMes) -> some View {
-        if let dia = celda.dia {
+    private func casilla(_ c: Casilla) -> some View {
+        if c.delMes {
+            let dia = c.numero
             let esHoy = vm.diaHoy == dia
             let elegido = vm.diaSeleccionado == dia
             let eventos = vm.eventos(dia: dia)
-            Button { vm.diaSeleccionado = dia } label: {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("\(dia)")
-                        .font(.system(size: 12, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(esHoy ? Paleta.sobreRelleno : .primary)
-                        .frame(width: 22, height: 22)
-                        .background(esHoy ? Paleta.brand : .clear, in: Circle())
-                    ForEach(eventos.prefix(3)) { e in
-                        Text(e.titulo)
-                            .font(.system(size: 11))
-                            .lineLimit(1)
-                            .foregroundStyle(e.tipo.color)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(e.tipo.color.opacity(0.16),
-                                        in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    }
-                    // **No se recorta en silencio.** Un día con cinco cosas que
-                    // enseña tres y calla las otras dos miente sobre lo que hay.
-                    if eventos.count > 3 {
-                        Text(L.t("+\(eventos.count - 3) más", "+\(eventos.count - 3) more"))
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.tertiary)
-                    }
-                    Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(dia)")
+                    .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(esHoy ? Paleta.sobreRelleno : .primary)
+                    .frame(minWidth: 24, minHeight: 24)
+                    .background(esHoy ? Paleta.brand : .clear, in: Circle())
+                ForEach(eventos.prefix(3)) { e in capsula(e, dia: dia) }
+                // **No se recorta en silencio.**
+                if eventos.count > 3 {
+                    Text(L.t("+\(eventos.count - 3) más", "+\(eventos.count - 3) more"))
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-                .padding(8)
-                .background(elegido ? Paleta.brandFill : Color(nsColor: .controlBackgroundColor))
-                .contentShape(Rectangle())
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(elegido ? Paleta.brand.opacity(0.06) : Color.clear)
+            .overlay {
+                if elegido { Rectangle().strokeBorder(Paleta.brand, lineWidth: 2) }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                vm.diaSeleccionado = dia
+                seleccion = eventos.first?.id
+            }
         } else {
-            // Los huecos antes del día 1 y después del último: del color del
-            // suelo, para que el mes se lea como un bloque.
-            Color.secondary.opacity(0.06).frame(minHeight: 104)
+            Text("\(c.numero)")
+                .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(.tertiary)
+                .frame(minWidth: 24, minHeight: 24)
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(Color.primary.opacity(0.03))
         }
+    }
+
+    /// Naranja mientras está sin hacer, verde cuando ya se hizo (8l).
+    private func capsula(_ e: EventoAgenda, dia: Int) -> some View {
+        let tono: TonoMac = e.completado ? .ok : .aviso
+        return Button {
+            vm.diaSeleccionado = dia
+            seleccion = e.id
+        } label: {
+            HStack(spacing: 6) {
+                Circle().fill(tono.tinta).frame(width: 6, height: 6)
+                Text(e.titulo).lineLimit(1)
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(tono.tinta)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(tono.relleno, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay {
+                if seleccion == e.id {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(tono.tinta, lineWidth: 1)
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 }

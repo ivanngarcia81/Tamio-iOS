@@ -49,6 +49,20 @@ final class EstadoVentana {
     /// pantalla lo apaga al cerrar su hoja.
     var pidiendoAlta = false
 
+    /// **Lo que pide un botón del inspector a la pantalla que se ve** (handoff
+    /// 9, 8g–8m: «Pedir firmas…», «Asignar equipo», «Vista previa PDF»). Por
+    /// lo mismo que `pidiendoAlta`: el inspector es otra vista y no alcanza las
+    /// hojas privadas de la pantalla. La pantalla lo atiende y lo vuelve a `nil`.
+    var pedido: PedidoInspector?
+
+    enum PedidoInspector: Equatable {
+        case firmasActa, pdfActa
+        case equipoServicio, asistenciaServicio
+        case pdfCarta, emitirCarta
+        case editarMiembro, seguimientoMiembro
+        case editarActividad
+    }
+
     /// El subtítulo de la ventana en Banco («Chase · actualizado hace 2 h»).
     /// Lo escribe la bandeja, que es quien sabe cuándo cambia la conexión.
     var subtituloBanco = ""

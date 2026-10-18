@@ -247,7 +247,9 @@ enum SeccionMac: String, CaseIterable, Identifiable {
     /// a una cabecera que ya trunca sus botones («Colle…», «PDF…»).
     var alimentaInspector: Bool {
         switch self {
-        case .reportes, .config, .actas, .banco: return false
+        // Actas sí desde el 8h: la ficha del acta con sus firmas y botones.
+        // Informes tampoco: el 8j no le da inspector.
+        case .reportes, .config, .banco, .informes: return false
         default: return true
         }
     }

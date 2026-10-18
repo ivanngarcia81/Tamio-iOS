@@ -40,6 +40,7 @@ struct VentanaPrincipal: View {
     /// **Una sola, no un conjunto.** Cartas no es una tabla: a la derecha hay
     /// una hoja, y una hoja solo puede enseñar un documento.
     @State private var selCarta: String?
+    @State private var selEvento: String?
     @State private var selAportantes: Set<Aportante.ID> = []
     @State private var selDepositos: Set<Corte.ID> = []
     /// Una sola: la lista de Membresía son tarjetas, no una tabla con
@@ -210,7 +211,7 @@ struct VentanaPrincipal: View {
         case .actas:
             PantallaActas(vm: actas, seleccion: $selActa)
         case .agenda:
-            PantallaAgenda(vm: agenda)
+            PantallaAgenda(vm: agenda, seleccion: $selEvento)
         case .reportes:
             PantallaReportes(vm: reportes, verHoja: $reporteEnHoja)
         case .config:
@@ -266,24 +267,7 @@ struct VentanaPrincipal: View {
         case .servicios:
             guard let s = servicios.lista.first(where: { $0.id == selServicios })
                     ?? servicios.lista.first else { return .nada }
-            return .resumen(.init(
-                antetitulo: L.t("CULTO", "SERVICE"),
-                titulo: s.titulo,
-                subtitulo: s.fechaLegible,
-                campos: [
-                    (L.t("Asistencia", "Attendance"),
-                     s.contraPadron.map { "\(Int($0.pct * 100))%" } ?? "—"),
-                    (L.t("Presentes", "Present"),
-                     s.contraPadron.map {
-                        L.t("\($0.presentes) de \($0.total) en el padrón",
-                            "\($0.presentes) of \($0.total) on the roster")
-                     } ?? (s.totalAsistencia == 0 ? "—" : "\(s.totalAsistencia)")),
-                    (L.t("Dirige", "Leads"), s.dirige.isEmpty ? "—" : s.dirige),
-                    (L.t("Predica", "Preaches"), s.predica.isEmpty ? "—" : s.predica),
-                    (L.t("Mensaje", "Message"),
-                     s.tituloMensaje.isEmpty ? "—" : s.tituloMensaje),
-                    (L.t("Texto", "Text"), s.textoBiblico.isEmpty ? "—" : s.textoBiblico),
-                ]))
+            return fichaDeServicio(s)
 
         case .informes:
             let r = informes.resumen
@@ -300,31 +284,14 @@ struct VentanaPrincipal: View {
                 ]))
 
         case .cartas:
-            guard let c = cartas.emitidas.first(where: { $0.id == selCarta }) else {
-                let n = cartas.emitidas.count
+            guard let c = cartas.emitidas.first(where: { $0.id == selCarta }) ?? cartas.emitidas.first else {
                 return .resumen(.init(
                     antetitulo: L.t("CARTAS", "LETTERS"),
-                    titulo: n == 1 ? L.t("1 carta", "1 letter")
-                                   : L.t("\(n) cartas", "\(n) letters"),
-                    subtitulo: L.t("Elige una para verla impresa",
-                                   "Pick one to see it printed"),
+                    titulo: L.t("Ninguna carta", "No letters"),
+                    subtitulo: L.t("Escribe la primera con «Nueva carta»", "Write the first with “New letter”"),
                     campos: []))
             }
-            return .resumen(.init(
-                antetitulo: L.t("CARTA", "LETTER"),
-                titulo: c.tipo.titulo,
-                subtitulo: "\(c.folio) · \(Fechas.diaLegible(c.fechaEmision))",
-                campos: [
-                    (L.t("Destinatario", "Recipient"),
-                     c.destinatarioNombre.isEmpty ? "—" : c.destinatarioNombre),
-                    // **Traducido, no `.capitalized`.** La columna guarda la
-                    // clave del web, así que el inspector decía "Emitida" con
-                    // la app entera en inglés — y justo al lado de la pastilla
-                    // de la lista, que sí decía "Issued".
-                    (L.t("Estado", "Status"), c.estadoLegible),
-                    (L.t("Lugar", "Place"),
-                     c.lugarEmision.isEmpty ? "—" : c.lugarEmision),
-                ]))
+            return fichaDeCarta(c)
 
         case .config:
             return .resumen(.init(
@@ -353,6 +320,11 @@ struct VentanaPrincipal: View {
             guard selAportantes.count == 1, let id = selAportantes.first,
                   let a = aportantes.items.first(where: { $0.id == id }) else { return .nada }
             return .aportante(a, anio: aportantes.anio)
+        case .agenda:
+            return fichaDeAgenda()
+        case .actas:
+            guard let a = actas.lista.first(where: { $0.id == selActa }) ?? actas.lista.first else { return .nada }
+            return fichaDeActa(a)
         case .membresia:
             guard let id = selMembresia,
                   let m = membresia.items.first(where: { $0.id == id }) else { return .nada }
@@ -364,6 +336,204 @@ struct VentanaPrincipal: View {
         default:
             return .nada
         }
+    }
+
+    /// La ficha del acta (8h): quién preside y firma, y los dos pasos que le
+    /// quedan — pedir las firmas y cerrarla.
+    private func fichaDeActa(_ a: Acta) -> FichaInspector {
+        let falta = L.t("Falta", "Missing")
+        let firmable = PantallaActas.admiteFirmas(a)
+        let todas = PantallaActas.firmasHechas(a) == RolFirmaActa.allCases.count
+        let cerrada = a.estado == .cerrada || a.estado == .archivada
+        let fecha = Fechas.desdeTexto(a.fecha).map {
+            let f = L.formateador(L.t("EEEE d MMM yyyy", "EEEE, MMM d, yyyy"))
+            f.timeZone = TimeZone(identifier: "UTC")
+            return f.string(from: $0)
+        } ?? a.fecha
+        return .resumen(.init(
+            antetitulo: [a.folio, a.tipo.etiqueta.uppercased()].filter { !$0.isEmpty }.joined(separator: " · "),
+            titulo: a.titulo,
+            subtitulo: fecha,
+            campos: [
+                (L.t("Tipo", "Type"), a.tipo.etiqueta),
+                (L.t("Preside", "Chair"), a.preside.isEmpty ? falta : a.preside),
+                (L.t("Secretario", "Secretary"), a.secretario.isEmpty ? falta : a.secretario),
+                (L.t("Presentes", "Present"), a.presentes.isEmpty ? L.t("Miembros convocados", "Members called")
+                                                                   : "\(a.presentes.count)"),
+                (L.t("Acuerdos", "Resolutions"), "\(a.items.count)"),
+            ],
+            estado: a.estado.etiqueta,
+            tono: TonoMac(a.estado.estadoVisual),
+            titulo2: L.t("FIRMAS", "SIGNATURES"),
+            campos2: RolFirmaActa.allCases.map { rol in
+                let f = a.firmas.first { $0.rol == rol && $0.firmado }
+                return (PantallaActas.rolCorto(rol),
+                        f.map { x in x.fecha.map { Fechas.diaLegible($0) } ?? L.t("Firmada", "Signed") }
+                            ?? L.t("Pendiente", "Pending"))
+            },
+            acciones: [
+                AccionInspector(titulo: L.t("Pedir firmas…", "Collect signatures…"), principal: true,
+                                activa: firmable) { estado.pedido = .firmasActa },
+                // Solo con las tres firmas: cerrar la deja de solo lectura.
+                AccionInspector(titulo: L.t("Cerrar acta", "Close minutes"), activa: todas && !cerrada,
+                                ayuda: todas ? nil : L.t("Primero hacen falta las tres firmas",
+                                                         "All three signatures are needed first")) {
+                    Task {
+                        await actas.cerrarActa(id: a.id)
+                        await MotorSincronizacion.compartido.sincronizar()
+                    }
+                },
+            ]))
+    }
+
+    /// La ficha del culto (8i): quién dirige y predica, cuánta gente y cuánto
+    /// del rol está cubierto, con los dos botones que lo completan.
+    private func fichaDeServicio(_ s: Servicio) -> FichaInspector {
+        let falta = L.t("Falta", "Missing")
+        let filas = s.puestos.isEmpty ? Puestos.habituales.count : s.puestos.count
+        let hechos = s.puestos.filter(\.asignado).count
+        let fecha = Fechas.desdeTexto(s.fecha).map {
+            let f = L.formateador(L.t("EEEE d MMM yyyy", "EEEE, MMM d, yyyy"))
+            f.timeZone = TimeZone(identifier: "UTC")
+            return f.string(from: $0)
+        } ?? s.fechaLegible
+        let rol = L.t("Rol", "Roster")
+        return .resumen(.init(
+            antetitulo: L.t("SERVICIO", "SERVICE"),
+            titulo: s.titulo,
+            subtitulo: fecha,
+            campos: [
+                (L.t("Dirige", "Leads"), s.dirige.isEmpty ? falta : s.dirige),
+                (L.t("Predica", "Preaches"), s.predica.isEmpty ? falta : s.predica),
+                (L.t("Asistencia", "Attendance"), s.totalAsistencia == 0 ? "—"
+                    : L.t("\(s.totalAsistencia) personas", "\(s.totalAsistencia) people")),
+                (rol, L.t("\(hechos) de \(filas)", "\(hechos) of \(filas)")),
+                (L.t("Visitas", "Visitors"), "\(s.visitantes.count)"),
+            ],
+            estado: PantallaServicios.etiqueta(s.estadoRoster),
+            tono: PantallaServicios.tono(s.estadoRoster),
+            tintas: hechos < filas ? [rol: Paleta.aviso] : [:],
+            acciones: [
+                AccionInspector(titulo: L.t("Asignar equipo", "Assign team"), principal: true,
+                                activa: hechos < filas) { estado.pedido = .equipoServicio },
+                AccionInspector(titulo: L.t("Tomar asistencia…", "Take attendance…")) {
+                    estado.pedido = .asistenciaServicio
+                },
+            ]))
+    }
+
+    /// La ficha de la carta (8k): a quién va, qué le falta para emitirse y
+    /// los dos botones. Con huecos en el texto «Emitir» se apaga: saldría
+    /// impresa con las llaves.
+    private func fichaDeCarta(_ c: CartaEmitida) -> FichaInspector {
+        let falta = L.t("Falta", "Missing")
+        let huecos = PantallaCartas.huecos(c)
+        let borrador = c.estado == "borrador"
+        let firma = L.t("Firma", "Signature")
+        var campos: [(String, String)] = [
+            (L.t("Destinatario", "Recipient"), c.destinatarioNombre.isEmpty ? falta : c.destinatarioNombre),
+        ]
+        campos += huecos.map { (PantallaCartas.rotuloHueco($0), falta) }
+        campos.append((firma, c.firmas.first ?? (borrador ? falta : "—")))
+        if !c.lugarEmision.isEmpty { campos.append((L.t("Lugar", "Place"), c.lugarEmision)) }
+        let faltan = huecos.count + (c.firmas.isEmpty ? 1 : 0)
+        var nota: String? = nil
+        if borrador {
+            var partes: [String] = []
+            if faltan > 0 {
+                partes.append(faltan == 1 ? L.t("Falta 1 dato para emitir.", "1 detail missing to issue.")
+                                          : L.t("Faltan \(faltan) datos para emitir.", "\(faltan) details missing to issue."))
+            }
+            // Si otra carta ya salió con los mismos huecos, se avisa (8k).
+            if !huecos.isEmpty, let otra = cartas.emitidas.first(where: {
+                $0.id != c.id && $0.estado != "borrador" && $0.destinatarioNombre == c.destinatarioNombre
+                    && PantallaCartas.huecos($0) == huecos
+            }) {
+                partes.append(L.t("Ojo: la carta \(otra.folio) ya se emitió con esos mismos huecos.",
+                                  "Note: letter \(otra.folio) was already issued with the same gaps."))
+            }
+            partes.append(L.t("El folio definitivo lo asigna el servidor al sincronizar.",
+                              "The definitive folio is assigned by the server when this Mac syncs."))
+            nota = partes.joined(separator: " ")
+        }
+        return .resumen(.init(
+            antetitulo: [c.estadoLegible.uppercased(), c.folio].joined(separator: " · "),
+            titulo: c.tipo.titulo,
+            subtitulo: [c.destinatarioNombre, Fechas.diaLegible(c.fechaEmision)]
+                .filter { !$0.isEmpty }.joined(separator: " · "),
+            campos: campos,
+            estado: c.estadoLegible,
+            tono: PantallaCartas.tono(c.estado),
+            nota: nota,
+            acciones: (borrador ? [
+                AccionInspector(titulo: L.t("Emitir carta…", "Issue letter…"), principal: true,
+                                activa: huecos.isEmpty,
+                                ayuda: huecos.isEmpty ? nil : L.t("Faltan datos en el texto de la carta",
+                                                                  "The letter text has missing details")) {
+                    estado.pedido = .emitirCarta
+                },
+            ] : []) + [
+                AccionInspector(titulo: L.t("Vista previa PDF", "PDF preview")) { estado.pedido = .pdfCarta },
+            ]))
+    }
+
+    /// La ficha de la actividad elegida (8l), o la del día si no tiene ninguna.
+    private func fichaDeAgenda() -> FichaInspector {
+        let delDia = agenda.eventos(dia: agenda.diaSeleccionado)
+        let fechaDia = agenda.fechaSeleccionada
+        guard let e = delDia.first(where: { $0.id == selEvento }) ?? delDia.first else {
+            return .resumen(.init(
+                antetitulo: L.formateador(L.t("EEEE d MMM", "EEEE, MMM d")).string(from: fechaDia).uppercased(),
+                titulo: L.t("Sin actividades", "Nothing scheduled"),
+                subtitulo: L.t("Nada anotado para este día", "Nothing on this day"),
+                campos: [],
+                acciones: [AccionInspector(titulo: L.t("Nueva actividad", "New activity"), principal: true) {
+                    estado.pidiendoAlta = true
+                }]))
+        }
+        let f = Fechas.desdeTexto(e.fecha) ?? fechaDia
+        let utc: (String) -> String = { formato in
+            let x = L.formateador(formato); x.timeZone = TimeZone(identifier: "UTC"); return x.string(from: f)
+        }
+        let hoy = Calendar.current.startOfDay(for: Date())
+        let dias = Fechas.calendarioUTC.dateComponents([.day],
+                       from: Fechas.desdeTexto(Fechas.claveDia()) ?? hoy, to: f).day ?? 0
+        let cuando: String = {
+            switch dias {
+            case 0:  return L.t("Hoy", "Today")
+            case 1:  return L.t("Mañana", "Tomorrow")
+            case -1: return L.t("Ayer", "Yesterday")
+            case let d where d > 1: return L.t("Dentro de \(d) días", "In \(d) days")
+            default: return L.t("Hace \(-dias) días", "\(-dias) days ago")
+            }
+        }()
+        let hora: String = {
+            if e.todoDia { return L.t("Todo el día", "All day") }
+            guard let h = e.hora, !h.isEmpty else { return L.t("Sin hora", "No time") }
+            return [h, e.horaFin ?? ""].filter { !$0.isEmpty }.joined(separator: " – ")
+        }()
+        var campos: [(String, String)] = [
+            (L.t("Fecha", "Date"), utc(L.t("EEE d MMM yyyy", "EEE, MMM d, yyyy"))),
+            (L.t("Hora", "Time"), hora),
+            (L.t("Responsable", "Owner"), e.responsable.isEmpty ? L.t("Sin asignar", "Unassigned") : e.responsable),
+        ]
+        if !e.lugar.isEmpty { campos.append((L.t("Lugar", "Place"), e.lugar)) }
+        return .resumen(.init(
+            antetitulo: utc(L.t("EEEE d MMM", "EEEE, MMM d")).uppercased(),
+            titulo: e.titulo,
+            subtitulo: cuando,
+            campos: campos,
+            estado: e.completado ? L.t("Hecha", "Done") : L.t("Sin hacer", "Not done"),
+            tono: e.completado ? .ok : .aviso,
+            nota: e.descripcion.isEmpty ? nil : e.descripcion,
+            acciones: e.completado ? [] : [
+                AccionInspector(titulo: L.t("Marcar como hecha", "Mark as done"), principal: true) {
+                    Task {
+                        await agenda.marcarHecha(e)
+                        await MotorSincronizacion.compartido.sincronizar()
+                    }
+                },
+            ]))
     }
 
     private func unico(_ sel: Set<Movimiento.ID>, en vm: MovimientosViewModel) -> Movimiento? {
@@ -438,36 +608,7 @@ struct VentanaPrincipal: View {
             }
         }
 
-        // **El Registro se encuadra por ÁREA, no por mes.** Lo que se busca
-        // aquí es "qué tocó Secretaría" o "qué notas hay", no "qué pasó en
-        // septiembre": un registro de auditoría se lee entero.
-        if estado.seccion == .registro {
-            ToolbarItem(placement: .principal) {
-                Picker("", selection: Binding(
-                    get: { registro.filtro },
-                    set: { registro.filtro = $0 }
-                )) {
-                    ForEach(registro.filtrosVisibles()) { f in
-                        Text("\(f.etiqueta) (\(registro.count(f)))").tag(f)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                // **`fixedSize` y NO un ancho a mano.**
-                //
-                // Estaba en 340 pt, y con cuatro etiquetas más su recuento no
-                // cabían: en una ventana estrecha se leía "Notes (" con el
-                // paréntesis sin cerrar y "All" comido por la izquierda. Un
-                // ancho fijo es una apuesta sobre cuánto ocupa un texto que
-                // cambia con el idioma y con los números — y la pierde.
-                //
-                // Con esto el control pide lo que mide. Si la ventana no da,
-                // macOS manda los elementos que sobran al menú de la doble
-                // flecha, que es lo que hace cualquier barra del sistema:
-                // esconderlos enteros, nunca cortarlos por la mitad.
-                .fixedSize()
-            }
-        }
+        // El filtro del Registro por área va encima de su tabla (8m), no aquí.
 
         ToolbarItem(placement: .primaryAction) {
             Button {

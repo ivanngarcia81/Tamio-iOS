@@ -1,16 +1,14 @@
 import SwiftUI
 import Charts
 
-/// **Membresía, según el handoff definitivo.**
+/// **Membresía, según el handoff 9 (8g).**
 ///
-/// No es una tabla, y eso fue una corrección: la primera versión de esta
-/// pantalla se hizo contra el handoff anterior, donde Membership sí era una
-/// tabla de cinco columnas. El diseño la rehizo entera.
+/// Vuelve a ser una TABLA, ahora en su tarjeta: Nombre, Expediente, Estado,
+/// Cargo y Asistencia. Fue tarjetas mientras el diseño las pedía; el 8g las
+/// cambió por filas con cápsulas, que sí caben legibles.
 ///
-/// Tres subpestañas —Miembros, Asistencia y Seguimiento— y encima una tira de
-/// ocho indicadores que sale de `MembresiaResumen`. La lista son TARJETAS y no
-/// filas: cada persona trae iniciales, estado, roster, asistencia y la marca
-/// de expediente incompleto, y eso no cabe legible en una fila de tabla.
+/// Tres subpestañas —Miembros, Asistencia y Seguimiento— y encima de la tabla
+/// seis totales que FILTRAN al pulsarlos, en lugar de la fila de chips.
 struct PantallaMembresia: View {
     let vm: MembresiaViewModel
     @Binding var seleccion: String?
@@ -43,6 +41,12 @@ struct PantallaMembresia: View {
     /// abre también sin nadie elegido: su título lo dice, como en el handoff.
     @State private var emparentando = false
 
+    /// El total elegido de la franja, que recorta la tabla (8g).
+    @State private var recorte: Recorte = .todos
+    @State private var orden = [KeyPathComparator(\Miembro.nombre, order: .forward)]
+
+    enum Recorte { case todos, activos, nuevos, inactivosBajas, ausencias, incompletos }
+
     enum SubMembresia: String, CaseIterable, Identifiable {
         case miembros, asistencia, seguimiento
         var id: String { rawValue }
@@ -56,21 +60,25 @@ struct PantallaMembresia: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                cabecera
-                tira
-                switch sub {
-                case .miembros:    listaDeMiembros
-                case .asistencia:  panelAsistencia
-                case .seguimiento: panelSeguimiento
+        Group {
+            if sub == .miembros {
+                VStack(alignment: .leading, spacing: 14) {
+                    cabecera
+                    listaDeMiembros
                 }
+                .margenPantallaMac()
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        cabecera
+                        if sub == .asistencia { panelAsistencia } else { panelSeguimiento }
+                    }
+                    .padding(.leading, 22).padding(.trailing, 20)
+                    .padding(.top, 6).padding(.bottom, 28)
+                }
+                .background(Color.suelo)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 28)
         }
-        .background(Color.suelo)
         .sheet(isPresented: Binding(
             get: { estado.pidiendoAlta },
             set: { estado.pidiendoAlta = $0 }
@@ -129,19 +137,14 @@ struct PantallaMembresia: View {
     /// y `ViewThatFits` elige entre la línea y las dos líneas.
     private var cabecera: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 selectorSub
                 Spacer(minLength: 0)
-                cuenta
                 botonesAlta
             }
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
-                    selectorSub
-                    Spacer(minLength: 0)
-                    cuenta
-                }
-                HStack(spacing: 12) {
+                selectorSub
+                HStack(spacing: 10) {
                     Spacer(minLength: 0)
                     botonesAlta
                 }
@@ -158,14 +161,6 @@ struct PantallaMembresia: View {
         .fixedSize()
     }
 
-    private var cuenta: some View {
-        Text(L.t("\(vm.itemsFiltrados.count) de \(vm.items.count) personas",
-                 "\(vm.itemsFiltrados.count) of \(vm.items.count) people"))
-            .font(.system(size: 12))
-            .foregroundStyle(.secondary)
-            .fixedSize()
-    }
-
     // **El botón se queda aunque la orden viva en el menú.** El ⌘N del menú
     // funciona con el foco donde sea, que es para lo que está; pero una
     // pantalla de la que se puede dar de alta tiene que decirlo a la vista,
@@ -175,99 +170,86 @@ struct PantallaMembresia: View {
         if administraPadron {
             // **"Añadir pariente" va antes que "Nuevo miembro"**, como en
             // el handoff: es la acción secundaria y queda a su izquierda.
-            Button(L.t("Añadir pariente", "Add relative")) { emparentando = true }
+            Button(L.t("Agregar familiar", "Add relative")) { emparentando = true }
                 .fixedSize()
             Button { estado.pidiendoAlta = true } label: {
-                Label(L.t("Nuevo miembro", "New member"), systemImage: "plus")
+                Label(L.t("Nuevo miembro", "New member"), systemImage: "plus").etiquetaSobreRelleno()
             }
+            .buttonStyle(.borderedProminent)
+            .tint(Paleta.brand)
             .fixedSize()
         }
     }
 
-    // MARK: - Los ocho indicadores
+    // MARK: - Los seis totales
 
-    /// **Salen de `MembresiaResumen`, que se calcula del padrón.** El propio
-    /// modelo lo documenta: "se calcula del padrón, nunca se escribe a mano".
-    /// Los tres primeros son estados y se excluyen entre sí; los cinco
-    /// restantes son movimientos y señales, y por eso NO suman al total.
-    private var tira: some View {
+    /// **Salen de `MembresiaResumen`, que se calcula del padrón**, y al
+    /// pulsarlos recortan la tabla, como los chips de antes (8g). Inactivos y
+    /// bajas van juntos: los dos son quien ya no está en el día a día.
+    private var kpis: [KPIMac] {
         let r = vm.resumen
-        let datos: [(String, Int, Color)] = [
-            (L.t("Activos", "Active"), r?.activos ?? 0, Paleta.brand),
-            (L.t("Inactivos", "Inactive"), r?.inactivos ?? 0, Paleta.aviso),
-            (L.t("Bajas", "Removed"), r?.bajas ?? 0, .secondary),
-            (L.t("Nuevos del año", "New this year"), r?.nuevos ?? 0, Paleta.cian),
-            (L.t("Recibidos", "Received"), r?.recibidos ?? 0, Paleta.cian),
-            (L.t("Trasladados", "Transferred out"), r?.trasladados ?? 0, .secondary),
-            (L.t("Con ausencias", "With absences"), r?.ausencias ?? 0, Paleta.aviso),
-            (L.t("Expediente incompleto", "Incomplete file"), r?.incompletos ?? 0, Paleta.aviso),
-        ]
-        // **Ocho en fila si caben enteros; si no, 4 × 2** (handoff 9), con el
-        // número y el rótulo en una línea para que ningún rótulo se corte. A
-        // 900 pt la fila de ocho cortaba seis («Remo…», «With a…»).
-        // `ViewThatFits` mira el ancho natural de la fila —los rótulos
-        // enteros— y solo la elige si cabe así.
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 9) {
-                ForEach(Array(datos.enumerated()), id: \.offset) { _, d in
-                    indicador(d, enLinea: false)
-                }
-            }
-            Grid(horizontalSpacing: 9, verticalSpacing: 9) {
-                GridRow {
-                    ForEach(Array(datos.prefix(4).enumerated()), id: \.offset) { _, d in
-                        indicador(d, enLinea: true)
-                    }
-                }
-                GridRow {
-                    ForEach(Array(datos.suffix(4).enumerated()), id: \.offset) { _, d in
-                        indicador(d, enLinea: true)
-                    }
-                }
-            }
+        func k(_ rotulo: String, _ n: Int, _ color: Color, _ c: Recorte) -> KPIMac {
+            KPIMac(rotulo: rotulo, valor: "\(n)", color: color, elegido: recorte == c,
+                   accion: { recorte = c })
         }
-        .padding(.top, 16)
+        return [
+            k(L.t("Todos", "All"), vm.items.count, .primary, .todos),
+            k(L.t("Activos", "Active"), r?.activos ?? 0, Paleta.brand, .activos),
+            k(L.t("Nuevos este año", "New this year"), r?.nuevos ?? 0, .primary, .nuevos),
+            k(L.t("Inactivos · bajas", "Inactive · removed"), (r?.inactivos ?? 0) + (r?.bajas ?? 0),
+              .primary, .inactivosBajas),
+            k(L.t("Con faltas", "With absences"), r?.ausencias ?? 0, .primary, .ausencias),
+            k(L.t("Expediente incompleto", "Incomplete file"), r?.incompletos ?? 0,
+              (r?.incompletos ?? 0) > 0 ? Paleta.aviso : .primary, .incompletos),
+        ]
     }
 
-    private func indicador(_ d: (String, Int, Color), enLinea: Bool) -> some View {
-        let numero = Text("\(d.1)")
-            .font(.system(size: 20, weight: .bold))
-            .monospacedDigit()
-            .foregroundStyle(d.2)
-        let rotulo = Text(d.0)
-            .font(.system(size: 11))
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-        return Group {
-            if enLinea {
-                HStack(spacing: 9) { numero.fixedSize(); rotulo }
-            } else {
-                // El rótulo entero, sin encoger: si no, `ViewThatFits` daba la
-                // fila de ocho por buena con los rótulos cortados («Nuevos
-                // del…», «Con ausen…») en vez de pasar a 4 × 2 (QA, 3-oct).
-                VStack(alignment: .leading, spacing: 2) { numero; rotulo.fixedSize(horizontal: true, vertical: false) }
+    /// **Seis en fila si caben enteros; si no, 3 × 2**, sin cortar rótulos.
+    private var franja: some View {
+        ViewThatFits(in: .horizontal) {
+            FranjaKPIMac(kpis: kpis, enteros: true)
+            VStack(spacing: 10) {
+                FranjaKPIMac(kpis: Array(kpis.prefix(3)))
+                FranjaKPIMac(kpis: Array(kpis.suffix(3)))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .tarjetaMac(11)
     }
 
     // MARK: - Miembros
 
+    private var filas: [Miembro] {
+        let año = Calendar.current.component(.year, from: Date())
+        return vm.itemsFiltrados.filter { m in
+            switch recorte {
+            case .todos:          return true
+            case .activos:        return !m.estado.esBaja && m.estado.registro == .activo
+            case .nuevos:         return m.añoIngreso == año
+            case .inactivosBajas: return m.estado.esBaja || m.estado.registro == .inactivo
+            case .ausencias:      return !m.estado.esBaja && m.tieneAusencias
+            case .incompletos:    return !m.expedienteCompleto
+            }
+        }
+        .sorted(using: orden)
+    }
+
     @ViewBuilder
     private var listaDeMiembros: some View {
         if vm.cargado && vm.items.isEmpty {
-            padronVacio
+            ScrollView { padronVacio }
         } else {
-            VStack(alignment: .leading, spacing: 0) {
-                chips.padding(.top, 18)
-                LazyVStack(spacing: 7) {
-                    ForEach(vm.itemsFiltrados) { tarjeta($0) }
+            franja
+            tabla
+                .overlay {
+                    // Un recorte vacío lo dice, no deja la tarjeta en blanco.
+                    if filas.isEmpty {
+                        Text(L.t("Nadie en este recorte.", "No one here."))
+                            .font(.system(size: 13)).foregroundStyle(.secondary)
+                            .padding(.top, 30)
+                    }
                 }
-                .padding(.top, 14)
-            }
+                .tablaEnTarjetaMac()
+                .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, 44)))
+            Spacer(minLength: 0)
         }
     }
 
@@ -317,135 +299,73 @@ struct PantallaMembresia: View {
         .padding(.vertical, 60)
     }
 
-    /// Los ocho recortes: Todos, los cuatro del registro, Baja, y los dos que
-    /// piden acción. **Son los mismos que ya tenía el ViewModel**, no una lista
-    /// nueva: `filtroEstado` toma una clave de `EstadoMiembro.claves` y
-    /// `filtroAccion` las dos señales.
-    private var chips: some View {
-        FlowChips {
-            chip(L.t("Todos", "All"), activo: vm.filtroEstado == nil && vm.filtroAccion == nil) {
-                vm.filtroEstado = nil; vm.filtroAccion = nil
+    /// Las cinco columnas del 8g. «Ministerio» en el diseño enseña el cargo
+    /// («Misionero») y lleva el ministerio en el detalle del nombre; aquí la
+    /// columna se llama por lo que es, Cargo.
+    private var tabla: some View {
+        Table(filas, selection: $seleccion, sortOrder: $orden) {
+            TableColumn(L.t("Nombre", "Name"), value: \.nombre) { m in
+                CeldaPrincipalMac(iniciales: m.iniciales, titulo: m.nombre, detalle: subtituloDe(m))
+                    .frame(height: max(estado.altoDeFila, 44))
             }
-            ForEach(EstadoMiembro.claves, id: \.self) { clave in
-                chip(EstadoMiembro.etiqueta(clave: clave),
-                     activo: vm.filtroEstado == clave && vm.filtroAccion == nil) {
-                    vm.filtroEstado = clave; vm.filtroAccion = nil
-                }
+            .width(min: 180, ideal: 300)
+
+            TableColumn(L.t("Expediente", "File")) { m in
+                PildoraMac(texto: m.expedienteCompleto ? L.t("Completo", "Complete")
+                                                       : L.t("Incompleto", "Incomplete"),
+                           tono: m.expedienteCompleto ? .ok : .aviso)
             }
-            chip(L.t("Con ausencias", "With absences"), activo: vm.filtroAccion == .ausencias) {
-                vm.filtroAccion = .ausencias; vm.filtroEstado = nil
+            .width(min: 90, ideal: 110, max: 140)
+
+            TableColumn(L.t("Estado", "Status")) { m in
+                PildoraMac(texto: m.estado.etiqueta, tono: TonoMac(m.estado.estadoVisual))
             }
-            chip(L.t("Expediente incompleto", "Incomplete file"),
-                 activo: vm.filtroAccion == .incompletos) {
-                vm.filtroAccion = .incompletos; vm.filtroEstado = nil
-            }
-        }
-    }
+            .width(min: 70, ideal: 90, max: 130)
 
-    private func chip(_ rotulo: String, activo: Bool, accion: @escaping () -> Void) -> some View {
-        Button(action: accion) {
-            Text(rotulo)
-                .font(.system(size: 12, weight: activo ? .semibold : .regular))
-                .foregroundStyle(activo ? Paleta.brand : Color.secondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 4)
-                .background(activo ? Paleta.brandFill : Color.secondary.opacity(0.12),
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func tarjeta(_ m: Miembro) -> some View {
-        let elegido = seleccion == m.id
-        return Button { seleccion = m.id } label: {
-            HStack(spacing: 13) {
-                Text(m.iniciales)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Paleta.brand)
-                    .frame(width: 36, height: 36)
-                    .background(Paleta.brandFill, in: Circle())
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(m.nombre)
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .lineLimit(1)
-                    Text(subtituloDe(m))
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 8)
-
-                // **La marca de expediente incompleto, antes que la píldora.**
-                // Es lo que hay que ir a arreglar; el estado solo dice dónde
-                // está esa persona.
-                if !m.expedienteCompleto {
-                    Text(L.t("Expediente incompleto", "Incomplete file"))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
-                }
-
-                Text(m.estado.etiqueta)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(m.estado.color)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 2)
-                    .background(m.estado.color.opacity(0.14),
-                                in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-
+            TableColumn(L.t("Cargo", "Role")) { m in
                 Text(m.cargoLegible)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(m.cargos.isEmpty ? .secondary : .primary)
                     .lineLimit(1)
-                    .frame(width: 92, alignment: .trailing)
+            }
+            .width(min: 70, ideal: 110, max: 180)
 
+            TableColumn(L.t("Asistencia", "Attendance")) { m in
                 // Sin listas tomadas no es 0 %: es que nadie apuntó.
                 Text(m.asistenciaResumen == nil ? "—" : "\(m.asistenciaPct)%")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13, weight: m.asistenciaResumen == nil ? .regular : .semibold))
                     .monospacedDigit()
                     .foregroundStyle(m.asistenciaResumen == nil ? Color.secondary : m.tintaDeAsistencia)
-                    .frame(width: 48, alignment: .trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .background(elegido ? Paleta.brandFill : Color(nsColor: .controlBackgroundColor),
-                        in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .stroke(.quaternary, lineWidth: 0.5))
-            .contentShape(Rectangle())
+            .width(min: 70, ideal: 90, max: 110)
         }
-        .buttonStyle(.plain)
+        .tableStyle(.inset)
+        .alternatingRowBackgrounds(.disabled)
         // **Doble clic abre la ficha, y el menú contextual lo dice.** En un Mac
-        // el doble clic sobre una fila es "ábrela"; dejarlo solo en el menú
-        // contextual haría que se descubriera por casualidad. Un clic sigue
+        // el doble clic sobre una fila es "ábrela"; un clic sigue
         // seleccionando, que es lo que llena el inspector.
-        .simultaneousGesture(TapGesture(count: 2).onEnded {
-            guard administraPadron else { return }
-            seleccion = m.id
+        .contextMenu(forSelectionType: Miembro.ID.self) { ids in
+            if let id = ids.first, let m = vm.items.first(where: { $0.id == id }) {
+                Button(L.t("Editar ficha…", "Edit profile…")) { aEditar = m }
+                    .disabled(!administraPadron)
+                // **El seguimiento no pide `administraPadron`.** Registrar una
+                // llamada o una visita no toca el padrón: lo hace quien acompaña a
+                // la persona, que no siempre es quien da de alta y de baja.
+                Button(L.t("Registrar seguimiento…", "Log follow-up…")) { aSeguir = m }
+            }
+        } primaryAction: { ids in
+            guard administraPadron, let id = ids.first,
+                  let m = vm.items.first(where: { $0.id == id }) else { return }
             aEditar = m
-        })
-        .contextMenu {
-            Button(L.t("Editar ficha…", "Edit profile…")) {
-                seleccion = m.id
-                aEditar = m
-            }
-            .disabled(!administraPadron)
-            // **El seguimiento no pide `administraPadron`.** Registrar una
-            // llamada o una visita no toca el padrón: lo hace quien acompaña a
-            // la persona, que no siempre es quien da de alta y de baja.
-            Button(L.t("Registrar seguimiento…", "Log follow-up…")) {
-                seleccion = m.id
-                aSeguir = m
-            }
         }
     }
 
+    /// «Desde 17 sep 2026 · música»: cuándo entró y dónde sirve (8g).
     private func subtituloDe(_ m: Miembro) -> String {
         let desde = m.fechaIngreso.isEmpty ? "" : Fechas.diaLegible(m.fechaIngreso)
-        let ministerio = m.ministerios.isEmpty ? "" : Padron.etiquetas(m.ministerios)
-        if desde.isEmpty { return ministerio.isEmpty ? "—" : ministerio }
-        let entro = L.t("Ingresó \(desde)", "Joined \(desde)")
-        return ministerio.isEmpty ? entro : "\(entro) · \(ministerio.lowercased())"
+        let ministerio = m.ministerios.isEmpty ? "" : Padron.etiquetas(m.ministerios).lowercased()
+        let entro = desde.isEmpty ? "" : L.t("Desde \(desde)", "Since \(desde)")
+        return [entro, ministerio].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     // MARK: - Asistencia

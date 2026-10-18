@@ -70,42 +70,56 @@ struct PantallaCartas: View {
     }
 
     private var elegida: CartaEmitida? {
-        vm.emitidas.first { $0.id == seleccion }
+        vm.emitidas.first { $0.id == seleccion } ?? vm.emitidas.first
     }
 
     /// El borrador que se está a punto de emitir, mientras se pregunta.
     @State private var aEmitir: CartaEmitida?
+    /// La carta cuya vista previa se está mirando.
+    @State private var enPDF: CartaEmitida?
+    @State private var trasladoElegido: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            cabecera
-            Divider()
-            switch sub {
-            case .emitidas:
-                HStack(spacing: 0) {
-                    lista
-                        .frame(width: 268)
-                    Divider()
-                    // El suelo DESPUÉS del `frame`: el `ScrollView` de la hoja
-                    // se queda al ancho del papel y el gris solo cubría eso,
-                    // con una franja blanca a cada lado.
-                    hoja
-                        .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color.suelo)
+        HStack(spacing: 0) {
+            ColumnaMaestraMac(
+                pestanas: [(.emitidas, SubCartas.emitidas.titulo, vm.emitidas.count),
+                           (.plantillas, SubCartas.plantillas.titulo, vm.plantillas.count),
+                           (.traslados, SubCartas.traslados.titulo, traslados.isEmpty ? nil : traslados.count)],
+                pestana: $sub,
+                rotulo: rotuloColumna
+            ) {
+                switch sub {
+                case .emitidas:   ForEach(vm.emitidas) { tarjeta($0) }
+                case .plantillas: ForEach(vm.plantillas) { tarjetaPlantilla($0) }
+                case .traslados:
+                    if traslados.isEmpty {
+                        Text(L.t("Los traslados salen de la ficha de cada miembro.",
+                                 "Transfers come from each member's profile."))
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    ForEach(traslados) { tarjetaTraslado($0) }
                 }
-            case .plantillas:
-                HStack(spacing: 0) {
-                    listaDePlantillas
-                        .frame(width: 268)
-                    Divider()
-                    panelDePlantilla
-                        .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color.suelo)
+            }
+            Group {
+                switch sub {
+                case .emitidas:   hoja
+                case .plantillas: panelDePlantilla
+                case .traslados:  detalleDeTraslado
                 }
-            case .traslados:
-                tablaDeTraslados
+            }
+            .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Color.suelo)
+        // Los botones del inspector (8k).
+        .onChange(of: estado.pedido) {
+            switch estado.pedido {
+            case .emitirCarta: aEmitir = elegida; estado.pedido = nil
+            case .pdfCarta:    enPDF = elegida; estado.pedido = nil
+            default: break
             }
         }
+        .sheet(item: $enPDF) { VistaPreviaCartaMac(carta: $0) }
         .sheet(isPresented: Binding(
             get: { estado.pidiendoAlta },
             set: { estado.pidiendoAlta = $0 }
@@ -131,6 +145,95 @@ struct PantallaCartas: View {
         }
     }
 
+    private var rotuloColumna: String {
+        switch sub {
+        case .emitidas:   return RotuloMesMac.de(vm.emitidas.map(\.fechaEmision), siVarios: L.t("CARTAS", "LETTERS"))
+        case .plantillas: return L.t("PLANTILLAS", "TEMPLATES")
+        case .traslados:  return L.t("EXPEDIENTES DE TRASLADO", "TRANSFER FILES")
+        }
+    }
+
+    // MARK: - Lo que le falta a una carta
+
+    /// Las `{{variables}}` que se quedaron sin llenar al redactar, en orden y
+    /// sin repetir. Son los huecos de verdad: se imprimirían con las llaves.
+    static func huecos(_ c: CartaEmitida) -> [String] {
+        let texto = [c.asunto, c.saludo, c.cuerpo, c.despedida].joined(separator: "\n")
+        guard let re = try? NSRegularExpression(pattern: #"\{\{\s*([A-Za-z_]+)\s*\}\}"#) else { return [] }
+        var vistos: [String] = []
+        for m in re.matches(in: texto, range: NSRange(texto.startIndex..., in: texto)) {
+            if let r = Range(m.range(at: 1), in: texto), !vistos.contains(String(texto[r])) {
+                vistos.append(String(texto[r]))
+            }
+        }
+        return vistos
+    }
+
+    /// «Fecha de membresía»: el nombre de la variable, sin artículo.
+    static func rotuloHueco(_ clave: String) -> String {
+        let r = sinArticulo(VariablesCarta.rotulo(clave))
+        return r.prefix(1).uppercased() + r.dropFirst()
+    }
+
+    // MARK: - Las tarjetas de la columna
+
+    private func tarjeta(_ c: CartaEmitida) -> some View {
+        let el = elegida?.id == c.id
+        return TarjetaMaestraMac(elegida: el, accion: { seleccion = c.id }) {
+            Text(c.iniciales.isEmpty ? "?" : c.iniciales)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Paleta.brand)
+                .frame(width: 32, height: 32)
+                .background(Paleta.brandFill, in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(c.destinatarioNombre.isEmpty ? L.t("Sin destinatario", "No recipient") : c.destinatarioNombre)
+                        .font(.system(size: 14, weight: .bold)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    PildoraMac(texto: c.estadoLegible, tono: Self.tono(c.estado), chica: true)
+                }
+                Text(c.tipo.titulo).font(.system(size: 12)).lineLimit(1)
+                Text("\(c.folio) · \(Fechas.diaLegible(c.fechaEmision))")
+                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+
+    static func tono(_ estado: String) -> TonoMac {
+        switch estado {
+        case "borrador":            return .aviso
+        case "emitida", "aprobada": return .ok
+        default:                    return .neu
+        }
+    }
+
+    private func tarjetaPlantilla(_ p: Plantilla) -> some View {
+        TarjetaMaestraMac(elegida: elegidaPlantilla?.id == p.id, accion: { plantillaElegida = p.id }) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.titulo).font(.system(size: 14, weight: .bold)).lineLimit(1)
+                Text(p.asunto.isEmpty ? L.t("Sin asunto", "No subject") : p.asunto)
+                    .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+
+    private func tarjetaTraslado(_ t: TrasladoEnLista) -> some View {
+        TarjetaMaestraMac(elegida: (trasladoElegido ?? traslados.first?.id) == t.id,
+                          accion: { trasladoElegido = t.id }) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(t.persona).font(.system(size: 14, weight: .bold)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    PildoraMac(texto: t.estadoLegible, tono: t.enCurso ? .aviso : .neu, chica: true)
+                }
+                Text(t.destino.isEmpty ? "—" : t.destino).font(.system(size: 12)).lineLimit(1)
+                Text([t.folio, t.fecha.isEmpty ? "" : Fechas.diaLegible(t.fecha)]
+                        .filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+
     // MARK: - Emitir un borrador
 
     /// **El aviso nombra los huecos, y por eso pregunta antes de emitir.**
@@ -141,7 +244,7 @@ struct PantallaCartas: View {
     /// carta como documento, que sí se ve leyendo la fila.
     private var faltaEnLaCarta: [String] {
         guard let c = aEmitir else { return [] }
-        var f: [String] = []
+        var f: [String] = Self.huecos(c).map { Self.rotuloHueco($0).lowercased() }
         if c.destinatarioNombre.trimmingCharacters(in: .whitespaces).isEmpty {
             f.append(L.t("a quién va dirigida", "who it is addressed to"))
         }
@@ -183,61 +286,10 @@ struct PantallaCartas: View {
         }
     }
 
-    // MARK: - La cabecera
-
-    private var cabecera: some View {
-        HStack(spacing: 12) {
-            Picker("", selection: $sub) {
-                ForEach(SubCartas.allCases) { Text($0.titulo).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            Spacer(minLength: 0)
-            Text(cuenta)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-            Button { estado.pidiendoAlta = true } label: {
-                Label(L.t("Nueva carta", "New letter"), systemImage: "plus")
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
-    }
-
-    private var cuenta: String {
-        switch sub {
-        case .emitidas:
-            let borradores = vm.emitidas.filter { $0.estado == "borrador" }.count
-            return borradores == 0
-                ? L.t("\(vm.emitidas.count) cartas", "\(vm.emitidas.count) letters")
-                : L.t("\(vm.emitidas.count) cartas · \(borradores) en borrador",
-                      "\(vm.emitidas.count) letters · \(borradores) in draft")
-        case .plantillas:
-            return L.t("\(vm.plantillas.count) plantillas", "\(vm.plantillas.count) templates")
-        case .traslados:
-            return L.t("\(traslados.count) traslados", "\(traslados.count) transfers")
-        }
-    }
-
     // MARK: - Plantillas
 
     private var elegidaPlantilla: Plantilla? {
         vm.plantillas.first { $0.id == plantillaElegida } ?? vm.plantillas.first
-    }
-
-    private var listaDePlantillas: some View {
-        List(vm.plantillas, selection: $plantillaElegida) { p in
-            VStack(alignment: .leading, spacing: 3) {
-                Text(p.titulo).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
-                Text(p.asunto.isEmpty ? L.t("Sin asunto", "No subject") : p.asunto)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .padding(.vertical, 3)
-            .tag(p.id)
-        }
     }
 
     /// **El texto de la plantilla y, al lado, qué se sustituye.**
@@ -325,7 +377,7 @@ struct PantallaCartas: View {
     }
 
     /// «el nombre del miembro» → «nombre del miembro»; «the city» → «city».
-    private static func sinArticulo(_ s: String) -> String {
+    static func sinArticulo(_ s: String) -> String {
         for a in ["el ", "la ", "the "] where s.hasPrefix(a) { return String(s.dropFirst(a.count)) }
         return s
     }
@@ -350,119 +402,53 @@ struct PantallaCartas: View {
     /// folio que vive en `traslados_salida`; la carta es uno de sus papeles. Por
     /// eso la lista la trae Membresía y no este ViewModel.
     ///
-    /// **Sin columna CARTA, a propósito.** El handoff pinta al final qué carta
-    /// acompaña a cada traslado, pero en la base no hay nada que las una: ni
-    /// `traslados_salida` guarda una carta ni `cartas` guarda un traslado.
-    /// Emparejarlas por persona y tipo sería adivinar, y una columna que
-    /// adivina acabaría diciendo que un traslado abierto ya tiene su carta.
-    private var tablaDeTraslados: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Table(traslados) {
-                // El sentido va pegado al folio, como en el handoff: es parte
-                // de cómo se lee el expediente, no un dato aparte.
-                TableColumn(L.t("FOLIO", "FOLIO")) { t in
-                    HStack(spacing: 6) {
-                        Text(t.folio).monospacedDigit()
-                        Text(t.sentido.etiqueta)
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(t.sentido == .entrada ? Paleta.brand : Paleta.aviso)
+    /// **Sin «carta» al lado, a propósito**: en la base no hay nada que una un
+    /// traslado con su carta, y emparejarlas por persona sería adivinar.
+    @ViewBuilder
+    private var detalleDeTraslado: some View {
+        if let t = traslados.first(where: { $0.id == trasladoElegido }) ?? traslados.first {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        RotuloMac(texto: L.t("TRASLADO · \(t.sentido.etiqueta.uppercased())",
+                                             "TRANSFER · \(t.sentido.etiqueta.uppercased())"))
+                        Text(t.persona).font(.system(size: 24, weight: .heavy)).kerning(-0.5)
+                        PildoraMac(texto: t.estadoLegible, tono: t.enCurso ? .aviso : .neu)
                     }
-                    .frame(height: estado.altoDeFila)
-                }
-                .width(min: 150, ideal: 180)
-                TableColumn(L.t("PERSONA", "PERSON")) { t in Text(t.persona) }
-                TableColumn(L.t("IGLESIA", "CHURCH")) { t in
-                    Text(t.destino).foregroundStyle(.secondary)
-                }
-                TableColumn(L.t("FECHA", "DATE")) { t in
-                    Text(t.fecha.isEmpty ? "—" : Fechas.diaLegible(t.fecha))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                .width(min: 90, ideal: 110)
-                TableColumn(L.t("ESTADO", "STATUS")) { t in
-                    Text(t.estadoLegible)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(t.enCurso ? Paleta.aviso : .secondary)
-                        .padding(.horizontal, 8).padding(.vertical, 2)
-                        .background((t.enCurso ? Paleta.aviso : Color.secondary).opacity(0.14),
-                                    in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                }
-                .width(min: 120, ideal: 150)
-            }
-            .tableStyle(.inset)
-            .overlay {
-                if traslados.isEmpty {
-                    ContentUnavailableView {
-                        Label(L.t("Ningún traslado", "No transfers"),
-                              systemImage: "arrow.left.arrow.right")
-                    } description: {
-                        Text(L.t("Los traslados salen de la ficha de cada miembro.",
-                                 "Transfers come from each member's profile."))
+                    VStack(spacing: 0) {
+                        filaDato(L.t("Folio", "Folio"), t.folio)
+                        filaDato(L.t("Iglesia destino", "Receiving church"), t.destino.isEmpty ? "—" : t.destino)
+                        filaDato(L.t("Fecha", "Date"), t.fecha.isEmpty ? "—" : Fechas.diaLegible(t.fecha), ultimo: true)
                     }
-                    .background(Color.suelo)
+                    .tarjetaMac(14)
+                    // La nota del handoff, que explica el estado ámbar.
+                    Text(L.t("Un traslado sin carta sigue abierto: la persona pidió irse y todavía no se ha emitido nada.",
+                             "A transfer without a letter is still open: the person has asked to move and nothing has been issued yet."))
+                        .font(.system(size: 12.5)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: 560, alignment: .leading)
+                .padding(.leading, 22).padding(.trailing, 20).padding(.top, 16)
             }
-            // La nota del handoff, que explica el estado ámbar: "en curso" no
-            // es un atasco de la app, es que todavía no se ha emitido nada.
-            if !traslados.isEmpty {
-                Divider()
-                Text(L.t("Un traslado sin carta sigue abierto: la persona pidió irse y todavía no se ha emitido nada.",
-                         "A transfer without a letter is still open: the person has asked to move and nothing has been issued yet."))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
+        } else {
+            ContentUnavailableView {
+                Label(L.t("Ningún traslado", "No transfers"), systemImage: "arrow.left.arrow.right")
+            } description: {
+                Text(L.t("Los traslados salen de la ficha de cada miembro.",
+                         "Transfers come from each member's profile."))
             }
         }
     }
 
-    // MARK: - La lista
-
-    private var lista: some View {
-        List(vm.emitidas, selection: $seleccion) { c in
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    Text(c.tipo.titulo)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    pastilla(c.estado)
-                }
-                Text(c.destinatarioNombre.isEmpty
-                     ? L.t("Sin destinatario", "No recipient")
-                     : c.destinatarioNombre)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Text("\(c.folio) · \(Fechas.diaLegible(c.fechaEmision))")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
+    private func filaDato(_ k: String, _ v: String, ultimo: Bool = false) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(k).font(.system(size: 13)).foregroundStyle(.secondary)
+                Spacer(minLength: 10)
+                Text(v).font(.system(size: 13, weight: .semibold))
             }
-            .padding(.vertical, 3)
-            .tag(c.id)
-        }
-    }
-
-    private func pastilla(_ estado: String) -> some View {
-        let tinta = tintaDe(estado)
-        return Text(CartaEmitida.estadoLegible(estado))
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(tinta)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .background(tinta.opacity(0.14),
-                        in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-    }
-
-    private func tintaDe(_ e: String) -> Color {
-        switch e {
-        case "borrador":             return Paleta.aviso
-        case "emitida", "aprobada":  return Paleta.brand
-        case "entregada":            return Paleta.placaPizarra
-        default:                     return .secondary
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            if !ultimo { Divider().padding(.horizontal, 14) }
         }
     }
 
@@ -473,27 +459,23 @@ struct PantallaCartas: View {
         if let c = elegida {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    // **La banda va ARRIBA del papel y las notas DEBAJO**, y
-                    // el orden es el que tienen que tener: lo que hay que
-                    // decidir antes de leer, y lo que solo se entiende después
-                    // de haber leído. Las dos al ancho de la hoja para que el
-                    // bloque se lea como una sola columna.
-                    if c.estado == "borrador" {
-                        bandaDeBorrador(c).frame(width: HojaCarta.ancho)
-                    }
+                    // Lo que había en la banda de borrador —el folio
+                    // provisional y «Emitir»— va en el inspector (8k).
+                    herramientas(c).frame(maxWidth: HojaCarta.ancho)
                     HojaCarta(carta: c)
                     // Una carta sin notas no enseña una tarjeta vacía con un
                     // rótulo: enseñaría un hueco que parece un fallo.
                     if !c.observaciones.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        notasInternas(c).frame(width: HojaCarta.ancho)
+                        notasInternas(c).frame(maxWidth: HojaCarta.ancho)
                     }
                 }
-                .padding(28)
+                .frame(maxWidth: .infinity)
+                .padding(.leading, 22).padding(.trailing, 20).padding(.top, 8).padding(.bottom, 20)
             }
             .background(Color.suelo)
         } else {
             ContentUnavailableView {
-                Label(L.t("Ninguna carta elegida", "No letter selected"),
+                Label(L.t("Todavía no hay cartas", "No letters yet"),
                       systemImage: "envelope")
             } description: {
                 Text(L.t("Elige una de la lista para verla como saldrá impresa.",
@@ -502,28 +484,16 @@ struct PantallaCartas: View {
             .background(Color.suelo)
         }
     }
-    /// **Un borrador se ve y se dice.** Lleva folio provisional, así que no se
-    /// puede imprimir todavía: el definitivo lo pone el servidor al subir. La
-    /// banda lo explica y ofrece el único paso que falta.
-    private func bandaDeBorrador(_ c: CartaEmitida) -> some View {
+    private func herramientas(_ c: CartaEmitida) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: "doc.badge.clock")
-                .foregroundStyle(Paleta.aviso)
-            Text(L.t("Borrador con folio \(c.folio) — el definitivo lo asigna el servidor al sincronizar.",
-                     "Draft with folio \(c.folio) — the definitive one is assigned by the server when this Mac syncs."))
-                .font(.system(size: 12))
-                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            // **Con puntos suspensivos porque pregunta**, la convención del
-            // Mac. Y pregunta siempre, tenga huecos o no: emitir una carta es
-            // firmarla a nombre de la iglesia, y eso ya no se deshace desde
-            // aquí.
-            Button(L.t("Emitir la carta…", "Issue the letter…")) { aEmitir = c }
+            Button(L.t("Vista previa PDF", "PDF preview")) { enPDF = c }
+            Button { estado.pidiendoAlta = true } label: {
+                Label(L.t("Nueva carta", "New letter"), systemImage: "plus").etiquetaSobreRelleno()
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Paleta.brand)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(Paleta.aviso.opacity(0.12),
-                    in: RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
 
     /// Las notas internas van FUERA del papel y lo dicen: son de quien redacta,
@@ -596,9 +566,9 @@ struct HojaCarta: View {
             // **El cuerpo puede venir vacío en un borrador**, y una hoja con un
             // hueco en medio parece rota. Se dice que está por escribir.
             Text(carta.cuerpo.isEmpty
-                 ? L.t("[El cuerpo de la carta todavía está en blanco]",
-                       "[The body of this letter is still empty]")
-                 : carta.cuerpo)
+                 ? AttributedString(L.t("[El cuerpo de la carta todavía está en blanco]",
+                                        "[The body of this letter is still empty]"))
+                 : Self.conHuecos(carta.cuerpo))
                 .font(.system(size: 12))
                 .foregroundStyle(carta.cuerpo.isEmpty
                                  ? Color(red: 0.6, green: 0.6, blue: 0.63)
@@ -620,9 +590,12 @@ struct HojaCarta: View {
             }
             Spacer(minLength: 40)
         }
-        .padding(.horizontal, 52)
-        .padding(.vertical, 48)
-        .frame(width: Self.ancho, alignment: .leading)
+        .padding(.horizontal, 40)
+        .padding(.vertical, 36)
+        // **Hasta** el ancho de la carta, no fijo: junto a la columna maestra
+        // (8k) el hueco es más estrecho y el papel encoge. El PDF la sigue
+        // midiendo a 612, que es lo que le propone `PDFExport`.
+        .frame(maxWidth: Self.ancho, alignment: .leading)
         .foregroundStyle(Color(red: 0.11, green: 0.11, blue: 0.12))
         .background(.white)
         .compositingGroup()  // una sombra para el papel, no una por texto
@@ -686,8 +659,41 @@ struct HojaCarta: View {
         return cfg.personas.first { $0.nombre == nombre }?.cargo
     }
 
+    /// **Lo que no se llenó, en naranja y con su nombre** (8k): «Miembro
+    /// desde», no `{{fecha_membresia}}`. La carta guardada no cambia.
+    static func conHuecos(_ t: String) -> AttributedString {
+        guard let re = try? NSRegularExpression(pattern: #"\{\{\s*([A-Za-z_]+)\s*\}\}"#) else {
+            return AttributedString(t)
+        }
+        var salida = AttributedString()
+        var resto = t[...]
+        for m in re.matches(in: t, range: NSRange(t.startIndex..., in: t)) {
+            guard let todo = Range(m.range, in: t), let clave = Range(m.range(at: 1), in: t) else { continue }
+            salida += AttributedString(String(t[resto.startIndex..<todo.lowerBound]))
+            var hueco = AttributedString(" \(PantallaCartas.rotuloHueco(String(t[clave]))) ")
+            hueco.foregroundColor = Paleta.aviso
+            hueco.backgroundColor = Paleta.avisoFill
+            hueco.inlinePresentationIntent = .stronglyEmphasized
+            salida += hueco
+            resto = t[todo.upperBound...]
+        }
+        salida += AttributedString(String(resto))
+        return salida
+    }
+
     @ViewBuilder
     private var firmas: some View {
+        if carta.firmas.isEmpty && carta.estado == "borrador" {
+            // Un borrador sin firmante lo dice debajo de la raya.
+            VStack(alignment: .leading, spacing: 5) {
+                Rectangle().fill(Color(red: 0.11, green: 0.11, blue: 0.12).opacity(0.35)).frame(height: 1)
+                Text(L.t("Pastor", "Pastor")).font(.system(size: 12, weight: .semibold))
+                Text(L.t("Falta firma", "Signature missing"))
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(Paleta.aviso)
+            }
+            .frame(width: 200, alignment: .leading)
+            .padding(.top, 48)
+        }
         if !carta.firmas.isEmpty {
             HStack(alignment: .top, spacing: 40) {
                 ForEach(Array(carta.firmas.enumerated()), id: \.offset) { _, f in
@@ -710,6 +716,46 @@ struct HojaCarta: View {
                 }
             }
             .padding(.top, 56)
+        }
+    }
+}
+
+// MARK: - Vista previa del PDF
+
+/// **La carta como saldrá, con Compartir.** Es la misma `HojaCarta` de la
+/// pantalla pasada a PDF por `PDFExport`, así que lo que se ve es lo que sale.
+private struct VistaPreviaCartaMac: View {
+    let carta: CartaEmitida
+    @Environment(\.dismiss) private var cerrar
+    @Environment(\.openURL) private var abrir
+    @State private var url: URL?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text(L.t("Vista previa PDF · \(carta.folio)", "PDF preview · \(carta.folio)"))
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer(minLength: 0)
+                if let url {
+                    Button(L.t("Abrir PDF", "Open PDF")) { abrir(url) }
+                    ShareLink(item: url) {
+                        Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up")
+                    }
+                }
+                Button(L.t("Cerrar", "Close")) { cerrar() }
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            Divider()
+            ScrollView {
+                HojaCarta(carta: carta).padding(24).frame(maxWidth: .infinity)
+            }
+            .background(Color.suelo)
+        }
+        .frame(width: HojaCarta.ancho + 88, height: 760)
+        .onAppear {
+            url = PDFExport.render(HojaCarta(carta: carta).environment(\.colorScheme, .light),
+                                   nombre: "Carta-\(carta.folio)")
         }
     }
 }

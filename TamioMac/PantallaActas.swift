@@ -1,12 +1,15 @@
 import SwiftUI
 import AppKit
 
-/// **Actas, según el handoff**: una rejilla de tarjetas a dos columnas, con el
-/// estado, la fecha y quién firma.
+/// **Actas, según el handoff 9 (8h): maestro y detalle.**
 ///
-/// Un acta no es una fila de tabla: lo que se quiere ver de un vistazo es
-/// cuáles están firmadas y cuáles esperan una firma, y eso es una propiedad de
-/// la tarjeta entera, no de una celda.
+/// A la izquierda las reuniones del año en tarjetas, con sus pestañas Todas,
+/// Borrador y Aprobadas. A la derecha el acta elegida: arriba en qué paso va
+/// (borrador, firmas, cerrada) y qué le falta para cerrarse, y debajo el acta
+/// escrita como se imprime, con «+ Asignar» donde falta un nombre.
+///
+/// Fue una rejilla de tarjetas sin detalle; el 8h la cambió por esto, que deja
+/// ver y completar el acta sin abrir el PDF.
 struct PantallaActas: View {
     let vm: ActasViewModel
     @Binding var seleccion: String?
@@ -15,11 +18,6 @@ struct PantallaActas: View {
     /// del menú Archivo, que no alcanza el estado privado de una vista — ver
     /// `EstadoVentana.pidiendoAlta`.
     @Environment(EstadoVentana.self) private var estado
-
-    // `.top`: por omisión la rejilla centra en vertical, y un acta con el
-    // acuerdo en dos líneas dejaba a sus vecinas de fila 8 pt más abajo.
-    private let columnas = [GridItem(.adaptive(minimum: 320, maximum: 560), spacing: 13,
-                                     alignment: .top)]
 
     /// El acta a la que se le están recogiendo firmas. **`item:` y no
     /// `isPresented:`**, por lo que ya midió el iPhone: la hoja recibe el acta
@@ -36,103 +34,78 @@ struct PantallaActas: View {
     /// la pantalla abierta, el PDF que se comparta tiene que decir lo nuevo.
     @State private var iglesia = ConfiguracionIglesiaViewModel.compartido
 
-    /// La vista de AppKit bajo el botón "Compartir PDF", de la que cuelga el
-    /// menú de `NSSharingServicePicker`. Ver `AnclaCompartir`.
-    @State private var anclaCompartir = AnclaCompartir()
+    @State private var pestana: Pestana = .todas
+    /// Lo que se está escribiendo desde el acta: quién presidió, el
+    /// secretario o un acuerdo nuevo.
+    @State private var escribiendo: Campo?
+    @State private var texto = ""
+
+    enum Pestana: Hashable { case todas, borrador, aprobadas }
+    enum Campo: String, Identifiable { case preside, secretario, acuerdo; var id: String { rawValue } }
 
     /// La elegida, sea cual sea su estado: un acta se imprime también cuando
     /// ya está firmada o archivada, que es justo cuando más se imprime.
     private var actaElegida: Acta? {
-        vm.lista.first { $0.id == seleccion }
+        vm.lista.first { $0.id == seleccion } ?? filtradas.first
     }
 
     /// La elegida, si admite firmas. Borrador o pendiente: lo demás ya pasó
     /// por ese paso o lo cerró.
     private var actaElegidaFirmable: Acta? {
-        guard let a = vm.lista.first(where: { $0.id == seleccion }) else { return nil }
+        guard let a = actaElegida else { return nil }
         return Self.admiteFirmas(a) ? a : nil
     }
 
-    private static func admiteFirmas(_ a: Acta) -> Bool {
+    static func admiteFirmas(_ a: Acta) -> Bool {
         a.estado == .borrador || a.estado == .pendienteAprobacion
     }
 
-    var body: some View {
-        ScrollView {
-            if vm.lista.isEmpty {
-                ContentUnavailableView {
-                    Label(L.t("Todavía no hay actas", "No minutes yet"), systemImage: "doc.text")
-                } description: {
-                    Text(L.t("Las reuniones que se cierren aparecerán aquí.",
-                             "Meetings you close will show up here."))
-                }
-                .padding(.top, 50)
-            } else {
-                // **La cabecera del handoff**: el rótulo del año a la izquierda
-                // y el alta a la derecha con su atajo escrito, que es donde se
-                // aprende. El botón hace lo mismo que el ⇧⌘M del menú.
-                HStack(spacing: 10) {
-                    Text(L.t("REUNIONES DE ESTE AÑO", "MEETINGS THIS YEAR"))
-                        .font(.system(size: 11, weight: .bold))
-                        .kerning(0.5)
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
-                    // **Solo con un acta que todavía se trabaja**, la misma
-                    // condición del iPhone: firmar una ya cerrada o archivada
-                    // la devolvería a "Firmada" y le quitaría el cierre.
-                    Button(L.t("Recopilar firmas…", "Collect signatures…")) {
-                        actaFirmando = actaElegidaFirmable
-                    }
-                    .disabled(actaElegidaFirmable == nil)
-                    // **Las dos acciones del PDF, como en Reportes**: mirar la
-                    // hoja antes, o compartirla sin abrirla. Sin acta elegida
-                    // no hay hoja, y el botón lo dice apagándose.
-                    // **Las dos, solo con icono** (23-sep): con cuatro botones
-                    // con texto la cabecera truncaba por debajo de ~1000 pt
-                    // —«Colle…», «PDF…»—. El nombre queda en `help` y en
-                    // VoiceOver; «Recopilar firmas» y «Nueva acta» siguen
-                    // con texto porque son las acciones de la pantalla.
-                    Button {
-                        actaEnPDF = actaElegida
-                    } label: {
-                        Label(L.t("Vista previa PDF", "PDF preview"), systemImage: "doc.text.magnifyingglass")
-                    }
-                    .labelStyle(.iconOnly)
-                    .help(L.t("Vista previa PDF", "PDF preview"))
-                    .disabled(actaElegida == nil)
-                    Button {
-                        if let a = actaElegida { compartirPDF(a) }
-                    } label: {
-                        Label(L.t("Compartir PDF", "Share PDF"), systemImage: "square.and.arrow.up")
-                    }
-                    .labelStyle(.iconOnly)
-                    .help(L.t("Compartir PDF", "Share PDF"))
-                    .disabled(actaElegida == nil)
-                    .background(VistaAncla(ancla: anclaCompartir))
-                    Button { estado.pidiendoAlta = true } label: {
-                        HStack(spacing: 6) {
-                            Text(L.t("Nueva acta", "New minutes entry"))
-                            Text("⇧⌘M").opacity(0.75)
-                        }
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 18)
+    private var filtradas: [Acta] {
+        switch pestana {
+        case .todas:     return vm.lista
+        case .borrador:  return vm.lista.filter(Self.admiteFirmas)
+        case .aprobadas: return vm.lista.filter { !Self.admiteFirmas($0) }
+        }
+    }
 
-                LazyVGrid(columns: columnas, spacing: 13) {
-                    ForEach(vm.lista) { tarjeta($0) }
+    var body: some View {
+        Group {
+            if vm.lista.isEmpty {
+                VStack(spacing: 0) {
+                    HStack { Spacer(); botonNueva }.padding(.horizontal, 20).padding(.top, 8)
+                    ContentUnavailableView {
+                        Label(L.t("Todavía no hay actas", "No minutes yet"), systemImage: "doc.text")
+                    } description: {
+                        Text(L.t("Las reuniones que se cierren aparecerán aquí.",
+                                 "Meetings you close will show up here."))
+                    }
                 }
-                .padding(20)
+            } else {
+                HStack(spacing: 0) {
+                    ColumnaMaestraMac(
+                        pestanas: [(.todas, L.t("Todas", "All"), vm.lista.count),
+                                   (.borrador, L.t("Borrador", "Draft"), vm.lista.filter(Self.admiteFirmas).count),
+                                   (.aprobadas, L.t("Aprobadas", "Approved"), vm.lista.filter { !Self.admiteFirmas($0) }.count)],
+                        pestana: $pestana,
+                        rotulo: L.t("REUNIONES DE \(String(Calendar.current.component(.year, from: Date())))",
+                                    "MEETINGS IN \(String(Calendar.current.component(.year, from: Date())))")
+                    ) {
+                        ForEach(filtradas) { tarjeta($0) }
+                    }
+                    detalle
+                }
             }
         }
-        // **El mínimo que la cabecera necesita** (23-sep). Sin él macOS dejaba
-        // la ventana en 600 y la cabecera se partía: «Collec…», «Ne…»,
-        // «MEETING / S THIS YEAR». Caber rompiendo es peor que no caber
-        // (`a3bb7b3`). Con el inspector retirado sigue cabiendo en 900.
-        // 535 y no 440: con 440 truncaba «Collect signa…» y «New m…», y con
-        // 510 aún le faltaban ~20 pt a «New minutes entry ⇧⌘M».
         .frame(minWidth: 535)
         .background(Color.suelo)
+        // Los botones del inspector (8h): «Pedir firmas…» abre la hoja de aquí.
+        .onChange(of: estado.pedido) {
+            switch estado.pedido {
+            case .firmasActa: actaFirmando = actaElegidaFirmable; estado.pedido = nil
+            case .pdfActa:    actaEnPDF = actaElegida; estado.pedido = nil
+            default: break
+            }
+        }
         .sheet(isPresented: Binding(
             get: { estado.pidiendoAlta },
             set: { estado.pidiendoAlta = $0 }
@@ -144,6 +117,7 @@ struct PantallaActas: View {
                     // lanzarlos a la vez deja la vuelta saliendo antes de que la
                     // operación esté en la cola. Medido en Membresía.
                     await vm.agregarActa(acta)
+                    seleccion = acta.id
                     await MotorSincronizacion.compartido.sincronizar()
                 }
             }
@@ -165,63 +139,51 @@ struct PantallaActas: View {
         }
     }
 
-    private func tarjeta(_ a: Acta) -> some View {
-        let elegida = seleccion == a.id
-        return Button { seleccion = a.id } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 9) {
-                    Text(a.tituloPersonalizado ?? a.tipo.etiqueta)
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text(a.estado.etiqueta)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(a.estado.color)
-                        .padding(.horizontal, 8).padding(.vertical, 2)
-                        .background(a.estado.color.opacity(0.14),
-                                    in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                }
-
-                Text(meta(a))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 3)
-
-                // El primer acuerdo hace de resumen. Un acta sin acuerdos es
-                // una reunión sin decisiones, y también se dice.
-                Text(a.items.first?.texto ?? L.t("Sin acuerdos anotados.",
-                                                 "No resolutions recorded."))
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(a.items.isEmpty ? .tertiary : .secondary)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 10)
-
-                if !a.firmas.isEmpty {
-                    HStack(spacing: 7) {
-                        ForEach(a.firmas) { chipDeFirma($0, en: a) }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.top, 13)
-                }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(elegida ? Paleta.brandFill : Color(nsColor: .controlBackgroundColor),
-                        in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .stroke(elegida ? Paleta.brandStroke : Color.secondary.opacity(0.22),
-                        lineWidth: elegida ? 1 : 0.5))
-            .contentShape(Rectangle())
+    private var botonNueva: some View {
+        Button { estado.pidiendoAlta = true } label: {
+            Label(L.t("Nueva acta", "New minutes entry"), systemImage: "plus").etiquetaSobreRelleno()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderedProminent)
+        .tint(Paleta.brand)
+        .help("⇧⌘M")
+    }
+
+    // MARK: - La columna
+
+    private func tarjeta(_ a: Acta) -> some View {
+        let elegida = actaElegida?.id == a.id
+        let todas = Self.firmasHechas(a) == RolFirmaActa.allCases.count
+        return TarjetaMaestraMac(elegida: elegida, accion: { seleccion = a.id }) {
+            DiaMaestroMac(clave: a.fecha, elegida: elegida)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text(a.folio)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                    Spacer(minLength: 0)
+                    PildoraMac(texto: a.estado.etiqueta, tono: TonoMac(a.estado.estadoVisual), chica: true)
+                }
+                Text(a.titulo)
+                    .font(.system(size: 14, weight: .bold))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(todas ? RolFirmaActa.allCases.map { "✓ \(Self.rolCorto($0))" }.joined(separator: " · ")
+                           : Self.resumenFirmas(a))
+                    .font(.system(size: 12))
+                    .foregroundStyle(todas ? Paleta.brand : .secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+        }
         .contextMenu {
             Button(L.t("Vista previa PDF", "PDF preview")) {
                 seleccion = a.id
                 actaEnPDF = a
             }
             if Self.admiteFirmas(a) {
-                Button(L.t("Recopilar firmas…", "Collect signatures…")) {
+                Button(L.t("Pedir firmas…", "Collect signatures…")) {
                     seleccion = a.id
                     actaFirmando = a
                 }
@@ -229,53 +191,244 @@ struct PantallaActas: View {
         }
     }
 
-    /// **En su propia función y no dentro del `ForEach`.**
-    ///
-    /// Dentro de la tarjeta, el compilador se rindió: "unable to type-check
-    /// this expression in reasonable time". Es el mismo aviso que ya documenta
-    /// `InformesMembresiaViewModel` al armar `porMinisterio`, y la cura es la
-    /// misma: sacar la pieza y darle tipos.
-    private func chipDeFirma(_ f: FirmaActa, en a: Acta) -> some View {
-        let tinta: Color = f.firmado ? Paleta.brand : Paleta.aviso
-        // **El nombre no está en la firma.** `FirmaActa` solo guarda el rol y
-        // si está firmada; quién ocupa ese rol vive en el acta —`preside` y
-        // `secretario`—. El testigo no tiene campo, así que se queda con el
-        // rótulo de su rol.
-        let quien: String = {
-            switch f.rol {
-            case .preside:    return a.preside
-            case .secretario: return a.secretario
-            case .testigo:    return ""
-            }
-        }()
-        let nombre: String = quien.isEmpty ? f.rol.etiqueta : quien
-        return HStack(spacing: 4) {
-            Image(systemName: f.firmado ? "checkmark" : "clock")
-                .font(.system(size: 9, weight: .bold))
-            Text(nombre)
-                .font(.system(size: 11.5))
-                .lineLimit(1)
-        }
-        .foregroundStyle(tinta)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 3)
-        .background(Color.secondary.opacity(0.12),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    static func firmasHechas(_ a: Acta) -> Int { a.firmas.filter(\.firmado).count }
+
+    /// «1 acuerdo · firmas 0 de 3».
+    static func resumenFirmas(_ a: Acta) -> String {
+        let acuerdos = a.items.isEmpty ? L.t("Sin acuerdos", "No resolutions")
+            : (a.items.count == 1 ? L.t("1 acuerdo", "1 resolution")
+                                  : L.t("\(a.items.count) acuerdos", "\(a.items.count) resolutions"))
+        let n = RolFirmaActa.allCases.count
+        return acuerdos + " · " + L.t("firmas \(firmasHechas(a)) de \(n)", "signatures \(firmasHechas(a)) of \(n)")
     }
 
-    /// **El PDF que se comparte es la misma hoja de la vista previa**, y la
-    /// misma del iPhone: `ActaHojaPDF` vive en `Support/PiezasPDF.swift` para
-    /// que la compilen los dos, y `PDFExport.render` la pasa a páginas carta.
-    ///
-    /// Se genera al pulsar y no antes: entre que se abre la pantalla y se
-    /// comparte, el acta puede haber recogido una firma, y un PDF hecho de
-    /// antemano saldría con la raya vacía.
-    private func compartirPDF(_ acta: Acta) {
-        guard let url = PDFExport.render(Self.hojaImprimible(acta, iglesia: iglesia.config),
-                                         nombre: Self.nombreArchivo(acta)),
-              let vista = anclaCompartir.vista else { return }
-        NSSharingServicePicker(items: [url])
-            .show(relativeTo: vista.bounds, of: vista, preferredEdge: .minY)
+    static func rolCorto(_ r: RolFirmaActa) -> String {
+        r == .secretario ? L.t("Secretario", "Secretary") : r.etiqueta
+    }
+
+    /// Lo que falta para cerrar, dicho como en el acta.
+    static func datosQueFaltan(_ a: Acta) -> [String] {
+        var f: [String] = []
+        if a.preside.isEmpty { f.append(L.t("quién presidió", "who chaired")) }
+        if a.secretario.isEmpty { f.append(L.t("el secretario", "the secretary")) }
+        return f
+    }
+
+    // MARK: - El detalle
+
+    private var detalle: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Spacer(minLength: 0)
+                    Button(L.t("PDF", "PDF")) { actaEnPDF = actaElegida }
+                        .disabled(actaElegida == nil)
+                        .help(L.t("Vista previa PDF", "PDF preview"))
+                    botonNueva
+                }
+                if let a = actaElegida {
+                    progreso(a)
+                    documento(a)
+                }
+            }
+            .frame(maxWidth: 820)
+            .frame(maxWidth: .infinity)
+            .padding(.leading, 22).padding(.trailing, 20)
+            .padding(.top, 8).padding(.bottom, 20)
+        }
+    }
+
+    /// Los tres pasos del acta y lo que le falta para cerrarse.
+    private func progreso(_ a: Acta) -> some View {
+        let faltan = Self.datosQueFaltan(a)
+        let n = RolFirmaActa.allCases.count
+        let firmadas = Self.firmasHechas(a)
+        let cerrada = a.estado == .cerrada || a.estado == .archivada
+        let hechos = [faltan.isEmpty, firmadas == n, cerrada]
+        let actual = hechos.firstIndex(of: false)
+        let pasos: [(String, String)] = [
+            (L.t("Borrador", "Draft"),
+             faltan.isEmpty ? L.t("Completo", "Complete")
+                 : (faltan.count == 1 ? L.t("Falta 1 dato", "1 item missing")
+                                      : L.t("Faltan \(faltan.count) datos", "\(faltan.count) items missing"))),
+            (L.t("Firmas", "Signatures"), L.t("\(firmadas) de \(n)", "\(firmadas) of \(n)")),
+            (L.t("Cerrada", "Closed"), L.t("Queda de solo lectura", "Becomes read-only")),
+        ]
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(0..<3, id: \.self) { i in
+                    let tinta: Color = hechos[i] ? Paleta.brand : (i == actual ? Paleta.aviso : Color.primary.opacity(0.1))
+                    VStack(alignment: .leading, spacing: 5) {
+                        Capsule().fill(tinta).frame(height: 4)
+                        Text(pasos[i].0)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(i == actual ? Paleta.aviso : .primary)
+                        Text(pasos[i].1).font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            Divider()
+            HStack(spacing: 8) {
+                Circle().fill(actual == nil ? Paleta.brand : Paleta.aviso).frame(width: 7, height: 7)
+                fraseDeCierre(a, faltan: faltan, firmadas: firmadas, n: n, cerrada: cerrada)
+                    .font(.system(size: 13))
+            }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .tarjetaMac(16)
+    }
+
+    private func fraseDeCierre(_ a: Acta, faltan: [String], firmadas: Int, n: Int, cerrada: Bool) -> Text {
+        if !faltan.isEmpty {
+            let lista = faltan.map { Text($0).fontWeight(.semibold).foregroundColor(Paleta.aviso) }
+            let unidas = lista.count == 2
+                ? lista[0] + Text(L.t(" y ", " and ")) + lista[1]
+                : lista[0]
+            return Text(L.t("Para cerrar faltan ", "To close it still needs ")) + unidas + Text(".")
+        }
+        if firmadas < n {
+            return Text(L.t("Para cerrar faltan \(n - firmadas) firmas.", "\(n - firmadas) signatures missing to close it."))
+        }
+        if !cerrada { return Text(L.t("Firmada: ya se puede cerrar.", "Signed: ready to close.")) }
+        return Text(L.t("Cerrada: queda de solo lectura.", "Closed: read-only."))
+    }
+
+    /// **El acta escrita, como se imprime**, con «+ Asignar» donde falta un
+    /// nombre. Lo que se asigna se guarda en el borrador (`guardarCambios`,
+    /// el mismo camino que la ficha del iPad, 4o).
+    private func documento(_ a: Acta) -> some View {
+        let editable = Self.admiteFirmas(a)
+        return VStack(alignment: .leading, spacing: 18) {
+            VStack(spacing: 3) {
+                Text(L.t("ACTA · \(a.tipo.etiqueta.uppercased())", "MINUTES · \(a.tipo.etiqueta.uppercased())"))
+                    .font(.system(size: 14, weight: .bold)).kerning(1)
+                Text([iglesia.config.nombre, a.folio].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 14)
+            .overlay(alignment: .bottom) { Divider() }
+
+            prosa(a, editable: editable)
+                .font(.system(size: 15))
+                .lineSpacing(9)
+                .fixedSize(horizontal: false, vertical: true)
+                .environment(\.openURL, OpenURLAction { url in
+                    if let c = Campo(rawValue: url.host() ?? "") { texto = ""; escribiendo = c }
+                    return .handled
+                })
+                .popover(item: $escribiendo, arrowEdge: .bottom) { c in editor(c, acta: a) }
+
+            VStack(alignment: .leading, spacing: 8) {
+                RotuloMac(texto: L.t("ACUERDOS", "RESOLUTIONS"))
+                if a.items.isEmpty {
+                    Text(L.t("Sin acuerdos anotados.", "No resolutions recorded."))
+                        .font(.system(size: 14)).foregroundStyle(.secondary)
+                }
+                ForEach(Array(a.items.enumerated()), id: \.element.id) { i, ac in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("\(i + 1).").fontWeight(.bold).foregroundStyle(Paleta.brand)
+                        Text(ac.texto).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.system(size: 15))
+                }
+                if editable {
+                    Button(L.t("+ Agregar acuerdo", "+ Add resolution")) { texto = ""; escribiendo = .acuerdo }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Paleta.brand)
+                }
+            }
+
+            HStack(alignment: .top, spacing: 28) {
+                ForEach(RolFirmaActa.allCases) { rol in
+                    let f = a.firmas.first { $0.rol == rol && $0.firmado }
+                    VStack(spacing: 5) {
+                        Rectangle().fill(Color.primary.opacity(0.35)).frame(height: 1)
+                        Text(Self.rolCorto(rol)).font(.system(size: 13, weight: .semibold))
+                        Text(f.map { x in x.fecha.map { L.t("Firmó el \(Fechas.diaLegible($0))", "Signed \(Fechas.diaLegible($0))") }
+                                     ?? L.t("Firmada", "Signed") } ?? L.t("Sin firmar", "Not signed"))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(f == nil ? Color.secondary : Paleta.brand)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.top, 22)
+        }
+        .padding(.horizontal, 30).padding(.vertical, 24)
+        .tarjetaMac(16)
+    }
+
+    /// «El 21 de septiembre de 2026 se reunió el consejo. Presidió [+ Asignar]…».
+    /// Lo que falta va como enlace dentro de la frase: así se pulsa donde se lee.
+    private func prosa(_ a: Acta, editable: Bool) -> Text {
+        func hueco(_ nombre: String, _ c: Campo) -> AttributedString {
+            if !nombre.isEmpty {
+                var x = AttributedString(nombre); x.inlinePresentationIntent = .stronglyEmphasized; return x
+            }
+            var x = AttributedString(editable ? L.t(" + Asignar ", " + Assign ") : L.t(" Falta ", " Missing "))
+            x.foregroundColor = Paleta.aviso
+            x.backgroundColor = Paleta.avisoFill
+            x.font = .system(size: 13, weight: .semibold)
+            if editable { x.link = URL(string: "tamio-acta://\(c.rawValue)") }
+            return x
+        }
+        let fecha = Fechas.desdeTexto(a.fecha).map {
+            let f = L.formateador(L.t("d 'de' MMMM 'de' yyyy", "MMMM d, yyyy"))
+            f.timeZone = TimeZone(identifier: "UTC")
+            return f.string(from: $0)
+        } ?? a.fecha
+        let presentes = a.presentes.isEmpty ? L.t("los miembros convocados", "the members called")
+                                            : a.presentes.joined(separator: ", ")
+        var s = AttributedString(L.t("El \(fecha) se reunió \(a.tipo.fraseEnActa). Presidió ",
+                                     "On \(fecha) \(a.tipo.fraseEnActa) met. Chaired by "))
+        s += hueco(a.preside, .preside)
+        s += AttributedString(L.t(". Secretario de actas: ", ". Recording secretary: "))
+        s += hueco(a.secretario, .secretario)
+        s += AttributedString(L.t(". Presentes: \(presentes).", ". Present: \(presentes)."))
+        return Text(s)
+    }
+
+    /// El cuadrito donde se escribe el nombre o el acuerdo.
+    private func editor(_ c: Campo, acta: Acta) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(c == .preside ? L.t("¿Quién presidió?", "Who chaired?")
+                 : c == .secretario ? L.t("Secretario de actas", "Recording secretary")
+                 : L.t("Nuevo acuerdo", "New resolution"))
+                .font(.system(size: 13, weight: .semibold))
+            TextField(c == .acuerdo ? L.t("Lo que se acordó", "What was agreed") : L.t("Nombre", "Name"),
+                      text: $texto)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 280)
+                .onSubmit { guardar(c, acta: acta) }
+            HStack {
+                Spacer()
+                Button(L.t("Cancelar", "Cancel")) { escribiendo = nil }
+                    .keyboardShortcut(.cancelAction)
+                Button(L.t("Guardar", "Save")) { guardar(c, acta: acta) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(texto.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(14)
+    }
+
+    private func guardar(_ c: Campo, acta: Acta) {
+        let t = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        var a = acta
+        switch c {
+        case .preside:    a.preside = t
+        case .secretario: a.secretario = t
+        case .acuerdo:    a.items.append(AcuerdoActa(id: (a.items.map(\.id).max() ?? 0) + 1, texto: t))
+        }
+        escribiendo = nil
+        Task {
+            await vm.guardarCambios(a)
+            await MotorSincronizacion.compartido.sincronizar()
+        }
     }
 
     /// La hoja tal como va al papel.
@@ -299,17 +452,6 @@ struct PantallaActas: View {
     /// que todavía no tiene folio no deja el archivo en un "Acta-.pdf".
     static func nombreArchivo(_ acta: Acta) -> String {
         acta.folio.isEmpty ? "Acta" : "Acta-\(acta.folio)"
-    }
-
-    private func meta(_ a: Acta) -> String {
-        var piezas: [String] = []
-        if !a.fecha.isEmpty { piezas.append(Fechas.diaLegible(a.fecha)) }
-        if !a.presentes.isEmpty {
-            piezas.append(L.t("\(a.presentes.count) presentes",
-                              "\(a.presentes.count) attendees"))
-        }
-        if !a.folio.isEmpty { piezas.append(L.t("folio \(a.folio)", "folio \(a.folio)")) }
-        return piezas.joined(separator: " · ")
     }
 }
 

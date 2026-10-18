@@ -14,6 +14,7 @@ import Charts
 /// viene con su tipo.
 struct PantallaInformes: View {
     let vm: InformesMembresiaViewModel
+    @Environment(EstadoVentana.self) private var estado
 
     var body: some View {
         ScrollView {
@@ -98,18 +99,23 @@ struct PantallaInformes: View {
         .fixedSize()
     }
 
-    // El periodo: los cinco de `PeriodoInforme`, que ya existían.
+    // El periodo: los cinco de `PeriodoInforme`, en un menú que dice el que
+    // está puesto («Año 2026 ▾», 8j).
     private var selectorDePeriodo: some View {
-        Picker("", selection: Binding(
-            get: { vm.periodoTipo },
-            set: { vm.periodoTipo = $0 }
-        )) {
-            ForEach(PeriodoInforme.allCases, id: \.self) { p in
-                Text(p.etiqueta).tag(p)
+        Menu {
+            Picker("", selection: Binding(
+                get: { vm.periodoTipo },
+                set: { vm.periodoTipo = $0 }
+            )) {
+                ForEach(PeriodoInforme.allCases, id: \.self) { p in
+                    Text(p.etiqueta).tag(p)
+                }
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Text(vm.etiquetaPeriodo)
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
         .fixedSize()
     }
 
@@ -121,7 +127,7 @@ struct PantallaInformes: View {
     // `fixedSize` para que nunca se encoja a "…": sin él, `ViewThatFits` daba
     // por buena la fila única con el botón ya roto.
     private var botonCSV: some View {
-        Button(L.t("Exportar como CSV…", "Export as CSV…")) { exportarCSV() }
+        Button(L.t("Exportar CSV…", "Export CSV…")) { exportarCSV() }
             .fixedSize()
     }
 
@@ -193,20 +199,23 @@ struct PantallaInformes: View {
     @ViewBuilder
     private var pestanaGeneral: some View {
         let r = vm.resumen
+        let nuevos = vm.cuenta(.nuevos)
+        let incompletos = r.expedienteIncompleto
+        let vivos = r.expedienteCompleto + incompletos
         VStack(alignment: .leading, spacing: 12) {
-            // El total, con su nota.
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(r.totalMiembros)")
-                    .font(.system(size: 32, weight: .bold))
-                    .monospacedDigit()
-                Text(L.t("personas en el padrón · \(r.periodo)",
-                         "people in the registry · \(r.periodo)"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .tarjetaMac(14)
+            // Los cuatro totales del 8j.
+            FranjaKPIMac(kpis: [
+                KPIMac(rotulo: L.t("En el registro", "On the roll"), valor: "\(r.totalMiembros)",
+                       detalle: L.t("personas", "people")),
+                KPIMac(rotulo: L.t("Activos", "Active"), valor: "\(vm.cuenta(.activos))", color: Paleta.brand),
+                KPIMac(rotulo: vm.periodoTipo == .anio
+                           ? L.t("Nuevos en \(String(vm.añoSeleccionado))", "New in \(String(vm.añoSeleccionado))")
+                           : L.t("Nuevos · \(r.periodo)", "New · \(r.periodo)"),
+                       valor: "\(nuevos)",
+                       detalle: mesUnico(r.altasPorMes).map { L.t("Todos en \($0)", "All in \($0)") }),
+                KPIMac(rotulo: L.t("Expedientes incompletos", "Incomplete files"), valor: "\(incompletos)",
+                       color: incompletos > 0 ? Paleta.aviso : .primary),
+            ])
 
             filaDePaneles {
                 panel(L.t("POR ESTADO", "BY STATUS"), estira: true) {
@@ -214,62 +223,62 @@ struct PantallaInformes: View {
                         barras(r.porEstado, total: r.totalMiembros, tinta: nil)
                     }
                 }
-                panel(L.t("POR MINISTERIO", "BY MINISTRY"), estira: true) {
+                panel(L.t("POR MINISTERIO", "BY MINISTRY"), estira: true,
+                      cola: L.t("\(conMinisterio) de \(vivos) tienen ministerio",
+                                "\(conMinisterio) of \(vivos) have a ministry")) {
                     if r.porMinisterio.isEmpty { vacio } else {
                         barras(r.porMinisterio,
-                               total: r.porMinisterio.map(\.1).max() ?? 1, tinta: Paleta.cian)
+                               total: r.porMinisterio.map(\.1).max() ?? 1,
+                               tinta: Color(red: 0x4F / 255, green: 0xA7 / 255, blue: 0x7B / 255))
                     }
                 }
             }
 
-            filaDePaneles {
-                panel(L.t("ALTAS POR MES", "NEW PER MONTH"), estira: true) {
-                    let altas = r.altasPorMes
-                    if altas.allSatisfy({ $0.altas == 0 }) { vacio } else {
-                        GeometryReader { g in
-                            Chart(altas) { a in
-                                BarMark(x: .value("Mes", a.mes), y: .value("Altas", a.altas))
-                                    .foregroundStyle(Paleta.brand)
-                                    .cornerRadius(3)
-                            }
-                            .chartXAxis { ejeDeMeses(ancho: g.size.width, cuantos: altas.count) }
-                        }
-                        .frame(height: 130)
-                        .padding(.top, 14)
-                    }
+            HStack(alignment: .top, spacing: 12) {
+                panel(L.t("NUEVOS POR MES", "NEW PER MONTH"), estira: true,
+                      cola: L.t("\(nuevos) en \(String(vm.añoSeleccionado))",
+                                "\(nuevos) in \(String(vm.añoSeleccionado))")) {
+                    nuevosPorMes(r.altasPorMes)
                 }
-                panel(L.t("ESTADO DE EXPEDIENTES", "FILE STATUS"), estira: true) {
-                    let completos = r.expedienteCompleto
-                    let total = max(1, completos + r.expedienteIncompleto)
+                .layoutPriority(1.8)
+                panel(L.t("EXPEDIENTES", "FILES"), estira: true) {
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text(L.t("Completos", "Complete")).font(.system(size: 12))
-                            Spacer(minLength: 6)
-                            Text("\(completos)")
-                                .font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(incompletos)")
+                                .font(.system(size: 36, weight: .heavy)).kerning(-1).monospacedDigit()
+                                .foregroundStyle(incompletos > 0 ? Paleta.aviso : Paleta.brand)
+                            Text(L.t("incompletos de \(vivos)", "incomplete of \(vivos)"))
+                                .font(.system(size: 14)).foregroundStyle(.secondary)
                         }
                         GeometryReader { g in
                             ZStack(alignment: .leading) {
-                                Capsule().fill(.quaternary)
+                                Capsule().fill(Paleta.aviso.opacity(0.35))
                                 Capsule().fill(Paleta.brand)
-                                    .frame(width: g.size.width * CGFloat(completos) / CGFloat(total))
+                                    .frame(width: g.size.width * CGFloat(r.expedienteCompleto) / CGFloat(max(1, vivos)))
                             }
                         }
                         .frame(height: 8)
-                        HStack {
-                            Text(L.t("Incompletos", "Incomplete"))
-                                .font(.system(size: 12)).foregroundStyle(Paleta.aviso)
-                            Spacer(minLength: 6)
-                            Text("\(r.expedienteIncompleto)")
-                                .font(.system(size: 12, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(Paleta.aviso)
+                        Text(fraseDeExpedientes(completos: r.expedienteCompleto, vivos: vivos))
+                            .font(.system(size: 13)).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        if incompletos > 0 {
+                            Button {
+                                estado.seccion = .membresia
+                            } label: {
+                                Text(L.t("Ver los \(incompletos) en Membresía", "See the \(incompletos) in Membership"))
+                                    .etiquetaSobreRelleno()
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(Paleta.brand)
                         }
                     }
-                    .padding(.top, 14)
+                    .padding(.top, 10)
                 }
-                .frame(width: 300)
+                .frame(minWidth: 240)
+                .layoutPriority(1)
             }
+            .fixedSize(horizontal: false, vertical: true)
 
             if !r.traslados.isEmpty {
                 // **Con cabecera y con estado, como el handoff.** Antes se
@@ -528,6 +537,64 @@ struct PantallaInformes: View {
 
     // MARK: - Piezas
 
+    /// Cuántos de los que siguen en el padrón sirven en algún ministerio.
+    private var conMinisterio: Int {
+        vm.miembros.filter { !$0.estado.esBaja && !$0.ministerios.isEmpty }.count
+    }
+
+    /// «septiembre» si todas las altas del año caen en un mes.
+    private func mesUnico(_ altas: [MesAlta]) -> String? {
+        let con = altas.filter { $0.altas > 0 }
+        guard con.count == 1, let m = con.first else { return nil }
+        let nombres = L.formateador("LLLL").standaloneMonthSymbols ?? []
+        return nombres.indices.contains(m.id - 1) ? nombres[m.id - 1].lowercased() : nil
+    }
+
+    /// Las doce barras del año, con la cifra encima de las que tienen altas.
+    private func nuevosPorMes(_ altas: [MesAlta]) -> some View {
+        let meses = altas.isEmpty
+            ? (1...12).map { MesAlta(id: $0, mes: InformesMembresiaViewModel.nombreMes($0), altas: 0) }
+            : altas
+        let tope = max(1, meses.map(\.altas).max() ?? 1)
+        return HStack(alignment: .bottom, spacing: 8) {
+            ForEach(meses) { m in
+                VStack(spacing: 4) {
+                    Text(m.altas > 0 ? "\(m.altas)" : " ")
+                        .font(.system(size: 11, weight: .bold)).foregroundStyle(Paleta.brand)
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(m.altas > 0 ? Paleta.brand : Color.primary.opacity(0.12))
+                        .frame(height: m.altas > 0 ? max(8, 130 * CGFloat(m.altas) / CGFloat(tope)) : 3)
+                    Text(String(m.mes.prefix(3)))
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: 170, alignment: .bottom)
+        .padding(.top, 10)
+    }
+
+    /// «Ningún expediente está completo. Lo que más falta: fecha de ingreso,
+    /// bautismo y ministerio.» Se cuenta campo por campo de las fichas.
+    private func fraseDeExpedientes(completos: Int, vivos: Int) -> String {
+        var faltan: [String: Int] = [:]
+        for m in vivos == 0 ? [] : vm.miembros where !m.estado.esBaja {
+            for i in m.expediente where !i.completo { faltan[i.campo, default: 0] += 1 }
+        }
+        let top = faltan.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
+            .prefix(3).map { $0.key.lowercased() }
+        let cabeza = completos == 0 && vivos > 0
+            ? L.t("Ningún expediente está completo.", "No file is complete.")
+            : (completos == vivos ? L.t("Todos los expedientes están completos.", "Every file is complete.")
+                                  : L.t("\(completos) de \(vivos) completos.", "\(completos) of \(vivos) complete."))
+        guard !top.isEmpty else { return cabeza }
+        let lista = top.count > 1
+            ? top.dropLast().joined(separator: ", ") + L.t(" y ", " and ") + top.last!
+            : top[0]
+        return cabeza + " " + L.t("Lo que más falta: \(lista).", "Most often missing: \(lista).")
+    }
+
     private func barras(_ datos: [(String, Int)], total: Int, tinta: Color?) -> some View {
         VStack(spacing: 9) {
             ForEach(Array(datos.enumerated()), id: \.offset) { _, d in
@@ -583,12 +650,18 @@ struct PantallaInformes: View {
     ///
     /// Y `alignment: .topLeading` para que lo de dentro siga arriba en vez de
     /// irse al centro de la tarjeta ya crecida.
-    private func panel<C: View>(_ titulo: String, estira: Bool = false,
+    private func panel<C: View>(_ titulo: String, estira: Bool = false, cola: String? = nil,
                                 @ViewBuilder c: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(titulo)
-                .font(.system(size: 11, weight: .bold)).kerning(0.5)
-                .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline) {
+                Text(titulo)
+                    .font(.system(size: 12, weight: .semibold)).kerning(0.4)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 6)
+                if let cola {
+                    Text(cola).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
             c()
         }
         .frame(maxWidth: .infinity,
