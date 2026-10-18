@@ -49,15 +49,28 @@ struct PantallaActas: View {
         vm.lista.first { $0.id == seleccion } ?? filtradas.first
     }
 
-    /// La elegida, si admite firmas. Borrador o pendiente: lo demás ya pasó
-    /// por ese paso o lo cerró.
+    /// La elegida, si ya se le pueden pedir las firmas.
     private var actaElegidaFirmable: Acta? {
         guard let a = actaElegida else { return nil }
-        return Self.admiteFirmas(a) ? a : nil
+        return Self.puedePedirFirmas(a) ? a : nil
     }
 
     static func admiteFirmas(_ a: Acta) -> Bool {
         a.estado == .borrador || a.estado == .pendienteAprobacion
+    }
+
+    /// **Las firmas, con los nombres puestos** (Iván, 18-oct). Se firmaba un
+    /// acta sin secretario y luego no había dónde ponerlo: quedaba firmada,
+    /// sin poder cerrarse y diciendo «Para cerrar falta el secretario».
+    static func puedePedirFirmas(_ a: Acta) -> Bool {
+        admiteFirmas(a) && datosQueFaltan(a).isEmpty
+    }
+
+    /// Los nombres que faltan se pueden poner hasta que se cierra: un acta
+    /// firmada antes de esta regla, o la del web, tiene que poder completarse.
+    /// Firmada vuelve de la base como `aprobada` (el web no tiene «firmada»).
+    static func admiteNombres(_ a: Acta) -> Bool {
+        admiteFirmas(a) || a.estado == .firmada || a.estado == .aprobada
     }
 
     private var filtradas: [Acta] {
@@ -119,6 +132,9 @@ struct PantallaActas: View {
                     await vm.agregarActa(acta)
                     seleccion = acta.id
                     await MotorSincronizacion.compartido.sincronizar()
+                    // Releer: la subida le dio su folio bueno y la lista
+                    // seguía con el «P-N» del borrador.
+                    await vm.cargar()
                 }
             }
         }
@@ -187,6 +203,7 @@ struct PantallaActas: View {
                     seleccion = a.id
                     actaFirmando = a
                 }
+                .disabled(!Self.puedePedirFirmas(a))
             }
         }
     }
@@ -310,7 +327,7 @@ struct PantallaActas: View {
             .padding(.bottom, 14)
             .overlay(alignment: .bottom) { Divider() }
 
-            prosa(a, editable: editable)
+            prosa(a, editable: Self.admiteNombres(a))
                 .font(.system(size: 15))
                 .lineSpacing(9)
                 .fixedSize(horizontal: false, vertical: true)

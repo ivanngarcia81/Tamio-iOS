@@ -50,6 +50,11 @@ struct VentanaPrincipal: View {
 
     var body: some View {
         @Bindable var estado = estado
+        // **La ficha se lee aquí, en el cuerpo**, y no dentro de los cierres
+        // del inspector: esos se evalúan aparte y no anotan lo que leen. Al
+        // poner el secretario en el acta, el texto cambiaba y la ficha seguía
+        // diciendo «Falta», con «Cerrar acta» apagado (18-oct).
+        let ficha = ficha
 
         NavigationSplitView(columnVisibility: $columnas) {
             BarraLateral(seleccion: $estado.seccion)
@@ -342,7 +347,8 @@ struct VentanaPrincipal: View {
     /// quedan — pedir las firmas y cerrarla.
     private func fichaDeActa(_ a: Acta) -> FichaInspector {
         let falta = L.t("Falta", "Missing")
-        let firmable = PantallaActas.admiteFirmas(a)
+        let firmable = PantallaActas.puedePedirFirmas(a)
+        let completa = PantallaActas.datosQueFaltan(a).isEmpty
         let todas = PantallaActas.firmasHechas(a) == RolFirmaActa.allCases.count
         let cerrada = a.estado == .cerrada || a.estado == .archivada
         let fecha = Fechas.desdeTexto(a.fecha).map {
@@ -373,11 +379,17 @@ struct VentanaPrincipal: View {
             },
             acciones: [
                 AccionInspector(titulo: L.t("Pedir firmas…", "Collect signatures…"), principal: true,
-                                activa: firmable) { estado.pedido = .firmasActa },
-                // Solo con las tres firmas: cerrar la deja de solo lectura.
-                AccionInspector(titulo: L.t("Cerrar acta", "Close minutes"), activa: todas && !cerrada,
-                                ayuda: todas ? nil : L.t("Primero hacen falta las tres firmas",
-                                                         "All three signatures are needed first")) {
+                                activa: firmable,
+                                ayuda: PantallaActas.admiteFirmas(a) && !completa
+                                    ? L.t("Primero quién presidió y el secretario", "First the chair and the secretary")
+                                    : nil) { estado.pedido = .firmasActa },
+                // Con los nombres y las tres firmas, la misma regla del iPad:
+                // cerrar la deja de solo lectura, y sin secretario no se cierra.
+                AccionInspector(titulo: L.t("Cerrar acta", "Close minutes"), activa: completa && todas && !cerrada,
+                                ayuda: !completa ? L.t("Faltan quién presidió o el secretario",
+                                                       "The chair or the secretary is missing")
+                                    : todas ? nil : L.t("Primero hacen falta las tres firmas",
+                                                        "All three signatures are needed first")) {
                     Task {
                         await actas.cerrarActa(id: a.id)
                         await MotorSincronizacion.compartido.sincronizar()

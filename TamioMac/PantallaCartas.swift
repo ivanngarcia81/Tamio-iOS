@@ -131,6 +131,9 @@ struct PantallaCartas: View {
                     // esté en la cola. Medido en Membresía.
                     await vm.guardarBorrador(datos)
                     await MotorSincronizacion.compartido.sincronizar()
+                    // Releer: la subida le dio su folio bueno y la lista
+                    // seguía con el «P-N» del borrador.
+                    await vm.cargar()
                 }
             }
         }
@@ -283,6 +286,7 @@ struct PantallaCartas: View {
         Task {
             await vm.emitir(c)
             await MotorSincronizacion.compartido.sincronizar()
+            await vm.cargar()
         }
     }
 

@@ -178,9 +178,11 @@ struct OfflineActasRepository: ActasRepository {
              actualizadoEn: f.actualizadoEn)
     }
 
+    /// El folio, como en `CartasRepository.aFila`: si la fila ya tiene el
+    /// bueno, el provisional que traiga la pantalla no lo pisa.
     static func aFila(_ a: Acta, previa: ActaFila?) -> ActaFila {
         ActaFila(id: a.id,
-                 folio: a.folio,
+                 folio: previa.map { $0.folioProvisional ? a.folio : $0.folio } ?? a.folio,
                  tipo: a.tipo.rawValue,
                  titulo: a.tituloPersonalizado ?? "",
                  fecha: a.fecha,

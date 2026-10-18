@@ -213,9 +213,15 @@ struct OfflineCartasRepository: CartasRepository {
     /// **Una carta nueva nace con folio provisional**; una que se edita conserva
     /// lo que ya tuviera. Las que bajan del servidor llegan con el suyo bueno y
     /// no pasan por aquí.
+    ///
+    /// **Un folio ya bueno no lo pisa la pantalla.** La carta que llega aquí
+    /// es la que la pantalla tenía cargada, y puede ser de ANTES de que el
+    /// servidor le diera su número: visto el 17-oct en el Mac, un borrador
+    /// subió como CAR-2026-0009, se emitió desde la lista sin recargar y el
+    /// servidor quedó con «P-3» y sin marca para pedir otro.
     static func aFila(_ c: CartaEmitida, previa: CartaFila?) -> CartaFila {
         CartaFila(id: c.id,
-                  folio: c.folio,
+                  folio: previa.map { $0.folioProvisional ? c.folio : $0.folio } ?? c.folio,
                   tipo: c.tipo.clave,
                   fechaEmision: c.fechaEmision,
                   lugarEmision: c.lugarEmision,

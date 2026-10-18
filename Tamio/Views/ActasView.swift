@@ -1066,6 +1066,19 @@ extension ActasView {
         a.estado == .borrador || a.estado == .pendienteAprobacion
     }
 
+    /// **Los nombres que faltan, hasta que se cierra** (Iván, 18-oct). Un acta
+    /// firmada sin secretario —antes se podía, y la del web puede venir así—
+    /// no se dejaba completar y tampoco cerrar: se quedaba atascada.
+    private func admiteNombres(_ a: Acta) -> Bool {
+        editable(a) || firmada(a)
+    }
+
+    /// Firmada vuelve de la base como `aprobada`: el web no tiene «firmada» y
+    /// las firmas viven en su columna (`EstadoActa.clave`).
+    private func firmada(_ a: Acta) -> Bool {
+        a.estado == .firmada || a.estado == .aprobada
+    }
+
     /// **Lo que impide cerrar** (Iván, 15-oct: editar y bloquear): quién
     /// presidió y quién levanta el acta, los dos que la firman por su cargo.
     private func faltan(_ a: Acta) -> [String] {
@@ -1104,6 +1117,7 @@ extension ActasView {
     fileprivate func fichaIPad(_ acta: Acta) -> some View {
         let faltan = faltan(acta)
         let editable = editable(acta)
+        let nombres = admiteNombres(acta)
         return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 8) {
@@ -1115,8 +1129,9 @@ extension ActasView {
                     antetitulo: acta.folio,
                     titulo: acta.titulo,
                     subtitulo: "\(acta.tipo.etiqueta) · \(SecretariaIPad.fechaLarga(acta.fecha))")
-                avance(acta, faltan: faltan, editable: editable)
-                documento(acta, editable: editable)
+                // Firmada y completa, el avance sigue diciendo «Hecho» sin más.
+                avance(acta, faltan: faltan, editable: editable || (nombres && !faltan.isEmpty))
+                documento(acta, editable: editable, nombres: nombres)
             }
             .padding(Esp.panel)
         }
@@ -1143,10 +1158,13 @@ extension ActasView {
                 Label(L.t("Pedir firmas", "Request signatures"), systemImage: "signature").lineLimit(1)
             }
             .buttonStyle(.glass).tint(Color.primary).fixedSize()
+            // Firman quien presidió y el secretario: sin sus nombres no hay a
+            // quién pedirle la firma, y el acta firmada ya no se completaba.
+            .disabled(!faltan.isEmpty)
         }
         // **También firmada**: el tercer paso del avance es cerrarla, y antes
         // el botón desaparecía justo al firmar.
-        if editable(acta) || acta.estado == .firmada {
+        if editable(acta) || firmada(acta) {
             Button { mostrarCerrarAlert = true } label: {
                 Label(L.t("Cerrar acta", "Close minutes"), systemImage: "lock")
                     .fontWeight(.semibold).lineLimit(1)
@@ -1223,7 +1241,7 @@ extension ActasView {
     }
 
     /// El acta como documento, con lo que falta en naranja dentro del texto.
-    private func documento(_ acta: Acta, editable: Bool) -> some View {
+    private func documento(_ acta: Acta, editable: Bool, nombres: Bool) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(spacing: 3) {
                 LogoMembrete(alto: 44)
@@ -1239,7 +1257,7 @@ extension ActasView {
             .padding(.bottom, 16)
             .overlay(alignment: .bottom) { Divider() }
 
-            Text(cuerpoConHuecos(acta, editable: editable))
+            Text(cuerpoConHuecos(acta, editable: nombres))
                 .font(.body)
                 .lineSpacing(7)
                 // Los enlaces del texto son las chapas «+ Asignar».
@@ -1267,7 +1285,7 @@ extension ActasView {
 
             HStack(alignment: .top, spacing: 20) {
                 ForEach(RolFirmaActa.allCases) { rol in
-                    firmante(rol, acta, editable: editable)
+                    firmante(rol, acta, editable: editable, completar: nombres)
                 }
             }
             .padding(.top, 24)
@@ -1301,8 +1319,10 @@ extension ActasView {
     /// Un renglón de firma: el nombre si lo hay, el cargo, y si firmó. Mientras
     /// es borrador se toca para poner o cambiar a la persona.
     @ViewBuilder
-    private func firmante(_ rol: RolFirmaActa, _ acta: Acta, editable: Bool) -> some View {
+    private func firmante(_ rol: RolFirmaActa, _ acta: Acta, editable: Bool, completar: Bool) -> some View {
         let quien = nombre(de: rol, en: acta)
+        // Firmada, ya no se cambia a nadie: solo se pone el nombre que falta.
+        let editable = editable || (completar && quien.isEmpty)
         let firmo = acta.firmas.contains { $0.rol == rol && $0.firmado }
         let cuerpo = VStack(spacing: 5) {
             Rectangle().fill(Color(.separator)).frame(height: 1)

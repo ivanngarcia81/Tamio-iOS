@@ -459,6 +459,9 @@ struct OfflineMembresiaRepository: MembresiaRepository {
 struct PersonaDelPadron: Identifiable, Hashable {
     let id: String
     let nombre: String
+    /// `2026-09-21`, o vacío. Lo pide la carta: `{{fecha_membresia}}` salía en
+    /// blanco en el Mac porque el selector solo traía el nombre.
+    var fechaIngreso: String = ""
 }
 
 /// **El padrón para los selectores, de una sola fuente.**
@@ -476,7 +479,7 @@ func padronParaSelector() async -> [PersonaDelPadron] {
     let lista = (try? await repositorioMembresia().lista()) ?? []
     return lista
         .filter { !$0.estado.esBaja }
-        .map { PersonaDelPadron(id: $0.id, nombre: $0.nombre) }
+        .map { PersonaDelPadron(id: $0.id, nombre: $0.nombre, fechaIngreso: $0.fechaIngreso) }
         .sorted { $0.nombre.localizedCaseInsensitiveCompare($1.nombre) == .orderedAscending }
 }
 

@@ -206,10 +206,22 @@ struct NuevaCarta: View {
             FilaSelector(rotulo: L.t("Va dirigida a", "Addressed to"),
                          valor: $datos.tipoDestinatario,
                          opciones: [("", L.t("Elegir…", "Choose…"))] + tiposDestinatario)
+            // **Elegir a alguien trae también su fecha de ingreso.** Sin esto
+            // `{{fecha_membresia}}` salía siempre en blanco desde el Mac —«ha
+            // sido miembro desde  y solicita…»—: no había de dónde sacarla.
             FilaSelector(rotulo: L.t("Miembro", "Member"),
-                         valor: $datos.aportante,
+                         valor: Binding(
+                            get: { datos.aportante },
+                            set: { nombre in
+                                datos.aportante = nombre
+                                let fecha = padron.first { $0.nombre == nombre }?.fechaIngreso ?? ""
+                                datos.miembroDesde = Self.fechaParaCarta(fecha)
+                            }),
                          opciones: [("", L.t("Elegir a alguien", "Pick someone"))]
                             + padron.map { ($0.nombre, $0.nombre) })
+            FilaTexto(rotulo: L.t("Miembro desde", "Member since"),
+                      valor: $datos.miembroDesde,
+                      marcador: L.t("Sale de su ficha", "Taken from their record"))
             FilaTexto(rotulo: L.t("Iglesia de destino", "Receiving church"),
                       valor: $datos.iglesiaDestino,
                       marcador: L.t("Solo para un traslado", "Only for a transfer"))
@@ -217,6 +229,16 @@ struct NuevaCarta: View {
                       valor: $datos.direccionDestinatario,
                       marcador: L.t("Opcional", "Optional"))
         }
+    }
+
+    /// `2026-09-21` → «21 de septiembre de 2026», como se lee en una carta. En
+    /// UTC: la fecha de día se parsea como medianoche UTC y en Eastern se
+    /// correría al 20. Lo que no es una fecha —un año suelto— pasa tal cual.
+    static func fechaParaCarta(_ texto: String) -> String {
+        guard let d = Fechas.desdeTexto(texto) else { return texto }
+        let f = L.formateador(L.t("d 'de' MMMM 'de' yyyy", "MMMM d, yyyy"))
+        f.timeZone = TimeZone(identifier: "UTC")
+        return f.string(from: d)
     }
 
     private var cuerpoDeLaCarta: some View {
