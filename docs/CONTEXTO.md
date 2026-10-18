@@ -5,13 +5,123 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **16 de octubre de 2026** (§0.-44: Diezmo y Donativo con iconos de dinero, las cinco ramas empujadas en `7586782` e instalada en el iPad y el iPhone de Iván). Antes: **16 de octubre de 2026, madrugada** (§0.-43: lo pendiente del handoff 8 — inglés, letra AX y el deslizar tocado —, el iPad en horizontal y el inspector del Mac legible). Antes: **15 de octubre de 2026, de madrugada** (§0.-42: el handoff 9 en el iPad — Actas, Registro de servicios y Cartas de Secretaría —, con el borrador del acta que se completa desde la ficha, el rol por puesto y «Firmar» en la carta). Antes, la misma noche (§0.-41: el iPad en vertical y en ventana estrecha sin fichas apretadas, y el handoff 8 en el teléfono — Registro, su entrada, Depósitos y Por revisar —). Antes, el mismo día (§0.-40: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro con claves nuevas en los apuntes, Por revisar —, los logos de Plaid, su QA, los aportes en hora de Eastern y las cinco ramas unidas en `e7df400`). Antes, el mismo día (§0.-39: el handoff 6 en el iPad: Depósitos con la ficha que sugiere meter el efectivo suelto, y Reportes e Informes de membresía sin columna del medio). Antes: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **17 de octubre de 2026, noche** (§0.-47: el Mac rediseñado con el handoff 9 — las 13 pantallas, 8a–8m —; §0.-46: la Agenda del iPad con el calendario grande, 4t; §0.-45: las pantallas del iPhone, la letra grande propia de la app y el recorrido del iPad; `mac-target` empujada en `f380550`). Antes: **16 de octubre de 2026** (§0.-44: Diezmo y Donativo con iconos de dinero, las cinco ramas empujadas en `7586782` e instalada en el iPad y el iPhone de Iván). Antes: **16 de octubre de 2026, madrugada** (§0.-43: lo pendiente del handoff 8 — inglés, letra AX y el deslizar tocado —, el iPad en horizontal y el inspector del Mac legible). Antes: **15 de octubre de 2026, de madrugada** (§0.-42: el handoff 9 en el iPad — Actas, Registro de servicios y Cartas de Secretaría —, con el borrador del acta que se completa desde la ficha, el rol por puesto y «Firmar» en la carta). Antes, la misma noche (§0.-41: el iPad en vertical y en ventana estrecha sin fichas apretadas, y el handoff 8 en el teléfono — Registro, su entrada, Depósitos y Por revisar —). Antes, el mismo día (§0.-40: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro con claves nuevas en los apuntes, Por revisar —, los logos de Plaid, su QA, los aportes en hora de Eastern y las cinco ramas unidas en `e7df400`). Antes, el mismo día (§0.-39: el handoff 6 en el iPad: Depósitos con la ficha que sugiere meter el efectivo suelto, y Reportes e Informes de membresía sin columna del medio). Antes: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-47 El Mac rediseñado con el handoff 9: las 13 pantallas · 17 de octubre, noche
+
+**El chat en una línea:** Iván: «ahora puedes hacer la version de mac del handoff» (`Tamio Mac.dc.html`,
+pantallas 8a–8m); eligió «Las 13 pantallas». Por tandas: `38bc5b2` Tesorería (8a–8f) y `f380550`
+Secretaría (8g–8m), los dos con su «si». **Empujado** en `mac-target` (Iván con `!`, `131101f..f380550`);
+las otras cuatro ramas siguen en `7586782`. Solo `TamioMac/`: iPhone e iPad no cambian.
+
+### Lo común (`SuperficiesMac.swift`, `VentanaPrincipal.swift`, `InspectorTamio.swift`)
+- **Barra:** título de 20 pt con subtítulo, en un `ToolbarItem(.navigation)` de **ancho fijo (340)**
+  con `ToolbarSpacer(.flexible)`. Sin ancho fijo la barra recordaba el de la pantalla anterior y el
+  título se corría o se montaba sobre los botones. La barra lateral ya no escribe ⌘1…⌘9: los atajos
+  viven en el menú **«Ir»** (`ComandosTamio`). El pie de la ventana solo sale con «Cargando…» o un error.
+- **Piezas:** `PildoraMac` (+ `chica`), `TonoMac` (ok/aviso/neg/neu, y desde `Paleta.Estado`),
+  `DiaMac`, `CeldaPrincipalMac`, `FranjaKPIMac` (totales; con `accion`/`elegido` filtran, con
+  `enteros` pasan a dos filas antes que cortar rótulos), `tablaEnTarjetaMac()`, `margenPantallaMac()`,
+  `AltoTablaMac` (la tarjeta mide sus filas, sin renglones rayados vacíos), y para maestro-detalle
+  `ColumnaMaestraMac`, `PestanasMac` (hechas a mano: el segmentado del sistema no encoge y empujaba la
+  columna), `TarjetaMaestraMac`, `DiaMaestroMac`, `RotuloMesMac`.
+- **Inspector:** `FichaInspector.Resumen` ganó `estado`/`tono`, `titulo2`/`campos2`, `nota` y
+  `acciones: [AccionInspector]`. «Falta» sale en naranja y «—», «Pendiente», «Sin hora»… en gris sin
+  decirlo. Un botón del inspector que abre una hoja de la pantalla lo pide por
+  **`EstadoVentana.pedido`** (como `pidiendoAlta`): la pantalla lo atiende con `onChange` y lo vuelve a
+  `nil`. Los rótulos de campo ya no se parten en dos líneas.
+
+### Pantalla por pantalla
+- **8a/8b Ingresos y Gastos:** totales (Recibido/Gastado, Sin depositar/Contabilizados, Visto en el
+  banco), día grande, concepto con icono, cápsulas; «Asentado» pasa a «Contabilizado».
+- **8c Aportantes:** iniciales en verde si aportó este año; totales del año.
+- **8d Reportes:** los tipos en pestañas arriba; ingresos por categoría en barra partida (no dona);
+  fuera la banda «Resumen en pantalla». «Banco y libros» va debajo del balance, no al lado.
+- **8e Depósitos:** totales En caja / Por depositar / Depositado este mes.
+- **8f Banco:** columna «Tamio sugiere» (`BancoRepository.candidatos`/`propuesta`).
+- **8g Membresía:** tabla otra vez (Nombre, Expediente, Estado, **Cargo**, Asistencia) con seis totales
+  que filtran en lugar de los chips. El diseño rotula «Ministerio» una columna que en sus datos enseña
+  el cargo: aquí se llama Cargo y el ministerio va debajo del nombre.
+- **8h Actas:** columna Todas/Borrador/Aprobadas; detalle con los tres pasos (Borrador, Firmas,
+  Cerrada) y el acta escrita. «+ Asignar» es un enlace dentro de la frase (`AttributedString.link` +
+  `openURL`) que abre un popover y guarda con `guardarCambios`; «+ Agregar acuerdo» igual. Inspector
+  con FIRMAS, «Pedir firmas…» y «Cerrar acta» (solo con las tres firmas).
+- **8i Registro de servicios:** Dirige/Predica con «+ Asignar», asistencia en barra partida, rol por
+  puesto con «Asignar» (popover; `asignarPuesto` + `guardarServicioEsperando` para que la
+  sincronización lo encuentre), Orden/Visitas/Historial. «Asignar equipo» del inspector abre el primer
+  puesto vacío. «+ Registrar visita» abre Tomar asistencia.
+- **8j Informes:** solo la pestaña General rehecha (cuatro totales, Por estado/ministerio, Nuevos por
+  mes, Expedientes con «Lo que más falta…» y «Ver los N en Membresía»). **Sin inspector**, como el diseño
+  (`alimentaInspector` falso para Informes; Actas pasa a verdadero).
+- **8k Cartas:** columna Emitidas/Plantillas/Traslados; las `{{variables}}` sin llenar salen como
+  cápsulas naranjas con su nombre (`HojaCarta.conHuecos`) y «Falta firma» bajo la raya. `HojaCarta`
+  mide **hasta** 612 (antes fijo, no cabía junto a la columna); el PDF la sigue midiendo a 612. Vista
+  previa PDF nueva (`VistaPreviaCartaMac`). **«Emitir carta» se apaga si al texto le faltan datos**
+  (antes dejaba tras preguntar). Traslados pasa de tabla a tarjetas con ficha.
+- **8l Agenda:** el mes llena la ventana, días vecinos en gris, cápsulas naranjas sin hacer y verdes
+  hechas; inspector con «Marcar como hecha». Sin «Editar» (el Mac no edita actividades).
+- **8m Registro:** pestañas encima de la tabla (salieron de la barra), agrupada por día con
+  `Section` dentro de `Table`, acción en cápsula, folio y monto en columnas; a menos ancho suelta
+  Quién. La nota «copias, no referencias» va en el inspector, con «Copiar referencia».
+
+### Visto y no visto
+- Visto con capturas de la Debug (`scratchpad/dd-mac`) a 1440×900, claro y español; Actas y Agenda
+  también en oscuro. Probados: filtros de Membresía, «+ Asignar» y «Asignar equipo» (abiertos y
+  cerrados sin guardar), pestañas de Cartas.
+- **Sin probar escribiendo:** guardar una asignación, emitir carta, pedir firmas desde el inspector,
+  marcar hecha.
+- No se pusieron botones que no existen en el Mac: Editar/«Agregar a un depósito»/«Registrar aporte»
+  en Tesorería, «Exportar…» del Registro, «+ Agregar elemento» del orden del servicio.
+- Las dos cartas y las plantillas de la iglesia de prueba están guardadas en inglés: es el dato.
+
+---
+
+## 0.-46 La Agenda del iPad con el calendario grande (4t) · 17 de octubre, tarde
+
+**El chat en una línea:** Iván: «revisar el handoff [calendario handoff.zip] y decirme si se puede
+aplicar a agendas»; eligió la variante **4t** (`Secretaria iPad v2.dc.html`) y mandó la foto. Commiteado
+`131101f`, empujado (Iván con `!`) e instalado en el iPad Pro.
+
+- Solo el iPad ancho (`ancho >= anchoMaestroDetalle && !compacto`); el teléfono no cambia. Columna
+  PRÓXIMOS con filas de vuelo y panel grande Mes / Semana / Lista (`AgendaView`, extensión con
+  `columnaIPad` y `panelIPad`); en el calendario grande el «+» de la barra se esconde.
+- VM: `vecinos`, `proximos`, `diasDeSemanaSeleccionada`, `eventos(en:)`, `marcarHecha`
+  (`estadoEvento = "completada"`), `cargarTramos` (sin repetidos, primero los del mes que se mira).
+  `EventoAgenda.completado` pasó a `var`.
+- Prueba `PantallasIPadUITests/testAgenda` (con `MAQUETA=1` pulsa «Hecha» y abre una cápsula).
+- Arreglos por el camino: la semana flotaba en la tarjeta; una actividad de las 19:30 sin hora de fin
+  se salía del horario (ahora cuenta una hora); «Próximos» repetido con la maqueta.
+- Pendiente de antes: la hoja de editar propone la hora actual a una actividad sin hora.
+
+---
+
+## 0.-45 Las pantallas del iPhone, la letra grande de la app y el recorrido del iPad · 17 de octubre
+
+**El chat en una línea:** Iván: «Ver la pantallas del iPhone»; luego «comitealo y si quieres haz la
+prueba en el ipad fisico» y «pero la app de tamio tiene letra grande en ajuste». Commits `defda4d`,
+`5cd65b5`, `65a5935`; empujados con lo de §0.-46 y §0.-47.
+
+- **`defda4d`, iPhone:** método y categoría en el idioma de la app («Folio 84 · Efectivo»), «1
+  acuerdo», ficha del miembro sin tarjetas ni gráficas vacías; con letra AX las pastillas no se parten,
+  el rótulo va encima del valor (`FieldRow`), la cifra o la pastilla baja de renglón (`FilaConCola`) y
+  la rejilla del mes de la Agenda se queda en xxxLarge. Prueba `PantallasTelefonoUITests`.
+- **`5cd65b5`:** `PantallasIPadUITests/testRecorrido`, pensada para el **iPad físico**: capturas con
+  `XCUIScreen` a `Documents/` del runner y `devicectl device copy from --domain-identifier
+  church.tamio.native.PruebasUIAparato.xctrunner`. Salen derechas: no girarlas.
+- **`65a5935`:** el rol del servicio del iPad con «Muy grande» (`@ScaledMetric` para el ancho mínimo
+  del puesto, botón entero).
+- **Lo que no hay que redescubrir:** Tamio tiene **su propio tamaño de letra** (Ajustes · Idioma y
+  texto, `prefs.tamano`: grande = xLarge, muyGrande = xxxLarge), aparte del del sistema; en un aparato
+  se fuerza por argumento (`-prefs.tamano muyGrande`, en la prueba `TEST_RUNNER_TAMANO`).
+- Quedan detalles menores con letra grande: chips del Banco, «Deposita…», «Trim…», «Hizo» con correo.
 
 ---
 
