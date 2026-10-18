@@ -11,6 +11,13 @@ import SwiftUI
 /// que permite decidir sin ir a buscar el movimiento a otra pantalla.
 struct PantallaRevisar: View {
     let vm: RevisarViewModel
+    /// **El asunto que se mira en el inspector.** Sin selección decía «Esta
+    /// pantalla todavía no alimenta el inspector» (18-oct). Sin elegir nada
+    /// cuenta el primero, como en Actas.
+    @Binding var seleccion: String?
+    private var elegido: String? {
+        vm.visibles.contains { $0.id == seleccion } ? seleccion : vm.visibles.first?.id
+    }
 
     var body: some View {
         ScrollView {
@@ -155,6 +162,15 @@ struct PantallaRevisar: View {
         .padding(15)
         .frame(maxWidth: .infinity, alignment: .leading)
         .tarjetaMac(13)
+        .overlay {
+            if elegido == r.id {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .strokeBorder(Paleta.brand, lineWidth: 2)
+            }
+        }
+        // Un clic en la tarjeta la elige; sus botones siguen siendo botones.
+        .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .onTapGesture { seleccion = r.id }
     }
 
     // MARK: - Acciones

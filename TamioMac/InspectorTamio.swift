@@ -660,6 +660,8 @@ struct InspectorTamio: View {
         case .ingresos, .gastos, .registro, .servicios, .miembros, .membresia, .depositos:
             return L.t("Elige una fila para ver su ficha aquí",
                        "Pick a row to see its details here")
+        case .porRevisar:
+            return L.t("Nada espera una decisión", "Nothing needs a decision")
         default:
             return L.t("Esta pantalla todavía no alimenta el inspector",
                        "This screen does not feed the inspector yet")

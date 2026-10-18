@@ -47,6 +47,7 @@ struct VentanaPrincipal: View {
     /// selección múltiple.
     @State private var selMembresia: String?
     @State private var subMembresia: PantallaMembresia.SubMembresia = .miembros
+    @State private var selRevision: String?
 
     var body: some View {
         @Bindable var estado = estado
@@ -218,7 +219,7 @@ struct VentanaPrincipal: View {
         case .membresia:
             PantallaMembresia(vm: membresia, seleccion: $selMembresia, sub: $subMembresia)
         case .porRevisar:
-            PantallaRevisar(vm: registroDeRevisiones)
+            PantallaRevisar(vm: registroDeRevisiones, seleccion: $selRevision)
         case .actas:
             PantallaActas(vm: actas, seleccion: $selActa)
         case .agenda:
@@ -333,7 +334,10 @@ struct VentanaPrincipal: View {
             return .aportante(a, anio: aportantes.anio)
         case .agenda:
             return fichaDeAgenda()
-
+        case .porRevisar:
+            let v = registroDeRevisiones.visibles
+            guard let r = v.first(where: { $0.id == selRevision }) ?? v.first else { return .nada }
+            return fichaDeRevision(r)
         case .actas:
             guard let a = actas.lista.first(where: { $0.id == selActa }) ?? actas.lista.first else { return .nada }
             return fichaDeActa(a)
@@ -348,6 +352,38 @@ struct VentanaPrincipal: View {
         default:
             return .nada
         }
+    }
+
+    /// **La ficha de un asunto por revisar**: qué es, lo que se sabe de él
+    /// (`campos`, y en un duplicado el otro movimiento) y las dos decisiones
+    /// que el Mac ya toma en la tarjeta, Aprobar y Devolver.
+    private func fichaDeRevision(_ r: Revision) -> FichaInspector {
+        let botones = r.acciones.filter { $0.kind == .aprobar || $0.kind == .devolver }
+        let tinta: (CampoRevision) -> Color? = {
+            $0.resalte == .verde ? Paleta.brand : $0.resalte == .rojo ? Paleta.negativo : nil
+        }
+        var tintas: [String: Color] = [:]
+        for c in r.campos + r.camposSecundarios { if let t = tinta(c) { tintas[c.label] = t } }
+        return .resumen(.init(
+            antetitulo: r.tipo.etiqueta.uppercased(),
+            titulo: r.concepto,
+            subtitulo: r.detalleLista,
+            campos: r.campos.map { ($0.label, $0.valor) },
+            estado: r.archivado ? L.t("Solo para enterarse", "Just so you know")
+                                : L.t("Espera una decisión", "Needs a decision"),
+            tono: r.archivado ? .neu : .aviso,
+            tintas: tintas,
+            titulo2: r.camposSecundarios.isEmpty ? nil : r.seccionSecundaria,
+            campos2: r.camposSecundarios.map { ($0.label, $0.valor) },
+            nota: r.notaPie,
+            acciones: botones.map { ac in
+                AccionInspector(titulo: ac.label, principal: ac.kind == .aprobar) {
+                    Task {
+                        await registroDeRevisiones.resolver(r, kind: ac.kind)
+                        await MotorSincronizacion.compartido.sincronizar()
+                    }
+                }
+            }))
     }
 
     /// La ficha del acta (8h): quién preside y firma, y los dos pasos que le
