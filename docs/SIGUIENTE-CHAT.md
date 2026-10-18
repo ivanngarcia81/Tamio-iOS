@@ -1,6 +1,6 @@
 # Para el siguiente chat · desde el 30 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-47 (17-oct, noche: el Mac rediseñado con el handoff 9, las 13 pantallas)**, **§0.-46 (17-oct, tarde: la Agenda del iPad con el calendario grande, 4t)**, **§0.-45 (17-oct: las pantallas del iPhone, la letra grande de la app y el recorrido del iPad)**, **§0.-44 (16-oct: Diezmo y Donativo con iconos de dinero, todo empujado e instalado)**, **§0.-43 (16-oct: lo pendiente del handoff 8, el iPad en horizontal y el inspector del Mac)**, **§0.-42 (15-oct, de madrugada: el handoff 9 en el iPad — Actas, Registro de servicios y Cartas —)**, **§0.-41 (15-oct, más noche: el iPad en vertical y estrecho sin fichas apretadas, y el handoff 8 en el teléfono)**, **§0.-40 (15-oct, tarde y noche: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro y Por revisar —, los logos de Plaid, su QA y los aportes en Eastern)**, **§0.-39 (15-oct: el handoff 6 en el iPad, Depósitos, Reportes e Informes de membresía)**, **§0.-38 (14-oct, noche: el Banco del iPad con la ficha del handoff 4 y «Crear gasto» de un toque; el handoff 5, la línea emparejada del iPhone)**, **§0.-37 (14-oct, tarde: los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View)**, **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-48 (17-oct, más noche, y 18-oct: las escrituras del Mac contra Supabase, el folio que emitir pisaba, las actas firmadas con nombres en los tres aparatos y el logo de Plaid en el Mac)**, **§0.-47 (17-oct, noche: el Mac rediseñado con el handoff 9, las 13 pantallas)**, **§0.-46 (17-oct, tarde: la Agenda del iPad con el calendario grande, 4t)**, **§0.-45 (17-oct: las pantallas del iPhone, la letra grande de la app y el recorrido del iPad)**, **§0.-44 (16-oct: Diezmo y Donativo con iconos de dinero, todo empujado e instalado)**, **§0.-43 (16-oct: lo pendiente del handoff 8, el iPad en horizontal y el inspector del Mac)**, **§0.-42 (15-oct, de madrugada: el handoff 9 en el iPad — Actas, Registro de servicios y Cartas —)**, **§0.-41 (15-oct, más noche: el iPad en vertical y estrecho sin fichas apretadas, y el handoff 8 en el teléfono)**, **§0.-40 (15-oct, tarde y noche: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro y Por revisar —, los logos de Plaid, su QA y los aportes en Eastern)**, **§0.-39 (15-oct: el handoff 6 en el iPad, Depósitos, Reportes e Informes de membresía)**, **§0.-38 (14-oct, noche: el Banco del iPad con la ficha del handoff 4 y «Crear gasto» de un toque; el handoff 5, la línea emparejada del iPhone)**, **§0.-37 (14-oct, tarde: los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View)**, **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
 el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
 **§0.-28 (27-sep, noche: el solo lectura en
 los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
@@ -14,8 +14,23 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 17-oct, noche (último):** **`mac-target` en `f380550`, empujada** (Iván con `!`); las otras cuatro
-> ramas siguen en `7586782` (falta fusionarlas si Iván lo pide). Encima de §0.-44:
+> **Al 18-oct (último):** **las cinco ramas en `0e049ab`, empujadas** (`mac-target` la empujé yo; las
+> otras cuatro las corre Iván con `!`, y `plaid`/`tarjetas-iphone` viven en worktrees: se adelantan
+> con `git -C ~/Desktop/Tamio-plaid merge --ff-only mac-target`). Detalle en §0.-48:
+> - **Probado escribiendo en el Mac contra Supabase:** «+ Asignar», acuerdo, firmas, puesto, Dirige,
+>   «Marcar como hecha». Lo de §0.-47 «sin probar escribiendo» queda hecho.
+> - **Arreglado:** emitir ya no pisa el folio del servidor (código compartido); «Miembro desde» en
+>   la carta del Mac; «Pedir firmas» pide quién presidió y secretario en Mac, iPad e iPhone, y el
+>   nombre que falta se pone hasta cerrar; firmada vuelve como `aprobada` y «Cerrar acta» ya no
+>   desaparece; el inspector del Mac se refresca; logo de Plaid en Ingresos y Gastos del Mac.
+> - **Instalada** la Debug de `5163bc1` en el iPhone y el iPad (el logo del Mac es posterior y solo
+>   del Mac). iPad sin mirar en pantalla. Sin build nueva para la tienda.
+> - Este Xcode no trae la app Simulator: el iPhone se mira con `pruebas/aparato.sh <UDID del
+>   simulador>` y una prueba de UI que escribe capturas (`pruebas/ActasConNombresUITests.swift`).
+> - Detalles vistos y no tocados: lista en §0.-48, «Queda».
+>
+> **Al 17-oct, noche:** **`mac-target` en `f380550`, empujada** (Iván con `!`); después las cinco quedaron
+> en `71adb70` con las notas (aquí decía, mal, que las otras cuatro seguían en `7586782`). Encima de §0.-44:
 > - **iPhone** (`defda4d`), recorrido del iPad físico (`5cd65b5`) y rol con «Muy grande» (`65a5935`),
 >   §0.-45. Instalado en el iPhone y el iPad. Tamio tiene su propio tamaño de letra (`prefs.tamano`).
 > - **Agenda del iPad 4t** (`131101f`), §0.-46. Instalada en el iPad.
