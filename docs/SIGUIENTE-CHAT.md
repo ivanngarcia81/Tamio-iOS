@@ -14,7 +14,12 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 18-oct (último):** **las cinco ramas en `0e049ab`, empujadas** (`mac-target` la empujé yo; las
+> **Al 18-oct, más tarde (último):** **las cinco ramas en `f65c7d3`, empujadas.** Encima de lo de abajo:
+> Semana/Mes/Año con ‹ › y «Hoy» encuadran Ingresos y Gastos del Mac (no los leía nadie; fuera de
+> Inicio, Reportes y Depósitos; Iván no lo quiere en Reportes), y Por revisar alimenta el inspector.
+> Detalle al final de §0.-48. Solo en la Debug del Mac.
+>
+> **Al 18-oct:** **las cinco ramas en `0e049ab`, empujadas** (`mac-target` la empujé yo; las
 > otras cuatro las corre Iván con `!`, y `plaid`/`tarjetas-iphone` viven en worktrees: se adelantan
 > con `git -C ~/Desktop/Tamio-plaid merge --ff-only mac-target`). Detalle en §0.-48:
 > - **Probado escribiendo en el Mac contra Supabase:** «+ Asignar», acuerdo, firmas, puesto, Dirige,

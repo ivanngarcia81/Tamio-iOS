@@ -59,6 +59,23 @@ Instalada la Debug de `5163bc1` en el iPhone y el iPad de Iván.
   `logo: URL?` (si no baja, el glifo de siempre) y el inspector lo pone junto a la cifra con
   `BancoIcono`. Visto en Gastos de octubre (Zelle 84/82/81, Walmart 85) y en la ficha del 85.
 
+### Después: el periodo de Ingresos y Gastos, y Por revisar en el inspector (`25c7ff2`, `f65c7d3`)
+- **Semana / Mes / Año no los leía nadie** (Iván: «que función tiene el botón de semana mes año»): en
+  el Mac Ingresos y Gastos enseñaban siempre el mes en curso, sin forma de ver otro. Ahora encuadran
+  tabla y totales, con ‹ › y «Hoy» (solo fuera del periodo de hoy). `EstadoVentana` lleva `periodo`,
+  `ancla` (un día dentro del periodo; cambiar de Mes a Año lo conserva) e `intervalo`, con
+  `Calendar.current` como `Fechas.inicioDeMes`; `VentanaPrincipal` se lo pasa a los dos ViewModels.
+  `MovimientosViewModel.intervalo` es **opcional y manda sobre `mes`**: el iPhone y el iPad no lo
+  ponen. El periodo es uno para Ingresos y Gastos. Visto: septiembre con 10 gastos (el McDonald's),
+  2026 con 14, semanas 13–19 sept (4) y 20–26 (5), «Hoy» → 18–24 oct.
+- El selector **ya no sale en Inicio, Reportes ni Depósitos**, donde tampoco hacía nada. **Iván no
+  quiere Semana/Mes/Año en Reportes**: le bastan su mes y su anual.
+- **Por revisar alimenta el inspector**: decía «Esta pantalla todavía no alimenta el inspector».
+  La tarjeta se elige con un clic (borde verde; sin elegir, la primera) y la ficha usa lo que trae
+  `Revision`: tipo, `campos` (con su `resalte` como tinta), el otro movimiento de un duplicado,
+  `notaPie` y Aprobar/Devolver. Visto con el único asunto que hay (segunda firma del corte
+  «September 6», sin botones); cambiar de tarjeta y los botones de la ficha, sin probar.
+
 ### Cómo se vio
 - Mac: Debug con capturas. iPhone: `pruebas/ActasConNombresUITests.swift` en el simulador con
   `pruebas/aparato.sh <UDID del simulador>` (este Xcode **no trae la app Simulator**: sin ella no
