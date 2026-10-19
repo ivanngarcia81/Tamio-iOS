@@ -1622,6 +1622,20 @@ extension AgendaView {
                 }
                 .buttonStyle(.plain)
                 .fixedSize()
+            } else if ev.estadoEvento != "cancelada" {
+                // Un toque de más en «Hecha» solo se deshacía abriendo la
+                // ficha y buscando el Estado. Vuelve a `programada`, como el Mac.
+                Button {
+                    Task { await vm.desmarcarHecha(ev); await subir() }
+                } label: {
+                    Label(L.t("Desmarcar", "Undo"), systemImage: "arrow.uturn.backward")
+                        .font(.subheadline.weight(.semibold)).lineLimit(1)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 14).frame(minHeight: 38)
+                        .background(Color(.tertiarySystemFill), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
             }
         }
         .padding(.horizontal, 18).padding(.vertical, 16)

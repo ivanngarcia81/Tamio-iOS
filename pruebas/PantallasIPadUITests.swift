@@ -86,8 +86,8 @@ final class PantallasIPadUITests: XCTestCase {
         foto("\(nombre)-abajo")
     }
 
-    /// La Agenda del handoff v2 (4t): Mes, Semana y Lista. Solo navega; no
-    /// toca «Hecha», que escribe.
+    /// La Agenda del handoff v2 (4t): Mes, Semana y Lista. Con la iglesia de
+    /// verdad solo navega; «Hecha» y «Desmarcar» escriben, y solo con la maqueta.
     func testAgenda() {
         let arranque = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", t("Inicio", "Home"))).firstMatch
         if !arranque.waitForExistence(timeout: 20) { abrirBarraLateral() }
@@ -108,6 +108,15 @@ final class PantallasIPadUITests: XCTestCase {
         let hecha = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", t("Hecha", "Done"))).firstMatch
         if hecha.waitForExistence(timeout: 4) { hecha.tap(); sleep(2); foto("agenda-lista-tras-hecha") }
         else { print("QA-AVISO: sin botón Hecha") }
+        // Y su vuelta atrás: «Desmarcar» en una hecha la devuelve a pendiente.
+        let desmarcar = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", t("Desmarcar", "Undo")))
+        let antes = desmarcar.count
+        XCTAssertGreaterThan(antes, 0, "sin botón Desmarcar en las hechas")
+        if antes > 0 {
+            desmarcar.firstMatch.tap(); sleep(2)
+            XCTAssertEqual(desmarcar.count, antes - 1, "Desmarcar no devolvió la actividad a pendiente")
+            foto("agenda-lista-tras-desmarcar")
+        }
         app.buttons.matching(NSPredicate(format: "label == %@", t("Mes", "Month"))).firstMatch.tap()
         sleep(1)
         let chip = app.buttons.matching(NSPredicate(format: "label == %@", t("Revisar bandeja", "Review tray"))).firstMatch

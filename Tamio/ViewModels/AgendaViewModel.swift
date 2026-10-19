@@ -271,6 +271,10 @@ final class AgendaViewModel {
         // El mes que se mira primero: si un id se repite, gana el suyo.
         vecinos = unaVez(eventos + (await mes(mesActual, -1)) + (await mes(mesActual, 1)))
         let hoy = Fechas.claveDia(Date())
+        // Ordenada aquí y no solo en el repositorio: la maqueta (la que ve el
+        // revisor de Apple) deja al final la que se acaba de guardar, y
+        // «Desmarcar» en el iPad mandaba la actividad al fondo de su semana.
         proximos = unaVez(await mes(Date(), 0) + mes(Date(), 1)).filter { $0.fecha >= hoy }
+            .sorted { ($0.fecha, $0.hora ?? "") < ($1.fecha, $1.hora ?? "") }
     }
 }
