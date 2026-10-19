@@ -14,7 +14,10 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 19-oct (último): `mac-target` empujada en `45f8f28`; encima `33913b7` («Desmarcar» en la
+> **Al 19-oct: Apple APROBÓ la de iOS 1.0.5 (2026101801)**; la Mac 1.0.6 (2026101801) sigue en
+> revisión. Lo de §0.-50 va en la siguiente (> 2026101801).
+>
+> **Al 19-oct: `mac-target` empujada en `45f8f28`; encima `33913b7` («Desmarcar» en la
 > Agenda del iPad, verde en el simulador) + estas notas, SIN EMPUJAR** (las otras cuatro en
 > `3474bc3`). Nada instalado en los aparatos.
 >
