@@ -77,6 +77,8 @@ struct PantallaCartas: View {
     @State private var aEmitir: CartaEmitida?
     /// La carta cuya vista previa se está mirando.
     @State private var enPDF: CartaEmitida?
+    /// El borrador cuyos huecos se están llenando («Completar datos…»).
+    @State private var completando: CartaEmitida?
     @State private var trasladoElegido: String?
 
     var body: some View {
@@ -109,6 +111,17 @@ struct PantallaCartas: View {
                 }
             }
             .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
+            // En el detalle y no junto a las otras dos hojas: tres `.sheet`
+            // colgados de la misma vista compiten entre sí (Servicios).
+            .sheet(item: $completando) { carta in
+                CompletarCarta(carta: carta) { valores, firmas in
+                    Task {
+                        await vm.completar(carta, valores: valores, firmas: firmas)
+                        await MotorSincronizacion.compartido.sincronizar()
+                        await vm.cargar()
+                    }
+                }
+            }
         }
         .background(Color.suelo)
         // Los botones del inspector (8k).
@@ -116,6 +129,7 @@ struct PantallaCartas: View {
             switch estado.pedido {
             case .emitirCarta: aEmitir = elegida; estado.pedido = nil
             case .pdfCarta:    enPDF = elegida; estado.pedido = nil
+            case .completarCarta: completando = elegida; estado.pedido = nil
             default: break
             }
         }
@@ -767,5 +781,88 @@ private struct VistaPreviaCartaMac: View {
             url = PDFExport.render(HojaCarta(carta: carta).environment(\.colorScheme, .light),
                                    nombre: "Carta-\(carta.folio)")
         }
+    }
+}
+
+// MARK: - Completar un borrador
+
+/// **Lo que le falta a un borrador, en una hoja.** Un campo por cada
+/// `{{llave}}` que se quedó en el texto y, si nadie la firma, quién la firma.
+/// Lo que se puede saber viene puesto: «Miembro desde» sale de la ficha del
+/// miembro, como en «Nueva carta», y las fechas de la carta, de la carta.
+struct CompletarCarta: View {
+    let carta: CartaEmitida
+    let alGuardar: (_ valores: [String: String], _ firmas: [String]) -> Void
+
+    @State private var valores: [String: String] = [:]
+    @State private var firmantes: [String] = []
+    @State private var intentoGuardar = false
+    @State private var cargado = false
+
+    private var huecos: [String] { PantallaCartas.huecos(carta) }
+
+    private var faltan: [String] {
+        huecos.filter { (valores[$0] ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+              .map(VariablesCarta.rotulo)
+    }
+
+    var body: some View {
+        HojaMac(titulo: L.t("Completar \(carta.folio) · \(carta.tipo.titulo)",
+                            "Complete \(carta.folio) · \(carta.tipo.titulo)"),
+                rotuloGuardar: L.t("Guardar", "Save"),
+                faltan: faltan,
+                intentoGuardar: intentoGuardar,
+                alGuardar: guardar) {
+            if !huecos.isEmpty {
+                SeccionHoja(titulo: L.t("DATOS QUE FALTAN", "MISSING DETAILS"),
+                            nota: L.t("Se escriben en el texto de la carta, donde estaba cada hueco.",
+                                      "They go into the letter text, where each gap was.")) {
+                    ForEach(huecos, id: \.self) { clave in
+                        FilaTexto(rotulo: PantallaCartas.rotuloHueco(clave),
+                                  valor: Binding(get: { valores[clave] ?? "" },
+                                                 set: { valores[clave] = $0 }),
+                                  marcador: clave == "fecha_membresia"
+                                    ? L.t("No está en su ficha", "Not in their record") : "")
+                    }
+                }
+            }
+            if carta.firmas.isEmpty {
+                SeccionHoja(titulo: L.t("FIRMA", "SIGNATURE"),
+                            nota: L.t("Opcional: sin firma guardada se firma a mano sobre el papel.",
+                                      "Optional: without a saved signature it is signed by hand on paper.")) {
+                    FilaFichas(rotulo: L.t("Firmas", "Signatures"), valores: $firmantes,
+                               marcador: L.t("Añadir quien firma", "Add signer"))
+                }
+            }
+        }
+        .task {
+            guard !cargado else { return }
+            cargado = true
+            var v: [String: String] = [:]
+            for clave in huecos {
+                switch clave {
+                case "miembro_nombre": v[clave] = carta.destinatarioNombre
+                case "fecha_emision":  v[clave] = NuevaCarta.fechaParaCarta(carta.fechaEmision)
+                case "fecha_actual":   v[clave] = Fechas.diaLegibleLargo(Date())
+                default: break
+                }
+            }
+            valores = v
+            if huecos.contains("fecha_membresia") {
+                let padron = await padronParaSelector()
+                let fecha = padron.first { $0.nombre == carta.destinatarioNombre }?.fechaIngreso ?? ""
+                if !fecha.isEmpty, (valores["fecha_membresia"] ?? "").isEmpty {
+                    valores["fecha_membresia"] = NuevaCarta.fechaParaCarta(fecha)
+                }
+            }
+        }
+    }
+
+    private func guardar() -> Bool {
+        intentoGuardar = true
+        guard faltan.isEmpty else { return false }
+        let firmas = firmantes.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        alGuardar(valores, firmas)
+        return true
     }
 }

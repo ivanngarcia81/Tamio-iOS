@@ -58,7 +58,7 @@ final class EstadoVentana {
     enum PedidoInspector: Equatable {
         case firmasActa, pdfActa
         case equipoServicio, asistenciaServicio
-        case pdfCarta, emitirCarta
+        case pdfCarta, emitirCarta, completarCarta
         case editarMiembro, seguimientoMiembro
         case editarActividad
     }

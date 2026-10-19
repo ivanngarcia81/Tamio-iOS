@@ -524,8 +524,15 @@ struct VentanaPrincipal: View {
             estado: c.estadoLegible,
             tono: PantallaCartas.tono(c.estado),
             nota: nota,
-            acciones: (borrador ? [
-                AccionInspector(titulo: L.t("Emitir carta…", "Issue letter…"), principal: true,
+            acciones: (borrador && faltan > 0 ? [
+                // El handoff (8k) dibuja «Falta» y «Emitir» apagado, pero no
+                // dónde se llena: lo eligió Iván, botón y hoja (18-oct).
+                AccionInspector(titulo: L.t("Completar datos…", "Fill in details…"),
+                                principal: !huecos.isEmpty) {
+                    estado.pedido = .completarCarta
+                },
+            ] : []) + (borrador ? [
+                AccionInspector(titulo: L.t("Emitir carta…", "Issue letter…"), principal: huecos.isEmpty,
                                 activa: huecos.isEmpty,
                                 ayuda: huecos.isEmpty ? nil : L.t("Faltan datos en el texto de la carta",
                                                                   "The letter text has missing details")) {

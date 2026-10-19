@@ -219,6 +219,32 @@ final class CartasViewModel {
         await cargar()
     }
 
+    /// **Llena los huecos de un borrador que se guardó con `{{llaves}}`.**
+    /// Las cartas de antes del 21-sep, o las que vienen del web, llegan con
+    /// `{{fecha_membresia}}` y compañía dentro, y el Mac apagaba «Emitir» sin
+    /// dar dónde ponerlas.
+    ///
+    /// Se guarda la MISMA fila, como `emitir`, y por eso el folio no se toca.
+    /// Una llave que no se llena se deja como está: `aplicar` la borraría, y
+    /// un hueco borrado ya no se ve ni se puede volver a llenar.
+    @MainActor
+    func completar(_ carta: CartaEmitida, valores: [String: String], firmas: [String]) async {
+        guard carta.estado == "borrador" else { return }
+        var ctx = valores.filter { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let textos = [carta.asunto, carta.saludo, carta.cuerpo, carta.despedida]
+        for clave in VariablesCarta.faltantes(en: textos, contexto: [:]) where ctx[clave] == nil {
+            ctx[clave] = "{{\(clave)}}"
+        }
+        var c = carta
+        c.asunto = VariablesCarta.aplicar(c.asunto, ctx)
+        c.saludo = VariablesCarta.aplicar(c.saludo, ctx)
+        c.cuerpo = VariablesCarta.aplicar(c.cuerpo, ctx)
+        c.despedida = VariablesCarta.aplicar(c.despedida, ctx)
+        if !firmas.isEmpty { c.firmas = firmas }
+        try? await repo.guardar(c)
+        await cargar()
+    }
+
     // El folio ya no se calcula aquí: lo da el repositorio, que cuenta contra
     // la base entera y con el formato del web. Ver `CartasRepository`.
 }
