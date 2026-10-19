@@ -37,6 +37,8 @@ final class ServiciosViewModel {
     /// saliendo antes de que la operación esté en la cola.
     @MainActor
     func agregarServicioEsperando(_ nuevo: Servicio) async {
+        var nuevo = nuevo
+        nuevo.unificarPredica(antes: nil)
         lista.insert(nuevo, at: 0)
         seleccionId = nuevo.id
         try? await repo.guardar(nuevo)
@@ -46,7 +48,13 @@ final class ServiciosViewModel {
     /// puestos y visitantes a la vez—, en vez de un método por cosa.
     @MainActor
     func guardarServicioEsperando(_ s: Servicio) async {
-        if let idx = lista.firstIndex(where: { $0.id == s.id }) { lista[idx] = s }
+        var s = s
+        if let idx = lista.firstIndex(where: { $0.id == s.id }) {
+            s.unificarPredica(antes: lista[idx])
+            lista[idx] = s
+        } else {
+            s.unificarPredica(antes: nil)
+        }
         try? await repo.guardar(s)
     }
 
@@ -55,11 +63,13 @@ final class ServiciosViewModel {
     @MainActor
     func actualizarRoster(servicioId: String, personas: [String: String]) {
         guard let idx = lista.firstIndex(where: { $0.id == servicioId }) else { return }
+        let antes = lista[idx]
         lista[idx].puestos = lista[idx].puestos.map { p in
             var x = p
             x.nombre = personas[p.id]?.trimmingCharacters(in: .whitespaces) ?? p.nombre
             return x
         }
+        lista[idx].unificarPredica(antes: antes)
         let s = lista[idx]
         Task { try? await repo.guardar(s) }
     }
@@ -71,6 +81,7 @@ final class ServiciosViewModel {
     @MainActor
     func asignarPuesto(servicioId: String, puestoId: String?, clave: String, nombre: String) {
         guard let idx = lista.firstIndex(where: { $0.id == servicioId }) else { return }
+        let antes = lista[idx]
         let limpio = nombre.trimmingCharacters(in: .whitespaces)
         if let puestoId, let i = lista[idx].puestos.firstIndex(where: { $0.id == puestoId }) {
             lista[idx].puestos[i].nombre = limpio
@@ -87,6 +98,7 @@ final class ServiciosViewModel {
                     PuestoServicio(id: UUID().uuidString, puesto: clave, nombre: limpio, miembroId: nil))
             }
         }
+        lista[idx].unificarPredica(antes: antes)
         let s = lista[idx]
         Task { try? await repo.guardar(s) }
     }
@@ -102,7 +114,11 @@ final class ServiciosViewModel {
 
     func cargar() async {
         cargando = true
-        lista = (try? await repo.historial()) ?? []
+        // Al cargar solo se rellena el vacío con el otro; se guarda en la
+        // siguiente edición del culto, no por haberlo mirado.
+        lista = ((try? await repo.historial()) ?? []).map {
+            var s = $0; s.unificarPredica(antes: nil); return s
+        }
         if seleccionId == nil { seleccionId = lista.first?.id }
         cargando = false
     }

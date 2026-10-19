@@ -1635,7 +1635,7 @@ extension ServiciosView {
 
     fileprivate func puestosVisibles(_ s: Servicio) -> [PuestoVisible] {
         s.puestos.isEmpty
-            ? Puestos.habituales.map { PuestoVisible(puestoId: nil, clave: $0, nombre: "") }
+            ? Puestos.habituales.map { PuestoVisible(puestoId: nil, clave: $0, nombre: $0 == "predicacion" ? s.predica : "") }
             : s.puestos.map { PuestoVisible(puestoId: $0.id, clave: $0.puesto, nombre: $0.nombre) }
     }
 

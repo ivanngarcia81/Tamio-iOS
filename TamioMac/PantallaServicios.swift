@@ -190,9 +190,13 @@ struct PantallaServicios: View {
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
-            HStack(spacing: 18) {
-                quien(L.t("Dirige", "Leads"), s.dirige, .dirige, s)
-                quien(L.t("Predica", "Preaches"), s.predica, .predica, s)
+            // Los nombres no se parten en dos renglones: si no caben los dos
+            // en una fila, Predica baja debajo de Dirige.
+            let dirige = quien(L.t("Dirige", "Leads"), s.dirige, .dirige, s)
+            let predica = quien(L.t("Predica", "Preaches"), s.predica, .predica, s)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 18) { dirige; predica }
+                VStack(alignment: .leading, spacing: 6) { dirige; predica }
             }
             .padding(.top, 2)
         }
@@ -210,6 +214,7 @@ struct PantallaServicios: View {
                 // Puesto una vez, no había forma de corregirlo: el nombre
                 // quedaba como texto suelto, sin botón.
                 Text(persona).font(.system(size: 13, weight: .semibold))
+                    .fixedSize(horizontal: true, vertical: false)
                 botonAsignar(L.t("Cambiar", "Change"), h, s, naranja: false, actual: persona, chico: true)
             }
         }
@@ -280,7 +285,7 @@ struct PantallaServicios: View {
     /// Los puestos del culto, o los siete habituales si aún no tiene ninguno.
     func filasDeRol(_ s: Servicio) -> [FilaRol] {
         s.puestos.isEmpty
-            ? Puestos.habituales.map { FilaRol(clave: $0, id: nil, nombre: "") }
+            ? Puestos.habituales.map { FilaRol(clave: $0, id: nil, nombre: $0 == "predicacion" ? s.predica : "") }
             : s.puestos.map { FilaRol(clave: $0.puesto, id: $0.id, nombre: $0.nombre) }
     }
 

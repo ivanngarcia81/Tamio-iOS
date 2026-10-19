@@ -494,6 +494,37 @@ struct Servicio: Identifiable, Hashable {
         return asignados == puestos.count ? .completo : .parcial
     }
 
+    /// **Quien predica es un solo dato**, aunque el servidor lo guarde en dos
+    /// sitios: la columna `predica` y el puesto "predicacion" del rol. Iván
+    /// los vio discrepar en el mismo culto —«Predica: Falta» arriba y
+    /// «Predicación: PRUEBA Predica h9» abajo— y pidió que fueran uno.
+    ///
+    /// Gana el que se cambió respecto de `antes`; si ninguno (al cargar, o un
+    /// culto nuevo), el vacío toma el valor del otro. Dos nombres distintos
+    /// que nadie tocó se dejan: no hay forma de saber cuál es el bueno.
+    /// Un culto sin puesto de predicación no gana uno: el rol es de la iglesia.
+    mutating func unificarPredica(antes: Servicio?) {
+        guard let i = puestos.firstIndex(where: { $0.puesto == "predicacion" }) else { return }
+        let campo = predica.trimmingCharacters(in: .whitespaces)
+        let puesto = puestos[i].nombre.trimmingCharacters(in: .whitespaces)
+        guard campo != puesto else { return }
+        let campoAntes = antes?.predica.trimmingCharacters(in: .whitespaces)
+        let puestoAntes = antes?.puestos.first { $0.puesto == "predicacion" }?
+            .nombre.trimmingCharacters(in: .whitespaces) ?? ""
+        let delCampo: Bool
+        if let campoAntes, campo != campoAntes { delCampo = true }
+        else if antes != nil, puesto != puestoAntes { delCampo = false }
+        else if puesto.isEmpty { delCampo = true }
+        else if campo.isEmpty { delCampo = false }
+        else { return }
+        if delCampo {
+            puestos[i].nombre = campo
+            puestos[i].miembroId = nil   // la ficha era la del nombre de antes
+        } else {
+            predica = puesto
+        }
+    }
+
     /// **Sin el estado del roster.** Lo dice la pastilla de la fila, a dos
     /// centímetros, y repetirlo aquí gastaba el ancho que necesita el título:
     /// "Culto dominical" se cortaba para dejar sitio a un dato que ya estaba
