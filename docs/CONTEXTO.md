@@ -70,10 +70,14 @@ instalado en sus aparatos.
 - La franja de las tarjetas con AX: el valor junto al rótulo si cabe; si no, debajo y en un
   renglón («Transferencia», `ig07644+prueba@gmail.com` en «Hizo»).
 
+### Después: la actividad sin hora y la barra del iPad
+- La hoja de editar ponía la hora del momento a una actividad sin hora y guardar la escribía. Ahora
+  `conHora` en `NuevoEventoSheet`: «Sin hora · Añadir hora» (la siguiente en punto). Prueba en
+  `AgendaHechaTelefonoUITests`.
+- La barra lateral del iPad con AX partía palabras: `topeDeControl()` en `Sidebar`. Vista con AX3.
+
 ### Queda
 - Instalar la Debug en el iPhone y el iPad (estaban fuera de casa).
-- La hoja de editar pone la hora actual a una actividad sin hora (visto en «Revisar bandeja»).
-- Con AX, la barra lateral del iPad parte palabras («Apor-tantes»).
 - Cada corrida de las pruebas de servidor deja un apunte «Eliminado» en el Registro de la iglesia de
   prueba.
 

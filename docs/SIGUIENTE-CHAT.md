@@ -26,7 +26,8 @@ sigamos».
 > **Aparatos:** nada de esto instalado; el iPhone tiene la Debug de `0107f15` y el iPad una
 > anterior. Instalar los dos cuando estén en casa (recompilar antes). iOS 1.0.6 (2026102101) sigue
 > en revisión; lo de hoy iría en la siguiente (> 2026102101), y en el Mac en la 1.0.7.
-> Queda (§0.-51): la hora actual en actividades sin hora, la barra lateral del iPad con AX.
+> Después, en el mismo día: la actividad sin hora se queda sin hora y la barra del iPad con tope de
+> letra (§0.-51, «Después»).
 >
 > **Al 21-oct: IPA iOS 1.0.6 (2026102101) HECHO y SUBIDO por Iván el 21-oct (en revisión)**, de `0107f15` (worktree
 > limpio): `~/Desktop/Tamio-ipa/Tamio.ipa` (SHA `cf3c027c…42d6`); la 1.0.5 en
