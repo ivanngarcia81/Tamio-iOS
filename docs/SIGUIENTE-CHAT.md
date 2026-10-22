@@ -14,7 +14,7 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 21-oct (último): IPA iOS 1.0.6 (2026102101) HECHO, SIN SUBIR**, de `0107f15` (worktree
+> **Al 21-oct (último): IPA iOS 1.0.6 (2026102101) HECHO y SUBIDO por Iván el 21-oct (en revisión)**, de `0107f15` (worktree
 > limpio): `~/Desktop/Tamio-ipa/Tamio.ipa` (SHA `cf3c027c…42d6`); la 1.0.5 en
 > `anterior-2026101801`. Trae lo de §0.-50 (Predica un solo dato, «Desmarcar» en el iPad, la Agenda
 > en orden). What's New: esas tres cosas; «Completar datos…» no, que es solo del Mac. **Siguiente
