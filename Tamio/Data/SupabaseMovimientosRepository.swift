@@ -66,27 +66,27 @@ struct SupabaseMovimientosRepository: MovimientosRepository {
 
         let uid: String
         let churchId: String
-        let memberUid: String?
+        @NuloExplicito var memberUid: String?
         let tipo: String
         let categoria: String
-        let subcategoria: String?
-        let comprobantePath: String?
-        let aportanteNombre: String?
-        let concepto: String?
+        @NuloExplicito var subcategoria: String?
+        @NuloExplicito var comprobantePath: String?
+        @NuloExplicito var aportanteNombre: String?
+        @NuloExplicito var concepto: String?
         let fecha: String
         let monto: Double
         let metodoPago: String
-        let beneficiario: String?
-        let beneficiarioRfc: String?
+        @NuloExplicito var beneficiario: String?
+        @NuloExplicito var beneficiarioRfc: String?
         let emitirConstancia: Int
         let estado: String
-        let notas: String?
+        @NuloExplicito var notas: String?
         let registradoPor: String
         let folio: String
         let folioSeq: Int?
         /// Qué serie recurrente lo generó. Viajaba a ninguna parte: la app
         /// guardaba la intención en local y Supabase no se enteraba.
-        let recurrenteUid: String?
+        @NuloExplicito var recurrenteUid: String?
 
         enum CodingKeys: String, CodingKey {
             case uid, deleted

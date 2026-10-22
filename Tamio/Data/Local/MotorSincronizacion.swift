@@ -3,6 +3,25 @@ import GRDB
 import Observation
 import Supabase
 
+/// **Un opcional que sube como `null`, no como clave ausente.**
+///
+/// El `Encodable` sintetizado omite los opcionales en `nil`, y un `update` o un
+/// `upsert` sin la clave deja la columna como estaba: vaciar un campo en la app
+/// no llegaba nunca al servidor, y la bajada siguiente lo devolvía al aparato
+/// (visto el 22-oct con «Quitar la firma» del corte). Va solo en los campos que
+/// una persona puede vaciar y que la bajada lee de vuelta; los que pone el
+/// sistema —folios, el último mes generado— se siguen omitiendo en `nil`, para
+/// no borrar en el servidor lo que este aparato todavía no ha bajado.
+@propertyWrapper
+struct NuloExplicito<Valor: Encodable>: Encodable {
+    var wrappedValue: Valor?
+    init(wrappedValue: Valor?) { self.wrappedValue = wrappedValue }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        if let v = wrappedValue { try c.encode(v) } else { try c.encodeNil() }
+    }
+}
+
 /// Lleva y trae entre la base del teléfono y Supabase.
 ///
 /// El orden importa: **primero se sube y luego se baja**. Al revés, lo que baja
@@ -548,21 +567,21 @@ final class MotorSincronizacion {
         let uid: String
         let churchId: String
         let nombre: String
-        let telefono: String?
-        let email: String?
-        let rfc: String?
-        let direccion: String?
-        let estadoCivil: String?
-        let fechaNacimiento: String?
-        let fechaIngreso: String?
-        let fechaCongregacion: String?
+        @NuloExplicito var telefono: String?
+        @NuloExplicito var email: String?
+        @NuloExplicito var rfc: String?
+        @NuloExplicito var direccion: String?
+        @NuloExplicito var estadoCivil: String?
+        @NuloExplicito var fechaNacimiento: String?
+        @NuloExplicito var fechaIngreso: String?
+        @NuloExplicito var fechaCongregacion: String?
         let estadoMembresia: String
         /// **La bandera de la baja**, como entero 0/1 porque así está
         /// declarada en `members`. Sin ella, una baja hecha desde el teléfono
         /// dejaba a la persona contada como activa en el app web.
         let activo: Int
-        let fechaBaja: String?
-        let motivoBaja: String?
+        @NuloExplicito var fechaBaja: String?
+        @NuloExplicito var motivoBaja: String?
         let frecuenciaAporte: String
         let deleted: Bool
 
@@ -623,11 +642,17 @@ final class MotorSincronizacion {
     /// así; el roster de verdad son las filas de `servicio_asistencia`.
     private struct CultoEscritura: Encodable {
         let uid, churchId, fecha, tipo: String
-        let dirige, predica, tituloMensaje, textoBiblico, resumenMensaje: String?
-        let participaciones, temaEscuela, maestroEscuela: String?
+        @NuloExplicito var dirige: String?
+        @NuloExplicito var predica: String?
+        @NuloExplicito var tituloMensaje: String?
+        @NuloExplicito var textoBiblico: String?
+        @NuloExplicito var resumenMensaje: String?
+        @NuloExplicito var participaciones: String?
+        @NuloExplicito var temaEscuela: String?
+        @NuloExplicito var maestroEscuela: String?
         let asistentes, ausentes, visitantes: String
         let ninos, jovenes, adultos: Int
-        let eventos: String?
+        @NuloExplicito var eventos: String?
         let deleted: Bool
 
         enum CodingKeys: String, CodingKey {
@@ -757,14 +782,23 @@ final class MotorSincronizacion {
     /// `int` allá, no booleanos, igual que en la agenda.
     private struct ActaEscritura: Encodable {
         let uid, churchId: String
-        let folio, tipo, titulo, fecha: String?
-        let horaInicio, horaCierre, lugar, preside, secretario, testigo: String?
+        let folio: String?
+        @NuloExplicito var tipo: String?
+        @NuloExplicito var titulo: String?
+        @NuloExplicito var fecha: String?
+        @NuloExplicito var horaInicio: String?
+        @NuloExplicito var horaCierre: String?
+        @NuloExplicito var lugar: String?
+        @NuloExplicito var preside: String?
+        @NuloExplicito var secretario: String?
+        @NuloExplicito var testigo: String?
         let presentes, ausentes, invitados: String
         let quorum: Int
-        let agenda, resumen: String?
+        @NuloExplicito var agenda: String?
+        @NuloExplicito var resumen: String?
         let mociones, acuerdos, estado: String
         let confidencial: Int
-        let fechaAprobacion: String?
+        @NuloExplicito var fechaAprobacion: String?
         let firmas: String
         let deleted: Bool
 
@@ -1330,7 +1364,7 @@ final class MotorSincronizacion {
 
     private struct PuestoEscritura: Encodable {
         let uid, churchId, servicioUid, puesto, nombre: String
-        let memberUid: String?
+        @NuloExplicito var memberUid: String?
         let deleted: Bool
         enum CodingKeys: String, CodingKey {
             case uid, puesto, nombre, deleted
@@ -1686,21 +1720,28 @@ final class MotorSincronizacion {
         let uid: String
         let churchId: String
         let nombre: String
-        let telefono, email, rfc, direccion, estadoCivil, fechaNacimiento: String?
-        let fechaIngreso, fechaCongregacion: String?
+        @NuloExplicito var telefono: String?
+        @NuloExplicito var email: String?
+        @NuloExplicito var rfc: String?
+        @NuloExplicito var direccion: String?
+        @NuloExplicito var estadoCivil: String?
+        @NuloExplicito var fechaNacimiento: String?
+        @NuloExplicito var fechaIngreso: String?
+        @NuloExplicito var fechaCongregacion: String?
         let estadoMembresia: String
         let activo: Int
-        let fechaBaja, motivoBaja: String?
-        let iglesiaAnterior: String?
+        @NuloExplicito var fechaBaja: String?
+        @NuloExplicito var motivoBaja: String?
+        @NuloExplicito var iglesiaAnterior: String?
         let bautizadoAgua: Int
-        let fechaBautismoAgua: String?
+        @NuloExplicito var fechaBautismoAgua: String?
         let bautizadoEspiritu: Int
-        let fechaBautismoEspiritu: String?
+        @NuloExplicito var fechaBautismoEspiritu: String?
         let cursoMembresia: Int
         let ministerios, ministeriosInteres, cargos, instrumentos, habilidades, etiquetas: String
-        let disponibilidad: String?
+        @NuloExplicito var disponibilidad: String?
         let interesServir: Int
-        let notas: String?
+        @NuloExplicito var notas: String?
         let historialEstados, seguimientoNotas: String
         let seguimientoRevisadoEn: String?
         let deleted: Bool
@@ -2938,12 +2979,12 @@ final class MotorSincronizacion {
         let churchId: String
         let tipo: String
         let categoria: String
-        let subcategoria: String?
-        let concepto: String?
+        @NuloExplicito var subcategoria: String?
+        @NuloExplicito var concepto: String?
         let monto: Double
         let metodoPago: String
-        let beneficiario: String?
-        let beneficiarioRfc: String?
+        @NuloExplicito var beneficiario: String?
+        @NuloExplicito var beneficiarioRfc: String?
         let dia: Int
         let mesInicio: String
         let ultimoMesGenerado: String?
