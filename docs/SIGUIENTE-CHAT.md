@@ -19,6 +19,10 @@ sigamos».
 > `anterior-2026101801`. Trae lo de §0.-50 (Predica un solo dato, «Desmarcar» en el iPad, la Agenda
 > en orden). What's New: esas tres cosas; «Completar datos…» no, que es solo del Mac. **Siguiente
 > build > 2026102101.** La Mac sigue en 1.0.6 (2026101801), en revisión; lo del Mac iría en 1.0.7.
+> **Aparatos:** Debug de `0107f15` instalada en el iPhone de Iván el 19-oct; **el iPad NO** (estaba
+> bloqueado: falta instalarlo). **Sin empujar:** `mac-target` lleva `33913b7`…estas notas encima de
+> `45f8f28`; las otras cuatro en `3474bc3`. Pendiente opcional: el iPhone no tiene «Hecha» ni
+> «Desmarcar» en la Agenda (solo el Estado en la ficha).
 >
 > **Al 19-oct: Apple APROBÓ la de iOS 1.0.5 (2026101801)**; la Mac 1.0.6 (2026101801) sigue en
 > revisión. Lo de §0.-50 va en la siguiente (> 2026101801).
