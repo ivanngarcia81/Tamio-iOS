@@ -158,6 +158,11 @@ struct Sidebar: View {
         .recargaAlSincronizar { agenda = await repositorioAgenda().resumen() }
         .onChange(of: seleccion) { cargarBanco() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in cargarBanco() }
+        // **La barra es navegación: crece hasta «Muy grande» y no más**
+        // (22-oct). Mide 250 pt como mucho 300, y con la letra AX del sistema
+        // partía las palabras —«Apor-tantes», «Depósi-tos», «Ban-co»—, cortaba
+        // la iglesia en «Iglesi…» y el buscador ocupaba tres renglones.
+        .topeDeControl()
     }
 
     private var secciones: some View {

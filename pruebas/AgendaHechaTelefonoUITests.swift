@@ -24,6 +24,11 @@ final class AgendaHechaTelefonoUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@", etiqueta))
     }
 
+    /// Tocable y por encima de la barra de pestañas, que tapa la última fila.
+    private func aLaVista(_ e: XCUIElement) -> Bool {
+        e.exists && e.isHittable && e.frame.maxY < app.tabBars.firstMatch.frame.minY
+    }
+
     private func abrirAgenda(_ extra: [String] = []) {
         app.launchArguments += ["-modoRevision", "YES", "-bloqueo.biometrico", "NO",
                                 "-prefs.idioma", "espanol", "-prefs.tema", "claro"] + extra
@@ -113,5 +118,38 @@ final class AgendaHechaTelefonoUITests: XCTestCase {
         foto("agenda-lista-muygrande")
         XCTAssertGreaterThan(botones("Marcar como hecha").count + botones("Desmarcar").count, 0,
                              "### con letra muy grande no salen los círculos")
+    }
+
+    /// **Una actividad sin hora se queda sin hora** (22-oct). La hoja le ponía
+    /// la de ese momento y guardar la dejaba escrita. «Revisar bandeja» de la
+    /// maqueta no tiene hora: se abre, se guarda sin tocar nada, se vuelve a
+    /// abrir y sigue «Sin hora»; «Añadir hora» trae los selectores.
+    func testActividadSinHoraSeQuedaSinHora() {
+        abrirAgenda()
+        botones("Lista").firstMatch.tap()
+        sleep(2)
+        let fila = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Revisar bandeja'")).firstMatch
+        for _ in 0..<5 where !aLaVista(fila) { app.swipeUp(velocity: .slow); sleep(1) }
+        XCTAssertTrue(fila.exists, "### no está «Revisar bandeja»")
+        fila.tap()
+        sleep(2)
+        foto("agenda-sin-hora-hoja")
+        XCTAssertTrue(app.staticTexts["Sin hora"].waitForExistence(timeout: 5), "### la hoja no dice «Sin hora»")
+        XCTAssertFalse(app.datePickers["Hora inicio"].exists, "### la hoja inventa una hora de inicio")
+
+        app.buttons["Guardar"].tap()
+        sleep(2)
+        let otraVez = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Revisar bandeja'")).firstMatch
+        for _ in 0..<5 where !aLaVista(otraVez) { app.swipeUp(velocity: .slow); sleep(1) }
+        otraVez.tap()
+        sleep(2)
+        XCTAssertTrue(app.staticTexts["Sin hora"].waitForExistence(timeout: 5),
+                      "### guardar sin tocar nada le puso hora")
+
+        app.buttons["Añadir hora"].tap()
+        sleep(1)
+        foto("agenda-sin-hora-anadida")
+        XCTAssertTrue(app.datePickers.firstMatch.exists, "### «Añadir hora» no trajo los selectores")
+        app.buttons["Cancelar"].tap()
     }
 }

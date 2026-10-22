@@ -825,7 +825,7 @@ private struct NuevoEventoSheet: View {
             f.append(L.t("el título de la actividad", "the activity title"))
         }
         // Una actividad que acaba antes de empezar se guardaba sin más.
-        if !todoDia, Self.fmtHora.string(from: horaFin) < Self.fmtHora.string(from: horaInicio) {
+        if !todoDia, conHora, Self.fmtHora.string(from: horaFin) < Self.fmtHora.string(from: horaInicio) {
             f.append(L.t("una hora de fin después del inicio", "an end time after the start"))
         }
         if responsable == Self.externo, responsableTexto.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -838,6 +838,12 @@ private struct NuevoEventoSheet: View {
     @State private var tipoPersonalizado = ""
     @State private var fechaEvento: Date
     @State private var todoDia = false
+    /// **Una actividad puede no tener hora** sin ser de todo el día: las
+    /// tareas del web («Revisar bandeja») vienen así. La hoja le ponía la
+    /// hora de ese momento —«13:53»— y guardar, aunque solo se cambiara el
+    /// título, se la dejaba escrita (22-oct). Sin hora se queda sin hora hasta
+    /// que alguien pulse «Añadir hora». Las nuevas nacen con hora, como antes.
+    @State private var conHora = true
     @State private var horaInicio = Date()
     @State private var horaFin = Date()
     @State private var lugar = ""
@@ -926,6 +932,7 @@ private struct NuevoEventoSheet: View {
             _fechaEvento = State(initialValue: f)
         }
         _todoDia = State(initialValue: e.todoDia)
+        _conHora = State(initialValue: e.hora != nil)
         if let h = e.hora.flatMap(Self.hoyALas) {
             _horaInicio = State(initialValue: h)
             _horaFin = State(initialValue: e.horaFin.flatMap(Self.hoyALas) ?? h.addingTimeInterval(3600))
@@ -976,7 +983,17 @@ private struct NuevoEventoSheet: View {
                         .tint(Paleta.brand)
                     Toggle(L.t("Todo el día", "All-day activity"), isOn: $todoDia)
                         .tint(Paleta.brand)
-                    if !todoDia {
+                    if !todoDia && !conHora {
+                        HStack {
+                            Text(L.t("Hora", "Time"))
+                            Spacer()
+                            Text(L.t("Sin hora", "No time")).foregroundStyle(.secondary)
+                            Button(L.t("Añadir hora", "Add time")) { añadirHora() }
+                                .foregroundStyle(Paleta.brand)
+                                .padding(.leading, 8)
+                        }
+                    }
+                    if !todoDia && conHora {
                         DatePicker(L.t("Hora inicio", "Start time"), selection: $horaInicio,
                                    displayedComponents: .hourAndMinute)
                             .tint(Paleta.brand)
@@ -1124,9 +1141,21 @@ private struct NuevoEventoSheet: View {
         .hojaFormulario()
     }
 
+    /// La siguiente hora en punto y una hora de duración: «ahora mismo» con
+    /// sus minutos sueltos no es una hora que alguien elija.
+    private func añadirHora() {
+        let cal = Calendar.current
+        let enPunto = cal.nextDate(after: Date(), matching: DateComponents(minute: 0),
+                                   matchingPolicy: .nextTime) ?? Date()
+        horaInicio = enPunto
+        horaFin = enPunto.addingTimeInterval(3600)
+        conHora = true
+    }
+
     private func guardar() {
-        let horaStr: String? = todoDia ? nil : Self.fmtHora.string(from: horaInicio)
-        let horaFinStr: String? = todoDia ? nil : Self.fmtHora.string(from: horaFin)
+        let sinHora = todoDia || !conHora
+        let horaStr: String? = sinHora ? nil : Self.fmtHora.string(from: horaInicio)
+        let horaFinStr: String? = sinHora ? nil : Self.fmtHora.string(from: horaFin)
         // Lo que lleva el selector es un id del padrón, "" o el centinela de
         // externo. Los dos campos son excluyentes, como en el web: quien está
         // en el padrón viaja como id y quien no, como texto.
