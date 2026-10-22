@@ -2283,6 +2283,29 @@ final class MotorSincronizacion {
             case segundaFirmaModo  = "segunda_firma_modo"
             case segundaConteo     = "segunda_conteo"
         }
+
+        /// **`null` explícito en la firma**, como la pareja del Banco. El
+        /// `Encodable` sintetizado omite los opcionales en `nil`, y un upsert
+        /// sin la clave deja la columna como estaba: «Quitar la firma» y
+        /// apagar la segunda firma no llegaban nunca al servidor, y la bajada
+        /// siguiente devolvía la firma al aparato (visto el 22-oct).
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(uid, forKey: .uid)
+            try c.encode(churchId, forKey: .churchId)
+            try c.encode(nombre, forKey: .nombre)
+            try c.encode(fecha, forKey: .fecha)
+            try c.encode(cuentaBanco, forKey: .cuentaBanco)
+            try c.encode(estado, forKey: .estado)
+            try c.encode(notas, forKey: .notas)
+            try c.encode(dobleFirmaPedida, forKey: .dobleFirmaPedida)
+            try c.encode(segundaFirma, forKey: .segundaFirma)
+            try c.encode(segundaFirmaRol, forKey: .segundaFirmaRol)
+            try c.encode(segundaFirmaEn, forKey: .segundaFirmaEn)
+            try c.encode(segundaFirmaModo, forKey: .segundaFirmaModo)
+            try c.encode(segundaConteo, forKey: .segundaConteo)
+            try c.encode(deleted, forKey: .deleted)
+        }
     }
 
     private func subirCorte(_ op: OperacionPendiente) async throws {

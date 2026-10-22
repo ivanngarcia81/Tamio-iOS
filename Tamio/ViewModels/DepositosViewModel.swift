@@ -55,12 +55,15 @@ final class DepositosViewModel {
         }
         // Carga los pendientes por separado para que el subtítulo siempre sea correcto,
         // independientemente de la pestaña activa (pendientes vs. depositados).
-        let todosLospendientes = (try? await repo.cortes(estado: .pendiente)) ?? []
+        let todosLospendientes = estado == .pendiente
+            ? traidos : ((try? await repo.cortes(estado: .pendiente)) ?? [])
+        let depositados = estado == .depositado
+            ? traidos : ((try? await repo.cortes(estado: .depositado)) ?? [])
         pendientesTotal = todosLospendientes.count
         pendientesMonto = todosLospendientes.reduce(0) { $0 + $1.montoTotal }
         pendientesEntradas = todosLospendientes.reduce(0) { $0 + $1.cuantos }
-        depositadosTotal = estado == .depositado
-            ? traidos.count : ((try? await repo.cortes(estado: .depositado))?.count ?? 0)
+        depositadosTotal = depositados.count
+        todos = todosLospendientes + depositados
         cuentas = (try? await repo.cuentas()) ?? []
         await cargarLibres()
     }
@@ -68,8 +71,19 @@ final class DepositosViewModel {
     var seleccion: Corte? { items.first { $0.id == seleccionId } }
     var pendientesCount: Int { pendientesTotal }
 
+    /// Los cortes de las dos pestañas, recién leídos. Ver `corte(_:)`.
+    private var todos: [Corte] = []
+
     /// Corte por id (para el detalle en la ruta compacta, siempre fresco).
-    func corte(_ id: String) -> Corte? { items.first { $0.id == id } }
+    ///
+    /// **Busca en las dos pestañas, no solo en la abierta.** Al registrar el
+    /// depósito, el corte pasa de Pendientes a Depositados y salía de `items`;
+    /// la ficha del iPhone caía entonces en la copia de cuando se abrió —sin
+    /// la firma que se dio después— y pedía «Falta la segunda firma». Volver a
+    /// firmar sí guardaba, pero la ficha seguía pintando la copia vieja.
+    func corte(_ id: String) -> Corte? {
+        items.first { $0.id == id } ?? todos.first { $0.id == id }
+    }
 
     /// **El corte que pide «Ir al corte» de Por revisar, esté en la pestaña
     /// que esté.** Se buscaba solo en `items`, que al aparecer la pantalla aún
@@ -78,7 +92,9 @@ final class DepositosViewModel {
     /// pantalla abría el primero de la lista como si fuera ese (QA del 12-oct).
     @MainActor
     func destacar(_ id: String) async -> Corte? {
-        if corte(id) == nil {
+        // `items` y no `corte(_:)`: aquí importa que esté en la pestaña
+        // abierta, que es la que pinta la lista y la selección del iPad.
+        if !items.contains(where: { $0.id == id }) {
             for e in [EstadoDeposito.pendiente, .depositado] {
                 if let lista = try? await repo.cortes(estado: e), lista.contains(where: { $0.id == id }) {
                     if estado != e { estado = e }
@@ -165,6 +181,7 @@ final class DepositosViewModel {
         try? await repo.firmar(corteId: corteId, nombre: nombre, rol: rol,
                                modo: modo, conteo: conteo)
         await cargar()
+        subirYa()
     }
 
     /// Contó, no cuadró, y lo deja anotado **sin firmar**. La cifra se guarda
@@ -175,12 +192,23 @@ final class DepositosViewModel {
         try? await repo.firmar(corteId: corteId, nombre: nil, rol: nil,
                                modo: .conteo, conteo: conteo)
         await cargar()
+        subirYa()
     }
 
     @MainActor
     func quitarFirma(corteId: String) async {
         try? await repo.quitarFirma(corteId: corteId)
         await cargar()
+        subirYa()
+    }
+
+    /// **La segunda firma sube en el momento, no al volver a la app.** En el
+    /// iPhone la cola solo salía al arrancar o al volver al frente, así que
+    /// una firma dada con la app abierta tardaba minutos en llegar (el 22-oct,
+    /// tres) y el Mac o el iPad seguían viendo el corte sin firmar. Quien
+    /// firma suele estar junto a quien va a mirar si ya firmó.
+    private func subirYa() {
+        Task { await MotorSincronizacion.compartido.sincronizar() }
     }
 
     @MainActor
