@@ -385,11 +385,7 @@ struct AgendaView: View {
                         .padding(.top, 40)
                 } else {
                     VStack(spacing: 6) {
-                        ForEach(evs) { ev in
-                            Button { abrir(ev) } label: { tarjetaEventoCompacta(ev) }
-                                .modifier(globoSerie(ev))
-                                .buttonStyle(.plain)
-                        }
+                        ForEach(evs) { ev in tarjetaEventoCompacta(ev) }
                     }
                     .padding(.horizontal, Esp.pantalla).padding(.vertical, Esp.chip)
                 }
@@ -546,11 +542,14 @@ struct AgendaView: View {
                     Section {
                         VStack(spacing: 0) {
                             ForEach(Array(grupo.lista.enumerated()), id: \.element.id) { i, ev in
-                                Button { vm.diaSeleccionado = grupo.dia; abrir(ev) } label: {
-                                    eventoFilaLista(ev)
+                                HStack(spacing: 0) {
+                                    Button { vm.diaSeleccionado = grupo.dia; abrir(ev) } label: {
+                                        eventoFilaLista(ev)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .modifier(globoSerie(ev))
+                                    circuloHecha(ev).padding(.trailing, Esp.chip)
                                 }
-                                .buttonStyle(.plain)
-                                .modifier(globoSerie(ev))
                                 if i < grupo.lista.count - 1 { Divider().padding(.leading, 12) }
                             }
                         }
@@ -591,12 +590,8 @@ struct AgendaView: View {
                 }
             }
             Spacer()
-            if ev.completado {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.caption).foregroundStyle(Paleta.brand)
-            }
         }
-        .padding(.horizontal, Esp.fila).padding(.vertical, 10)
+        .padding(.leading, Esp.fila).padding(.vertical, 10)
         .contentShape(Rectangle())
     }
 
@@ -626,11 +621,7 @@ struct AgendaView: View {
                     ContentUnavailableView(L.t("Sin eventos", "No events"),
                                            systemImage: "calendar.badge.checkmark")
                 } else {
-                    ForEach(evs) { ev in
-                        Button { abrir(ev) } label: { tarjetaEvento(ev) }
-                            .modifier(globoSerie(ev))
-                            .buttonStyle(.plain)
-                    }
+                    ForEach(evs) { ev in tarjetaEvento(ev) }
                 }
             }
             .padding(Esp.panel)
@@ -641,6 +632,21 @@ struct AgendaView: View {
     // MARK: - Tarjetas de evento
 
     private func tarjetaEvento(_ ev: EventoAgenda) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            Button { abrir(ev) } label: { contenidoTarjeta(ev) }
+                .buttonStyle(.plain)
+                .modifier(globoSerie(ev))
+            circuloHecha(ev).padding(.top, 4).padding(.trailing, 6)
+        }
+        .background(Color(.secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(Color(.separator), lineWidth: 0.75)
+        )
+    }
+
+    private func contenidoTarjeta(_ ev: EventoAgenda) -> some View {
         HStack(alignment: .top, spacing: 14) {
             RoundedRectangle(cornerRadius: 2)
                 .fill(ev.completado ? Color(.tertiaryLabel) : ev.tipo.color)
@@ -660,10 +666,6 @@ struct AgendaView: View {
                             .accessibilityLabel(L.t("Se repite", "Repeats"))
                     }
                     Spacer()
-                    if ev.completado {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Paleta.brand)
-                    }
                 }
                 if let hora = ev.hora {
                     Text(ev.horaFin.map { "\(hora) – \($0)" } ?? hora)
@@ -685,18 +687,23 @@ struct AgendaView: View {
                 }
             }
         }
-        .padding(Esp.tarjeta)
+        .padding([.leading, .vertical], Esp.tarjeta)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(Color(.separator), lineWidth: 0.75)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
     }
 
     private func tarjetaEventoCompacta(_ ev: EventoAgenda) -> some View {
+        HStack(spacing: 0) {
+            Button { abrir(ev) } label: { contenidoCompacto(ev) }
+                .buttonStyle(.plain)
+                .modifier(globoSerie(ev))
+            circuloHecha(ev)
+        }
+        .background(Color(.secondarySystemBackground),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private func contenidoCompacto(_ ev: EventoAgenda) -> some View {
         HStack(spacing: 10) {
             RoundedRectangle(cornerRadius: 2)
                 .fill(ev.completado ? Color(.tertiaryLabel) : ev.tipo.color)
@@ -714,17 +721,44 @@ struct AgendaView: View {
             }
 
             Spacer()
-
-            if ev.completado {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(Paleta.brand)
-            }
         }
-        .padding(.horizontal, Esp.chip).padding(.vertical, 7)
-        .background(Color(.secondarySystemBackground),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.leading, Esp.chip).padding(.vertical, 7)
+        .contentShape(Rectangle())
+    }
+
+    /// **Hecha y Desmarcar de un toque, en el teléfono** (Iván eligió el
+    /// círculo, 22-oct). El iPad y el Mac tenían botón; aquí solo se podía
+    /// abriendo la ficha y buscando el Estado. Va al lado de la fila y no
+    /// dentro: un botón dentro de otro no recibe el toque. Lo que no es el
+    /// círculo sigue abriendo la ficha.
+    ///
+    /// Una cancelada también cuenta como `completado`, pero no se desmarca
+    /// (como en el iPad): lleva su aspa y no es un botón.
+    @ViewBuilder
+    private func circuloHecha(_ ev: EventoAgenda) -> some View {
+        if ev.estadoEvento == "cancelada" {
+            Image(systemName: "xmark.circle")
+                .font(.title3).foregroundStyle(.secondary)
+                .frame(width: 44, height: 44)
+                .accessibilityLabel(L.t("Cancelada", "Cancelled"))
+        } else {
+            Button {
+                Task {
+                    if ev.completado { await vm.desmarcarHecha(ev) } else { await vm.marcarHecha(ev) }
+                    await subir()
+                }
+            } label: {
+                Image(systemName: ev.completado ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(ev.completado ? Paleta.brand : .secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(ev.completado ? L.t("Desmarcar", "Undo")
+                                              : L.t("Marcar como hecha", "Mark as done"))
+            .sensoryFeedback(.success, trigger: ev.completado) { !$0 && $1 }
+        }
     }
 
     // MARK: - Helpers

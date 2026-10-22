@@ -704,8 +704,18 @@ struct MockAgendaRepository: AgendaRepository {
         // Una actividad de la semilla que se editó o se borró en esta sesión
         // deja de salir como semilla: editarla la duplicaba y borrarla no
         // hacía nada, ahora que la agenda deja hacer las dos cosas.
-        let tocados = Set(Self.añadidos.map(\.id)).union(Self.borrados)
-        return base.filter { !tocados.contains($0.id) } + Self.añadidos.filter { $0.fecha.hasPrefix(clave) }
+        //
+        // **La editada se queda en su sitio**, como en la base de verdad, que
+        // actualiza la fila sin moverla. Iba al final: marcar «Hecha» con el
+        // círculo del iPhone mandaba la actividad al fondo de su día, bajo el
+        // dedo (22-oct). Si la edición la llevó a otro mes, sale de este.
+        let editadas = Dictionary(Self.añadidos.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+        let enSuSitio = base.filter { !Self.borrados.contains($0.id) }.compactMap { semilla in
+            guard let editada = editadas[semilla.id] else { return semilla }
+            return editada.fecha.hasPrefix(clave) ? editada : nil
+        }
+        let deLaSemilla = Set(base.map(\.id))
+        return enSuSitio + Self.añadidos.filter { !deLaSemilla.contains($0.id) && $0.fecha.hasPrefix(clave) }
     }
 
     func guardar(_ e: EventoAgenda) async throws {
