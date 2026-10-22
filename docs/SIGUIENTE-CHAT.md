@@ -1,6 +1,6 @@
 # Para el siguiente chat · desde el 30 de septiembre de 2026
 
-El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-50 (18-oct, más noche: «Completar datos…» en los borradores de carta con huecos, quien predica como un solo dato y «Desmarcar» en el iPad)**, **§0.-49 (18-oct, noche: los seis detalles de «Queda» de §0.-48 y la Agenda del Mac que no se repintaba)**, **§0.-48 (17-oct, más noche, y 18-oct: las escrituras del Mac contra Supabase, el folio que emitir pisaba, las actas firmadas con nombres en los tres aparatos y el logo de Plaid en el Mac)**, **§0.-47 (17-oct, noche: el Mac rediseñado con el handoff 9, las 13 pantallas)**, **§0.-46 (17-oct, tarde: la Agenda del iPad con el calendario grande, 4t)**, **§0.-45 (17-oct: las pantallas del iPhone, la letra grande de la app y el recorrido del iPad)**, **§0.-44 (16-oct: Diezmo y Donativo con iconos de dinero, todo empujado e instalado)**, **§0.-43 (16-oct: lo pendiente del handoff 8, el iPad en horizontal y el inspector del Mac)**, **§0.-42 (15-oct, de madrugada: el handoff 9 en el iPad — Actas, Registro de servicios y Cartas —)**, **§0.-41 (15-oct, más noche: el iPad en vertical y estrecho sin fichas apretadas, y el handoff 8 en el teléfono)**, **§0.-40 (15-oct, tarde y noche: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro y Por revisar —, los logos de Plaid, su QA y los aportes en Eastern)**, **§0.-39 (15-oct: el handoff 6 en el iPad, Depósitos, Reportes e Informes de membresía)**, **§0.-38 (14-oct, noche: el Banco del iPad con la ficha del handoff 4 y «Crear gasto» de un toque; el handoff 5, la línea emparejada del iPhone)**, **§0.-37 (14-oct, tarde: los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View)**, **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
+El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-51 (22-oct: la segunda firma del corte que el iPhone no enseñaba tras depositar, los campos vaciados que nunca subían, Hecha y Desmarcar en la Agenda del iPhone y la letra de accesibilidad)**, **§0.-50 (18-oct, más noche: «Completar datos…» en los borradores de carta con huecos, quien predica como un solo dato y «Desmarcar» en el iPad)**, **§0.-49 (18-oct, noche: los seis detalles de «Queda» de §0.-48 y la Agenda del Mac que no se repintaba)**, **§0.-48 (17-oct, más noche, y 18-oct: las escrituras del Mac contra Supabase, el folio que emitir pisaba, las actas firmadas con nombres en los tres aparatos y el logo de Plaid en el Mac)**, **§0.-47 (17-oct, noche: el Mac rediseñado con el handoff 9, las 13 pantallas)**, **§0.-46 (17-oct, tarde: la Agenda del iPad con el calendario grande, 4t)**, **§0.-45 (17-oct: las pantallas del iPhone, la letra grande de la app y el recorrido del iPad)**, **§0.-44 (16-oct: Diezmo y Donativo con iconos de dinero, todo empujado e instalado)**, **§0.-43 (16-oct: lo pendiente del handoff 8, el iPad en horizontal y el inspector del Mac)**, **§0.-42 (15-oct, de madrugada: el handoff 9 en el iPad — Actas, Registro de servicios y Cartas —)**, **§0.-41 (15-oct, más noche: el iPad en vertical y estrecho sin fichas apretadas, y el handoff 8 en el teléfono)**, **§0.-40 (15-oct, tarde y noche: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro y Por revisar —, los logos de Plaid, su QA y los aportes en Eastern)**, **§0.-39 (15-oct: el handoff 6 en el iPad, Depósitos, Reportes e Informes de membresía)**, **§0.-38 (14-oct, noche: el Banco del iPad con la ficha del handoff 4 y «Crear gasto» de un toque; el handoff 5, la línea emparejada del iPhone)**, **§0.-37 (14-oct, tarde: los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View)**, **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
 el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
 **§0.-28 (27-sep, noche: el solo lectura en
 los aparatos, el aviso que se callaba, las franjas, el Registro del tesorero y el DMG 2026092702)**,
@@ -14,15 +14,28 @@ sigamos».
 
 ## Dónde está todo
 
-> **Al 21-oct (último): IPA iOS 1.0.6 (2026102101) HECHO y SUBIDO por Iván el 21-oct (en revisión)**, de `0107f15` (worktree
+> **Al 22-oct (último): las cinco ramas en `1b63a05`, en GitHub** (las cuatro las empujó Iván con
+> «!»). Encima de lo de abajo, cuatro commits (detalle en §0.-51):
+> - `f60673a`: la segunda firma del corte no se perdía: la ficha del iPhone, tras depositar, pintaba
+>   la copia vieja del corte. Además la firma sube al momento y «Quitar la firma» llega al servidor.
+> - `9c08e49`: vaciar un campo (concepto, teléfono, Dirige, quien preside, la persona de un
+>   puesto…) no llegaba nunca al servidor. `@NuloExplicito` en `MotorSincronizacion.swift`.
+> - `89a8877`: círculo de Hecha/Desmarcar en la Agenda del iPhone (Iván lo eligió).
+> - `1b63a05`: los detalles de letra grande de §0.-45, que eran con la letra AX del sistema.
+>
+> **Aparatos:** nada de esto instalado; el iPhone tiene la Debug de `0107f15` y el iPad una
+> anterior. Instalar los dos cuando estén en casa (recompilar antes). iOS 1.0.6 (2026102101) sigue
+> en revisión; lo de hoy iría en la siguiente (> 2026102101), y en el Mac en la 1.0.7.
+> Queda (§0.-51): la hora actual en actividades sin hora, la barra lateral del iPad con AX.
+>
+> **Al 21-oct: IPA iOS 1.0.6 (2026102101) HECHO y SUBIDO por Iván el 21-oct (en revisión)**, de `0107f15` (worktree
 > limpio): `~/Desktop/Tamio-ipa/Tamio.ipa` (SHA `cf3c027c…42d6`); la 1.0.5 en
 > `anterior-2026101801`. Trae lo de §0.-50 (Predica un solo dato, «Desmarcar» en el iPad, la Agenda
 > en orden). What's New: esas tres cosas; «Completar datos…» no, que es solo del Mac. **Siguiente
 > build > 2026102101.** La Mac sigue en 1.0.6 (2026101801), en revisión; lo del Mac iría en 1.0.7.
 > **Aparatos:** Debug de `0107f15` instalada en el iPhone de Iván el 19-oct; **el iPad NO** (estaba
-> bloqueado: falta instalarlo). **Sin empujar:** `mac-target` lleva `33913b7`…estas notas encima de
-> `45f8f28`; las otras cuatro en `3474bc3`. Pendiente opcional: el iPhone no tiene «Hecha» ni
-> «Desmarcar» en la Agenda (solo el Estado en la ficha).
+> bloqueado: falta instalarlo). (Aquí decía «sin empujar»: el 22-oct estaba todo empujado en
+> `851c22e`.) Lo de la Agenda del iPhone se hizo el 22-oct (`89a8877`).
 >
 > **Al 19-oct: Apple APROBÓ la de iOS 1.0.5 (2026101801)**; la Mac 1.0.6 (2026101801) sigue en
 > revisión. Lo de §0.-50 va en la siguiente (> 2026101801).
