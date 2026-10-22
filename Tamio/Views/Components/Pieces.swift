@@ -135,6 +135,16 @@ extension View {
     func renglones(_ normal: Int = 1, ax: Int = 3) -> some View {
         modifier(RenglonesSegunLetra(normal: normal, ax: ax))
     }
+
+    /// **Los controles crecen hasta «Muy grande» y no más** (22-oct). Pestañas,
+    /// cápsulas y menús de filtro van de lado a lado en un ancho fijo, y con
+    /// la letra de accesibilidad del sistema se cortaban: «Deposita… 3»,
+    /// «Trim…», «Todas…». Es el tope de la rejilla de la Agenda y el que ya
+    /// pone el sistema a sus barras; lo que se lee —las tarjetas, las fichas—
+    /// sigue creciendo entero.
+    func topeDeControl() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
 }
 
 /// Envoltura de tarjeta blanca con borde, para no repetir el fondo redondeado.
@@ -934,11 +944,23 @@ struct TarjetaLista<Icono: View, Acciones: View>: View {
                 VStack(spacing: 0) {
                     ForEach(Array(franja.enumerated()), id: \.offset) { i, d in
                         if i > 0 { Rectangle().fill(c.raya).frame(height: 1) }
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(d.rotulo).font(.callout.weight(.semibold)).foregroundStyle(c.rotulo)
-                            Spacer(minLength: 12)
-                            Text(d.valor).font(.body.bold()).foregroundStyle(.primary)
-                                .multilineTextAlignment(.trailing)
+                        // Al lado del rótulo si cabe entero; si no, debajo y
+                        // en un renglón. A la derecha se partía a media
+                        // palabra: «Transferen-/cia», y un correo en «Hizo»
+                        // en trozos (22-oct).
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(d.rotulo).font(.callout.weight(.semibold)).foregroundStyle(c.rotulo)
+                                Spacer(minLength: 12)
+                                Text(d.valor).font(.body.bold()).foregroundStyle(.primary)
+                                    .lineLimit(1).fixedSize()
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(d.rotulo).font(.callout.weight(.semibold)).foregroundStyle(c.rotulo)
+                                Text(d.valor).font(.body.bold()).foregroundStyle(.primary)
+                                    .lineLimit(1).minimumScaleFactor(0.6)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .padding(.vertical, 10)
                     }
@@ -1537,6 +1559,8 @@ struct FilaCapsulasFiltro<ID: Hashable>: View {
             .padding(.horizontal, Esp.pantalla)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Con AX3 eran cuatro renglones de cápsulas antes de la lista.
+            .topeDeControl()
     }
 }
 

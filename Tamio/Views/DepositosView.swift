@@ -307,6 +307,7 @@ struct DepositosView: View {
         }
         .padding(3)
         .glassEffect(.regular, in: .capsule)
+        .topeDeControl()
     }
 
     private func segmento(_ valor: EstadoDeposito, _ nombre: String, _ n: Int) -> some View {

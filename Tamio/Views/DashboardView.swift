@@ -209,6 +209,7 @@ struct DashboardView: View {
                 ForEach(Periodo.allCases) { chipPeriodo($0) }
             }
         }
+        .topeDeControl()
     }
 
     /// **Lo del tinte heredado ya no se reproduce en iOS 27.** La regla de la

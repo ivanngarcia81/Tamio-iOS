@@ -799,14 +799,10 @@ extension BancoView {
                 menuMes
                 Spacer(minLength: 0)
             }
+            .topeDeControl()
             // 2d: con las dos listas vacías el segmentado solo estorba.
             if !todoCuadra {
-                Picker(L.t("Lista", "List"), selection: $lista) {
-                    Text(conCuenta(L.t("Sin apuntar", "Not in Tamio"), sinApuntar.count)).tag(Lista.sinApuntar)
-                    Text(conCuenta(L.t("Sin llegar", "Not in bank"), sinLlegar.count)).tag(Lista.sinLlegar)
-                    Text(L.t("Emparejados", "Matched")).tag(Lista.emparejados)
-                }
-                .pickerStyle(.segmented)
+                segmentadoTelefono
                 // En Emparejados lo dice la leyenda de la sección (2c).
                 if lista != .emparejados {
                     Text(explicacionLista).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
@@ -820,7 +816,44 @@ extension BancoView {
         .padding(.bottom, 16)
     }
 
-    private func conCuenta(_ nombre: String, _ n: Int) -> String { n > 0 ? "\(nombre) \(n)" : nombre }
+    /// **La cápsula de Depósitos, no el `Picker(.segmented)` del sistema**
+    /// (22-oct). El de UIKit no crece con la letra: con «Muy grande» seguía
+    /// diminuto bajo los menús, que sí crecían. El número solo si hay algo,
+    /// como antes.
+    private var segmentadoTelefono: some View {
+        HStack(spacing: 0) {
+            segmento(.sinApuntar, L.t("Sin apuntar", "Not in Tamio"), sinApuntar.count)
+            segmento(.sinLlegar, L.t("Sin llegar", "Not in bank"), sinLlegar.count)
+            segmento(.emparejados, L.t("Emparejados", "Matched"), 0)
+        }
+        .padding(3)
+        .glassEffect(.regular, in: .capsule)
+        .topeDeControl()
+    }
+
+    private func segmento(_ valor: Lista, _ nombre: String, _ n: Int) -> some View {
+        let activa = lista == valor
+        return Button { lista = valor } label: {
+            HStack(spacing: 4) {
+                Text(nombre).fontWeight(.semibold)
+                if n > 0 {
+                    Text("\(n)").fontWeight(.medium).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 34)
+            .background {
+                if activa {
+                    Capsule().fill(Paleta.superficieFila)
+                        .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(activa ? .isSelected : [])
+    }
 
     @ViewBuilder
     private var seccionesTelefono: some View {
