@@ -96,7 +96,10 @@ struct CorteDetalle: View {
                 CorteHojaPDF(corte: c)
             }
         }
-        .sheet(isPresented: $mostrarFirma) {
+        // A pantalla entera, no en hoja: en el iPad la hoja dejaba ver detrás
+        // el total del corte (arriba a la derecha y en la tarjeta de la
+        // lista), que es justo lo que quien cuenta no debe ver (23-oct).
+        .fullScreenCover(isPresented: $mostrarFirma) {
             SegundaFirmaView(corte: corte, candidatos: candidatosFirma) { nombre, rol, modo, conteo in
                 onFirmar?(nombre, rol, modo, conteo)
             } onDescuadre: { conteo in

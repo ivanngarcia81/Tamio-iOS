@@ -104,6 +104,12 @@ struct SegundaFirmaView: View {
                         .listRowBackground(Color.clear)
                 }
             }
+            // Se abre a pantalla entera (ver `CorteDetalle`): en el iPad, el
+            // formulario a lo ancho de lectura, con el fondo del formulario a
+            // los lados.
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+            .background(Color(.systemGroupedBackground))
             .navigationTitle(L.t("Segunda firma", "Second signature"))
             .navigationBarTitleDisplayMode(.inline)
             .avisoDeFaltantes(faltan, visible: mostrarFaltan)
@@ -124,7 +130,6 @@ struct SegundaFirmaView: View {
                 }
             }
         }
-        .hojaFormulario()
     }
 
     // MARK: - Quién firma
