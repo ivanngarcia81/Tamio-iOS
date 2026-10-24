@@ -17,8 +17,10 @@ sigamos».
 > **Al 23-oct (último): las cinco ramas en el commit de estas notas, encima de `e4908e3`** (la
 > segunda firma a pantalla entera; en el iPad se veía el total detrás). **Instalada en el iPhone y
 > el iPad.** Apple aprobó iOS 1.0.6. **IPA iOS 1.0.7 (2026102301) HECHO** de `e4908e3` en
-> `~/Desktop/Tamio-ipa/Tamio.ipa` (SHA `bbc9b7b1…5533`), **falta que Iván lo suba**; siguiente
-> build > 2026102301. El panel `tamio.church/admin` está PUBLICADO. Detalle en §0.-53.
+> `~/Desktop/Tamio-ipa/Tamio.ipa` (SHA `bbc9b7b1…5533`), **PUBLICADA (24-oct)**; siguiente
+> build > 2026102301. **Mac 1.0.7 (2026102401)** de `14bbebb` en `~/Desktop/Tamio-mac/Tamio.pkg`,
+> falta que Iván la suba; siguiente build Mac > 2026102401. DMG 1.0.7 notarizado en
+> `~/Desktop/Tamio-mac/subir/Tamio_universal.dmg`; lo publica Iván con `gh release upload` (§0.-53). El panel `tamio.church/admin` está PUBLICADO. Detalle en §0.-53.
 >
 > **Al 22-oct, noche: el panel de cortesías** (§0.-52). `tamio.church/admin` +
 > función `admin-tamio` (desplegada; código en Tamio-app `main`, `c7f52e3`) + tabla `cortesias`

@@ -43,6 +43,20 @@ Apple aprobó la 1.0.6»; «Si» a estas notas y a empujar.
   `bbc9b7b1…5533`); la 1.0.6 en `anterior-2026102101`. Revisado por dentro: Apple Distribution,
   `get-task-allow` falso, sin `ProvisionedDevices`, `beta-reports-active`. **Falta que Iván lo suba.
   Siguiente build iOS > 2026102301.** Trae §0.-51 entero y la firma a pantalla entera.
+- **24-oct: Iván confirma la iOS 1.0.7 PUBLICADA.**
+- **Mac 1.0.7 (2026102401) HECHA** de `14bbebb` (worktree limpio, misma receta con el esquema
+  `TamioMac` y `~/Desktop/Tamio-mac/ExportOptions.plist`): `~/Desktop/Tamio-mac/Tamio.pkg` (SHA
+  `b8eb11d8…6e68`, universal, «3rd Party Mac Developer Installer» como la 1.0.6); la 1.0.6 en
+  `anterior-2026101801`. **Falta que Iván la suba. Siguiente build Mac > 2026102401.** Lo nuevo en
+  el Mac desde la 1.0.6 (`1965401`): «Completar datos…» en las cartas (`75f425f`), quien predica un
+  solo dato (`6885d3d`) y los campos vaciados que suben (`9c08e49`).
+- **DMG 1.0.7 HECHO y notarizado** (`-exportArchive` con `ExportOptions-dmg.plist` lo sube a
+  Apple; `-exportNotarizedApp` falla con «is processing» hasta que acaba, ~1 min; `hdiutil create`
+  UDZO, volumen «Tamio», con la app y el enlace a Aplicaciones): `~/Desktop/Tamio-mac/Tamio.dmg`
+  (SHA `56fb1e3f…c51`), `spctl`: «Notarized Developer ID», universal. **Publicarlo lo hace Iván:**
+  el permiso automático bloquea `gh release upload` («Create Public Surface»). La copia con el
+  nombre que pide el web está en `~/Desktop/Tamio-mac/subir/Tamio_universal.dmg`:
+  `! gh release upload v1.0.0 ~/Desktop/Tamio-mac/subir/Tamio_universal.dmg --clobber -R ivanngarcia81/Tamio-app`.
 - What's New propuesto (es/en): la segunda firma tapa toda la pantalla; la segunda firma se guarda
   aunque el corte ya esté depositado; vaciar un campo se guarda en todos los aparatos; Agenda con
   el círculo de hecha y las actividades sin hora; mejoras con la letra grande de accesibilidad.
