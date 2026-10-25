@@ -12,6 +12,7 @@ struct ComandosTamio: Commands {
     let estado: EstadoVentana
     let sesion: SesionSupabase
     @Environment(\.openWindow) private var abrirVentana
+    @Environment(\.openURL) private var abrirURL
     @State private var prefs = PreferenciasApp.compartidas
 
     /// Abre el alta de la sección donde estemos; donde no hay ninguna, la
@@ -152,9 +153,18 @@ struct ComandosTamio: Commands {
         }
         // MARK: Ayuda
         //
-        // De los cuatro del handoff solo entra éste: "Tamio Help", "Keyboard
-        // shortcuts" y "Contact support" no tienen todavía adónde llevar.
-        CommandGroup(before: .help) {
+        // De los cuatro del handoff entran dos. "Tamio Help" es el manual en
+        // PDF (`ManualDeUso`, desde el 25-oct): **reemplaza** el ítem que pone
+        // el sistema, que solo decía que no hay ayuda, y se queda su ⌘?.
+        // "Keyboard shortcuts" no tiene todavía adónde llevar. "Contact
+        // support" tampoco entra: soporte.html habla de la suscripción y de la
+        // página de facturación, y enlazarla desde la app roza la 3.1.3(f)
+        // (`docs/APP-STORE.md`). El manual ya dice cómo escribirnos.
+        CommandGroup(replacing: .help) {
+            Button(L.t("Manual de uso de Tamio", "Tamio User Guide")) {
+                abrirURL(ManualDeUso.url)
+            }
+            .keyboardShortcut("?", modifiers: .command)
             Button(L.t("Bienvenida a Tamio", "Welcome to Tamio")) {
                 estado.viendoBienvenida = true
             }

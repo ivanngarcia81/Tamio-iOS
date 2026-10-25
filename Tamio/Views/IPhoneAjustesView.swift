@@ -321,6 +321,19 @@ private struct AjustesCuentaView: View {
                 // de arriba. Dos filas que llevan meses sin llevar a ninguna
                 // parte enseñan que la pantalla no se mira, y eso contagia al
                 // resto. Vuelven cuando haya qué poner dentro.
+                //
+                // La ayuda volvió el 25-oct con el manual de uso, que abre el
+                // PDF en Safari (ver `ManualDeUso`). "Acerca de" sigue fuera.
+                Link(destination: ManualDeUso.url) {
+                    HStack {
+                        // En el verde de los enlaces, como "Cerrar sesión" en
+                        // rojo: dice que se toca y que sale de la app.
+                        Text(L.t("Manual de uso", "User guide")).font(.subheadline)
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                            .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                }
             } header: {
                 Text(L.t("Aplicación", "Application")).textCase(nil)
             }

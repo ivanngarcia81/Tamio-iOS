@@ -373,6 +373,7 @@ private struct SeccionCuenta: View {
     /// Opcional a propósito: las previews de esta sección se montan sin la
     /// sesión en el entorno, y un `@Environment` no opcional las haría caer.
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @Environment(\.openURL) private var abrirURL
     private let motor = MotorSincronizacion.compartido
     @State private var bloqueo = BloqueoBiometrico.compartido
     @State private var confirmarCierre = false
@@ -460,8 +461,14 @@ private struct SeccionCuenta: View {
                 GrupoConf(titulo: L.t("APLICACIÓN", "APPLICATION")) {
                     // "Ayuda" y "Acerca de" estaban aquí, en "Próximamente"
                     // desde siempre. Se quitaron el 7-sep-2026: ver el
-                    // comentario del teléfono, que es donde se explica.
+                    // comentario del teléfono, que es donde se explica. La
+                    // ayuda volvió el 25-oct como el manual (`ManualDeUso`).
                     FilaConf(label: L.t("Versión", "Version"), valor: VersionApp.completa)
+                    Divider().padding(.leading, Esp.pantalla)
+                    FilaConf(label: L.t("Manual de uso", "User guide"), valor: "PDF",
+                             valorColor: Color(.tertiaryLabel), chevron: true) {
+                        abrirURL(ManualDeUso.url)
+                    }
                 }
 
                 // Seguridad. El candado de ESTE aparato, que no es lo mismo
