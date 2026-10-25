@@ -14,6 +14,8 @@ sigamos».
 
 ## Dónde está todo
 
+> **Resumen corto del chat del 22 al 25-oct:** `docs/RESUMEN-CHAT-22-AL-25-OCT.md`.
+>
 > **Al 23-oct (último): las cinco ramas en el commit de estas notas, encima de `e4908e3`** (la
 > segunda firma a pantalla entera; en el iPad se veía el total detrás). **Instalada en el iPhone y
 > el iPad.** Apple aprobó iOS 1.0.6. **IPA iOS 1.0.7 (2026102301) HECHO** de `e4908e3` en
