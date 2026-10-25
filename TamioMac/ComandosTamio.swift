@@ -155,7 +155,10 @@ struct ComandosTamio: Commands {
         //
         // De los cuatro del handoff entran dos. "Tamio Help" es el manual en
         // PDF (`ManualDeUso`, desde el 25-oct): **reemplaza** el ítem que pone
-        // el sistema, que solo decía que no hay ayuda, y se queda su ⌘?.
+        // el sistema, que solo decía que no hay ayuda. **Sin atajo propio:**
+        // macOS se queda ⌘? para abrir este menú con el buscador (visto el
+        // 25-oct; un `.keyboardShortcut("?")` aquí nunca llega a dispararse),
+        // y así el manual queda el primero, a un Intro.
         // "Keyboard shortcuts" no tiene todavía adónde llevar. "Contact
         // support" tampoco entra: soporte.html habla de la suscripción y de la
         // página de facturación, y enlazarla desde la app roza la 3.1.3(f)
@@ -164,7 +167,6 @@ struct ComandosTamio: Commands {
             Button(L.t("Manual de uso de Tamio", "Tamio User Guide")) {
                 abrirURL(ManualDeUso.url)
             }
-            .keyboardShortcut("?", modifiers: .command)
             Button(L.t("Bienvenida a Tamio", "Welcome to Tamio")) {
                 estado.viendoBienvenida = true
             }

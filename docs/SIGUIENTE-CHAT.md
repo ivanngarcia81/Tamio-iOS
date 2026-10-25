@@ -18,8 +18,8 @@ sigamos».
 >
 > **Al 25-oct (último): las cinco ramas en el commit de estas notas, encima de `76e5fec`**: el
 > manual de uso en PDF (es/en) PUBLICADO en `tamio.church/manual/` (Tamio-app `pages` `96a985b`)
-> y enlazado desde la app: fila «Manual de uso» en Cuenta del iPhone y del iPad, ⌘? en Ayuda del
-> Mac. **El manual no puede decir dónde se paga (3.1.3(f)).** Sus fuentes no están en el repo.
+> y enlazado desde la app: fila «Manual de uso» en Cuenta del iPhone y del iPad, primero en Ayuda
+> del Mac. **El manual no puede decir dónde se paga (3.1.3(f)).** Sus fuentes no están en el repo.
 > Detalle en §0.-54.
 >
 > **Al 23-oct: las cinco ramas en el commit de estas notas, encima de `e4908e3`** (la
