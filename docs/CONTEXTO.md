@@ -53,10 +53,11 @@ Apple aprobó la 1.0.6»; «Si» a estas notas y a empujar.
 - **DMG 1.0.7 HECHO y notarizado** (`-exportArchive` con `ExportOptions-dmg.plist` lo sube a
   Apple; `-exportNotarizedApp` falla con «is processing» hasta que acaba, ~1 min; `hdiutil create`
   UDZO, volumen «Tamio», con la app y el enlace a Aplicaciones): `~/Desktop/Tamio-mac/Tamio.dmg`
-  (SHA `56fb1e3f…c51`), `spctl`: «Notarized Developer ID», universal. **Publicarlo lo hace Iván:**
-  el permiso automático bloquea `gh release upload` («Create Public Surface»). La copia con el
-  nombre que pide el web está en `~/Desktop/Tamio-mac/subir/Tamio_universal.dmg`:
+  (SHA `56fb1e3f…c51`), `spctl`: «Notarized Developer ID», universal. **PUBLICADO el 24-oct**
+  en la release `v1.0.0` de Tamio-app: lo subió Iván, porque el permiso automático me bloquea
+  `gh release upload` («Create Public Surface»), con
   `! gh release upload v1.0.0 ~/Desktop/Tamio-mac/subir/Tamio_universal.dmg --clobber -R ivanngarcia81/Tamio-app`.
+  El DMG bajado desde `releases/latest/download/Tamio_universal.dmg` tiene el mismo SHA.
 - What's New propuesto (es/en): la segunda firma tapa toda la pantalla; la segunda firma se guarda
   aunque el corte ya esté depositado; vaciar un campo se guarda en todos los aparatos; Agenda con
   el círculo de hecha y las actividades sin hora; mejoras con la letra grande de accesibilidad.
