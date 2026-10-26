@@ -173,3 +173,35 @@ struct AuditEntry: Identifiable, Equatable {
     let titulo: String
     let detalle: String
 }
+
+extension Movimiento {
+    /// **El historial de un movimiento, con solo lo que de verdad se guarda.**
+    /// `auditoria` no tiene columna ni en SQLite ni en Supabase: se arma en
+    /// memoria al crear el movimiento y llega vacía en cuanto se relee, así que
+    /// la tarjeta del iPhone decía «todavía no se guarda» en TODOS los
+    /// movimientos y el Mac no enseñaba nada (foto de Iván, 26-oct). Lo que sí
+    /// se guarda cuenta la historia igual: quién lo registró y cuándo, el
+    /// corte, el depósito y el banco. Vivía solo en la ficha del iPad; aquí, para
+    /// que los tres aparatos digan lo mismo. Las ediciones siguen sin
+    /// apuntarse: eso sí pide columna.
+    func historial(corte: OfflineDepositosRepository.CorteDeMovimiento?,
+                   linea: BancoLineaFila?) -> [(texto: String, cuando: String)] {
+        let dia = L.formateador(L.t("d MMM", "MMM d"))
+        var e: [(texto: String, cuando: String)] = []
+        let fecha = dia.string(from: self.fecha).replacingOccurrences(of: ".", with: "")
+        e.append((registradoPor.isEmpty ? L.t("Registrado", "Recorded")
+                                        : L.t("Registrado por \(registradoPor)", "Recorded by \(registradoPor)"),
+                  hora.isEmpty ? fecha : "\(fecha), \(hora)"))
+        if let c = corte {
+            e.append((L.t("En el corte «\(c.titulo)»", "In the batch “\(c.titulo)”"), Fechas.diaLegibleCorto(c.fecha)))
+            if c.depositado {
+                e.append((L.t("Depositado en el banco", "Deposited at the bank"),
+                          c.fechaDeposito.map(Fechas.diaLegibleCorto) ?? ""))
+            }
+        }
+        if let linea {
+            e.append((L.t("Visto en el banco", "Seen at the bank"), Fechas.diaLegibleCorto(linea.fecha)))
+        }
+        return e
+    }
+}

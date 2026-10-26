@@ -348,50 +348,38 @@ struct MovimientoDetalle: View {
         }
     }
 
+    /// **El alto se mide y se impone DENTRO de la tarjeta.** Se ponía fuera, y
+    /// el fondo blanco lo pinta `Tarjeta` al alto de su contenido: el marco
+    /// crecía pero la tarjeta no, y con el historial en dos líneas la del
+    /// comprobante se quedaba corta al lado. Se mide el contenido antes del
+    /// `minHeight`, así que lo medido es su alto natural y no cicla.
     private func tarjetaIgualada<V: View>(@ViewBuilder _ contenido: () -> V) -> some View {
-        contenido()
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .frame(minHeight: alturaTarjetas, alignment: .topLeading)
-            .background(GeometryReader { g in
-                Color.clear.preference(key: AlturaTarjetaKey.self, value: g.size.height)
-            })
+        Tarjeta {
+            contenido()
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .background(GeometryReader { g in
+                    Color.clear.preference(key: AlturaTarjetaKey.self, value: g.size.height)
+                })
+                .frame(minHeight: alturaTarjetas, alignment: .topLeading)
+        }
     }
 
+    /// **El historial del iPad, en la tarjeta del teléfono.** Esta tarjeta
+    /// leía `m.auditoria`, que no se guarda en ningún sitio, así que salía
+    /// «El rastro de este movimiento todavía no se guarda.» en TODOS los
+    /// movimientos (foto de Iván, 26-oct). Ahora enseña lo que sí se guarda,
+    /// lo mismo que el iPad: quién lo registró y cuándo, el corte, el depósito
+    /// y el banco. Siempre trae al menos la primera línea.
     private var auditoria: some View {
-        Tarjeta {
-            VStack(alignment: .leading, spacing: 14) {
-                TituloSeccion(texto: L.t("RASTRO DE AUDITORÍA", "AUDIT TRAIL"))
-                if m.auditoria.isEmpty {
-                    // **Decía «Sin eventos registrados.», y eso no era verdad.**
-                    // El rastro no está vacío: no se guarda. `NuevoMovimientoView:480`
-                    // construye una entrada al crear el movimiento —«Creado ·
-                    // autor», «Ahora · aparato»— y `MovimientoFila:102` devuelve
-                    // `auditoria: []` al leerlo de la base, porque no hay columna
-                    // ni en SQLite ni en Supabase. Así que la entrada se ve una
-                    // vez y desaparece en cuanto se reabre la app, para siempre.
-                    //
-                    // «Sin eventos» le dice a quien audita que no pasó nada,
-                    // cuando lo que pasa es que no se apuntó: es la diferencia
-                    // entre una caja vacía y una caja que no existe. Mismo
-                    // criterio con el que «Compactar base de datos» dejó de
-                    // decir «ya está compacta».
-                    //
-                    // No se apunta a Registro aunque tenga los apuntes de estos
-                    // mismos movimientos: los tres roles llegan a esa pantalla,
-                    // pero `Permisos.areasDelRegistro` filtra QUÉ apuntes ve
-                    // cada uno, así que «están en Registro» sería otra promesa
-                    // que no siempre se cumple.
-                    Text(L.t("El rastro de este movimiento todavía no se guarda.",
-                             "The trail for this transaction isn't stored yet."))
-                        .font(.subheadline).foregroundStyle(.secondary)
-                } else {
-                    ForEach(m.auditoria) { e in
-                        HStack(alignment: .top, spacing: 10) {
-                            Circle().fill(Paleta.brand).frame(width: 7, height: 7).padding(.top, 5)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(e.titulo).font(.subheadline.weight(.medium))
-                                Text(e.detalle).font(.caption).foregroundStyle(.secondary)
-                            }
+        VStack(alignment: .leading, spacing: 14) {
+            TituloSeccion(texto: L.t("HISTORIAL", "HISTORY"))
+            ForEach(Array(eventosHistorial.enumerated()), id: \.offset) { _, e in
+                HStack(alignment: .top, spacing: 10) {
+                    Circle().fill(Paleta.brand).frame(width: 7, height: 7).padding(.top, 5)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(e.texto).font(.subheadline.weight(.medium))
+                        if !e.cuando.isEmpty {
+                            Text(e.cuando).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -400,46 +388,44 @@ struct MovimientoDetalle: View {
     }
 
     private var comprobante: some View {
-        Tarjeta {
-            VStack(alignment: .leading, spacing: 12) {
-                TituloSeccion(texto: L.t("COMPROBANTE", "RECEIPT"))
-                if let archivo = m.comprobante {
-                    HStack(spacing: 12) {
-                        Image(systemName: "doc.richtext")
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 44, height: 44)
-                            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
-                        VStack(alignment: .leading, spacing: 2) {
-                            // La ruta guardada es "<church_id>/<uuid>.pdf": el
-                            // primer segmento no le dice nada a nadie.
-                            Text((archivo as NSString).lastPathComponent)
-                                .font(.subheadline).lineLimit(1).truncationMode(.middle)
-                            // Solo "Reemplazar": ver el comprobante es el
-                            // botón de arriba, y tenerlo también aquí era la
-                            // misma duplicación por el otro lado.
-                            Button(L.t("Reemplazar", "Replace")) { mostrarImportador = true }
-                                .buttonStyle(.plain).foregroundStyle(Paleta.enlace)
-                                .font(.caption)
-                        }
-                        Spacer()
+        VStack(alignment: .leading, spacing: 12) {
+            TituloSeccion(texto: L.t("COMPROBANTE", "RECEIPT"))
+            if let archivo = m.comprobante {
+                HStack(spacing: 12) {
+                    Image(systemName: "doc.richtext")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+                    VStack(alignment: .leading, spacing: 2) {
+                        // La ruta guardada es "<church_id>/<uuid>.pdf": el
+                        // primer segmento no le dice nada a nadie.
+                        Text((archivo as NSString).lastPathComponent)
+                            .font(.subheadline).lineLimit(1).truncationMode(.middle)
+                        // Solo "Reemplazar": ver el comprobante es el
+                        // botón de arriba, y tenerlo también aquí era la
+                        // misma duplicación por el otro lado.
+                        Button(L.t("Reemplazar", "Replace")) { mostrarImportador = true }
+                            .buttonStyle(.plain).foregroundStyle(Paleta.enlace)
+                            .font(.caption)
                     }
-                } else {
-                    // Aquí NO va otro "Adjuntar comprobante": esa acción es la
-                    // del botón de arriba. Convivían las dos, una gris y otra
-                    // verde, para lo mismo. Esta tarjeta enseña el estado.
-                    Text(L.t("Sin comprobante.", "No receipt."))
-                        .font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
                 }
-                if abriendoComprobante {
-                    Text(L.t("Abriendo…", "Opening…"))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if let errorComprobante {
-                    Text(errorComprobante)
-                        .font(.caption).foregroundStyle(Paleta.negativo)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            } else {
+                // Aquí NO va otro "Adjuntar comprobante": esa acción es la
+                // del botón de arriba. Convivían las dos, una gris y otra
+                // verde, para lo mismo. Esta tarjeta enseña el estado.
+                Text(L.t("Sin comprobante.", "No receipt."))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            if abriendoComprobante {
+                Text(L.t("Abriendo…", "Opening…"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if let errorComprobante {
+                Text(errorComprobante)
+                    .font(.caption).foregroundStyle(Paleta.negativo)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -956,28 +942,9 @@ extension MovimientoDetalle {
 
     // MARK: Historial
 
-    /// **Solo lo que de verdad se guarda.** El rastro del movimiento como tal
-    /// no tiene columna (ver `auditoria`), así que el historial se arma con lo
-    /// que sí: quién lo registró y cuándo, el corte, el depósito y el banco.
-    /// El aparato desde el que se hizo no se guarda y no se inventa.
+    /// Lo arma `Movimiento.historial`, el mismo para el teléfono y el Mac.
     private var eventosHistorial: [(texto: String, cuando: String)] {
-        let dia = L.formateador(L.t("d MMM", "MMM d"))
-        var e: [(texto: String, cuando: String)] = []
-        let fecha = dia.string(from: m.fecha).replacingOccurrences(of: ".", with: "")
-        e.append((m.registradoPor.isEmpty ? L.t("Registrado", "Recorded")
-                                          : L.t("Registrado por \(m.registradoPor)", "Recorded by \(m.registradoPor)"),
-                  m.hora.isEmpty ? fecha : "\(fecha), \(m.hora)"))
-        if let c = corteInfo {
-            e.append((L.t("En el corte «\(c.titulo)»", "In the batch “\(c.titulo)”"), Fechas.diaLegibleCorto(c.fecha)))
-            if c.depositado {
-                e.append((L.t("Depositado en el banco", "Deposited at the bank"),
-                          c.fechaDeposito.map(Fechas.diaLegibleCorto) ?? ""))
-            }
-        }
-        if let linea {
-            e.append((L.t("Visto en el banco", "Seen at the bank"), Fechas.diaLegibleCorto(linea.fecha)))
-        }
-        return e
+        m.historial(corte: corteInfo, linea: linea)
     }
 
     private var tarjetaHistorial: some View {

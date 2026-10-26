@@ -145,32 +145,10 @@ struct InspectorTamio: View {
                 .padding(.top, 6)
         }
 
-        // **El rastro de auditoría, tal cual lo trae el movimiento.** Es lo que
-        // permite decir quién tocó qué; no se resume ni se recorta.
-        if !m.auditoria.isEmpty {
-            Text(L.t("HISTORIAL", "HISTORY"))
-                .font(.system(size: 11, weight: .bold))
-                .kerning(0.55)
-                .foregroundStyle(.secondary)
-                .padding(.top, 18)
-
-            ForEach(m.auditoria) { e in
-                HStack(alignment: .top, spacing: 10) {
-                    Circle()
-                        .fill(Paleta.brand)
-                        .frame(width: 7, height: 7)
-                        .padding(.top, 5)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(e.titulo).font(.system(size: 12, weight: .medium))
-                        Text(e.detalle)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.top, 10)
-            }
-        }
+        // **El historial, el mismo del iPhone y el iPad.** Leía `m.auditoria`,
+        // que no se guarda en ningún sitio, y con `if !isEmpty` la sección no
+        // salía nunca.
+        HistorialMovimientoMac(m: m).padding(.top, 18)
 
         // **Sin botones todavía, y a propósito.** La maqueta pone aquí
         // "Aprobar" y "Exportar recibo (PDF)". Aprobar mueve el estado de
@@ -685,5 +663,50 @@ private struct EtiquetaPrincipal: ViewModifier {
     let activa: Bool
     func body(content: Content) -> some View {
         if activa { content.etiquetaSobreRelleno() } else { content }
+    }
+}
+
+/// El historial de un movimiento en el inspector: `Movimiento.historial`, con
+/// el corte y la línea del banco leídos aquí, como hace la ficha del iPad.
+private struct HistorialMovimientoMac: View {
+    let m: Movimiento
+    @State private var corte: OfflineDepositosRepository.CorteDeMovimiento?
+    @State private var marcas = MarcasBancoMac.compartido
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(L.t("HISTORIAL", "HISTORY"))
+                .font(.system(size: 11, weight: .bold))
+                .kerning(0.55)
+                .foregroundStyle(.secondary)
+
+            ForEach(Array(m.historial(corte: corte, linea: linea).enumerated()), id: \.offset) { _, e in
+                HStack(alignment: .top, spacing: 10) {
+                    Circle()
+                        .fill(Paleta.brand)
+                        .frame(width: 7, height: 7)
+                        .padding(.top, 5)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(e.texto).font(.system(size: 12, weight: .medium))
+                        if !e.cuando.isEmpty {
+                            Text(e.cuando)
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, 10)
+            }
+        }
+        .task(id: m) { corte = OfflineDepositosRepository.corteDelMovimiento(m.id) }
+    }
+
+    /// La del movimiento o, si entró en un corte, la de su depósito. Sin
+    /// permiso de banco no sale, igual que «Visto en el banco» encima.
+    private var linea: BancoLineaFila? {
+        guard Permisos.vigentes(sesion).veBanco else { return nil }
+        return marcas.vistos[m.id] ?? corte?.depositoId.flatMap { marcas.vistos[$0] }
     }
 }
