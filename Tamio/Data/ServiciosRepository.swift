@@ -60,7 +60,7 @@ struct MockServiciosRepository: ServiciosRepository {
         matutino.dirige = "Lucía Márquez"
         matutino.predica = L.t("Pastor Abel Ramos", "Pastor Abel Ramos")
         matutino.tituloMensaje = L.t("Un pueblo que ora", "A praying people")
-        matutino.textoBiblico = "Hechos 2:42-47"
+        matutino.textoBiblico = L.t("Hechos 2:42-47", "Acts 2:42-47")
         matutino.puestos = [
             puesto("predicacion", L.t("Pastor Abel Ramos", "Pastor Abel Ramos")),
             puesto("alabanza", "Lucía Márquez"),
