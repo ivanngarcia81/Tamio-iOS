@@ -2,6 +2,14 @@
 
 > ## Para seguir en un chat nuevo (8-oct-2026) · FASE 7 EN MARCHA
 >
+> **25-oct: EL BANCO ESTÁ ENCENDIDO** (migración `20261025_el_banco_se_enciende`, aplicada): todas
+> las iglesias en dólares menos New Life Church (la del revisor de Apple, también apagada en
+> `docs/demo-revision.sql`), y `banco_habilitado` nace encendido. Hoy eso es una iglesia de verdad
+> más: la Pentecostal Del Dios Fiel y Verdadero (cortesía). Plaid cobra por banco conectado al mes.
+> **Y las iglesias nacen en dólares** (`20261025b`): la moneda por defecto era `MXN`, y la primera
+> iglesia que compró Tamio (Porque de Dios es el Poder, EE. UU.) nació en pesos, sin banco a la
+> vista. Pasada a mano a USD con el banco encendido.
+>
 > Entrar con: «revisa Tamio-iOS, rama `mac-target`, lee el recuadro de `docs/PLAID.md` y sigamos».
 >
 > **Plaid aprobó producción el 6-oct y el 7-oct se pasó a producción.** La función `banco` está en

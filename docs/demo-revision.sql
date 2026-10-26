@@ -133,6 +133,10 @@ begin
     telefono          = '(713) 555-0100',
     correo            = 'contact@example.com',
     moneda            = 'USD',
+    -- Apagado a propósito: desde el 25-oct el banco nace encendido
+    -- (`20261025_el_banco_se_enciende`), y el revisor no tiene por qué toparse
+    -- con Plaid ni con el segundo factor obligatorio.
+    banco_habilitado  = false,
     saldo_inicial     = 2500000,
     pastor_nombre     = 'Miguel Ángel Ponce',
     pastor_cargo      = 'Pastor',
