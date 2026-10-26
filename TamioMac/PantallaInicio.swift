@@ -220,8 +220,11 @@ struct PantallaInicio: View {
                                 Text(t.titular)
                                     .font(.system(size: 12.5, weight: .medium))
                                     .lineLimit(1)
-                                Text(L.t("Folio \(t.folio) · \(t.metodo)",
-                                         "Folio \(t.folio) · \(t.metodo)"))
+                                // `subtitulo` traduce el método: se guarda como
+                                // se capturó, y un diezmo apuntado en español
+                                // salía «Folio 28 · Efectivo» con la app en
+                                // inglés (26-oct).
+                                Text(t.subtitulo)
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
