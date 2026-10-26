@@ -104,7 +104,11 @@ enum ImportadorAportes {
             let textoFecha = doc.valor(fila, "fecha")
             let textoMonto = doc.valor(fila, "monto")
             let concepto = doc.valor(fila, "concepto")
-            let conceptoFinal = concepto.isEmpty ? L.t("Aporte", "Gift") : concepto
+            // Sin concepto en el archivo, «Otro» del catálogo. Era «Aporte» (o
+            // «Gift», según el idioma de la app), que no es del catálogo: se
+            // guardaba como texto suelto, en gris, partido en dos cubos según
+            // el idioma de quien importó y fuera de «Otro» en los reportes.
+            let conceptoFinal = concepto.isEmpty ? Catalogos.etiqueta(de: .otro) : concepto
 
             func fallo(_ motivo: String) -> FilaAnalizada {
                 FilaAnalizada(linea: linea, aportante: nombre.isEmpty ? idArchivo : nombre,
