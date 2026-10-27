@@ -103,12 +103,11 @@ Plan en `docs/PLAN-IMPORTAR-MOVIMIENTOS.md`. Las cuatro, las recomendadas:
 - Sin ver en pantalla: las preguntas que no provocó ningún archivo de prueba (orden de fechas, filas
   sin tipo, apertura) en el Mac.
 
-### El manual (Tamio-app `pages` `9cf7ad7`, **SIN PUBLICAR**)
+### El manual (Tamio-app `pages` `9cf7ad7`, **PUBLICADO** por Iván el 27-oct; hash bajado de tamio.church coincide)
 - Página 10, apartado nuevo «Traer meses anteriores desde Excel» / «Bring in past months from Excel»;
   índice del capítulo 4 con «importar»; la línea de Datos de la página 30. Escrito sobre el PDF con
   `docs/manual/parche_importar_movimientos.py` (las fuentes HTML siguen perdidas; método en el
   LEEME). Solo cambian esas tres páginas. SHA-256 es `77144136…`, en `907102a4…`.
-- Publicar: `git -C ~/Desktop/Tamio-app push origin pages` (Iván).
 
 ### What's New para la próxima versión (iOS > 2026102602; Mac > 2026102601)
 - **iOS:** «Importa tus ingresos y gastos de meses anteriores desde un Excel (CSV): Tamio reconoce las
@@ -122,7 +121,7 @@ Plan en `docs/PLAN-IMPORTAR-MOVIMIENTOS.md`. Las cuatro, las recomendadas:
 - **Mac:** el mismo sin la frase del comprobante, y «Configuración › Datos» / «Settings › Data».
 
 ### Queda
-- Publicar el manual (Iván). Hacer IPA y pkg con el What's New de arriba cuando Iván lo diga.
+- Hacer IPA y pkg con el What's New de arriba cuando Iván lo diga.
 - Instalar la Debug en el iPhone (cámara real del comprobante, importar un archivo suyo).
 - Si Iván quiere: acortar «Persona (aportante o pagado a)», que en iPhone/iPad empuja su selector abajo.
 

@@ -21,8 +21,7 @@ sigamos».
 > con «Deshacer» y la marca de cada importación en el servidor (migración `20261027_importar_movimientos`
 > APLICADA por Iván). Probado contra la Iglesia de prueba: importar y deshacer, no quedó nada vivo.
 > **El comprobante** se adjunta también con la cámara y desde Fotos. **El manual** con el apartado
-> nuevo está commiteado en Tamio-app `pages` `9cf7ad7` y **sin publicar** (`git -C ~/Desktop/Tamio-app
-> push origin pages`, Iván). **What's New** de la próxima versión en §0.-58. Siguiente build iOS
+> nuevo está PUBLICADO (Tamio-app `pages` `9cf7ad7`, hash comprobado desde tamio.church). **What's New** de la próxima versión en §0.-58. Siguiente build iOS
 > > 2026102602, Mac > 2026102601. Debug con el comprobante (`2d08f92`) instalada en el iPad; nada de
 > esto en el iPhone. Plan y decisiones: `docs/PLAN-IMPORTAR-MOVIMIENTOS.md`.
 >
