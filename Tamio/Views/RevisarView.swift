@@ -13,7 +13,6 @@ struct RevisarView: View {
     @State private var vm = RevisarViewModel.compartido
     /// El asunto al que se le está buscando el comprobante.
     @State private var adjuntando: Revision?
-    @State private var eligiendoArchivo = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     @State private var abierto: Revision?
@@ -113,12 +112,8 @@ struct RevisarView: View {
                 }
             }
         }
-        .fileImporter(isPresented: $eligiendoArchivo,
-                      allowedContentTypes: [.image, .pdf],
-                      allowsMultipleSelection: false) { resultado in
-            guard let a = adjuntando else { return }
-            adjuntando = nil
-            if case .success(let urls) = resultado, let url = urls.first {
+        .elegirComprobante(item: $adjuntando) { a, resultado in
+            if case .success(let url) = resultado {
                 Task { await adjuntar(url, a) }
             }
         }
@@ -623,7 +618,6 @@ struct RevisarView: View {
         case .adjuntar:
             if SoloLectura.activo { SoloLectura.avisar(); return }
             adjuntando = a
-            eligiendoArchivo = true
         case .aprobar, .devolver, .restaurar:
             Task { await vm.resolver(a, kind: ac.kind); await subir() }
         }

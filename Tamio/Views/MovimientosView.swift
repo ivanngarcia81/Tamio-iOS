@@ -117,13 +117,8 @@ struct MovimientosView: View {
             // que desde la ficha: si la subida falla se dice y no se escribe
             // nada, que un movimiento con comprobante que no existe apaga el
             // aviso de Por revisar con un papel que nadie puede abrir.
-            .fileImporter(isPresented: Binding(get: { comprobantePara != nil },
-                                               set: { if !$0 { comprobantePara = nil } }),
-                          allowedContentTypes: [.image, .pdf],
-                          allowsMultipleSelection: false) { resultado in
-                guard let m = comprobantePara else { return }
-                comprobantePara = nil
-                if case .success(let urls) = resultado, let url = urls.first {
+            .elegirComprobante(item: $comprobantePara) { m, resultado in
+                if case .success(let url) = resultado {
                     Task { await subirComprobante(url, a: m) }
                 }
             }

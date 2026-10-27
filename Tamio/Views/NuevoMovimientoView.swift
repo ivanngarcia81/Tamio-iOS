@@ -340,12 +340,10 @@ struct NuevoMovimientoView: View {
                     .tint(Paleta.brand)
                 }
             }
-            .fileImporter(isPresented: $mostrarImportador,
-                          allowedContentTypes: [.image, .pdf],
-                          allowsMultipleSelection: false) { resultado in
+            .elegirComprobante(isPresented: $mostrarImportador) { resultado in
                 switch resultado {
-                case .success(let urls):
-                    if let url = urls.first { Task { await adjuntar(url) } }
+                case .success(let url):
+                    Task { await adjuntar(url) }
                 case .failure(let error):
                     errorComprobante = error.localizedDescription
                 }

@@ -165,7 +165,7 @@ targets:
         #
         # Estaban solo en el `.pbxproj` y solo en español, así que un usuario
         # en inglés veía tres diálogos del sistema en español.
-        INFOPLIST_KEY_NSCameraUsageDescription: "To photograph the bank receipt when recording a deposit."
+        INFOPLIST_KEY_NSCameraUsageDescription: "To photograph receipts: an expense receipt or the bank receipt of a deposit."
         # El nombre bajo el icono. Sin él salía el del producto, «Tamio», igual
         # que la app de Tauri (`com.tesoreria.app`), y en un teléfono con las dos
         # no se distinguían. Decisión de Iván, 24-sep.
@@ -272,7 +272,7 @@ targets:
         # política que usa `BloqueoBiometrico` es `deviceOwnerAuthentication`,
         # así que en un Mac sin Touch ID cae a la contraseña y nadie se queda
         # fuera de sus propios libros.
-        INFOPLIST_KEY_NSCameraUsageDescription: "To photograph the bank receipt when recording a deposit."
+        INFOPLIST_KEY_NSCameraUsageDescription: "To photograph receipts: an expense receipt or the bank receipt of a deposit."
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "To attach a photo of the bank receipt to a deposit."
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         # Categoría de la ficha: finanzas, igual que la de iOS.

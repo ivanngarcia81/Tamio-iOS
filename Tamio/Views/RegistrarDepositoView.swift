@@ -243,3 +243,133 @@ struct CamaraRecibo: UIViewControllerRepresentable {
         }
     }
 }
+
+// MARK: - El comprobante de un movimiento
+
+extension View {
+    /// El comprobante de un movimiento, de donde la persona lo tenga: la
+    /// cámara, el carrete o Archivos. Solo se abría Archivos, y mucha gente
+    /// guarda el recibo como foto y no como archivo (Iván, 27-oct). Lo usan la
+    /// hoja de alta, la ficha, el ⋯ de la tarjeta y Por revisar.
+    ///
+    /// Va por `item` porque el carrete y Archivos se abren DESPUÉS de cerrarse
+    /// el diálogo: quien llama suelta su estado al instante y es el
+    /// modificador el que recuerda a qué movimiento iba el comprobante hasta
+    /// que llega. Con un Bool atado al diálogo, el ⋯ de la tarjeta olvidaba el
+    /// movimiento antes de que se eligiera nada.
+    func elegirComprobante<Item>(item: Binding<Item?>,
+                                 alElegir: @escaping (Item, Result<URL, Error>) -> Void) -> some View {
+        modifier(ElegirComprobante(item: item, alElegir: alElegir))
+    }
+
+    func elegirComprobante(isPresented: Binding<Bool>,
+                           alElegir: @escaping (Result<URL, Error>) -> Void) -> some View {
+        elegirComprobante(item: Binding<Bool?>(get: { isPresented.wrappedValue ? true : nil },
+                                               set: { isPresented.wrappedValue = $0 != nil })) { _, resultado in
+            alElegir(resultado)
+        }
+    }
+}
+
+private struct ElegirComprobante<Item>: ViewModifier {
+    @Binding var item: Item?
+    let alElegir: (Item, Result<URL, Error>) -> Void
+
+    @State private var pendiente: Item?
+    @State private var dialogo = false
+    @State private var camara = false
+    @State private var carrete = false
+    @State private var archivos = false
+    @State private var foto: PhotosPickerItem?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: item != nil) { _, hay in
+                guard hay, let elegido = item else { return }
+                pendiente = elegido
+                item = nil
+                dialogo = true
+            }
+            .confirmationDialog(L.t("Adjuntar comprobante", "Attach receipt"),
+                                isPresented: $dialogo, titleVisibility: .visible) {
+                // Solo hay cámara donde hay cámara: en el simulador no la hay,
+                // y un botón que no abre nada es peor que no tenerlo.
+                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    Button(L.t("Tomar foto", "Take photo")) { camara = true }
+                }
+                Button(L.t("Elegir de Fotos", "Choose from Photos")) { carrete = true }
+                Button(L.t("Buscar en Archivos", "Browse Files")) { archivos = true }
+                Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
+            }
+            .fullScreenCover(isPresented: $camara) {
+                CamaraRecibo { entregar(Self.archivo(de: $0)) }
+                    .ignoresSafeArea()
+            }
+            .photosPicker(isPresented: $carrete, selection: $foto, matching: .images)
+            .onChange(of: foto) { _, nuevo in
+                guard let nuevo else { return }
+                foto = nil
+                Task { @MainActor in
+                    // Una foto del carrete puede estar solo en iCloud: la
+                    // espera es la de bajarla, no la de subirla.
+                    do {
+                        guard let datos = try await nuevo.loadTransferable(type: Data.self),
+                              let imagen = UIImage(data: datos) else {
+                            throw Self.error(L.t("No se pudo leer la foto.", "The photo could not be read."))
+                        }
+                        entregar(Self.archivo(de: imagen))
+                    } catch {
+                        entregar(.failure(error))
+                    }
+                }
+            }
+            .fileImporter(isPresented: $archivos,
+                          allowedContentTypes: [.image, .pdf],
+                          allowsMultipleSelection: false) { resultado in
+                switch resultado {
+                case .success(let urls):
+                    if let url = urls.first { entregar(.success(url)) }
+                case .failure(let error):
+                    entregar(.failure(error))
+                }
+            }
+    }
+
+    private func entregar(_ resultado: Result<URL, Error>) {
+        guard let pendiente else { return }
+        self.pendiente = nil
+        alElegir(pendiente, resultado)
+    }
+
+    /// La foto pasa a JPEG en un archivo temporal, que es lo que sube el
+    /// almacén de comprobantes, con un nombre legible porque la hoja de alta lo
+    /// enseña. **Se achica a 2400 px por el lado largo:** el bucket corta en
+    /// 10 MB y una foto de 48 MP en JPEG los pasa; un recibo se lee igual, y
+    /// subir menos es lo que importa con poca señal.
+    private static func archivo(de imagen: UIImage) -> Result<URL, Error> {
+        Result {
+            let lado = max(imagen.size.width, imagen.size.height)
+            let factor = min(1, 2400 / max(lado, 1))
+            let tamano = CGSize(width: (imagen.size.width * factor).rounded(),
+                                height: (imagen.size.height * factor).rounded())
+            let formato = UIGraphicsImageRendererFormat()
+            formato.scale = 1
+            let chica = UIGraphicsImageRenderer(size: tamano, format: formato).image { _ in
+                imagen.draw(in: CGRect(origin: .zero, size: tamano))
+            }
+            guard let datos = chica.jpegData(compressionQuality: 0.85) else {
+                throw error(L.t("No se pudo preparar la imagen.", "The image could not be prepared."))
+            }
+            let carpeta = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+            let url = carpeta.appendingPathComponent(L.t("Foto del recibo", "Receipt photo") + ".jpg")
+            try datos.write(to: url, options: .atomic)
+            return url
+        }
+    }
+
+    private static func error(_ texto: String) -> NSError {
+        NSError(domain: "Comprobante", code: 1, userInfo: [NSLocalizedDescriptionKey: texto])
+    }
+}

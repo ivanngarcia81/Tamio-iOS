@@ -69,16 +69,14 @@ struct MovimientoDetalle: View {
         // Una edición se apunta en el servidor y baja en la vuelta siguiente:
         // sin esto, la ficha abierta no la enseñaba hasta volver a entrar.
         .onChange(of: MotorSincronizacion.compartido.ultimaSincronizacion) { cargarRecorrido() }
-        .fileImporter(isPresented: $mostrarImportador,
-                      allowedContentTypes: [.image, .pdf],
-                      allowsMultipleSelection: false) { resultado in
+        .elegirComprobante(isPresented: $mostrarImportador) { resultado in
             // **Se sube, no solo se apunta el nombre.** Se guardaba
             // `lastPathComponent` sin subir nada al almacén, así que el
             // movimiento decía tener comprobante y «Ver comprobante» no
             // encontraba ningún archivo — y el aviso de Por revisar se apagaba
             // con un papel que no existe (QA del 12-oct). Lo mismo que hace la
             // hoja de alta: si la subida falla, se dice y no se escribe nada.
-            if case .success(let urls) = resultado, let url = urls.first {
+            if case .success(let url) = resultado {
                 Task { await subirComprobante(url) }
             }
         }

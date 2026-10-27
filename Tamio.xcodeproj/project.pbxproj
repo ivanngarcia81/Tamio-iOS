@@ -1210,7 +1210,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSCameraUsageDescription = "To photograph the bank receipt when recording a deposit.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "To photograph receipts: an expense receipt or the bank receipt of a deposit.";
 				INFOPLIST_KEY_CFBundleDisplayName = "Tamio Church";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "To unlock Tamio with your face instead of typing your password every time.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "To attach a photo of the bank receipt to a deposit.";
@@ -1240,7 +1240,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
-				INFOPLIST_KEY_NSCameraUsageDescription = "To photograph the bank receipt when recording a deposit.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "To photograph receipts: an expense receipt or the bank receipt of a deposit.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "To attach a photo of the bank receipt to a deposit.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1266,7 +1266,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
-				INFOPLIST_KEY_NSCameraUsageDescription = "To photograph the bank receipt when recording a deposit.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "To photograph receipts: an expense receipt or the bank receipt of a deposit.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "To attach a photo of the bank receipt to a deposit.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1290,7 +1290,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSCameraUsageDescription = "To photograph the bank receipt when recording a deposit.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "To photograph receipts: an expense receipt or the bank receipt of a deposit.";
 				INFOPLIST_KEY_CFBundleDisplayName = "Tamio Church";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "To unlock Tamio with your face instead of typing your password every time.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "To attach a photo of the bank receipt to a deposit.";
