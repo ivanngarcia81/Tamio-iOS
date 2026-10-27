@@ -78,12 +78,12 @@ struct ComandosTamio: Commands {
             // En Archivo, como lo dibuja el handoff «Trae tus datos» (M6). Ya
             // no cambia de sección: el importador cuelga de la ventana y abre
             // el selector esté donde esté.
-            Button(L.t("Importar personas…", "Import people…")) {
+            Button(L.t("Importar personas (CSV)…", "Import people (CSV)…")) {
                 estado.pidiendoImportarAportantes = true
             }
             .keyboardShortcut("i", modifiers: [.command, .shift])
             .disabled(!Permisos.vigentes(sesion).administraPadron)
-            Button(L.t("Importar aportes…", "Import gifts…")) {
+            Button(L.t("Importar aportes (CSV)…", "Import gifts (CSV)…")) {
                 estado.pidiendoImportarAportes = true
             }
             .disabled(!(Permisos.vigentes(sesion).administraPadron

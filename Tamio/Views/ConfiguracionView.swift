@@ -1544,12 +1544,12 @@ private struct SeccionDatos: View {
                 GrupoConf(titulo: L.t("DATOS", "DATA"),
                           nota: L.t("Desde un CSV de Excel, de Google o de otro sistema. Si importas el mismo archivo dos veces, no se duplica nadie. Los aportes, siempre después de las personas.",
                                     "From a CSV from Excel, Google or another system. Importing the same file twice won’t duplicate anyone. Gifts always go after people.")) {
-                    FilaConf(label: L.t("Importar personas…", "Import people…"), chevron: true) {
+                    FilaConf(label: L.t("Importar personas (CSV)…", "Import people (CSV)…"), chevron: true) {
                         navegacion.pidiendoImportar = .personas
                     }
                     if p.ve(.tesoreria) {
                         Divider().padding(.leading, Esp.pantalla)
-                        FilaConf(label: L.t("Importar aportes…", "Import gifts…"), chevron: true) {
+                        FilaConf(label: L.t("Importar aportes (CSV)…", "Import gifts (CSV)…"), chevron: true) {
                             navegacion.pidiendoImportar = .aportes
                         }
                     }

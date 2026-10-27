@@ -18,11 +18,11 @@ struct AjustesDatosView: View {
         let p = Permisos.vigentes(sesion)
         List {
             Section {
-                fila(L.t("Importar personas…", "Import people…"), icono: "arrow.down") {
+                fila(L.t("Importar personas (CSV)…", "Import people (CSV)…"), icono: "arrow.down") {
                     navegacion.pidiendoImportar = .personas
                 }
                 if p.ve(.tesoreria) {
-                    fila(L.t("Importar aportes…", "Import gifts…"), icono: "dollarsign") {
+                    fila(L.t("Importar aportes (CSV)…", "Import gifts (CSV)…"), icono: "dollarsign") {
                         navegacion.pidiendoImportar = .aportes
                     }
                 }

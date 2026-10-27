@@ -997,11 +997,11 @@ struct PantallaConfiguracion: View {
     private var seccionDatos: some View {
         let p = Permisos.vigentes(sesion)
         Grupo(titulo: L.t("DATOS", "DATA")) {
-            FilaBoton(L.t("Importar personas…", "Import people…")) {
+            FilaBoton(L.t("Importar personas (CSV)…", "Import people (CSV)…")) {
                 estado.pidiendoImportarAportantes = true
             }
             if p.ve(.tesoreria) {
-                FilaBoton(L.t("Importar aportes…", "Import gifts…")) {
+                FilaBoton(L.t("Importar aportes (CSV)…", "Import gifts (CSV)…")) {
                     estado.pidiendoImportarAportes = true
                 }
             }

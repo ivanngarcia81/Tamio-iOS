@@ -317,13 +317,13 @@ struct MiembrosView: View {
             Button {
                 navegacion.pidiendoImportar = .personas
             } label: {
-                Label(L.t("Importar personas…", "Import people…"),
+                Label(L.t("Importar personas (CSV)…", "Import people (CSV)…"),
                       systemImage: "square.and.arrow.down")
             }
             Button {
                 navegacion.pidiendoImportar = .aportes
             } label: {
-                Label(L.t("Importar aportes…", "Import gifts…"),
+                Label(L.t("Importar aportes (CSV)…", "Import gifts (CSV)…"),
                       systemImage: "square.and.arrow.down.on.square")
             }
             Button {

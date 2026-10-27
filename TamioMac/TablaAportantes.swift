@@ -137,7 +137,7 @@ struct TablaAportantes: View {
         // primera importación es la de una iglesia que aún no tiene a nadie.
         .contextMenu(forSelectionType: Aportante.ID.self) { _ in
             if puedeImportar {
-                Button(L.t("Importar personas…", "Import people…")) {
+                Button(L.t("Importar personas (CSV)…", "Import people (CSV)…")) {
                     estado.pidiendoImportarAportantes = true
                 }
             }
@@ -696,7 +696,7 @@ private struct HojaImportarPersonas: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
-                        Button(L.t("Importar aportes…", "Import gifts…")) {
+                        Button(L.t("Importar aportes (CSV)…", "Import gifts (CSV)…")) {
                             cerrar()
                             estado.pidiendoImportarAportes = true
                         }
