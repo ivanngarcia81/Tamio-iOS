@@ -81,6 +81,8 @@ struct OfflineMovimientosRepository: MovimientosRepository {
                                       actualizadoEn: actual.actualizadoEn)
             fila.folio = actual.folio
             fila.folioSeq = actual.folioSeq
+            // La marca de importación tampoco: nace con el movimiento.
+            fila.importacion = actual.importacion
             try fila.update(db)
             try Self.encolar(db, id: m.id, operacion: .actualizar)
         }

@@ -230,6 +230,7 @@ final class MotorSincronizacion {
         // ellos por uid («Visto en el banco»).
         await paso(L.t("Banco", "Bank")) { try await self.bajarBanco() }
         await paso(L.t("Categorías", "Categories")) { try await self.bajarCategorias() }
+        await paso(L.t("Importaciones", "Imports")) { try await self.bajarImportaciones() }
         // Las definiciones recurrentes, ANTES de que la app las
         // materialice: si otro aparato creó la renta, este tiene que
         // conocerla para no volver a registrarla por su cuenta.
@@ -448,6 +449,10 @@ final class MotorSincronizacion {
         }
         if op.entidad == "movimientoRecurrente" {
             try await subirRecurrente(op)
+            return
+        }
+        if op.entidad == "importacion" {
+            try await subirImportacion(op)
             return
         }
         guard let fila = try await cola.read({ db in
@@ -3035,6 +3040,117 @@ final class MotorSincronizacion {
         }
     }
 
+    // MARK: - Importaciones de movimientos
+
+    private struct ImportacionRemota: Encodable {
+        let uid: String
+        let churchId: String
+        let archivo: String
+        let movimientos: Int
+        let creadaPor: String?
+        let createdAt: String
+        @NuloExplicito var deshechaEn: String?
+        let deleted: Bool
+
+        // Sin `creada_por_id`: lo pone el servidor con la sesión
+        // (`importacion_fijar_autor`), diga lo que diga el cuerpo.
+        enum CodingKeys: String, CodingKey {
+            case uid, archivo, movimientos, deleted
+            case churchId   = "church_id"
+            case creadaPor  = "creada_por"
+            case createdAt  = "created_at"
+            case deshechaEn = "deshecha_en"
+        }
+    }
+
+    /// Crear, deshacer y dar de baja son el mismo upsert: la fila entera, con
+    /// su `deshecha_en` y su `deleted`. **Al deshacer, esta sube ANTES que las
+    /// bajas de sus movimientos** (la cola va por orden de entrada): el
+    /// servidor solo deja a un tesorero sin permiso de borrar dar de baja lo
+    /// de una importación suya que ya conste deshecha.
+    private func subirImportacion(_ op: OperacionPendiente) async throws {
+        guard let fila = try await cola.read({ db in
+            try ImportacionFila.fetchOne(db, key: op.registroId)
+        }) else { return }
+        let remoto = ImportacionRemota(uid: fila.id, churchId: churchIdActivo,
+                                       archivo: fila.archivo, movimientos: fila.movimientos,
+                                       creadaPor: fila.creadaPor, createdAt: fila.creadaEn,
+                                       deshechaEn: fila.deshechaEn, deleted: fila.borrado)
+        try await supabase.from("importaciones")
+            .upsert(remoto, onConflict: "uid").execute()
+    }
+
+    private struct ImportacionLeida: Decodable {
+        let uid: String
+        let archivo: String?
+        let movimientos: Int?
+        let creadaPor: String?
+        let creadaPorId: String?
+        let createdAt: String?
+        let deshechaEn: String?
+        let updatedAt: String?
+        let deleted: Bool?
+
+        enum CodingKeys: String, CodingKey {
+            case uid, archivo, movimientos, deleted
+            case creadaPor   = "creada_por"
+            case creadaPorId = "creada_por_id"
+            case createdAt   = "created_at"
+            case deshechaEn  = "deshecha_en"
+            case updatedAt   = "updated_at"
+        }
+    }
+
+    /// Como las categorías, más dos cosas: páginas hasta vaciar, y **sin la
+    /// tabla en el servidor se salta sin error** (una app nueva contra un
+    /// servidor sin la migración no puede quedarse con «no se pudo
+    /// sincronizar» por esto).
+    private func bajarImportaciones() async throws {
+        while true {
+            let cursor = try await cola.read { db in
+                try String.fetchOne(db, sql: "select cursor from syncEstado where entidad = 'importacion'")
+            }
+            var consulta = supabase.from("importaciones").select()
+                .eq("church_id", value: churchIdActivo)
+            if let cursor { consulta = consulta.gt("updated_at", value: cursor) }
+            let filas: [ImportacionLeida]
+            do {
+                filas = try await consulta.order("updated_at", ascending: true).limit(500).execute().value
+            } catch let e as PostgrestError where e.code == "PGRST205" || e.code == "42P01" {
+                return
+            }
+            guard !filas.isEmpty else { return }
+
+            // Si todas las filas de la página tienen algo por subir, el cursor
+            // no avanza: sin cortar aquí, la siguiente vuelta pediría la misma
+            // página para siempre.
+            let avanzo: Bool = try await cola.write { db in
+                var avance = AvanceCursor()
+                for r in filas {
+                    let tienePendiente = try OperacionPendiente
+                        .filter(Column("entidad") == "importacion" && Column("registroId") == r.uid)
+                        .fetchCount(db) > 0
+                    if tienePendiente { avance.saltada(); continue }
+                    avance.aplicada(r.updatedAt)
+                    try ImportacionFila(id: r.uid, archivo: r.archivo ?? "",
+                                        movimientos: r.movimientos ?? 0,
+                                        creadaPor: r.creadaPor, creadaPorId: r.creadaPorId,
+                                        creadaEn: r.createdAt ?? r.updatedAt ?? "",
+                                        deshechaEn: r.deshechaEn, actualizadoEn: r.updatedAt,
+                                        borrado: r.deleted ?? false).save(db)
+                }
+                if let ultimo = avance.cursor {
+                    try db.execute(sql: """
+                        insert into syncEstado (entidad, cursor) values ('importacion', ?)
+                        on conflict(entidad) do update set cursor = excluded.cursor
+                        """, arguments: [ultimo])
+                }
+                return avance.cursor != nil
+            }
+            if filas.count < 500 || !avanzo { return }
+        }
+    }
+
     // MARK: - Movimientos recurrentes
 
     /// La DEFINICIÓN, no los movimientos que genera: esos suben como cualquier
@@ -3196,12 +3312,13 @@ private extension MotorSincronizacion {
         let folio: String?
         let folioSeq: Int?
         let recurrenteUid: String?
+        let importacion: String?
         let updatedAt: String?
         let deleted: Bool?
 
         enum CodingKeys: String, CodingKey {
             case uid, tipo, categoria, subcategoria, concepto, fecha, monto
-            case notas, estado, folio, deleted, beneficiario
+            case notas, estado, folio, deleted, beneficiario, importacion
             case recurrenteUid     = "recurrente_uid"
             case memberUid         = "member_uid"
             case metodoPago        = "metodo_pago"
@@ -3255,6 +3372,7 @@ private extension MotorSincronizacion {
                 // recurrente de un movimiento que sí lo era.
                 repiteMensual: recurrenteUid != nil,
                 recurrenteId: recurrenteUid,
+                importacion: importacion,
                 actualizadoEn: updatedAt,
                 folioProvisional: false,
                 borrado: deleted ?? false
@@ -3279,7 +3397,7 @@ private extension MovimientoFila {
          nota: String?, sinDepositar: Bool, comprobante: String?, pagadoA: String?,
          rfc: String?, notasAuditoria: String?, estadoRevision: String,
          incluidoEnCorte: Bool, darConstanciaAnual: Bool, repiteMensual: Bool,
-         recurrenteId: String? = nil,
+         recurrenteId: String? = nil, importacion: String? = nil,
          actualizadoEn: String?, folioProvisional: Bool, borrado: Bool) {
         self.id = id; self.tipo = tipo; self.categoria = categoria
         self.subcategoria = subcategoria; self.persona = persona; self.folio = folio
@@ -3291,7 +3409,7 @@ private extension MovimientoFila {
         self.pagadoA = pagadoA; self.rfc = rfc; self.notasAuditoria = notasAuditoria
         self.estadoRevision = estadoRevision; self.incluidoEnCorte = incluidoEnCorte
         self.darConstanciaAnual = darConstanciaAnual; self.repiteMensual = repiteMensual
-        self.recurrenteId = recurrenteId
+        self.recurrenteId = recurrenteId; self.importacion = importacion
         self.actualizadoEn = actualizadoEn; self.folioProvisional = folioProvisional
         self.borrado = borrado
     }

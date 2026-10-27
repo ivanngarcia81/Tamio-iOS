@@ -42,6 +42,7 @@ enum BorradoMasivo {
         "deposito":             "deposito",
         "categoriaCustom":      "categoriaCustom",
         "movimientoRecurrente": "movimientoRecurrente",
+        "importacion":          "importacion",
     ]
 
     /// Tablas que se borran pero no viajan: hoy nadie las sube. Están aquí

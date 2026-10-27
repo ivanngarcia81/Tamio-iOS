@@ -28,10 +28,11 @@ struct SupabaseMovimientosRepository: MovimientosRepository {
         let folio: String?
         let folioSeq: Int?
         let recurrenteUid: String?
+        let importacion: String?
         let createdAt: String?
 
         enum CodingKeys: String, CodingKey {
-            case uid
+            case uid, importacion
             case memberUid        = "member_uid"
             case tipo, categoria, subcategoria, concepto, fecha, monto, estado, notas, folio
             case metodoPago       = "metodo_pago"
@@ -87,9 +88,15 @@ struct SupabaseMovimientosRepository: MovimientosRepository {
         /// Qué serie recurrente lo generó. Viajaba a ninguna parte: la app
         /// guardaba la intención en local y Supabase no se enteraba.
         @NuloExplicito var recurrenteUid: String?
+        /// De qué importación vino. **Sin `@NuloExplicito` a propósito:** en
+        /// lo capturado a mano no viaja la clave, así que la escritura es
+        /// idéntica a la de antes de existir la columna. Y al editar da igual
+        /// lo que se mande: el servidor no deja cambiarla
+        /// (`tx_importacion_fija`).
+        let importacion: String?
 
         enum CodingKeys: String, CodingKey {
-            case uid, deleted
+            case uid, deleted, importacion
             case churchId         = "church_id"
             case memberUid        = "member_uid"
             case tipo, categoria, subcategoria, concepto, fecha, monto, estado, notas, folio
@@ -268,7 +275,8 @@ struct SupabaseMovimientosRepository: MovimientosRepository {
             recurrenteId: dto.recurrenteUid,
             memberUid: dto.memberUid,
             subcategoria: dto.subcategoria,
-            aportanteNombre: dto.aportanteNombre
+            aportanteNombre: dto.aportanteNombre,
+            importacion: dto.importacion
         )
     }
 
@@ -309,7 +317,8 @@ struct SupabaseMovimientosRepository: MovimientosRepository {
             registradoPor: m.registradoPor,
             folio: folioSeq.map(String.init) ?? m.folio,
             folioSeq: folioSeq ?? Int(m.folio),
-            recurrenteUid: m.recurrenteId
+            recurrenteUid: m.recurrenteId,
+            importacion: m.importacion
         )
     }
 

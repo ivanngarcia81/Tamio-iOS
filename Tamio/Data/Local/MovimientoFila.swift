@@ -40,6 +40,8 @@ struct MovimientoFila: Codable, FetchableRecord, PersistableRecord {
     /// Qué serie recurrente generó este movimiento, si lo generó alguna. Es lo
     /// que permite cambiarle el importe a toda una renta o retirarla entera.
     var recurrenteId: String?
+    /// De qué importación vino (ver `Movimiento.importacion`).
+    var importacion: String?
     var actualizadoEn: String?
     var folioProvisional: Bool
     var borrado: Bool
@@ -75,6 +77,7 @@ struct MovimientoFila: Codable, FetchableRecord, PersistableRecord {
         darConstanciaAnual = m.darConstanciaAnual
         repiteMensual = m.repiteMensual
         recurrenteId = m.recurrenteId
+        importacion = m.importacion
         self.actualizadoEn = actualizadoEn
         self.folioProvisional = folioProvisional
         self.borrado = borrado
@@ -110,7 +113,8 @@ struct MovimientoFila: Codable, FetchableRecord, PersistableRecord {
             recurrenteId: recurrenteId,
             memberUid: memberUid,
             subcategoria: subcategoria,
-            aportanteNombre: aportanteNombre
+            aportanteNombre: aportanteNombre,
+            importacion: importacion
         )
     }
 }
@@ -466,6 +470,29 @@ struct MovimientoRecurrenteFila: Codable, FetchableRecord, PersistableRecord {
             activo: activo
         )
     }
+}
+
+/// Una importación de movimientos desde un CSV. Espejo de
+/// `public.importaciones` (ver `v33_importaciones`).
+struct ImportacionFila: Codable, FetchableRecord, PersistableRecord, Identifiable {
+    static let databaseTableName = "importacion"
+
+    var id: String
+    /// El nombre del archivo, como se eligió.
+    var archivo: String
+    /// Cuántos movimientos entraron.
+    var movimientos: Int
+    var creadaPor: String?
+    /// Quién la hizo, por su id de usuario. Lo fija el servidor al subirla;
+    /// aquí se pone el de la sesión para no esperar a la bajada. Es lo que
+    /// decide si un tesorero sin permiso de borrar puede deshacerla.
+    var creadaPorId: String?
+    /// ISO 8601.
+    var creadaEn: String
+    /// Cuándo se deshizo (ISO 8601). Null mientras está viva.
+    var deshechaEn: String?
+    var actualizadoEn: String?
+    var borrado: Bool
 }
 
 /// Una línea del historial de un movimiento. Espejo de

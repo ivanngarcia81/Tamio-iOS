@@ -1133,6 +1133,29 @@ final class BaseLocal {
                           columns: ["movimientoId"])
         }
 
+        // **Importar movimientos desde un CSV** (`public.importaciones` y
+        // `transactions.importacion`, 27-oct). Cada movimiento importado lleva
+        // el id de su importación; la importación guarda el archivo, cuántos
+        // entraron, quién y si se deshizo. Sube y baja como las categorías.
+        m.registerMigration("v33_importaciones") { db in
+            try db.alter(table: "movimiento") { t in
+                t.add(column: "importacion", .text)
+            }
+            try db.create(index: "idx_movimiento_importacion", on: "movimiento",
+                          columns: ["importacion"])
+            try db.create(table: "importacion") { t in
+                t.primaryKey("id", .text)
+                t.column("archivo", .text).notNull().defaults(to: "")
+                t.column("movimientos", .integer).notNull().defaults(to: 0)
+                t.column("creadaPor", .text)
+                t.column("creadaPorId", .text)
+                t.column("creadaEn", .text).notNull()
+                t.column("deshechaEn", .text)
+                t.column("actualizadoEn", .text)
+                t.column("borrado", .boolean).notNull().defaults(to: false)
+            }
+        }
+
         return m
     }
 

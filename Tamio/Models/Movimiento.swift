@@ -117,6 +117,12 @@ struct Movimiento: Identifiable {
     /// aseguradora). Excluyente con `memberUid`: si está en el padrón se usa el
     /// uid y esto queda nulo.
     var aportanteNombre: String? = nil
+    /// **De qué importación vino**, si vino de un CSV: el `uid` de
+    /// `importaciones`. Null en todo lo capturado a mano. Lo pone el
+    /// importador al crear y no cambia después (el servidor tampoco deja):
+    /// Por revisar se fía de él para no pedirle el recibo a un gasto de hace
+    /// seis meses, y «Deshacer esta importación» para saber qué dar de baja.
+    var importacion: String? = nil
 
     /// La categoría como identidad y no como texto: es lo que eligen el ícono
     /// y el color. `nil` si la iglesia la escribió a mano y no se parece a
