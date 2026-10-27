@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import GRDB
 
 @Observable
 final class MovimientosViewModel {
@@ -254,5 +255,192 @@ final class MovimientosViewModel {
         // idiomas ("7 sept."), y en mayúsculas queda como una errata.
         let s = f.string(from: dia).replacingOccurrences(of: ".", with: "").uppercased()
         return Calendar.current.isDateInToday(dia) ? L.t("HOY · ", "TODAY · ") + s : s
+    }
+}
+
+// MARK: - Importar movimientos desde un CSV
+
+/// **Importar y deshacer una importación de movimientos** (paso 4 de
+/// `docs/PLAN-IMPORTAR-MOVIMIENTOS.md`). Lo que analiza
+/// `ImportadorMovimientos` entra aquí ya revisado por quien importa.
+///
+/// Lo que decidió Iván el 27-oct y vive aquí:
+/// - **Los ingresos entran ya depositados:** un corte depositado
+///   «Movimientos importados · archivo» los reclama, como a los aportes
+///   importados. No suman al efectivo en caja ni piden depósito.
+/// - **Cada movimiento lleva la marca de su importación**, que Por revisar
+///   mira para no pedir el recibo de un gasto de hace seis meses.
+/// - **Se puede deshacer entera.** Un tesorero sin permiso de borrar, solo la
+///   suya (`puedeDeshacer`, y lo mismo exige el servidor).
+@MainActor
+enum Importaciones {
+
+    /// **En la maqueta, en memoria.** Allí los movimientos van a un almacén de
+    /// mentira, pero la base de disco es la de la iglesia de verdad del
+    /// aparato: guardar ahí la importación la subiría en el siguiente arranque
+    /// normal, sin un solo movimiento detrás.
+    private static var deLaMaqueta: [ImportacionFila] = []
+
+    /// Avisa de que una importación se creó, cambió o se deshizo: la lista de
+    /// Ajustes › Datos estaba abierta debajo de la hoja y no se enteraba.
+    static let cambio = Notification.Name("Importaciones.cambio")
+
+    /// Las importaciones de la iglesia, la más reciente primero.
+    static func lista() async -> [ImportacionFila] {
+        if ModoRevision.sinLogin { return deLaMaqueta.sorted { $0.creadaEn > $1.creadaEn } }
+        return (try? await BaseLocal.compartida.cola.read { db in
+            try ImportacionFila
+                .filter(Column("borrado") == false)
+                .order(Column("creadaEn").desc)
+                .fetchAll(db)
+        }) ?? []
+    }
+
+    /// Quién importa: quien escribe movimientos, que en el servidor son el
+    /// administrador y el tesorero (`tx_insert`).
+    static func puedeImportar(_ permisos: Permisos) -> Bool {
+        permisos.escribe && permisos.rol != .secretaria
+    }
+
+    /// Quién puede deshacer: quien puede dar de baja movimientos, y además
+    /// —aunque no pueda— quien hizo la importación.
+    static func puedeDeshacer(_ imp: ImportacionFila, permisos: Permisos, miId: String) -> Bool {
+        guard imp.deshechaEn == nil, puedeImportar(permisos) else { return false }
+        return permisos.puedeEliminarMovimientos || (!miId.isEmpty && imp.creadaPorId == miId)
+    }
+
+    /// **El saldo de apertura que deja las cuentas como estaban**, o `nil` si
+    /// no hace falta tocarlo.
+    ///
+    /// La apertura es «el dinero antes del primer movimiento registrado», y
+    /// Reportes calcula el saldo de cada mes como apertura + todo lo anterior.
+    /// Si se importan meses ANTERIORES al primer movimiento que ya había, esa
+    /// apertura ya incluía su dinero: sin restárselo, contaría dos veces. La
+    /// cuenta es exacta y no hay que preguntar ninguna cifra: la apertura
+    /// nueva es la vieja menos lo que entró y salió en esos meses.
+    static func aperturaAjustada(apertura: Centavos, importados: [Movimiento],
+                                 existentes: [Movimiento]) -> Centavos? {
+        guard apertura != 0 else { return nil }
+        let cal = Calendar.current
+        let primera = existentes.map { cal.startOfDay(for: $0.fecha) }.min() ?? .distantFuture
+        let antes = importados.filter { cal.startOfDay(for: $0.fecha) < primera }
+        guard !antes.isEmpty else { return nil }
+        let neto = antes.reduce(Centavos(0)) { $0 + ($1.tipo == .ingreso ? $1.monto : -$1.monto) }
+        return neto == 0 ? nil : apertura - neto
+    }
+
+    /// **Importa.** En orden de fecha, para que los folios que da el servidor
+    /// sigan la cronología del archivo. Las categorías nuevas se crean como
+    /// propias de la iglesia antes que los movimientos que las usan.
+    ///
+    /// `progreso` recibe cuántos van.
+    @discardableResult
+    static func importar(_ movimientos: [Movimiento],
+                         categoriasNuevas: [ImportadorMovimientos.CategoriaNueva],
+                         archivo: String, autor: String, autorId: String,
+                         ajustarApertura: Centavos? = nil,
+                         progreso: ((Int) -> Void)? = nil) async throws -> ImportacionFila {
+        try SoloLectura.comprobar()
+        let ahora = ISO8601DateFormatter().string(from: Date())
+        var imp = ImportacionFila(id: UUID().uuidString, archivo: archivo, movimientos: 0,
+                                  creadaPor: autor.isEmpty ? nil : autor,
+                                  creadaPorId: autorId.isEmpty ? nil : autorId,
+                                  creadaEn: ahora, deshechaEn: nil, actualizadoEn: nil, borrado: false)
+        // La importación ANTES que sus movimientos en la cola: si el aparato se
+        // queda sin señal a la mitad, lo que llegue al servidor ya sabe de
+        // qué importación es.
+        try await guardar(imp, operacion: .crear)
+
+        for c in categoriasNuevas {
+            await CategoriasViewModel.compartido.crear(nombre: c.nombre, tipo: c.tipo)
+        }
+
+        let repo = repositorioMovimientos()
+        var ingresos: [String] = []
+        var creados = 0
+        for var m in movimientos.sorted(by: { $0.fecha < $1.fecha }) {
+            m.importacion = imp.id
+            do {
+                try await repo.crear(m)
+                creados += 1
+                if m.tipo == .ingreso { ingresos.append(m.id) }
+            } catch {}
+            progreso?(creados)
+        }
+
+        if !ingresos.isEmpty {
+            let hoy = Date()
+            let depositos = repositorioDepositos()
+            let corte = Corte(
+                id: UUID().uuidString,
+                titulo: archivo.isEmpty ? L.t("Movimientos importados", "Imported transactions")
+                                        : L.t("Movimientos importados · \(archivo)", "Imported transactions · \(archivo)"),
+                descripcion: L.t("Ingresos importados el \(Fechas.diaLegible(Fechas.claveDia(hoy))) desde un archivo. No pasaron por la caja de hoy: este corte los da por depositados.",
+                                 "Income imported from a file on \(Fechas.diaLegible(Fechas.claveDia(hoy))). It never went through today’s cash box: this batch counts it as deposited."),
+                estado: .depositado,
+                movimientos: [],
+                registro: RegistroDeposito(cuenta: Corte.sinAsignar,
+                                           fecha: Fechas.claveDia(hoy),
+                                           periodo: Fechas.clavePeriodo(hoy)))
+            try? await depositos.crear(corte)
+            try? await depositos.agregarAlCorte(corteId: corte.id, movimientoIds: ingresos)
+        }
+
+        imp.movimientos = creados
+        try await guardar(imp, operacion: .actualizar)
+
+        if let apertura = ajustarApertura, creados > 0 {
+            let cfg = ConfiguracionIglesiaViewModel.compartido
+            cfg.config.saldoInicial = apertura
+            await cfg.guardarYa()
+        }
+        return imp
+    }
+
+    /// **Deshace.** Primero se marca la importación como deshecha y después se
+    /// dan de baja sus movimientos: en la cola sube en ese orden, que es el que
+    /// pide el servidor para dejar a un tesorero sin permiso de borrar.
+    static func deshacer(_ imp: ImportacionFila) async throws {
+        try SoloLectura.comprobar()
+        var hecha = imp
+        hecha.deshechaEn = ISO8601DateFormatter().string(from: Date())
+        try await guardar(hecha, operacion: .actualizar)
+
+        let repo = repositorioMovimientos()
+        let cuantos: Int, total: Centavos
+        if let offline = repo as? OfflineMovimientosRepository {
+            (cuantos, total) = try await offline.darDeBajaImportacion(imp.id)
+        } else {
+            // La maqueta: sin base de disco, movimiento a movimiento.
+            var n = 0, t: Centavos = 0
+            for tipo in [TipoMovimiento.ingreso, .gasto] {
+                for m in (try? await repo.lista(tipo: tipo)) ?? [] where m.importacion == imp.id {
+                    try? await repo.eliminar(id: m.id)
+                    n += 1; t += m.monto
+                }
+            }
+            (cuantos, total) = (n, t)
+        }
+        // UN apunte para toda la importación, del mismo tipo que una baja
+        // suelta: las versiones publicadas lo leen igual.
+        await anotarSuceso(.movEliminado, [
+            "concepto": L.t("Importación deshecha · \(imp.archivo) · \(cuantos) movimientos",
+                            "Import undone · \(imp.archivo) · \(cuantos) transactions"),
+            "monto": "\(Money.fmt(total)) \(Money.codigo)",
+            "folio": "—"])
+    }
+
+    private static func guardar(_ imp: ImportacionFila, operacion: OperacionPendiente.Operacion) async throws {
+        defer { NotificationCenter.default.post(name: cambio, object: nil) }
+        if ModoRevision.sinLogin {
+            deLaMaqueta.removeAll { $0.id == imp.id }
+            deLaMaqueta.append(imp)
+            return
+        }
+        try await BaseLocal.compartida.cola.write { db in
+            try imp.save(db)
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "importacion", id: imp.id,
+                                                         operacion: operacion)
+        }
     }
 }

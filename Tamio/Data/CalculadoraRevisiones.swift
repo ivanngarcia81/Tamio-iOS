@@ -58,9 +58,14 @@ enum CalculadoraRevisiones {
         // es el bueno no lo puede saber la app.
         out += duplicados(resto)
 
-        // 3 · Gasto sin comprobante por encima del umbral.
+        // 3 · Gasto sin comprobante por encima del umbral. **Lo importado de
+        // un CSV no** (Iván, 27-oct): un historial de seis meses llega sin
+        // recibos por definición, y pedírselos uno a uno enterraría el resto
+        // de la bandeja. El servidor no deja poner esa marca después de crear
+        // el movimiento, así que no sirve para callar un gasto capturado a mano.
         out += resto
-            .filter { $0.tipo == .gasto && $0.comprobante == nil && $0.monto >= umbralComprobante }
+            .filter { $0.tipo == .gasto && $0.comprobante == nil && $0.monto >= umbralComprobante
+                      && $0.importacion == nil }
             .map(sinComprobante)
 
         // 4 · Categoría vacía. "Otro" NO cuenta.
@@ -124,7 +129,11 @@ enum CalculadoraRevisiones {
                 let dias = Calendar.current.dateComponents([.day],
                                                            from: Calendar.current.startOfDay(for: previo.fecha),
                                                            to: Calendar.current.startOfDay(for: actual.fecha)).day ?? 0
-                if abs(dias) <= diasDuplicado {
+                // Dos de la MISMA importación no: el analizador ya quitó las
+                // filas idénticas, y lo que queda son pagos de verdad que se
+                // repiten (los músicos, $200 cada domingo).
+                let mismaImportacion = previo.importacion != nil && previo.importacion == actual.importacion
+                if abs(dias) <= diasDuplicado && !mismaImportacion {
                     out.append(duplicado(actual, gemelo: previo))
                 }
             }

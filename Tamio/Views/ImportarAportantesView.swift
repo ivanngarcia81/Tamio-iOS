@@ -199,8 +199,11 @@ struct BotonPlantilla: View {
     var estilo: Estilo = .enlace
 
     private var titulo: String {
-        tipo == .personas ? L.t("Descargar la plantilla", "Download the template")
-                          : L.t("Descargar la plantilla de aportes", "Download the gifts template")
+        switch tipo {
+        case .personas:    return L.t("Descargar la plantilla", "Download the template")
+        case .aportes:     return L.t("Descargar la plantilla de aportes", "Download the gifts template")
+        case .movimientos: return L.t("Descargar la plantilla de movimientos", "Download the transactions template")
+        }
     }
 
     var body: some View {
@@ -300,8 +303,11 @@ struct ImportarDatosIOS: ViewModifier {
 
     private var permisos: Permisos { Permisos.vigentes(sesion) }
     private func puede(_ t: PlantillaImportar) -> Bool {
-        t == .personas ? permisos.administraPadron
-                       : permisos.administraPadron && permisos.ve(.tesoreria)
+        switch t {
+        case .personas:    return permisos.administraPadron
+        case .aportes:     return permisos.administraPadron && permisos.ve(.tesoreria)
+        case .movimientos: return Importaciones.puedeImportar(permisos)
+        }
     }
 
     func body(content: Content) -> some View {
@@ -406,10 +412,30 @@ private struct HojaImportarIOS: View {
     @State private var totalAlImportar: Centavos = 0
     @State private var aniosAlImportar: [Int] = []
 
+    // Movimientos (docs/PLAN-IMPORTAR-MOVIMIENTOS.md). El análisis se guarda
+    // y se rehace solo cuando cambia algo: compara cada fila con todo lo que
+    // ya hay, y como propiedad calculada corría en cada redibujado.
+    @State private var existentes: [Movimiento] = []
+    @State private var analisisMov: ImportadorMovimientos.Analisis?
+    /// Las categorías nuevas del archivo ANTES de emparejarlas: la lista no
+    /// puede encogerse mientras se eligen, o la fila elegida desaparecería.
+    @State private var categoriasDelArchivo: [ImportadorMovimientos.CategoriaNueva] = []
+    @State private var ordenElegido: OrdenDeFecha?
+    @State private var tipoPorOmision: TipoMovimiento?
+    @State private var equivalencias: [String: String] = [:]
+    @State private var ajustarApertura = true
+    @State private var ingresosAlImportar: (Int, Centavos) = (0, 0)
+    @State private var gastosAlImportar: (Int, Centavos) = (0, 0)
+
     private var compacto: Bool { sizeClass == .compact }
     private var esPersonas: Bool { tipo == .personas }
+    private var esMovimientos: Bool { tipo == .movimientos }
     private var campos: [CSVLector.Campo] {
-        esPersonas ? ImportadorAportantes.campos : ImportadorAportes.campos
+        switch tipo {
+        case .personas:    return ImportadorAportantes.campos
+        case .aportes:     return ImportadorAportes.campos
+        case .movimientos: return ImportadorMovimientos.campos
+        }
     }
 
     // MARK: Los dos análisis
@@ -419,7 +445,24 @@ private struct HojaImportarIOS: View {
         esPersonas ? try? ImportadorAportantes.analizar(mapeado, existentes: vm.items) : nil
     }
     private var analisisAportes: ImportadorAportes.Analisis? {
-        esPersonas ? nil : try? ImportadorAportes.analizar(mapeado, existentes: vm.items)
+        tipo == .aportes ? try? ImportadorAportes.analizar(mapeado, existentes: vm.items) : nil
+    }
+
+    private func reanalizar(categorias: Bool = true) {
+        guard esMovimientos else { return }
+        func analizar(_ eq: [String: String]) -> ImportadorMovimientos.Analisis {
+            ImportadorMovimientos.analizar(mapeado, existentes: existentes, aportantes: vm.items,
+                                           orden: ordenElegido, tipoPorOmision: tipoPorOmision,
+                                           equivalencias: eq, autor: sesion?.perfil.firma ?? "")
+        }
+        if categorias { categoriasDelArchivo = analizar([:]).categoriasNuevas }
+        analisisMov = analizar(equivalencias)
+    }
+
+    private var movimientosNuevos: [Movimiento] { analisisMov?.aImportar ?? [] }
+    private var aperturaPropuesta: Centavos? {
+        Importaciones.aperturaAjustada(apertura: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial,
+                                       importados: movimientosNuevos, existentes: existentes)
     }
 
     private var personasAplicables: [Aportante] {
@@ -433,7 +476,13 @@ private struct HojaImportarIOS: View {
             return nil
         }
     }
-    private var cuantos: Int { esPersonas ? personasAplicables.count : aportesNuevos.count }
+    private var cuantos: Int {
+        switch tipo {
+        case .personas:    return personasAplicables.count
+        case .aportes:     return aportesNuevos.count
+        case .movimientos: return movimientosNuevos.count
+        }
+    }
     private var total: Centavos { aportesNuevos.reduce(0) { $0 + $1.monto } }
 
     /// Las omitidas de cualquiera de los dos, con lo que cada una enseña.
@@ -461,10 +510,25 @@ private struct HojaImportarIOS: View {
                                detalle: "\(f.fecha) · \(f.monto)", motivo: m)
             }
         }
+        if let a = analisisMov {
+            return a.errores.map { f in
+                var m = ""
+                if case .error(let t) = f.destino { m = t }
+                return Omitida(id: f.id, linea: f.linea,
+                               nombre: f.concepto.isEmpty ? f.categoria : f.concepto,
+                               detalle: [f.fecha, f.monto].filter { !$0.isEmpty }.joined(separator: " · "),
+                               motivo: m)
+            }
+        }
         return []
     }
 
-    private var faltaObligatorio: Bool { !CSVLector.faltantes(mapeo, campos: campos).isEmpty }
+    /// En movimientos, además de la fecha, el importe: en una columna o en
+    /// Entradas/Salidas, así que no puede ser un obligatorio suelto del mapeo.
+    private var faltaObligatorio: Bool {
+        !CSVLector.faltantes(mapeo, campos: campos).isEmpty
+            || (esMovimientos && mapeo["monto"] == nil && mapeo["entrada"] == nil && mapeo["salida"] == nil)
+    }
 
     private var porAnio: [(anio: Int, cuantos: Int, monto: Centavos)] {
         let cal = Calendar.current
@@ -481,7 +545,11 @@ private struct HojaImportarIOS: View {
     }
 
     private var titulo: String {
-        esPersonas ? L.t("Importar personas", "Import people") : L.t("Importar aportes", "Import gifts")
+        switch tipo {
+        case .personas:    return L.t("Importar personas", "Import people")
+        case .aportes:     return L.t("Importar aportes", "Import gifts")
+        case .movimientos: return L.t("Importar movimientos", "Import transactions")
+        }
     }
     private var filasDelArchivo: String {
         documento.filas.count == 1 ? L.t("1 fila", "1 row")
@@ -518,6 +586,16 @@ private struct HojaImportarIOS: View {
             // En el iPad no hay dos pasos: columnas y resumen van juntos.
             if !compacto { paso = .revisar }
         }
+        .task {
+            guard esMovimientos else { return }
+            let repo = repositorioMovimientos()
+            existentes = ((try? await repo.lista(tipo: .ingreso)) ?? []) + ((try? await repo.lista(tipo: .gasto)) ?? [])
+            reanalizar()
+        }
+        .onChange(of: mapeo) { reanalizar() }
+        .onChange(of: ordenElegido) { reanalizar() }
+        .onChange(of: tipoPorOmision) { reanalizar() }
+        .onChange(of: equivalencias) { reanalizar(categorias: false) }
     }
 
     @ToolbarContentBuilder
@@ -650,6 +728,9 @@ private struct HojaImportarIOS: View {
             Text(esPersonas
                  ? L.t("Lo que dejes sin columna se queda vacío y se puede completar después en cada ficha.",
                        "Anything left unmapped stays empty and can be filled in later on each record.")
+                 : esMovimientos
+                 ? L.t("Basta con la fecha y el importe: en una sola columna (en negativo los gastos) o en Entradas y Salidas.",
+                       "Date and amount are enough: in one column (expenses negative) or in Money in and Money out.")
                  : L.t("Cada aporte se apunta a una persona que ya esté en Tamio, por su id o por su nombre.",
                        "Each gift is linked to a person already in Tamio, by id or by name."))
         }
@@ -674,7 +755,17 @@ private struct HojaImportarIOS: View {
     @ViewBuilder
     private var contenidoRevisar: some View {
         if cuantos == 0 { avisoNada }
-        if esPersonas { resumenPersonas } else { resumenAportes }
+        switch tipo {
+        case .personas:    resumenPersonas
+        case .aportes:     resumenAportes
+        case .movimientos:
+            if esMovimientos && analisisMov == nil {
+                Section { ProgressView().frame(maxWidth: .infinity) }
+            } else {
+                resumenMovimientos
+                opcionesMovimientos
+            }
+        }
         if !omitidas.isEmpty { seccionOmitidas }
     }
 
@@ -685,7 +776,7 @@ private struct HojaImportarIOS: View {
         let sinNombre = esPersonas && (faltaObligatorio || omitidas.allSatisfy { $0.nombre.isEmpty })
         // Reimportar el mismo archivo de aportes: no hay nada malo, es que ya
         // están. Decir «revisa las omitidas» mandaba a buscar un fallo.
-        let yaEstaban = !esPersonas && (analisisAportes?.duplicados ?? 0) > 0
+        let yaEstaban = (analisisAportes?.duplicados ?? 0) > 0 || (analisisMov?.duplicados ?? 0) > 0
         return Section {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L.t("Ninguna fila se puede importar", "No row can be imported"))
@@ -694,8 +785,11 @@ private struct HojaImportarIOS: View {
                      ? L.t("Ninguna de las \(n) filas tiene nombre. Revisa qué columna es la del nombre.",
                            "None of the \(n) rows has a name. Check which column holds the name.")
                      : yaEstaban
-                     ? L.t("Los aportes de este archivo ya estaban registrados: no se suma nada dos veces.",
-                           "The gifts in this file were already recorded: nothing is added twice.")
+                     ? (esMovimientos
+                        ? L.t("Los movimientos de este archivo ya estaban registrados: no se suma nada dos veces.",
+                              "The transactions in this file were already recorded: nothing is added twice.")
+                        : L.t("Los aportes de este archivo ya estaban registrados: no se suma nada dos veces.",
+                              "The gifts in this file were already recorded: nothing is added twice."))
                      : L.t("Revisa las filas que se omiten, más abajo.", "Check the skipped rows below."))
                     .font(.subheadline)
                 if compacto {
@@ -798,6 +892,153 @@ private struct HojaImportarIOS: View {
         .padding(.vertical, 2)
     }
 
+    // MARK: Movimientos
+
+    /// Lo que entra y lo que sale, lo más grande de la pantalla, como el
+    /// dinero de los aportes (P4).
+    private var resumenMovimientos: some View {
+        let a = analisisMov
+        let ingresos = a?.ingresos ?? [], gastos = a?.gastos ?? []
+        let suma: ([Movimiento]) -> Centavos = { $0.reduce(0) { $0 + $1.monto } }
+        return Section {
+            VStack(alignment: .leading, spacing: 10) {
+                filaDinero(L.t("Entradas", "Money in"), ingresos.count == 1 ? L.t("1 ingreso", "1 income")
+                           : L.t("\(ingresos.count) ingresos", "\(ingresos.count) incomes"),
+                           "+\(Money.fmt(suma(ingresos)))", Paleta.brand, vacio: ingresos.isEmpty)
+                filaDinero(L.t("Salidas", "Money out"), gastos.count == 1 ? L.t("1 gasto", "1 expense")
+                           : L.t("\(gastos.count) gastos", "\(gastos.count) expenses"),
+                           "−\(Money.fmt(suma(gastos)))", .primary, vacio: gastos.isEmpty)
+                if let d = a?.primeraFecha, let h = a?.ultimaFecha {
+                    Text(L.t("Del \(Fechas.corta(d)) al \(Fechas.corta(h))", "From \(Fechas.corta(d)) to \(Fechas.corta(h))"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 6)
+            filaResumen("equal.circle.fill", Paleta.enlace, a?.duplicados ?? 0,
+                        L.t("ya estaban registrados, se omiten", "already recorded, will be skipped"))
+            filaResumen("exclamationmark.triangle.fill", Paleta.aviso, omitidas.count,
+                        L.t("filas con problemas, se omiten", "rows with problems, will be skipped"))
+        } header: {
+            Text(L.t("Qué va a pasar", "What will happen")).textCase(nil)
+        } footer: {
+            Text(L.t("Los ingresos entran como ya depositados: no suman al efectivo en caja. Por revisar no pedirá el recibo de estos gastos. Si algo sale mal, se deshace entero desde Ajustes › Datos.",
+                     "Income comes in as already deposited: it doesn’t add to cash on hand. To review won’t ask for receipts for these expenses. If something goes wrong, undo the whole import from Settings › Data."))
+        }
+    }
+
+    private func filaDinero(_ titulo: String, _ cuantos: String, _ cifra: String,
+                            _ tinta: Color, vacio: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(titulo).font(.footnote).foregroundStyle(.secondary)
+                Text(cuantos).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Text(cifra)
+                .font(.system(size: 26, weight: .bold)).monospacedDigit()
+                .foregroundStyle(vacio ? AnyShapeStyle(.tertiary) : AnyShapeStyle(tinta))
+                .minimumScaleFactor(0.6).lineLimit(1)
+        }
+    }
+
+    /// Las preguntas que solo salen cuando hacen falta: el orden de las
+    /// fechas, qué son las filas que no dicen su tipo, las categorías que
+    /// Tamio no tiene y el saldo de apertura.
+    @ViewBuilder
+    private var opcionesMovimientos: some View {
+        if let a = analisisMov {
+            if a.fechaAmbigua || ordenElegido != nil { seccionFechas(a) }
+            let sinTipo = L.t("No dice si es ingreso o gasto", "Doesn’t say whether it’s income or an expense")
+            let cuantasSinTipo = a.errores.filter { $0.destino == .error(sinTipo) }.count
+            if cuantasSinTipo > 0 || tipoPorOmision != nil { seccionSinTipo(cuantasSinTipo) }
+            if !categoriasDelArchivo.isEmpty { seccionCategorias }
+            if let nueva = aperturaPropuesta { seccionApertura(nueva) }
+        }
+    }
+
+    private func seccionFechas(_ a: ImportadorMovimientos.Analisis) -> some View {
+        Section {
+            Picker(L.t("Orden", "Order"), selection: Binding(
+                get: { ordenElegido ?? a.ordenDeFecha },
+                set: { ordenElegido = $0 })) {
+                Text(L.t("Día/mes", "Day/month")).tag(OrdenDeFecha.diaMes)
+                Text(L.t("Mes/día", "Month/day")).tag(OrdenDeFecha.mesDia)
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text(L.t("Las fechas", "Dates")).textCase(nil)
+        } footer: {
+            Text(L.t("Ninguna fecha del archivo lo deja claro. Con día/mes, 03/04 es 3 de abril; con mes/día, 4 de marzo.",
+                     "No date in the file makes it clear. With day/month, 03/04 is April 3; with month/day, March 4."))
+        }
+    }
+
+    private func seccionSinTipo(_ cuantas: Int) -> some View {
+        Section {
+            Picker(L.t("Son", "They are"), selection: $tipoPorOmision) {
+                Text(L.t("Omitirlas", "Skip them")).tag(TipoMovimiento?.none)
+                Text(L.t("Ingresos", "Income")).tag(TipoMovimiento?.some(.ingreso))
+                Text(L.t("Gastos", "Expenses")).tag(TipoMovimiento?.some(.gasto))
+            }
+        } header: {
+            Text(L.t("Filas que no dicen si son ingreso o gasto", "Rows that don’t say income or expense")).textCase(nil)
+        } footer: {
+            Text(tipoPorOmision == nil
+                 ? L.t("\(cuantas) filas tienen el importe en positivo y ni columna Tipo ni una categoría que lo diga.",
+                       "\(cuantas) rows have a positive amount and neither a Type column nor a category that says.")
+                 : L.t("Las filas que no lo dicen entran así. Las que sí lo dicen, como lo dicen.",
+                       "Rows that don’t say come in like this. Rows that do, as they say."))
+        }
+    }
+
+    /// Cada categoría que Tamio no tiene: se crea como propia de la iglesia, o
+    /// se empareja con una que ya existe («Luz» → Utilidades).
+    private var seccionCategorias: some View {
+        Section {
+            ForEach(categoriasDelArchivo) { c in
+                let clave = CSVLector.normalizar(c.nombre)
+                Picker(selection: Binding(
+                    get: { equivalencias[clave] ?? "" },
+                    set: { equivalencias[clave] = $0.isEmpty ? nil : $0 })) {
+                    Text(L.t("Crear «\(c.nombre)»", "Create “\(c.nombre)”")).tag("")
+                    ForEach(Catalogos.categorias(c.tipo), id: \.self) { Text($0).tag($0) }
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(c.nombre)
+                        Text((c.tipo == .ingreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense"))
+                             + " · " + (c.filas == 1 ? L.t("1 fila", "1 row") : L.t("\(c.filas) filas", "\(c.filas) rows")))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+        } header: {
+            Text(L.t("Categorías que Tamio no tiene", "Categories Tamio doesn’t have")).textCase(nil)
+        } footer: {
+            Text(L.t("Las que dejes en «Crear» se añaden a las categorías de la iglesia.",
+                     "Those left on “Create” are added to the church’s categories."))
+        }
+    }
+
+    private func seccionApertura(_ nueva: Centavos) -> some View {
+        let actual = ConfiguracionIglesiaViewModel.compartido.config.saldoInicial
+        return Section {
+            Toggle(isOn: $ajustarApertura) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L.t("Ajustar el saldo de apertura", "Adjust the opening balance"))
+                    Text("\(Money.fmt(actual)) → \(Money.fmt(nueva))")
+                        .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+            .tint(Paleta.brand)
+        } header: {
+            Text(L.t("Saldo de apertura", "Opening balance")).textCase(nil)
+        } footer: {
+            Text(L.t("Hay movimientos anteriores a los que ya están en Tamio, y la apertura (Ajustes › Iglesia) ya incluía ese dinero. Sin ajustarla, en Reportes contaría dos veces.",
+                     "Some transactions are older than what’s already in Tamio, and the opening balance (Settings › Church) already included that money. Without adjusting it, Reports would count it twice."))
+        }
+    }
+
     /// Cada omitida en dos renglones (línea y nombre; el motivo en rojo
     /// debajo) para que en pantalla estrecha no se corten. Con más de diez,
     /// un filtro por motivo (I4); se ven cincuenta y luego «y N más…».
@@ -837,7 +1078,7 @@ private struct HojaImportarIOS: View {
         } header: {
             Text(L.t("Filas que se omiten", "Skipped rows")).textCase(nil)
         } footer: {
-            Text(esPersonas
+            Text(esPersonas || esMovimientos
                  ? L.t("Arregla estas filas en tu archivo y vuelve a importarlo: las que ya entraron no se duplican.",
                        "Fix these rows in your file and import it again: the ones already in won’t be duplicated.")
                  : L.t("Arregla estas filas en tu archivo y vuelve a importarlo: los aportes que ya entraron no se duplican.",
@@ -893,6 +1134,9 @@ private struct HojaImportarIOS: View {
                     Text(esPersonas
                          ? (de == 1 ? L.t("Importando 1 persona…", "Importing 1 person…")
                                     : L.t("Importando \(de) personas…", "Importing \(de) people…"))
+                         : esMovimientos
+                         ? (de == 1 ? L.t("Importando 1 movimiento…", "Importing 1 transaction…")
+                                    : L.t("Importando \(de) movimientos…", "Importing \(de) transactions…"))
                          : (de == 1 ? L.t("Importando 1 aporte…", "Importing 1 gift…")
                                     : L.t("Importando \(de) aportes…", "Importing \(de) gifts…")))
                         .font(.subheadline.weight(.semibold))
@@ -950,6 +1194,10 @@ private struct HojaImportarIOS: View {
 
     private var rotuloImportar: String {
         if esPersonas { return L.t("Importar \(cuantos)", "Import \(cuantos)") }
+        if esMovimientos {
+            return cuantos == 1 ? L.t("Importar 1 movimiento", "Import 1 transaction")
+                                : L.t("Importar \(cuantos) movimientos", "Import \(cuantos) transactions")
+        }
         if !compacto {
             return L.t("Importar \(cuantos) · \(Money.fmt(total))", "Import \(cuantos) · \(Money.fmt(total))")
         }
@@ -1068,6 +1316,10 @@ private struct HojaImportarIOS: View {
     }
 
     private func tituloHecho(_ n: Int) -> String {
+        if esMovimientos {
+            return n == 1 ? L.t("1 movimiento registrado", "1 transaction recorded")
+                          : L.t("\(n) movimientos registrados", "\(n) transactions recorded")
+        }
         if esPersonas {
             return n == 1 ? L.t("1 persona ya está en Tamio", "1 person is now in Tamio")
                           : L.t("\(n) personas ya están en Tamio", "\(n) people are now in Tamio")
@@ -1077,6 +1329,13 @@ private struct HojaImportarIOS: View {
     }
 
     private var cuerpoHecho: String {
+        if esMovimientos {
+            let (ni, ti) = ingresosAlImportar, (ng, tg) = gastosAlImportar
+            let ingresos = ni == 1 ? L.t("1 ingreso", "1 income entry") : L.t("\(ni) ingresos", "\(ni) income entries")
+            let gastos = ng == 1 ? L.t("1 gasto", "1 expense") : L.t("\(ng) gastos", "\(ng) expenses")
+            return L.t("\(ingresos) por \(Money.fmt(ti)) y \(gastos) por \(Money.fmt(tg)). Ya cuentan en Inicio y en Reportes. Si algo no cuadra, se deshace entero desde Ajustes › Datos.",
+                       "\(ingresos) for \(Money.fmt(ti)) and \(gastos) for \(Money.fmt(tg)). They already count in Home and Reports. If something’s off, undo the whole import from Settings › Data.")
+        }
         if !esPersonas {
             let rango: String
             if let a = aniosAlImportar.first, let b = aniosAlImportar.last, a != b {
@@ -1108,9 +1367,21 @@ private struct HojaImportarIOS: View {
         aniosAlImportar = porAnio.map(\.anio)
         let personas = personasAplicables
         let lote = analisisAportes?.porAportante ?? [:]
+        let movimientos = movimientosNuevos
+        let nuevas = analisisMov?.categoriasNuevas ?? []
+        let apertura = ajustarApertura ? aperturaPropuesta : nil
+        let suma: ([Movimiento]) -> Centavos = { $0.reduce(0) { $0 + $1.monto } }
+        let ing = movimientos.filter { $0.tipo == .ingreso }, gas = movimientos.filter { $0.tipo == .gasto }
+        ingresosAlImportar = (ing.count, suma(ing))
+        gastosAlImportar = (gas.count, suma(gas))
         paso = .importando(hechas: 0, de: n)
         Task { @MainActor in
-            if esPersonas {
+            if esMovimientos {
+                _ = try? await Importaciones.importar(
+                    movimientos, categoriasNuevas: nuevas, archivo: archivo,
+                    autor: sesion?.perfil.firma ?? "", autorId: sesion?.perfil.id ?? "",
+                    ajustarApertura: apertura) { k in paso = .importando(hechas: k, de: n) }
+            } else if esPersonas {
                 await vm.importar(personas) { k in paso = .importando(hechas: k, de: n) }
             } else {
                 await vm.importarAportes(lote, archivo: archivo, autor: sesion?.perfil.firma ?? "") { k in

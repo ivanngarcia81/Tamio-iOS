@@ -1564,6 +1564,22 @@ private struct SeccionDatos: View {
                             .padding(.horizontal, Esp.pantalla)
                     }
                 }
+                if Importaciones.puedeImportar(p) {
+                    GrupoConf(titulo: L.t("INGRESOS Y GASTOS", "INCOME AND EXPENSES"),
+                              nota: L.t("Lo que ya llevabas en Excel o en otro programa. Los ingresos entran como ya depositados, y una importación se puede deshacer entera.",
+                                        "What you already kept in Excel or another program. Income comes in as already deposited, and an import can be undone entirely.")) {
+                        FilaConf(label: L.t("Importar movimientos (CSV)…", "Import transactions (CSV)…"), chevron: true) {
+                            navegacion.pidiendoImportar = .movimientos
+                        }
+                        Divider().padding(.leading, Esp.pantalla)
+                        BotonPlantilla(tipo: .movimientos, estilo: .fila)
+                            .frame(minHeight: Esp.altoFila)
+                            .padding(.horizontal, Esp.pantalla)
+                        ListaImportaciones()
+                            .frame(minHeight: Esp.altoFila)
+                            .padding(.horizontal, Esp.pantalla)
+                    }
+                }
             }
             .padding(Esp.panel)
             .frame(maxWidth: 640)

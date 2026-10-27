@@ -125,6 +125,64 @@ struct OfflineMovimientosRepository: MovimientosRepository {
             "tipoMovimiento": m.tipo])
     }
 
+    /// **Deshacer una importación de un golpe.** Da de baja todo lo que entró
+    /// con ella, y el corte depositado que reclamaba sus ingresos, en una sola
+    /// escritura. No pasa por `eliminar` a propósito: cada baja dejaría su
+    /// apunte en el Registro, y deshacer un archivo de 300 filas son 300
+    /// alertas rojas de «movimiento eliminado». Quien llama deja UNO que lo
+    /// resume. Devuelve cuántos y cuánto.
+    func darDeBajaImportacion(_ importacion: String) async throws -> (cuantos: Int, total: Centavos) {
+        try await cola.write { db in
+            let filas = try MovimientoFila
+                .filter(Column("importacion") == importacion && Column("borrado") == false)
+                .fetchAll(db)
+            let cortes = try String.fetchAll(db, sql: """
+                select distinct cm.corteId from corteMovimiento cm
+                join movimiento m on m.id = cm.movimientoId
+                where m.importacion = ? and cm.borrado = 0
+                """, arguments: [importacion])
+            for var fila in filas {
+                fila.borrado = true
+                try fila.update(db)
+                try Self.encolar(db, id: fila.id, operacion: .eliminar)
+            }
+            // El corte solo si no reclama nada más que lo importado: si alguien
+            // le metió después un ingreso suyo, el corte se queda.
+            for corteId in cortes {
+                let ajenos = try Int.fetchOne(db, sql: """
+                    select count(*) from corteMovimiento cm
+                    join movimiento m on m.id = cm.movimientoId
+                    where cm.corteId = ? and cm.borrado = 0 and m.borrado = 0
+                    """, arguments: [corteId]) ?? 0
+                guard ajenos == 0 else { continue }
+                try db.execute(sql: "update corte set borrado = 1 where id = ?", arguments: [corteId])
+                try Self.encolarOtra(db, entidad: "corte", id: corteId, operacion: .eliminar)
+            }
+            return (filas.count, filas.reduce(0) { $0 + $1.monto })
+        }
+    }
+
+    /// `encolar` para otra entidad, con la misma regla: se releva la operación
+    /// anterior conservando su `creadoEn`, y un alta sin subir sigue siendo
+    /// alta si solo se edita.
+    static func encolarOtra(_ db: Database, entidad: String, id: String,
+                            operacion: OperacionPendiente.Operacion) throws {
+        let previa = try OperacionPendiente
+            .filter(Column("entidad") == entidad && Column("registroId") == id)
+            .fetchOne(db)
+        let efectiva: OperacionPendiente.Operacion =
+            previa?.operacion == OperacionPendiente.Operacion.crear.rawValue && operacion == .actualizar
+            ? .crear : operacion
+        try OperacionPendiente
+            .filter(Column("entidad") == entidad && Column("registroId") == id)
+            .deleteAll(db)
+        var nueva = OperacionPendiente(id: nil, entidad: entidad, registroId: id,
+                                       operacion: efectiva.rawValue,
+                                       creadoEn: previa?.creadoEn ?? Date().timeIntervalSince1970,
+                                       intentos: 0, ultimoError: nil)
+        try nueva.insert(db)
+    }
+
     /// Vista previa para la hoja de captura.
     func siguienteFolio(tipo: TipoMovimiento) async -> String {
         guard let seq = try? await siguienteFolioLocal(tipo: tipo) else { return "" }

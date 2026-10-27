@@ -35,6 +35,22 @@ struct AjustesDatosView: View {
                          "From a CSV from Excel, Google or another system. Importing the same file twice won’t duplicate anyone. Gifts always go after people."))
             }
             .listRowBackground(Color(.secondarySystemGroupedBackground))
+            if Importaciones.puedeImportar(p) {
+                Section {
+                    fila(L.t("Importar movimientos (CSV)…", "Import transactions (CSV)…"),
+                         icono: "arrow.left.arrow.right") {
+                        navegacion.pidiendoImportar = .movimientos
+                    }
+                    BotonPlantilla(tipo: .movimientos, estilo: .fila)
+                    ListaImportaciones()
+                } header: {
+                    Text(L.t("Ingresos y gastos", "Income and expenses")).textCase(nil)
+                } footer: {
+                    Text(L.t("Lo que ya llevabas en Excel o en otro programa. Los ingresos entran como ya depositados, y una importación se puede deshacer entera.",
+                             "What you already kept in Excel or another program. Income comes in as already deposited, and an import can be undone entirely."))
+                }
+                .listRowBackground(Color(.secondarySystemGroupedBackground))
+            }
         }
         .listStyle(.insetGrouped)
         .navigationTitle(L.t("Datos", "Data"))
@@ -56,6 +72,78 @@ struct AjustesDatosView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Las importaciones de movimientos
+
+/// **Cada importación de movimientos, con su «Deshacer».** Una fila por
+/// archivo: cuántos entraron, cuándo y quién. Deshacer da de baja todo lo que
+/// entró con él (y su corte), después de preguntarlo. Sirve igual en la lista
+/// del iPhone y en el grupo del iPad: son filas sueltas.
+struct ListaImportaciones: View {
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var lista: [ImportacionFila] = []
+    @State private var aDeshacer: ImportacionFila?
+    @State private var deshaciendo: String?
+
+    var body: some View {
+        let permisos = Permisos.vigentes(sesion)
+        let miId = sesion?.perfil.id ?? ""
+        ForEach(lista) { imp in
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(imp.archivo.isEmpty ? L.t("Archivo sin nombre", "Unnamed file") : imp.archivo)
+                        .lineLimit(1)
+                        .strikethrough(imp.deshechaEn != nil)
+                    Text(detalle(imp)).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                if imp.deshechaEn != nil {
+                    Text(L.t("Deshecha", "Undone")).font(.subheadline).foregroundStyle(.secondary)
+                } else if deshaciendo == imp.id {
+                    ProgressView()
+                } else if Importaciones.puedeDeshacer(imp, permisos: permisos, miId: miId) {
+                    Button(L.t("Deshacer", "Undo"), role: .destructive) { aDeshacer = imp }
+                        .buttonStyle(.borderless)
+                }
+            }
+        }
+        .confirmationDialog(L.t("¿Deshacer esta importación?", "Undo this import?"),
+                            isPresented: Binding(get: { aDeshacer != nil }, set: { if !$0 { aDeshacer = nil } }),
+                            titleVisibility: .visible, presenting: aDeshacer) { imp in
+            Button(imp.movimientos == 1 ? L.t("Dar de baja 1 movimiento", "Delete 1 transaction")
+                                        : L.t("Dar de baja \(imp.movimientos) movimientos", "Delete \(imp.movimientos) transactions"),
+                   role: .destructive) { deshacer(imp) }
+            Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
+        } message: { imp in
+            Text(L.t("Se da de baja todo lo que entró con «\(imp.archivo)». Queda anotado en el Registro.",
+                     "Everything that came in with “\(imp.archivo)” is deleted. It’s noted in the Log."))
+        }
+        .task { lista = await Importaciones.lista() }
+        .onChange(of: MotorSincronizacion.compartido.ultimaSincronizacion) {
+            Task { lista = await Importaciones.lista() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Importaciones.cambio)) { _ in
+            Task { lista = await Importaciones.lista() }
+        }
+    }
+
+    private func detalle(_ imp: ImportacionFila) -> String {
+        let n = imp.movimientos == 1 ? L.t("1 movimiento", "1 transaction")
+                                     : L.t("\(imp.movimientos) movimientos", "\(imp.movimientos) transactions")
+        let cuando = Fechas.desdeTexto(imp.creadaEn).map(Fechas.corta) ?? ""
+        return [n, cuando, imp.creadaPor ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func deshacer(_ imp: ImportacionFila) {
+        deshaciendo = imp.id
+        Task { @MainActor in
+            try? await Importaciones.deshacer(imp)
+            await MotorSincronizacion.compartido.sincronizar()
+            lista = await Importaciones.lista()
+            deshaciendo = nil
+        }
     }
 }
 

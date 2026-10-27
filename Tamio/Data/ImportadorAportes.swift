@@ -357,13 +357,17 @@ enum ImportadorMovimientos {
                alias: ["amount", "importe", "cantidad", "valor", "total", "monto_total"]),
          .init("entrada", L.t("Entradas (ingresos)", "Money in (income)"),
                alias: ["entradas", "ingreso", "ingresos", "income", "credit", "credito", "creditos",
-                       "deposito", "depositos", "deposit", "deposits", "abono", "abonos", "money_in", "inflow"]),
+                       "deposito", "depositos", "deposit", "deposits", "abono", "abonos", "money_in", "inflow",
+                       // Los rótulos, para que la plantilla vuelva reconocida.
+                       "entradas_ingresos", "money_in_income"]),
          .init("salida", L.t("Salidas (gastos)", "Money out (expenses)"),
                alias: ["salidas", "gasto", "gastos", "egreso", "egresos", "expense", "expenses",
                        "debit", "debito", "debitos", "cargo", "cargos", "retiro", "retiros",
-                       "withdrawal", "withdrawals", "money_out", "outflow", "payment", "payments"]),
+                       "withdrawal", "withdrawals", "money_out", "outflow", "payment", "payments",
+                       "salidas_gastos", "money_out_expenses"]),
          .init("tipo", L.t("Tipo (ingreso o gasto)", "Type (income or expense)"),
-               alias: ["type", "tipo_de_movimiento", "clase", "movimiento", "transaction_type"]),
+               alias: ["type", "tipo_de_movimiento", "clase", "movimiento", "transaction_type",
+                       "tipo_ingreso_o_gasto", "type_income_or_expense"]),
          .init("categoria", L.t("Categoría", "Category"),
                alias: ["category", "rubro", "partida", "cuenta_contable"]),
          .init("subcategoria", L.t("Subcategoría", "Subcategory"),
@@ -374,7 +378,8 @@ enum ImportadorMovimientos {
                alias: ["method", "metodo_de_pago", "forma_de_pago", "payment_method", "medio"]),
          .init("persona", L.t("Persona (aportante o pagado a)", "Person (giver or paid to)"),
                alias: ["nombre", "name", "beneficiario", "pagado_a", "payee", "aportante",
-                       "donante", "giver", "proveedor", "vendor", "member", "miembro"]),
+                       "donante", "giver", "proveedor", "vendor", "member", "miembro", "person",
+                       "persona_aportante_o_pagado_a", "person_giver_or_paid_to"]),
          .init("notas", L.t("Notas", "Notes"),
                alias: ["notes", "nota", "observaciones", "comentarios", "comments"])]
     }
@@ -388,6 +393,14 @@ enum ImportadorMovimientos {
     /// - `tipoPorOmision`: para las filas que no dicen si son ingreso o gasto.
     /// - `equivalencias`: categoría del archivo (normalizada) → la de Tamio.
     /// - `autor`: el nombre de quien importa, para «Registrado por».
+    /// Las columnas de la plantilla que se descarga: la libreta de toda la
+    /// vida (Entradas y Salidas). Sin «Importe» ni «Tipo», que son la otra
+    /// forma de decir lo mismo y en la misma hoja confundirían.
+    static var camposDeLaPlantilla: [CSVLector.Campo] {
+        let fuera: Set<String> = ["monto", "tipo", "subcategoria"]
+        return campos.filter { !fuera.contains($0.clave) }
+    }
+
     static func analizar(_ doc: CSVLector.Documento,
                          existentes: [Movimiento],
                          aportantes: [Aportante],

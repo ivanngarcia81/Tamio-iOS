@@ -185,20 +185,43 @@ enum ImportadorAportantes {
 /// también son alias en `ImportadorAportantes.campos`, así que al volver con
 /// ella rellena, todas las columnas se reconocen solas.
 enum PlantillaImportar: CaseIterable {
-    case personas, aportes
+    case personas, aportes, movimientos
 
     var nombreDeArchivo: String {
         switch self {
-        case .personas: return L.t("Tamio-plantilla-personas.csv", "Tamio-template-people.csv")
-        case .aportes:  return L.t("Tamio-plantilla-aportes.csv", "Tamio-template-gifts.csv")
+        case .personas:    return L.t("Tamio-plantilla-personas.csv", "Tamio-template-people.csv")
+        case .aportes:     return L.t("Tamio-plantilla-aportes.csv", "Tamio-template-gifts.csv")
+        case .movimientos: return L.t("Tamio-plantilla-movimientos.csv", "Tamio-template-transactions.csv")
         }
     }
 
     private var campos: [CSVLector.Campo] {
-        self == .personas ? ImportadorAportantes.campos : ImportadorAportes.campos
+        switch self {
+        case .personas:    return ImportadorAportantes.campos
+        case .aportes:     return ImportadorAportes.campos
+        case .movimientos: return ImportadorMovimientos.camposDeLaPlantilla
+        }
     }
 
     private var filas: [[String]] {
+        if self == .movimientos {
+            // Una entrada y dos salidas, como en una libreta: una ofrenda, la
+            // luz y la renta. La persona de un ingreso se liga a su ficha si
+            // se llama igual.
+            let es = L.esEspanol
+            let ejemplos: [[String: String]] = [
+                ["fecha": "2025-03-02", "concepto": L.t("Ofrenda del domingo", "Sunday offering"),
+                 "categoria": L.t("Ofrenda", "Offering"), "entrada": es ? "1.250,00" : "1,250.00",
+                 "metodo": L.t("Efectivo", "Cash")],
+                ["fecha": "2025-03-05", "concepto": L.t("Recibo de luz", "Electric bill"),
+                 "categoria": L.t("Utilidades", "Utilities"), "salida": es ? "850,00" : "850.00",
+                 "metodo": L.t("Transferencia", "Transfer"), "persona": L.t("CFE", "City Power")],
+                ["fecha": "2025-03-10", "concepto": L.t("Renta del local", "Building rent"),
+                 "categoria": L.t("Renta", "Rent"), "salida": es ? "5.000,00" : "5,000.00",
+                 "metodo": L.t("Cheque 1024", "Check 1024")]
+            ]
+            return ejemplos.map { e in campos.map { e[$0.clave] ?? "" } }
+        }
         guard self == .personas else {
             // El nombre tiene que ser el de alguien que ya está en Tamio: los
             // aportes se apuntan a personas, nunca las crean.

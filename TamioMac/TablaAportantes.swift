@@ -173,7 +173,8 @@ extension PlantillaImportar {
         panel.prompt = L.t("Guardar aquí", "Save here")
         panel.message = L.t("Elige dónde guardar las dos plantillas.", "Choose where to save both templates.")
         guard panel.runModal() == .OK, let carpeta = panel.url else { return }
-        for p in allCases {
+        // Las dos que dice el panel; la de movimientos va aparte.
+        for p in [PlantillaImportar.personas, .aportes] {
             guard let temporal = p.archivoTemporal else { continue }
             let destino = carpeta.appendingPathComponent(p.nombreDeArchivo)
             try? FileManager.default.removeItem(at: destino)
@@ -269,6 +270,10 @@ struct ImportarPersonasMac: ViewModifier {
                 case .aportes:
                     HojaImportarAportes(documento: p.documento, archivo: p.archivo, vm: vm,
                                         irA: { estado.seccion = $0 })
+                case .movimientos:
+                    // Los movimientos todavía no se importan en el Mac: nadie
+                    // enciende este tipo aquí (docs/PLAN-IMPORTAR-MOVIMIENTOS.md).
+                    EmptyView()
                 }
             }
             .alert(L.t("No se pudo leer el archivo", "Couldn’t read the file"),

@@ -243,4 +243,47 @@ final class ImportarMovimientosTests: XCTestCase {
         let a = try ImportadorAportes.analizar(d, existentes: [maria()])
         XCTAssertEqual(a.filas.first?.aporte?.fecha, dia(2025, 3, 4))
     }
+    // MARK: - Por revisar (paso 5)
+
+    private func gasto(_ id: String, _ monto: Centavos, dia d: Int, importacion: String?) -> Movimiento {
+        Movimiento(id: id, tipo: .gasto, categoria: "musicos", persona: nil, folio: id, metodo: "",
+                   monto: monto, hora: "", fecha: dia(2025, 3, d), registradoPor: "Prueba",
+                   miembro: nil, categoriaCompleta: "musicos", nota: "Músicos", sinDepositar: false,
+                   comprobante: nil, auditoria: [], importacion: importacion)
+    }
+
+    /// Un gasto importado de $1,000 o más no pide recibo; el mismo capturado
+    /// a mano, sí (lo de siempre no cambia).
+    func testPorRevisarNoPideReciboALoImportado() {
+        let r = CalculadoraRevisiones.calcular(
+            movimientos: [gasto("imp", 150_000, dia: 1, importacion: "i1"),
+                          gasto("mano", 150_000, dia: 20, importacion: nil)],
+            archivados: [], cortesSinFirma: [])
+        let sinRecibo = r.filter { $0.tipo == .sinComprobante }
+        XCTAssertEqual(sinRecibo.count, 1, "### \(sinRecibo.map(\.id))")
+    }
+
+    /// Los músicos, $200 cada domingo: dentro de la misma importación no son
+    /// duplicados probables. Capturados a mano, o uno importado y otro a mano,
+    /// sí lo siguen siendo.
+    func testPorRevisarNoVeDuplicadosDentroDeUnaImportacion() {
+        let importados = CalculadoraRevisiones.calcular(
+            movimientos: [gasto("a", 20_000, dia: 2, importacion: "i1"),
+                          gasto("b", 20_000, dia: 9, importacion: "i1")],
+            archivados: [], cortesSinFirma: [])
+        XCTAssertTrue(importados.filter { $0.tipo == .duplicado }.isEmpty)
+
+        let aMano = CalculadoraRevisiones.calcular(
+            movimientos: [gasto("a", 20_000, dia: 2, importacion: nil),
+                          gasto("b", 20_000, dia: 9, importacion: nil)],
+            archivados: [], cortesSinFirma: [])
+        XCTAssertEqual(aMano.filter { $0.tipo == .duplicado }.count, 1)
+
+        let mezcla = CalculadoraRevisiones.calcular(
+            movimientos: [gasto("a", 20_000, dia: 2, importacion: "i1"),
+                          gasto("b", 20_000, dia: 9, importacion: nil)],
+            archivados: [], cortesSinFirma: [])
+        XCTAssertEqual(mezcla.filter { $0.tipo == .duplicado }.count, 1,
+                       "### lo capturado a mano encima de lo importado sí puede ser un duplicado")
+    }
 }

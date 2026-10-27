@@ -1,0 +1,99 @@
+import XCTest
+
+/// **«Importar movimientos (CSV)…» de punta a punta en el iPhone**, con la
+/// maqueta (`-modoRevision YES`: los movimientos, la importación y el corte se
+/// quedan en memoria; nada sube).
+///
+/// Necesita `pruebas/libreta-prueba.csv` en «En mi iPhone» del simulador
+/// (copiarlo a la carpeta `File Provider Storage` del AppGroup de Archivos):
+/// una libreta con Entradas y Salidas, una categoría que Tamio no tiene
+/// («Luz»), los músicos dos domingos seguidos y una fila mala. Deja capturas
+/// en `TAMIO_FOTOS` (o /tmp).
+final class ImportarMovimientosUITests: XCTestCase {
+    override func setUpWithError() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        continueAfterFailure = true
+    }
+
+    private let app = XCUIApplication()
+
+    private func foto(_ nombre: String) {
+        let dir = ProcessInfo.processInfo.environment["TAMIO_FOTOS"] ?? "/tmp"
+        try? XCUIScreen.main.screenshot().pngRepresentation
+            .write(to: URL(fileURLWithPath: "\(dir)/\(nombre).png"))
+    }
+
+    private func toque(_ dx: CGFloat, _ dy: CGFloat) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: dy)).tap()
+    }
+
+    private func boton(_ prefijo: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefijo)).firstMatch
+    }
+
+    private func bajarHasta(_ e: XCUIElement, veces: Int = 6) {
+        for _ in 0..<veces where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
+    }
+
+    func testImportarYDeshacer() {
+        app.launchArguments += ["-modoRevision", "YES", "-bloqueo.biometrico", "NO",
+                                "-prefs.idioma", "espanol", "-prefs.tema", "claro"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Ajustes"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Ajustes"].tap(); sleep(2)
+        let datos = boton("Datos")
+        bajarHasta(datos)
+        datos.tap(); sleep(2)
+        foto("mov-0-datos")
+
+        let importar = boton("Importar movimientos")
+        bajarHasta(importar)
+        XCTAssertTrue(importar.exists, "### no hay «Importar movimientos (CSV)…» en Ajustes › Datos")
+        importar.tap(); sleep(3)
+
+        // El selector de Archivos es de otro proceso: se busca por nombre.
+        toque(0.5, 0.176); sleep(1)
+        app.typeText("libreta-prueba")
+        sleep(3)
+        toque(0.176, 0.398); sleep(4)
+        let continuar = app.buttons["Continuar"].firstMatch
+        XCTAssertTrue(continuar.waitForExistence(timeout: 8), "### elegir el CSV no llevó a las columnas")
+        foto("mov-1-columnas")
+        continuar.tap(); sleep(3)
+        foto("mov-2-revisar")
+
+        // 5 que entran (1 ingreso, 4 gastos), 1 fila mala.
+        XCTAssertTrue(app.staticTexts["+$1,250.00"].exists || app.staticTexts["+$1.250,00"].exists
+                      || app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1,250.00' OR label CONTAINS '1.250,00'")).count > 0,
+                      "### el resumen no enseña la entrada de 1,250")
+        app.swipeUp(velocity: .slow); sleep(1)
+        foto("mov-3-revisar-abajo")
+        XCTAssertTrue(app.staticTexts["Luz"].exists || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Luz'")).count > 0,
+                      "### «Luz» no sale entre las categorías que Tamio no tiene")
+        app.swipeUp(velocity: .slow); sleep(1)
+        foto("mov-4-revisar-fondo")
+
+        let importarN = boton("Importar 5 movimientos")
+        XCTAssertTrue(importarN.waitForExistence(timeout: 5), "### no hay «Importar 5 movimientos»")
+        importarN.tap()
+        let listo = app.buttons["Listo"].firstMatch
+        XCTAssertTrue(listo.waitForExistence(timeout: 30), "### no llegó al «Hecho»")
+        sleep(1)
+        foto("mov-5-hecho")
+        XCTAssertTrue(app.staticTexts["5 movimientos registrados"].exists, "### el título del Hecho no dice 5")
+        listo.tap(); sleep(2)
+
+        // La importación en la lista, con su «Deshacer».
+        let deshacer = app.buttons["Deshacer"].firstMatch
+        bajarHasta(deshacer)
+        foto("mov-6-lista")
+        XCTAssertTrue(deshacer.exists, "### la importación no sale en Ajustes › Datos con «Deshacer»")
+        deshacer.tap(); sleep(1)
+        foto("mov-7-confirmar")
+        let confirmar = boton("Dar de baja 5")
+        XCTAssertTrue(confirmar.waitForExistence(timeout: 5), "### no pregunta antes de deshacer")
+        confirmar.tap(); sleep(3)
+        foto("mov-8-deshecha")
+        XCTAssertTrue(app.staticTexts["Deshecha"].waitForExistence(timeout: 10), "### no quedó marcada como deshecha")
+    }
+}
