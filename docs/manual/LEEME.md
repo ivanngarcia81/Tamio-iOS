@@ -24,6 +24,22 @@ Así se cambiaron el 26-oct las dos del capítulo 11 en inglés («Hechos» → 
 4. Mirar la página renderizada, copiar el PDF a Tamio-app `docs/manual/` y publicar
    (`git -C ~/Desktop/Tamio-app push origin pages`).
 
+## Cambiar o añadir texto sin las fuentes
+
+Así se añadió el 27-oct «Traer meses anteriores desde Excel» (`parche_importar_movimientos.py`):
+el texto se escribe sobre el PDF publicado con PyMuPDF, con Helvetica Neue sacada de
+`/System/Library/Fonts/HelveticaNeue.ttc` (fontTools), los tamaños y colores que dice
+`get_text("dict")` y las líneas base de lo que ya hay. Dos trampas:
+
+- **`page.wrap_contents()` antes de escribir.** El PDF de Chrome deja una matriz puesta al
+  final de su contenido: sin encerrarlo, lo nuevo sale diminuto y boca abajo en una esquina.
+- **Solo cabe donde la página tiene sitio.** Insertar páginas descuadra la numeración y el
+  índice; un apartado nuevo va al pie de una página con hueco, y si no cabe, hay que rehacer
+  el HTML.
+
+Después: comparar el texto de todas las páginas con el publicado (solo deben cambiar las
+tocadas), mirar las páginas renderizadas y publicar como arriba.
+
 ## Reglas del manual
 
 - **No dice dónde se paga** (3.1.3(f), `docs/APP-STORE.md`): la app lo abre, y cuenta como

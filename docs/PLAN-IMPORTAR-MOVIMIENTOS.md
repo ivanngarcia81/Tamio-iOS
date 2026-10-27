@@ -1,5 +1,8 @@
 # Importar movimientos (ingresos y gastos) desde CSV · plan del 27-oct-2026
 
+> **HECHO el 27-oct** en el iPhone, el iPad y el Mac (`05aa336` … `725811c`), probado contra la
+> Iglesia de prueba. Lo que se hizo y cómo se verificó: CONTEXTO §0.-58.
+
 **Por qué:** una iglesia que llevaba la tesorería en Excel solo podía traer
 personas y aportes. Los gastos y los ingresos generales (ofrenda del culto,
 ventas) había que capturarlos a mano. La pantalla de acceso prometía «Importa
