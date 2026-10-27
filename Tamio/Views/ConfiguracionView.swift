@@ -1587,6 +1587,7 @@ private struct SeccionDatos: View {
         }
         .background(Color(.systemGroupedBackground))
         .scrollEdgeEffectStyle(.soft, for: .all)
+        .cargaImportaciones()
     }
 }
 

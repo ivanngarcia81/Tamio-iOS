@@ -96,4 +96,61 @@ final class ImportarMovimientosUITests: XCTestCase {
         foto("mov-8-deshecha")
         XCTAssertTrue(app.staticTexts["Deshecha"].waitForExistence(timeout: 10), "### no quedó marcada como deshecha")
     }
+    // MARK: - Contra el servidor
+
+    /// **Escriben en la Iglesia de prueba de verdad**, así que solo corren si
+    /// se piden: `TEST_RUNNER_TAMIO_SERVIDOR=1`. Importa
+    /// `pruebas/servidor-prueba.csv` (tres movimientos «PRUEBA … importada»
+    /// de este mes, categorías del catálogo: ni apertura ni categorías nuevas)
+    /// y espera a que suba. Lo que llegó se mira con SQL; después se corre
+    /// `testDeshacerContraElServidor` y se vuelve a mirar.
+    private func conSesion() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TAMIO_SERVIDOR"] == "1",
+                          "escribe en el servidor: TEST_RUNNER_TAMIO_SERVIDOR=1")
+        app.launchArguments += ["-bloqueo.biometrico", "NO", "-prefs.idioma", "espanol", "-prefs.tema", "claro"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Ajustes"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Ajustes"].tap(); sleep(2)
+        let datos = boton("Datos")
+        bajarHasta(datos)
+        datos.tap(); sleep(2)
+    }
+
+    func testImportarContraElServidor() throws {
+        try conSesion()
+        let importar = boton("Importar movimientos")
+        bajarHasta(importar)
+        importar.tap(); sleep(3)
+        toque(0.5, 0.176); sleep(1)
+        app.typeText("servidor-prueba")
+        sleep(3)
+        toque(0.176, 0.398); sleep(4)
+        let continuar = app.buttons["Continuar"].firstMatch
+        XCTAssertTrue(continuar.waitForExistence(timeout: 8), "### elegir el CSV no llevó a las columnas")
+        continuar.tap(); sleep(3)
+        foto("srv-1-revisar")
+        let importarN = boton("Importar 3 movimientos")
+        XCTAssertTrue(importarN.waitForExistence(timeout: 5), "### no hay «Importar 3 movimientos»")
+        importarN.tap()
+        let listo = app.buttons["Listo"].firstMatch
+        XCTAssertTrue(listo.waitForExistence(timeout: 60), "### no llegó al «Hecho»")
+        foto("srv-2-hecho")
+        listo.tap(); sleep(2)
+        foto("srv-3-lista")
+    }
+
+    func testDeshacerContraElServidor() throws {
+        try conSesion()
+        let deshacer = app.buttons["Deshacer"].firstMatch
+        bajarHasta(deshacer)
+        foto("srv-3b-antes-de-deshacer")
+        XCTAssertTrue(deshacer.waitForExistence(timeout: 10), "### no hay importación que deshacer")
+        deshacer.tap(); sleep(1)
+        let confirmar = boton("Dar de baja 3")
+        XCTAssertTrue(confirmar.waitForExistence(timeout: 5), "### no pregunta antes de deshacer")
+        confirmar.tap()
+        XCTAssertTrue(app.staticTexts["Deshecha"].waitForExistence(timeout: 60), "### no quedó deshecha")
+        sleep(5)
+        foto("srv-4-deshecha")
+    }
 }

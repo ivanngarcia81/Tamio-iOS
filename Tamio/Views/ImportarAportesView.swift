@@ -53,6 +53,7 @@ struct AjustesDatosView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .cargaImportaciones()
         .navigationTitle(L.t("Datos", "Data"))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -80,10 +81,11 @@ struct AjustesDatosView: View {
 /// **Cada importación de movimientos, con su «Deshacer».** Una fila por
 /// archivo: cuántos entraron, cuándo y quién. Deshacer da de baja todo lo que
 /// entró con él (y su corte), después de preguntarlo. Sirve igual en la lista
-/// del iPhone y en el grupo del iPad: son filas sueltas.
+/// del iPhone y en el grupo del iPad: son filas sueltas, y por eso la carga la
+/// hace quien la contiene (`.cargaImportaciones()`), no ella.
 struct ListaImportaciones: View {
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
-    @State private var lista: [ImportacionFila] = []
+    private var lista: [ImportacionFila] { ImportacionesVivas.compartida.lista }
     @State private var aDeshacer: ImportacionFila?
     @State private var deshaciendo: String?
 
@@ -120,13 +122,6 @@ struct ListaImportaciones: View {
             Text(L.t("Se da de baja todo lo que entró con «\(imp.archivo)». Queda anotado en el Registro.",
                      "Everything that came in with “\(imp.archivo)” is deleted. It’s noted in the Log."))
         }
-        .task { lista = await Importaciones.lista() }
-        .onChange(of: MotorSincronizacion.compartido.ultimaSincronizacion) {
-            Task { lista = await Importaciones.lista() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: Importaciones.cambio)) { _ in
-            Task { lista = await Importaciones.lista() }
-        }
     }
 
     private func detalle(_ imp: ImportacionFila) -> String {
@@ -141,9 +136,20 @@ struct ListaImportaciones: View {
         Task { @MainActor in
             try? await Importaciones.deshacer(imp)
             await MotorSincronizacion.compartido.sincronizar()
-            lista = await Importaciones.lista()
+            await ImportacionesVivas.compartida.recargar()
             deshaciendo = nil
         }
+    }
+}
+
+extension View {
+    /// Carga la lista de importaciones al aparecer y tras cada sincronización.
+    func cargaImportaciones() -> some View {
+        self
+            .task { await ImportacionesVivas.compartida.recargar() }
+            .onChange(of: MotorSincronizacion.compartido.ultimaSincronizacion) {
+                Task { await ImportacionesVivas.compartida.recargar() }
+            }
     }
 }
 

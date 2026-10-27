@@ -260,6 +260,21 @@ final class MovimientosViewModel {
 
 // MARK: - Importar movimientos desde un CSV
 
+/// **La lista de importaciones que enseña Ajustes › Datos**, viva. Estaba en
+/// un `@State` de la propia lista con su `.task` colgado del `ForEach`, y un
+/// `ForEach` vacío no pinta nada, así que la carga no corría nunca: al abrir la
+/// app la importación de ayer no salía (visto el 27-oct contra el servidor).
+/// La cargan las pantallas que la contienen y la refresca cada importación.
+@MainActor
+@Observable
+final class ImportacionesVivas {
+    static let compartida = ImportacionesVivas()
+    private(set) var lista: [ImportacionFila] = []
+    private init() {}
+
+    func recargar() async { lista = await Importaciones.lista() }
+}
+
 /// **Importar y deshacer una importación de movimientos** (paso 4 de
 /// `docs/PLAN-IMPORTAR-MOVIMIENTOS.md`). Lo que analiza
 /// `ImportadorMovimientos` entra aquí ya revisado por quien importa.
@@ -281,9 +296,6 @@ enum Importaciones {
     /// normal, sin un solo movimiento detrás.
     private static var deLaMaqueta: [ImportacionFila] = []
 
-    /// Avisa de que una importación se creó, cambió o se deshizo: la lista de
-    /// Ajustes › Datos estaba abierta debajo de la hoja y no se enteraba.
-    static let cambio = Notification.Name("Importaciones.cambio")
 
     /// Las importaciones de la iglesia, la más reciente primero.
     static func lista() async -> [ImportacionFila] {
@@ -431,7 +443,7 @@ enum Importaciones {
     }
 
     private static func guardar(_ imp: ImportacionFila, operacion: OperacionPendiente.Operacion) async throws {
-        defer { NotificationCenter.default.post(name: cambio, object: nil) }
+        defer { Task { await ImportacionesVivas.compartida.recargar() } }
         if ModoRevision.sinLogin {
             deLaMaqueta.removeAll { $0.id == imp.id }
             deLaMaqueta.append(imp)
