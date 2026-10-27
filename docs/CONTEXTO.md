@@ -120,8 +120,16 @@ Plan en `docs/PLAN-IMPORTAR-MOVIMIENTOS.md`. Las cuatro, las recomendadas:
   now read correctly when importing gifts.»
 - **Mac:** el mismo sin la frase del comprobante, y «Configuración › Datos» / «Settings › Data».
 
+### Las versiones (de `d92dc81`, worktree limpio)
+- **iOS 1.0.10 (2026102701)** en `~/Desktop/Tamio-ipa/Tamio.ipa` (SHA `7a85d298…9073`): Apple
+  Distribution, `get-task-allow` falso, sin `ProvisionedDevices`, el permiso de cámara nuevo. La 1.0.9
+  en `anterior-2026102602`.
+- **Mac 1.0.9 (2026102701)** en `~/Desktop/Tamio-mac/Tamio.pkg` (SHA `4d98d9e5…6ee9`, universal,
+  «3rd Party Mac Developer Installer»). La 1.0.8 en `anterior-2026102601`. **Sin DMG nuevo.**
+- **Falta que Iván las suba** con Transporter y pegue el What's New de arriba. **Siguiente build >
+  2026102701** en las dos.
+
 ### Queda
-- Hacer IPA y pkg con el What's New de arriba cuando Iván lo diga.
 - Instalar la Debug en el iPhone (cámara real del comprobante, importar un archivo suyo).
 - Si Iván quiere: acortar «Persona (aportante o pagado a)», que en iPhone/iPad empuja su selector abajo.
 
