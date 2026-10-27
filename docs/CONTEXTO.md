@@ -5,13 +5,97 @@ de un mes— no empiece de cero. **No es documentación del código**: eso ya es
 en los comentarios y en los mensajes de commit, que en este proyecto explican
 el porqué y no el qué. Aquí va lo que NO se deduce leyendo el repo.
 
-Última actualización: **26 de octubre de 2026** (§0.-56: el interruptor del banco por iglesia en tamio.church/admin, la función `admin-tamio` v4; «Acts 2:42-47» en la maqueta en inglés, `6593d2f`; Iván subió la Mac 1.0.7 y la iOS 1.0.8). Antes: **25 de octubre de 2026, noche** (§0.-55: el banco encendido en las iglesias en dólares menos la del revisor, las iglesias que nacen en USD — la primera que compró Tamio estaba en pesos —, `329eef0`; Mac 1.0.7 e iOS 1.0.8, 2026102501, hechos; el DMG publicado). Antes: **25 de octubre de 2026** (§0.-54: el manual de uso en PDF, en español y en inglés, publicado en tamio.church/manual y enlazado desde la app — fila en Cuenta del iPhone y del iPad, primero del menú Ayuda del Mac —, `76e5fec`). Antes: **23 de octubre de 2026** (§0.-53: la segunda firma a pantalla entera, que en el iPad dejaba ver el total, `e4908e3`; instalada en el iPhone y el iPad; Apple aprobó la 1.0.6 y el IPA 1.0.7, 2026102301, hecho). Antes: **22 de octubre de 2026, noche** (§0.-52: el panel de administración en tamio.church/admin para dar, cambiar y terminar cortesías desde el teléfono, la función `admin-tamio` y la tabla `cortesias`). Antes: **22 de octubre de 2026** (§0.-51: la segunda firma del corte que el iPhone no enseñaba tras depositar, `f60673a`; los campos vaciados que nunca llegaban al servidor, `9c08e49`; Hecha y Desmarcar en la Agenda del iPhone, `89a8877`; y los detalles de la letra de accesibilidad, `1b63a05`; las cinco ramas en `1b63a05`). Antes: **18 de octubre de 2026, más noche** (§0.-50: «Completar datos…» para los borradores de carta con huecos, como CAR-2026-0007, `75f425f`; quien predica como un solo dato en el campo Predica y en el rol, `6885d3d`; y «Desmarcar» en la Agenda del iPad, `33913b7`). Antes: **18 de octubre de 2026, noche** (§0.-49: los seis detalles que §0.-48 dejó en «Queda» — el foco que saltaba a «Filtrar», la «y» de las listas, Dirige que no se cambiaba, el aviso del folio, desmarcar una actividad y los renglones de firma del iPhone — y la Agenda del Mac que no se repintaba; `3ae3a77`). Antes: **18 de octubre de 2026** (§0.-48: las escrituras del Mac probadas contra Supabase, el folio del servidor que emitir pisaba, las actas que se firman con los nombres puestos en los tres aparatos y el logo de Plaid en Ingresos y Gastos del Mac; las cinco ramas en `0e049ab`). Antes: **17 de octubre de 2026, noche** (§0.-47: el Mac rediseñado con el handoff 9 — las 13 pantallas, 8a–8m —; §0.-46: la Agenda del iPad con el calendario grande, 4t; §0.-45: las pantallas del iPhone, la letra grande propia de la app y el recorrido del iPad; `mac-target` empujada en `f380550`). Antes: **16 de octubre de 2026** (§0.-44: Diezmo y Donativo con iconos de dinero, las cinco ramas empujadas en `7586782` e instalada en el iPad y el iPhone de Iván). Antes: **16 de octubre de 2026, madrugada** (§0.-43: lo pendiente del handoff 8 — inglés, letra AX y el deslizar tocado —, el iPad en horizontal y el inspector del Mac legible). Antes: **15 de octubre de 2026, de madrugada** (§0.-42: el handoff 9 en el iPad — Actas, Registro de servicios y Cartas de Secretaría —, con el borrador del acta que se completa desde la ficha, el rol por puesto y «Firmar» en la carta). Antes, la misma noche (§0.-41: el iPad en vertical y en ventana estrecha sin fichas apretadas, y el handoff 8 en el teléfono — Registro, su entrada, Depósitos y Por revisar —). Antes, el mismo día (§0.-40: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro con claves nuevas en los apuntes, Por revisar —, los logos de Plaid, su QA, los aportes en hora de Eastern y las cinco ramas unidas en `e7df400`). Antes, el mismo día (§0.-39: el handoff 6 en el iPad: Depósitos con la ficha que sugiere meter el efectivo suelto, y Reportes e Informes de membresía sin columna del medio). Antes: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
+Última actualización: **26 de octubre de 2026, noche** (§0.-57: el historial de cada movimiento en los tres aparatos, con las ediciones que apunta la base — tabla `transaction_historial` y su disparador, migración aplicada —, `41e150b` y `9503354`; iOS 1.0.9 (2026102602) y Mac 1.0.8 (2026102601) subidas). Antes: **26 de octubre de 2026** (§0.-56: el interruptor del banco por iglesia en tamio.church/admin, la función `admin-tamio` v4; «Acts 2:42-47» en la maqueta en inglés, `6593d2f`; Iván subió la Mac 1.0.7 y la iOS 1.0.8). Antes: **25 de octubre de 2026, noche** (§0.-55: el banco encendido en las iglesias en dólares menos la del revisor, las iglesias que nacen en USD — la primera que compró Tamio estaba en pesos —, `329eef0`; Mac 1.0.7 e iOS 1.0.8, 2026102501, hechos; el DMG publicado). Antes: **25 de octubre de 2026** (§0.-54: el manual de uso en PDF, en español y en inglés, publicado en tamio.church/manual y enlazado desde la app — fila en Cuenta del iPhone y del iPad, primero del menú Ayuda del Mac —, `76e5fec`). Antes: **23 de octubre de 2026** (§0.-53: la segunda firma a pantalla entera, que en el iPad dejaba ver el total, `e4908e3`; instalada en el iPhone y el iPad; Apple aprobó la 1.0.6 y el IPA 1.0.7, 2026102301, hecho). Antes: **22 de octubre de 2026, noche** (§0.-52: el panel de administración en tamio.church/admin para dar, cambiar y terminar cortesías desde el teléfono, la función `admin-tamio` y la tabla `cortesias`). Antes: **22 de octubre de 2026** (§0.-51: la segunda firma del corte que el iPhone no enseñaba tras depositar, `f60673a`; los campos vaciados que nunca llegaban al servidor, `9c08e49`; Hecha y Desmarcar en la Agenda del iPhone, `89a8877`; y los detalles de la letra de accesibilidad, `1b63a05`; las cinco ramas en `1b63a05`). Antes: **18 de octubre de 2026, más noche** (§0.-50: «Completar datos…» para los borradores de carta con huecos, como CAR-2026-0007, `75f425f`; quien predica como un solo dato en el campo Predica y en el rol, `6885d3d`; y «Desmarcar» en la Agenda del iPad, `33913b7`). Antes: **18 de octubre de 2026, noche** (§0.-49: los seis detalles que §0.-48 dejó en «Queda» — el foco que saltaba a «Filtrar», la «y» de las listas, Dirige que no se cambiaba, el aviso del folio, desmarcar una actividad y los renglones de firma del iPhone — y la Agenda del Mac que no se repintaba; `3ae3a77`). Antes: **18 de octubre de 2026** (§0.-48: las escrituras del Mac probadas contra Supabase, el folio del servidor que emitir pisaba, las actas que se firman con los nombres puestos en los tres aparatos y el logo de Plaid en Ingresos y Gastos del Mac; las cinco ramas en `0e049ab`). Antes: **17 de octubre de 2026, noche** (§0.-47: el Mac rediseñado con el handoff 9 — las 13 pantallas, 8a–8m —; §0.-46: la Agenda del iPad con el calendario grande, 4t; §0.-45: las pantallas del iPhone, la letra grande propia de la app y el recorrido del iPad; `mac-target` empujada en `f380550`). Antes: **16 de octubre de 2026** (§0.-44: Diezmo y Donativo con iconos de dinero, las cinco ramas empujadas en `7586782` e instalada en el iPad y el iPhone de Iván). Antes: **16 de octubre de 2026, madrugada** (§0.-43: lo pendiente del handoff 8 — inglés, letra AX y el deslizar tocado —, el iPad en horizontal y el inspector del Mac legible). Antes: **15 de octubre de 2026, de madrugada** (§0.-42: el handoff 9 en el iPad — Actas, Registro de servicios y Cartas de Secretaría —, con el borrador del acta que se completa desde la ficha, el rol por puesto y «Firmar» en la carta). Antes, la misma noche (§0.-41: el iPad en vertical y en ventana estrecha sin fichas apretadas, y el handoff 8 en el teléfono — Registro, su entrada, Depósitos y Por revisar —). Antes, el mismo día (§0.-40: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro con claves nuevas en los apuntes, Por revisar —, los logos de Plaid, su QA, los aportes en hora de Eastern y las cinco ramas unidas en `e7df400`). Antes, el mismo día (§0.-39: el handoff 6 en el iPad: Depósitos con la ficha que sugiere meter el efectivo suelto, y Reportes e Informes de membresía sin columna del medio). Antes: **14 de octubre de 2026, noche** (§0.-38: el Banco del iPad con la ficha del handoff 4, «Crear gasto» de un toque y las filas de vuelo en las tres listas; y el handoff 5, la línea emparejada del iPhone que compara banco y Tamio). Antes, la tarde del mismo día (§0.-37: los chips del Banco en el iPad, los ⋯ de las tarjetas probados y el Banco en Split View). Antes, el mismo día (§0.-36: las tarjetas del iPhone, las filas de vuelos del iPad y el Banco en tarjetas). Antes: **8 de octubre de 2026** (§0.-35: Plaid en producción, el segundo factor, el primer banco real y el iPhone 1.0.4). Antes: **4 de octubre de 2026** (§0.-34: los roles e iconos de la Mac, el QA de la Mac y sus arreglos, la Mac 1.0.3 publicada, la 1.0.4 y su DMG, y tamio.church en español). Antes: **30 de septiembre de 2026, noche** (§0.-33: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2). Antes, el mismo día (§0.-32: la 1.0.1 publicada, el paquete y las capturas del Mac listos, Tamio-iOS privado y el precio con Plaid). Antes: **29 de septiembre de 2026, tarde** (§0.-31: Tamio Church 1.0 aprobada y publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la app de Tauri con cuentas abandonada). Antes: **29 de septiembre de 2026, madrugada** (§0.-30: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos). Antes: **28 de septiembre de 2026** (§0.-29: los mosaicos del iPhone, el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac). Antes: **27 de septiembre de 2026, noche** (§0.-28: el solo lectura visto en el iPhone y el iPad, el aviso que se callaba, las franjas legibles, el Registro del tesorero y el DMG 2026092702 publicado). Antes, el mismo día (§0.-27: los detalles del Mac, el Llavero nuevo, el contraste de los botones y la vista previa, y la suscripción: cómo se cancela, el webhook y el modo solo lectura). Antes: **24 de septiembre de 2026, noche** (§0.-26: la iglesia del revisor en inglés, el IPA y el paquete del Mac, los handoffs 8 y 9 en el Mac, y la ficha de la iglesia subiendo solo lo cambiado). Antes, el mismo día: §0.-25, los tres puntos, «Trae tus datos» en los tres aparatos, la suite en los aparatos físicos y la iglesia del revisor restaurada. Antes: **21 de septiembre de 2026** (§0.-22, el aviso de las
 variables, el candado y Configuración entera; §0.-21, el ⌘N contextual,
 la primera hoja de Membresía y el estado traducido; §0.-20, las dos primeras acciones del Mac; §0.-19, las
 plantillas que no faltaban; §0.-18, la app de Mac). Lo anterior: las capturas y la
 ficha en §0.-17, lo técnico de la subida en §0.-16, lo de interfaz en §0.-15
 —verificado en el iPhone físico— y la pasada grande sigue siendo la segunda de
 QA del iPhone, del 12 al 14 (§0.-11).
+
+---
+
+## 0.-57 El historial de cada movimiento, con las ediciones, y las versiones iOS 1.0.9 y Mac 1.0.8 · 26 de octubre, tarde y noche
+
+**El chat en una línea:** «No es un fallo?» (la tarjeta «Rastro de auditoría» del iPhone decía
+«todavía no se guarda» en TODOS los movimientos, foto de Iván); «Si» al paso 1; «Míralo en la
+Mac, comitealo y publica el PDF y sigue con el paso 2»; Iván pegó la migración en el editor SQL;
+«comitealo y empujalo» y los paquetes; «Ambas están en el App Store» (subidas); instalada en el
+iPhone. Las cinco ramas en `9503354`, empujadas.
+
+### Antes, el mismo día
+- **Un aporte importado sin concepto entra como «Otro»** del catálogo (`a1df088`). Entraba como
+  «Aporte» o «Gift» según el idioma de quien importaba: texto suelto, en gris y fuera de «Otro»
+  en los reportes. `pruebas/ConceptoVacioDeUnAporteTests.swift` falla sin el arreglo.
+- **`docs/manual/`** (`9167ab9`): las fuentes del PDF (HTML y CSS) se perdieron con la carpeta
+  temporal de la sesión que lo hizo. `LEEME.md`, `capturar.sh`, `PruebasDelManual.swift` y
+  `cambiar_imagen.py` permiten rehacer una captura en el simulador con la maqueta y cambiarla
+  dentro del PDF sin tocar las demás páginas.
+- **El manual en inglés con «Acts 2:42-47»** en las capturas del capítulo 11: PUBLICADO
+  (Tamio-app `pages` `b2682d8`; el PDF que sirve tamio.church/manual coincide con el local).
+- **Mac: el método traducido en Actividad reciente de Inicio** (`d3262be`): salía
+  «Folio 28 · Efectivo» con la app en inglés; ahora usa `subtitulo`.
+
+### Paso 1: el historial con lo que sí se guarda (`41e150b`)
+- `Movimiento.auditoria` se armaba en memoria y no se guardaba en ningún sitio: el iPhone decía
+  «todavía no se guarda» siempre y el Mac no enseñaba la sección nunca.
+- Ahora los tres aparatos arman el mismo historial (`Movimiento.historial(corte:linea:eventos:)`):
+  quién lo registró y cuándo, el corte, el depósito y el banco (el banco solo con permiso
+  `veBanco`). Lo que solo tiene día va al final de ese día. Mac: `HistorialMovimientoMac` en
+  `InspectorTamio.swift`. iPhone: tarjeta «HISTORIAL»; de paso las dos tarjetas se igualan de
+  verdad (el alto se imponía fuera de `Tarjeta`).
+
+### Paso 2: las ediciones las apunta la base (`9503354`)
+- **Migración `supabase/migrations/20261026_el_historial_de_cada_movimiento.sql`, APLICADA** por
+  Iván en el editor SQL el 26-oct (a mí el permiso no me dejó `apply_migration` en producción).
+  Tabla `public.transaction_historial` (`tx_uid`, `accion`, `cambios` jsonb `{"campo": [antes,
+  después]}`, `quien`, `quien_id`, `updated_at` como cursor) y disparador `z_historial` AFTER
+  INSERT OR UPDATE en `transactions` (`tx_apuntar_historial`, SECURITY DEFINER).
+- **Por qué en la base y no en las apps:** ve todas las escrituras (web, iPhone, iPad, Mac y las
+  versiones ya publicadas) sin cambiar el web. **Por qué no en `registro`:** las apps publicadas
+  convierten un `tipo` desconocido en una nota vacía (`TipoSuceso(clave:)`).
+- **Acciones:** creado, editado (monto, tipo, categoría, subcategoría, fecha, método, persona,
+  beneficiario, rfc, concepto, detalle, notas), aprobado, devuelto, pendiente, comprobante,
+  eliminado, restaurado. **No apunta cambios de forma:** '' por null, «Cash» por «Efectivo», la
+  fecha con hora del iPhone frente al día del web, ni el upsert idéntico de cada guardado.
+- **Solo se lee** (política igual que `tx_select`); nadie escribe a mano (42501). El cuerpo va en
+  `exception when others then raise warning`: si apuntar falla, el movimiento se guarda igual.
+- **Las apps:** tabla local `movimientoHistorial` (migración GRDB `v32_historialMovimiento`, sin
+  `borrado` a propósito), paso «Historial de movimientos» en `MotorSincronizacion` justo tras
+  Movimientos (páginas de 500, cursor `movimientoHistorial`). Sin la tabla en el servidor
+  (PGRST205/42P01) el paso se calla: la Mac sincronizó en verde antes de aplicarla. La ficha junta
+  los eventos con lo deducido; con un `creado` del servidor, el «Registrado por» deducido sobra.
+- **Probado:** `supabase/pruebas/historial_de_movimientos.sql` (acaba en rollback; hace falta MCP o
+  psql) 9 de 9 antes y después de aplicar, sin dejar nada. `pruebas/HistorialDeMovimientoTests.swift`
+  5 de 5, y las 27 que recorren las tablas locales. **Prueba real:** nota «Prueba del historial» al
+  Folio 24 de la Iglesia de prueba como su administrador (el Mac no edita movimientos); la Mac bajó
+  la línea y la ficha dice «Edited by Ivan Garcia · Notes: — → Prueba del historial · Oct 26,
+  17:34». **La nota sigue puesta.**
+- **Límites:** un movimiento capturado sin conexión sale «Registrado» a la hora en que subió; los
+  de antes del 26-oct no tienen ediciones. «Method: Cheque 12 → Cash» deja «Cheque 12» sin traducir
+  (`Catalogos.etiquetaDeMetodo` no traduce un cheque con número; igual en la columna de la tabla).
+
+### Las versiones (de `9503354`)
+- **iOS 1.0.9 (2026102602)** en `~/Desktop/Tamio-ipa/Tamio.ipa` (SHA `db2e9cb0…a255`). La
+  2026102601 la rechazó Transporter: «bundle version must be higher than the previously uploaded
+  version: 2026102601» (-19232); está en `anterior-2026102601-rechazada`. La 1.0.8 en
+  `anterior-2026102501`.
+- **Mac 1.0.8 (2026102601)** en `~/Desktop/Tamio-mac/Tamio.pkg` (SHA `f5453959…215f`, universal).
+  La 1.0.7 ya estaba en la tienda; sus paquetes y el DMG, en `anterior-2026102501`. **Sin DMG
+  nuevo** para la web.
+- **Las dos SUBIDAS por Iván el 26-oct.** What's New: «El historial de cada movimiento ahora
+  muestra quién lo registró, lo editó, lo aprobó o lo dio de baja, y qué cambió exactamente (por
+  ejemplo, el importe de $400 a $450). Un aporte importado sin concepto entra como «Otro».» /
+  «Each transaction's history now shows who recorded, edited, approved or deleted it, and exactly
+  what changed (for example, the amount from $400 to $450). An imported contribution with no
+  description is filed as "Other."»
+- **Debug de `9503354` instalada en el iPhone** (el iPad no, por ahora).
+
+### Queda
+- Esperar a Apple con iOS 1.0.9 y Mac 1.0.8. **Siguiente build > 2026102602.**
+- El DMG 1.0.8 para tamio.church, si Iván lo quiere.
+- El web podría enseñar el mismo historial (opcional).
+- Traducir el método «Cheque N».
 
 ---
 
