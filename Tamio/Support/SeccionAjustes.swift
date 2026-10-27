@@ -131,8 +131,8 @@ enum SeccionAjustes: String, CaseIterable, Identifiable, Hashable {
             return L.t("La cuenta de la iglesia conectada por Plaid, en solo lectura, para comparar los libros con el banco.",
                        "The church account connected through Plaid, read-only, to compare the books with the bank.")
         case .datos:
-            return L.t("Traer a las personas de la iglesia desde un Excel u otro sistema, y las plantillas para hacerlo.",
-                       "Bring the church’s people in from Excel or another system, and the templates to do it.")
+            return L.t("Traer desde un Excel u otro sistema a las personas de la iglesia, sus aportes y los ingresos y gastos, y las plantillas para hacerlo.",
+                       "Bring in the church’s people, their gifts and its income and expenses from Excel or another system, and the templates to do it.")
         case .preferencias:
             return L.t("Apariencia, idioma y tamaño de texto de la aplicación.",
                        "Appearance, language, and text size of the app.")

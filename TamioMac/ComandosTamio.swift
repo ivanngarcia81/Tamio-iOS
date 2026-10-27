@@ -88,6 +88,10 @@ struct ComandosTamio: Commands {
             }
             .disabled(!(Permisos.vigentes(sesion).administraPadron
                         && Permisos.vigentes(sesion).ve(.tesoreria)))
+            Button(L.t("Importar movimientos (CSV)…", "Import transactions (CSV)…")) {
+                estado.pidiendoImportarMovimientos = true
+            }
+            .disabled(!Importaciones.puedeImportar(Permisos.vigentes(sesion)))
             Button(L.t("Descargar las plantillas…", "Download the templates…")) {
                 PlantillaImportar.guardarAmbas()
             }

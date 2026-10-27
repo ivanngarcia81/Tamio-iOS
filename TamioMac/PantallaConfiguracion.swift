@@ -1011,6 +1011,29 @@ struct PantallaConfiguracion: View {
         }
         Nota(L.t("Desde un CSV de Excel, de Google o de otro sistema. Si importas el mismo archivo dos veces, no se duplica nadie. Los aportes, siempre después de las personas.",
                  "From a CSV from Excel, Google or another system. Importing the same file twice won’t duplicate anyone. Gifts always go after people."))
+
+        if Importaciones.puedeImportar(p) {
+            let importaciones = ImportacionesVivas.compartida.lista
+            Grupo(titulo: L.t("INGRESOS Y GASTOS", "INCOME AND EXPENSES")) {
+                FilaBoton(L.t("Importar movimientos (CSV)…", "Import transactions (CSV)…")) {
+                    estado.pidiendoImportarMovimientos = true
+                }
+                FilaBoton(L.t("Descargar la plantilla de movimientos", "Download the transactions template"),
+                          ultimo: importaciones.isEmpty) {
+                    PlantillaImportar.guardar(.movimientos)
+                }
+                ForEach(importaciones) { imp in
+                    FilaImportacionMac(imp: imp, permisos: p, miId: sesion?.perfil.id ?? "",
+                                       ultimo: imp.id == importaciones.last?.id)
+                }
+            }
+            .task { await ImportacionesVivas.compartida.recargar() }
+            .onChange(of: MotorSincronizacion.compartido.ultimaSincronizacion) {
+                Task { await ImportacionesVivas.compartida.recargar() }
+            }
+            Nota(L.t("Lo que ya llevabas en Excel o en otro programa. Los ingresos entran como ya depositados, y una importación se puede deshacer entera.",
+                     "What you already kept in Excel or another program. Income comes in as already deposited, and an import can be undone entirely."))
+        }
     }
 
     // MARK: Zona de riesgo
@@ -1276,6 +1299,74 @@ struct Grupo<C: View>: View {
             }
             VStack(spacing: 0) { contenido() }
                 .tarjetaMac(18)
+        }
+    }
+}
+
+/// **Una importación de movimientos, con su «Deshacer»** (Configuración ›
+/// Datos). Deshacer da de baja todo lo que entró con ella y su corte, después
+/// de preguntarlo; un tesorero sin permiso de borrar, solo lo suyo.
+struct FilaImportacionMac: View {
+    let imp: ImportacionFila
+    let permisos: Permisos
+    let miId: String
+    var ultimo = false
+
+    @State private var preguntando = false
+    @State private var deshaciendo = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(imp.archivo.isEmpty ? L.t("Archivo sin nombre", "Unnamed file") : imp.archivo)
+                        .font(.system(size: 15.5))
+                        .strikethrough(imp.deshechaEn != nil)
+                        .lineLimit(1)
+                    Text(detalle).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 12)
+                if imp.deshechaEn != nil {
+                    Text(L.t("Deshecha", "Undone")).font(.system(size: 13)).foregroundStyle(.secondary)
+                } else if deshaciendo {
+                    ProgressView().controlSize(.small)
+                } else if Importaciones.puedeDeshacer(imp, permisos: permisos, miId: miId) {
+                    Button(L.t("Deshacer…", "Undo…")) { preguntando = true }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Paleta.negativo)
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 56)
+            if !ultimo { Divider().padding(.leading, 16) }
+        }
+        .confirmationDialog(L.t("¿Deshacer esta importación?", "Undo this import?"),
+                            isPresented: $preguntando, titleVisibility: .visible) {
+            Button(imp.movimientos == 1 ? L.t("Dar de baja 1 movimiento", "Delete 1 transaction")
+                                        : L.t("Dar de baja \(imp.movimientos) movimientos", "Delete \(imp.movimientos) transactions"),
+                   role: .destructive) { deshacer() }
+            Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(L.t("Se da de baja todo lo que entró con «\(imp.archivo)». Queda anotado en el Registro.",
+                     "Everything that came in with “\(imp.archivo)” is deleted. It’s noted in the Log."))
+        }
+    }
+
+    private var detalle: String {
+        let n = imp.movimientos == 1 ? L.t("1 movimiento", "1 transaction")
+                                     : L.t("\(imp.movimientos) movimientos", "\(imp.movimientos) transactions")
+        let cuando = Fechas.desdeTexto(imp.creadaEn).map(Fechas.corta) ?? ""
+        return [n, cuando, imp.creadaPor ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func deshacer() {
+        deshaciendo = true
+        Task { @MainActor in
+            try? await Importaciones.deshacer(imp)
+            await MotorSincronizacion.compartido.sincronizar()
+            await ImportacionesVivas.compartida.recargar()
+            deshaciendo = false
         }
     }
 }

@@ -294,8 +294,8 @@ struct BienvenidaView: View {
          .init(icono: "square.and.arrow.down.fill",
                titulo: L.t("Tus datos, seguros y portables",
                            "Your data, safe and portable"),
-               texto: L.t("Funciona sin señal y sincroniza al volver. Importa tu lista de personas y sus aportes desde CSV, exporta todo cuando quieras y guarda respaldos cifrados.",
-                          "Works with no signal and syncs when it comes back. Import your people and their gifts from CSV, export everything whenever you want and keep encrypted backups."))]
+               texto: L.t("Funciona sin señal y sincroniza al volver. Importa desde CSV a tu gente y los meses anteriores, exporta todo cuando quieras y guarda respaldos cifrados.",
+                          "Works with no signal and syncs when it comes back. Import your people and past months from CSV, export everything whenever you want and keep encrypted backups."))]
     }
 
     private var esUltima: Bool { paso == diapositivas.count - 1 }

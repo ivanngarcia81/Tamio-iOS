@@ -253,6 +253,13 @@ struct ImportarPersonasMac: ViewModifier {
                 estado.pidiendoImportarAportes = false
                 if puedeAportes { tipo = .aportes; eligiendo = true }
             }
+            // Los movimientos, quien escribe en Tesorería (administrador y
+            // tesorero), como en el iPhone.
+            .onChange(of: estado.pidiendoImportarMovimientos, initial: true) { _, pedido in
+                guard pedido else { return }
+                estado.pidiendoImportarMovimientos = false
+                if Importaciones.puedeImportar(Permisos.vigentes(sesion)) { tipo = .movimientos; eligiendo = true }
+            }
             // Se deja elegir cualquier archivo para poder DECIR qué pasa con
             // un PDF o un Excel, en vez de enseñarlos apagados sin explicación.
             .fileImporter(isPresented: $eligiendo,
@@ -271,9 +278,8 @@ struct ImportarPersonasMac: ViewModifier {
                     HojaImportarAportes(documento: p.documento, archivo: p.archivo, vm: vm,
                                         irA: { estado.seccion = $0 })
                 case .movimientos:
-                    // Los movimientos todavía no se importan en el Mac: nadie
-                    // enciende este tipo aquí (docs/PLAN-IMPORTAR-MOVIMIENTOS.md).
-                    EmptyView()
+                    HojaImportarMovimientosMac(documento: p.documento, archivo: p.archivo, vm: vm,
+                                               irA: { estado.seccion = $0 })
                 }
             }
             .alert(L.t("No se pudo leer el archivo", "Couldn’t read the file"),
@@ -1260,6 +1266,491 @@ private struct HojaImportarAportes: View {
             let motor = MotorSincronizacion.compartido
             fase = .hecho(cuantos: cuantos, total: suma, anios: anios,
                           sinConexion: motor.haFallado || motor.pendientes > 0)
+        }
+    }
+}
+
+// MARK: - Importar movimientos
+
+/// **La hoja de importar ingresos y gastos** en el Mac. La misma forma que la
+/// de aportes —columnas y «qué va a pasar» en una hoja, el dinero en una
+/// franja fija arriba, el Hecho dentro— y lo mismo que decide la del iPhone
+/// (`HojaImportarIOS`): el orden de las fechas si el archivo no lo dice, qué
+/// son las filas sin tipo, las categorías que Tamio no tiene y el saldo de
+/// apertura. Lo que entra lo guarda `Importaciones.importar`, compartido.
+private struct HojaImportarMovimientosMac: View {
+    let documento: CSVLector.Documento
+    let archivo: String
+    let vm: MiembrosViewModel
+    let irA: (SeccionMac) -> Void
+
+    @Environment(\.dismiss) private var cerrar
+    @Environment(\.colorScheme) private var esquema
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @Environment(EstadoVentana.self) private var estado
+
+    private enum Fase: Equatable {
+        case revisar
+        case importando(hechas: Int, de: Int)
+        case hecho(cuantos: Int, sinConexion: Bool)
+    }
+
+    @State private var mapeo: [String: String] = [:]
+    @State private var preparado = false
+    @State private var fase: Fase = .revisar
+    /// El análisis se guarda y se rehace solo cuando cambia algo: compara
+    /// cada fila con todo lo que ya hay.
+    @State private var existentes: [Movimiento] = []
+    @State private var analisis: ImportadorMovimientos.Analisis?
+    @State private var categoriasDelArchivo: [ImportadorMovimientos.CategoriaNueva] = []
+    @State private var ordenElegido: OrdenDeFecha?
+    @State private var tipoPorOmision: TipoMovimiento?
+    @State private var equivalencias: [String: String] = [:]
+    @State private var ajustarApertura = true
+    @State private var resumenHecho = ""
+
+    private var campos: [CSVLector.Campo] { ImportadorMovimientos.campos }
+    private var nuevos: [Movimiento] { analisis?.aImportar ?? [] }
+    private var errores: [ImportadorMovimientos.FilaAnalizada] { analisis?.errores ?? [] }
+    private func suma(_ l: [Movimiento]) -> Centavos { l.reduce(0) { $0 + $1.monto } }
+    private var aperturaPropuesta: Centavos? {
+        Importaciones.aperturaAjustada(apertura: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial,
+                                       importados: nuevos, existentes: existentes)
+    }
+    private var faltaImporte: Bool {
+        mapeo["monto"] == nil && mapeo["entrada"] == nil && mapeo["salida"] == nil
+    }
+    private var importando: Bool {
+        if case .importando = fase { return true }
+        return false
+    }
+
+    private var suelo: Color { esquema == .dark ? Color(white: 0x1C / 255) : Color(red: 0xEA / 255, green: 0xEA / 255, blue: 0xEF / 255) }
+    private var fondoFranja: Color { esquema == .dark ? Color(white: 0x2B / 255) : Color(white: 0xF6 / 255) }
+
+    private func reanalizar(categorias: Bool = true) {
+        let mapeado = CSVLector.aplicar(mapeo, a: documento, campos: campos)
+        func analizar(_ eq: [String: String]) -> ImportadorMovimientos.Analisis {
+            ImportadorMovimientos.analizar(mapeado, existentes: existentes, aportantes: vm.items,
+                                           orden: ordenElegido, tipoPorOmision: tipoPorOmision,
+                                           equivalencias: eq, autor: sesion?.perfil.firma ?? "")
+        }
+        if categorias { categoriasDelArchivo = analizar([:]).categoriasNuevas }
+        analisis = analizar(equivalencias)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            cabecera
+            Divider()
+            if case .hecho = fase {
+                hecho.padding(18)
+            } else {
+                franja
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        SeccionHoja(titulo: L.t("COLUMNAS DEL ARCHIVO", "FILE COLUMNS"),
+                                    nota: L.t("Basta con la fecha y el importe: en una sola columna (en negativo los gastos) o en Entradas y Salidas.",
+                                              "Date and amount are enough: in one column (expenses negative) or in Money in and Money out.")) {
+                            ForEach(campos) { filaColumna($0) }
+                        }
+                        opciones
+                        SeccionHoja(titulo: L.t("QUÉ VA A PASAR", "WHAT WILL HAPPEN"),
+                                    nota: L.t("Los ingresos entran como ya depositados: no suman al efectivo en caja. Por revisar no pedirá el recibo de estos gastos. Si algo sale mal, se deshace entero desde Configuración › Datos.",
+                                              "Income comes in as already deposited: it doesn’t add to cash on hand. To review won’t ask for receipts for these expenses. If something goes wrong, undo the whole import from Settings › Data.")) {
+                            filaResumen("equal.circle.fill", Paleta.enlace, analisis?.duplicados ?? 0,
+                                        L.t("ya estaban registrados, se omiten", "already recorded, will be skipped"))
+                            filaResumen("exclamationmark.triangle.fill", Paleta.aviso, errores.count,
+                                        L.t("filas con problemas, se omiten", "rows with problems, will be skipped"))
+                        }
+                        if !errores.isEmpty { omitidas }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 16)
+                    .padding(.bottom, 20)
+                }
+                .frame(maxHeight: 520)
+                .disabled(importando)
+            }
+            Divider()
+            pie
+        }
+        .frame(width: 640)
+        .interactiveDismissDisabled(importando)
+        .onAppear {
+            guard !preparado else { return }
+            preparado = true
+            mapeo = CSVLector.mapeoSugerido(documento, campos: campos)
+        }
+        .task {
+            let repo = repositorioMovimientos()
+            existentes = ((try? await repo.lista(tipo: .ingreso)) ?? []) + ((try? await repo.lista(tipo: .gasto)) ?? [])
+            reanalizar()
+        }
+        .onChange(of: mapeo) { reanalizar() }
+        .onChange(of: ordenElegido) { reanalizar() }
+        .onChange(of: tipoPorOmision) { reanalizar() }
+        .onChange(of: equivalencias) { reanalizar(categorias: false) }
+    }
+
+    private var cabecera: some View {
+        HStack(spacing: 10) {
+            Text(L.t("Importar movimientos", "Import transactions"))
+                .font(.system(size: 13.5, weight: .semibold))
+            if case .hecho = fase {} else {
+                Text("\(archivo) · " + (documento.filas.count == 1
+                                         ? L.t("1 fila", "1 row")
+                                         : L.t("\(documento.filas.count) filas", "\(documento.filas.count) rows")))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .background(suelo, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            Spacer(minLength: 0)
+            Button(L.t("Cerrar", "Close")) { cerrar() }
+                .buttonStyle(.plain)
+                .font(.system(size: 12.5))
+                .foregroundStyle(importando ? Color.secondary : Paleta.enlace)
+                .disabled(importando)
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 46)
+    }
+
+    /// Lo que entra y lo que sale, y entre qué fechas.
+    private var franja: some View {
+        let ingresos = analisis?.ingresos ?? [], gastos = analisis?.gastos ?? []
+        return HStack(alignment: .top, spacing: 28) {
+            cifra(L.t("ENTRADAS", "MONEY IN"), "+\(Money.fmt(suma(ingresos)))", Paleta.brand,
+                  ingresos.count == 1 ? L.t("1 ingreso", "1 income") : L.t("\(ingresos.count) ingresos", "\(ingresos.count) incomes"),
+                  vacio: ingresos.isEmpty)
+            cifra(L.t("SALIDAS", "MONEY OUT"), "−\(Money.fmt(suma(gastos)))", .primary,
+                  gastos.count == 1 ? L.t("1 gasto", "1 expense") : L.t("\(gastos.count) gastos", "\(gastos.count) expenses"),
+                  vacio: gastos.isEmpty)
+            Spacer(minLength: 0)
+            if let d = analisis?.primeraFecha, let h = analisis?.ultimaFecha {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(L.t("FECHAS", "DATES"))
+                        .font(.system(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+                    Text("\(Fechas.corta(d)) – \(Fechas.corta(h))")
+                        .font(.system(size: 13)).monospacedDigit()
+                }
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .background(fondoFranja)
+    }
+
+    private func cifra(_ titulo: String, _ valor: String, _ tinta: Color, _ cuantos: String,
+                       vacio: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(titulo)
+                .font(.system(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+            Text(valor)
+                .font(.system(size: 24, weight: .bold)).tracking(-0.5).monospacedDigit()
+                .foregroundStyle(vacio ? AnyShapeStyle(.tertiary) : AnyShapeStyle(tinta))
+            Text(cuantos).font(.system(size: 12)).foregroundStyle(.secondary)
+        }
+        .fixedSize()
+    }
+
+    private func filaColumna(_ campo: CSVLector.Campo) -> some View {
+        ArmazonFila {
+            HStack(spacing: 12) {
+                HStack(spacing: 4) {
+                    Text(campo.rotulo)
+                    if campo.obligatorio { Text("*").foregroundStyle(.primary) }
+                }
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+                .frame(width: 200, alignment: .leading)
+                Picker("", selection: Binding(
+                    get: { mapeo[campo.clave] ?? "" },
+                    set: { nueva in
+                        // Una columna del archivo no alimenta dos campos.
+                        if !nueva.isEmpty {
+                            for (k, v) in mapeo where v == nueva && k != campo.clave { mapeo[k] = nil }
+                        }
+                        mapeo[campo.clave] = nueva.isEmpty ? nil : nueva
+                    })) {
+                    Text(L.t("— No importar —", "— Don’t import —")).tag("")
+                    ForEach(documento.encabezados.filter { !$0.isEmpty }, id: \.self) { Text($0).tag($0) }
+                }
+                .labelsHidden()
+                .frame(minWidth: 190, maxWidth: 240, alignment: .leading)
+                .accessibilityLabel(campo.rotulo)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// Las preguntas que solo salen cuando hacen falta.
+    @ViewBuilder
+    private var opciones: some View {
+        if let a = analisis {
+            if a.fechaAmbigua || ordenElegido != nil {
+                SeccionHoja(titulo: L.t("LAS FECHAS", "DATES"),
+                            nota: L.t("Ninguna fecha del archivo lo deja claro. Con día/mes, 03/04 es 3 de abril; con mes/día, 4 de marzo.",
+                                      "No date in the file makes it clear. With day/month, 03/04 is April 3; with month/day, March 4.")) {
+                    ArmazonFila {
+                        Picker("", selection: Binding(get: { ordenElegido ?? a.ordenDeFecha },
+                                                      set: { ordenElegido = $0 })) {
+                            Text(L.t("Día/mes", "Day/month")).tag(OrdenDeFecha.diaMes)
+                            Text(L.t("Mes/día", "Month/day")).tag(OrdenDeFecha.mesDia)
+                        }
+                        .pickerStyle(.segmented).labelsHidden().frame(width: 260)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            let sinTipo = L.t("No dice si es ingreso o gasto", "Doesn’t say whether it’s income or an expense")
+            let cuantasSinTipo = a.errores.filter { $0.destino == .error(sinTipo) }.count
+            if cuantasSinTipo > 0 || tipoPorOmision != nil {
+                SeccionHoja(titulo: L.t("FILAS QUE NO DICEN SI SON INGRESO O GASTO", "ROWS THAT DON’T SAY INCOME OR EXPENSE"),
+                            nota: tipoPorOmision == nil
+                            ? L.t("\(cuantasSinTipo) filas tienen el importe en positivo y ni columna Tipo ni una categoría que lo diga.",
+                                  "\(cuantasSinTipo) rows have a positive amount and neither a Type column nor a category that says.")
+                            : L.t("Las filas que no lo dicen entran así. Las que sí lo dicen, como lo dicen.",
+                                  "Rows that don’t say come in like this. Rows that do, as they say.")) {
+                    ArmazonFila {
+                        Picker("", selection: $tipoPorOmision) {
+                            Text(L.t("Omitirlas", "Skip them")).tag(TipoMovimiento?.none)
+                            Text(L.t("Ingresos", "Income")).tag(TipoMovimiento?.some(.ingreso))
+                            Text(L.t("Gastos", "Expenses")).tag(TipoMovimiento?.some(.gasto))
+                        }
+                        .pickerStyle(.segmented).labelsHidden().frame(width: 320)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            if !categoriasDelArchivo.isEmpty {
+                SeccionHoja(titulo: L.t("CATEGORÍAS QUE TAMIO NO TIENE", "CATEGORIES TAMIO DOESN’T HAVE"),
+                            nota: L.t("Las que dejes en «Crear» se añaden a las categorías de la iglesia.",
+                                      "Those left on “Create” are added to the church’s categories.")) {
+                    ForEach(categoriasDelArchivo) { c in
+                        let clave = CSVLector.normalizar(c.nombre)
+                        ArmazonFila {
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(c.nombre).font(.system(size: 12.5))
+                                    Text((c.tipo == .ingreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense"))
+                                         + " · " + (c.filas == 1 ? L.t("1 fila", "1 row") : L.t("\(c.filas) filas", "\(c.filas) rows")))
+                                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                                }
+                                .frame(width: 200, alignment: .leading)
+                                Picker("", selection: Binding(
+                                    get: { equivalencias[clave] ?? "" },
+                                    set: { equivalencias[clave] = $0.isEmpty ? nil : $0 })) {
+                                    Text(L.t("Crear «\(c.nombre)»", "Create “\(c.nombre)”")).tag("")
+                                    ForEach(Catalogos.categorias(c.tipo), id: \.self) { Text($0).tag($0) }
+                                }
+                                .labelsHidden()
+                                .frame(minWidth: 190, maxWidth: 240, alignment: .leading)
+                                Spacer(minLength: 0)
+                            }
+                        }
+                    }
+                }
+            }
+            if let nueva = aperturaPropuesta {
+                let actual = ConfiguracionIglesiaViewModel.compartido.config.saldoInicial
+                SeccionHoja(titulo: L.t("SALDO DE APERTURA", "OPENING BALANCE"),
+                            nota: L.t("Hay movimientos anteriores a los que ya están en Tamio, y la apertura (Configuración › Iglesia) ya incluía ese dinero. Sin ajustarla, en Reportes contaría dos veces.",
+                                      "Some transactions are older than what’s already in Tamio, and the opening balance (Settings › Church) already included that money. Without adjusting it, Reports would count it twice.")) {
+                    ArmazonFila {
+                        Toggle(isOn: $ajustarApertura) {
+                            Text(L.t("Ajustar el saldo de apertura: \(Money.fmt(actual)) → \(Money.fmt(nueva))",
+                                     "Adjust the opening balance: \(Money.fmt(actual)) → \(Money.fmt(nueva))"))
+                                .font(.system(size: 12.5)).monospacedDigit()
+                        }
+                        .toggleStyle(.checkbox)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
+    }
+
+    private func filaResumen(_ icono: String, _ tinta: Color, _ n: Int, _ texto: String) -> some View {
+        ArmazonFila {
+            HStack(spacing: 10) {
+                Image(systemName: icono).foregroundStyle(tinta)
+                Text("\(n)").font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                Text(texto).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private var omitidas: some View {
+        SeccionHoja(titulo: L.t("FILAS QUE SE OMITEN", "SKIPPED ROWS"),
+                    nota: L.t("Arregla estas filas en tu archivo y vuelve a importarlo: las que ya entraron no se duplican.",
+                              "Fix these rows in your file and import it again: the ones already in won’t be duplicated.")) {
+            ForEach(errores.prefix(50)) { f in
+                ArmazonFila {
+                    HStack(spacing: 12) {
+                        Text(L.t("Línea \(f.linea)", "Row \(f.linea)"))
+                            .font(.system(size: 11.5)).monospacedDigit()
+                            .foregroundStyle(.tertiary)
+                            .frame(width: 62, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(f.concepto.isEmpty ? (f.categoria.isEmpty ? L.t("(sin concepto)", "(no description)") : f.categoria) : f.concepto)
+                                .font(.system(size: 12.5))
+                                .lineLimit(1)
+                            Text([f.fecha, f.monto].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.system(size: 11)).monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        if case .error(let m) = f.destino {
+                            Text(m).font(.system(size: 11.5)).foregroundStyle(Paleta.negativo)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            if errores.count > 50 {
+                ArmazonFila {
+                    Text(L.t("y \(errores.count - 50) más…", "and \(errores.count - 50) more…"))
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var hecho: some View {
+        if case .hecho(let n, let sinConexion) = fase {
+            VStack(spacing: 14) {
+                VStack(spacing: 10) {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Paleta.brand, in: Circle())
+                    Text(n == 1 ? L.t("1 movimiento registrado", "1 transaction recorded")
+                                : L.t("\(n) movimientos registrados", "\(n) transactions recorded"))
+                        .font(.system(size: 20, weight: .bold))
+                        .tracking(-0.3)
+                    Text(resumenHecho)
+                        .font(.system(size: 13)).lineSpacing(3)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: 440)
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12).padding(.bottom, 6)
+                if sinConexion {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: "icloud").foregroundStyle(.secondary)
+                        (Text(L.t("Guardado en este Mac", "Saved on this Mac")).bold()
+                         + Text(" · ")
+                         + Text(L.t("Ahora no hay internet. Ya están en Tamio y subirán solas cuando vuelva la conexión.",
+                                    "There’s no internet right now. They’re already in Tamio and will upload on their own when you’re back online."))
+                            .foregroundColor(.secondary))
+                            .font(.system(size: 12))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(suelo, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var pie: some View {
+        switch fase {
+        case .revisar:
+            HStack(spacing: 9) {
+                Text(L.t("Esc cierra · ⌘S importa", "Esc closes · ⌘S imports"))
+                    .font(.system(size: 11.5)).foregroundStyle(.tertiary)
+                Spacer(minLength: 0)
+                Button(L.t("Cancelar", "Cancel")) { cerrar() }
+                    .keyboardShortcut(.cancelAction)
+                if nuevos.isEmpty || faltaImporte {
+                    Button(L.t("Nada que importar", "Nothing to import")) {}
+                        .disabled(true)
+                } else {
+                    Button(action: importar) {
+                        HStack(spacing: 6) {
+                            Text(nuevos.count == 1 ? L.t("Importar 1 movimiento", "Import 1 transaction")
+                                                   : L.t("Importar \(nuevos.count) movimientos", "Import \(nuevos.count) transactions"))
+                            Text("⌘S").opacity(0.75)
+                        }
+                        .etiquetaSobreRelleno()
+                    }
+                    .keyboardShortcut("s", modifiers: .command)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Paleta.brand)
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 54)
+
+        case .importando(let hechas, let de):
+            HStack(spacing: 14) {
+                Text(de == 1 ? L.t("Importando 1 movimiento…", "Importing 1 transaction…")
+                             : L.t("Importando \(de) movimientos…", "Importing \(de) transactions…"))
+                    .font(.system(size: 12.5))
+                    .fixedSize()
+                ProgressView(value: Double(hechas), total: Double(max(de, 1)))
+                    .progressViewStyle(.linear)
+                    .tint(Paleta.brand)
+                Text("\(hechas) / \(de)")
+                    .font(.system(size: 12)).monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 54)
+
+        case .hecho:
+            HStack(spacing: 9) {
+                Spacer(minLength: 0)
+                Button {
+                    irA(.inicio)
+                    cerrar()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(L.t("Ir al Inicio", "Go to Home"))
+                        Text("↩").opacity(0.75)
+                    }
+                    .etiquetaSobreRelleno()
+                }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
+                .tint(Paleta.brand)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 54)
+        }
+    }
+
+    private func importar() {
+        guard let a = analisis, !nuevos.isEmpty else { return }
+        let lista = nuevos, n = lista.count
+        let ing = a.ingresos, gas = a.gastos
+        let ingresos = ing.count == 1 ? L.t("1 ingreso", "1 income entry") : L.t("\(ing.count) ingresos", "\(ing.count) income entries")
+        let gastos = gas.count == 1 ? L.t("1 gasto", "1 expense") : L.t("\(gas.count) gastos", "\(gas.count) expenses")
+        resumenHecho = L.t("\(ingresos) por \(Money.fmt(suma(ing))) y \(gastos) por \(Money.fmt(suma(gas))). Ya cuentan en Inicio y en Reportes. Si algo no cuadra, se deshace entero desde Configuración › Datos.",
+                           "\(ingresos) for \(Money.fmt(suma(ing))) and \(gastos) for \(Money.fmt(suma(gas))). They already count in Home and Reports. If something’s off, undo the whole import from Settings › Data.")
+        let apertura = ajustarApertura ? aperturaPropuesta : nil
+        fase = .importando(hechas: 0, de: n)
+        Task { @MainActor in
+            _ = try? await Importaciones.importar(
+                lista, categoriasNuevas: a.categoriasNuevas, archivo: archivo,
+                autor: sesion?.perfil.firma ?? "", autorId: sesion?.perfil.id ?? "",
+                ajustarApertura: apertura) { k in fase = .importando(hechas: k, de: n) }
+            await MotorSincronizacion.compartido.sincronizar()
+            estado.recargar()
+            let motor = MotorSincronizacion.compartido
+            fase = .hecho(cuantos: n, sinConexion: motor.haFallado || motor.pendientes > 0)
         }
     }
 }

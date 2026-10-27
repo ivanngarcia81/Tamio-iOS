@@ -98,6 +98,8 @@ final class EstadoVentana {
     var pidiendoImportarAportantes = false
     /// Lo mismo para «Importar aportes…».
     var pidiendoImportarAportes = false
+    /// Y para «Importar movimientos…» (docs/PLAN-IMPORTAR-MOVIMIENTOS.md).
+    var pidiendoImportarMovimientos = false
 
     /// **«Trae tus datos», la invitación que sigue a la bienvenida.**
     ///
