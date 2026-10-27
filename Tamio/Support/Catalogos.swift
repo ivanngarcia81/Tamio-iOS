@@ -396,6 +396,10 @@ enum Catalogos {
     static func etiquetaDeMetodo(_ metodo: String) -> String {
         let n = normalizar(metodo)
         guard let (clave, _) = raicesMetodo.first(where: { $0.1.contains(n) }) else { return metodo }
+        return etiqueta(deMetodo: clave)
+    }
+
+    static func etiqueta(deMetodo clave: MetodoClave) -> String {
         switch clave {
         case .efectivo:      return L.t("Efectivo", "Cash")
         case .transferencia: return L.t("Transferencia", "Transfer")
@@ -403,6 +407,29 @@ enum Catalogos {
         case .tarjeta:       return L.t("Tarjeta", "Card")
         case .domiciliado:   return L.t("Domiciliado", "Direct debit")
         }
+    }
+
+    /// **El método como se guarda al importar.** Un Excel trae «bank transfer»
+    /// o «transferencia bancaria», y guardado tal cual se veía en minúsculas
+    /// junto a los «Transfer» capturados a mano (el archivo de demo de Iván,
+    /// 27-oct). Si el texto es solo la forma del dinero —su raíz más palabras
+    /// de relleno como «bank» o «bancaria»— entra con la etiqueta del catálogo;
+    /// un cheque con número, como «Cheque 1042». Lo que dice algo más («SPEI»,
+    /// «de débito», un método que inventó la iglesia) se queda como venía.
+    static func metodoGuardable(_ metodo: String) -> String {
+        let texto = metodo.trimmingCharacters(in: .whitespaces)
+        let n = normalizar(texto)
+        guard let clave = clave(deMetodo: texto) else { return texto }
+        let rotulo = etiqueta(deMetodo: clave)
+        if clave == .cheque, let numero = numeroDeCheque(texto) { return "\(rotulo) \(numero)" }
+        if raicesMetodo.contains(where: { $0.1.contains(n) }) { return rotulo }
+        // Solo las dos raíces genéricas (la española y la inglesa): «SPEI» o
+        // «ACH» dicen por dónde fue la transferencia y no se tiran.
+        let raices = Set(raicesMetodo.first { $0.0 == clave }!.1.prefix(2))
+        let relleno: Set<String> = ["bank", "wire", "electronic", "online", "payment", "bancaria",
+                                    "bancario", "electronica", "en", "por", "de", "pago"]
+        let palabras = n.split(whereSeparator: { !$0.isLetter }).map(String.init)
+        return palabras.allSatisfy { raices.contains($0) || relleno.contains($0) } ? rotulo : texto
     }
 
     /// El número que viaja pegado al método: "Cheque 8823" → "8823". Es lo que

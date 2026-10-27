@@ -493,7 +493,7 @@ enum ImportadorMovimientos {
             let m = Movimiento(
                 id: UUID().uuidString, tipo: tipo, categoria: categoria,
                 persona: persona.isEmpty ? nil : (ficha?.nombre ?? persona),
-                folio: "", metodo: doc.valor(fila, "metodo"), monto: centavos, hora: "",
+                folio: "", metodo: Catalogos.metodoGuardable(doc.valor(fila, "metodo")), monto: centavos, hora: "",
                 fecha: fecha, registradoPor: autor,
                 miembro: tipo == .ingreso && !persona.isEmpty ? (ficha?.nombre ?? persona) : nil,
                 categoriaCompleta: subcategoria.isEmpty ? categoria : "\(categoria) · \(subcategoria)",

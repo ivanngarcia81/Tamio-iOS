@@ -232,6 +232,27 @@ final class ImportarMovimientosTests: XCTestCase {
         XCTAssertNil(m.importacion, "### la marca la pone quien importa, con el id de la importación")
     }
 
+    /// El archivo de demo de Iván (27-oct) traía «bank transfer» y entró tal
+    /// cual, en minúsculas, junto a los «Transfer» de lo capturado a mano. Lo
+    /// que es solo la forma del dinero entra con la etiqueta del catálogo; lo
+    /// que trae un dato de más («Transferencia SPEI») se queda como venía.
+    func testElMetodoEntraConLaEtiquetaDelCatalogo() {
+        let filas = ["bank transfer", "Wire transfer", "transferencia bancaria", "cash", "EFECTIVO",
+                     "card", "check", "Check #1042", "cheque 1042", "Direct debit",
+                     "Transferencia SPEI", "Tarjeta de débito", "PayPal", ""]
+        let d = doc(["Fecha", "Importe", "Tipo", "Método"],
+                    filas.enumerated().map { ["2025-03-\(String(format: "%02d", $0.offset + 1))", "10", "gasto", $0.element] })
+        let metodos = analizar(d).aImportar.sorted { $0.fecha < $1.fecha }.map(\.metodo)
+        let transferencia = L.t("Transferencia", "Transfer"), efectivo = L.t("Efectivo", "Cash")
+        XCTAssertEqual(metodos, [
+            transferencia, transferencia, transferencia, efectivo, efectivo,
+            L.t("Tarjeta", "Card"), L.t("Cheque", "Check"),
+            L.t("Cheque 1042", "Check 1042"), L.t("Cheque 1042", "Check 1042"),
+            L.t("Domiciliado", "Direct debit"),
+            "Transferencia SPEI", "Tarjeta de débito", "PayPal", "",
+        ])
+    }
+
     // MARK: - Los aportes, con el mismo lector
 
     /// El de aportes leía «03/04/2025» siempre como 3 de abril. Con un 13 en
