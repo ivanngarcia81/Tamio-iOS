@@ -174,34 +174,153 @@ struct AuditEntry: Identifiable, Equatable {
     let detalle: String
 }
 
+/// Una línea del historial de un movimiento, ya para enseñar.
+struct LineaHistorial: Equatable {
+    let texto: String
+    /// Lo que cambió, en una edición: «Importe: $450.00 → $500.00».
+    var detalle: String? = nil
+    let cuando: String
+}
+
+/// Lo que el servidor apuntó de un movimiento (`public.transaction_historial`,
+/// que escribe un disparador: ninguna app lo puede falsear).
+struct EventoMovimiento: Equatable {
+    /// creado · editado · aprobado · devuelto · pendiente · comprobante ·
+    /// eliminado · restaurado
+    let accion: String
+    /// `campo → [antes, después]`, con los valores como se guardan: el importe
+    /// en céntimos, la categoría y el método por su clave o como se capturó.
+    let cambios: [String: [String?]]
+    let quien: String?
+    let cuando: Date?
+
+    static func cambios(deJSON texto: String) -> [String: [String?]] {
+        (try? JSONDecoder().decode([String: [String?]].self, from: Data(texto.utf8))) ?? [:]
+    }
+
+    static func fecha(_ texto: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: texto) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: texto) ?? Fechas.diaDeCalendario(texto)
+    }
+
+    /// La frase de la línea: «Editado por Ana», o sin «por» si escribió el
+    /// servidor (el banco, el panel).
+    var texto: String {
+        func por(_ es: String, _ en: String) -> String {
+            guard let quien, !quien.isEmpty else { return L.t(es, en) }
+            return L.t("\(es) por \(quien)", "\(en) by \(quien)")
+        }
+        switch accion {
+        case "creado":      return por("Registrado", "Recorded")
+        case "editado":     return por("Editado", "Edited")
+        case "aprobado":    return por("Aprobado", "Approved")
+        case "devuelto":    return por("Devuelto al tesorero", "Returned to treasurer")
+        case "pendiente":   return por("Marcado para revisar", "Flagged for review")
+        case "eliminado":   return por("Dado de baja", "Deleted")
+        case "restaurado":  return por("Restaurado", "Restored")
+        case "comprobante":
+            let par = cambios["comprobante"] ?? []
+            let antes = par.first ?? nil, despues = par.count > 1 ? par[1] : nil
+            if antes == nil { return por("Comprobante adjuntado", "Receipt attached") }
+            if despues == nil { return por("Comprobante quitado", "Receipt removed") }
+            return por("Comprobante reemplazado", "Receipt replaced")
+        default:            return por("Cambiado", "Changed")
+        }
+    }
+
+    /// **Qué cambió, campo por campo y en el idioma de quien mira.** Solo en
+    /// las ediciones. El orden es el de la ficha, no el del JSON.
+    var detalle: String? {
+        guard accion == "editado", !cambios.isEmpty else { return nil }
+        let orden: [(clave: String, rotulo: String)] = [
+            ("monto", L.t("Importe", "Amount")), ("tipo", L.t("Tipo", "Type")),
+            ("categoria", L.t("Categoría", "Category")), ("subcategoria", L.t("Subcategoría", "Subcategory")),
+            ("fecha", L.t("Fecha", "Date")), ("metodo", L.t("Método", "Method")),
+            ("persona", L.t("Aportante", "Contributor")), ("beneficiario", L.t("Pagado a", "Paid to")),
+            ("rfc", L.t("ID fiscal", "Tax ID")), ("concepto", L.t("Concepto", "Concept")),
+            ("detalle", L.t("Detalle", "Detail")), ("notas", L.t("Notas", "Notes")),
+        ]
+        let conocidas = Set(orden.map(\.clave))
+        let lineas = (orden + cambios.keys.filter { !conocidas.contains($0) }.sorted().map { ($0, $0) })
+            .compactMap { c -> String? in
+                guard let par = cambios[c.clave] else { return nil }
+                let antes = par.first ?? nil, despues = par.count > 1 ? par[1] : nil
+                return "\(c.rotulo): \(Self.legible(c.clave, antes)) → \(Self.legible(c.clave, despues))"
+            }
+        return lineas.isEmpty ? nil : lineas.joined(separator: "\n")
+    }
+
+    private static func legible(_ campo: String, _ valor: String?) -> String {
+        guard let valor, !valor.isEmpty else { return "—" }
+        switch campo {
+        case "monto":     return Int(valor).map { Money.fmt(Centavos($0)) } ?? valor
+        case "tipo":      return valor == "ingreso" ? L.t("Ingreso", "Income")
+                               : valor == "gasto" ? L.t("Gasto", "Expense") : valor
+        case "categoria": return Catalogos.etiquetaDeCategoria(valor)
+        case "metodo":    return Catalogos.etiquetaDeMetodo(valor)
+        case "fecha":     return Fechas.diaDeCalendario(valor).map(Fechas.corta) ?? valor
+        default:          return valor
+        }
+    }
+}
+
 extension Movimiento {
-    /// **El historial de un movimiento, con solo lo que de verdad se guarda.**
-    /// `auditoria` no tiene columna ni en SQLite ni en Supabase: se arma en
-    /// memoria al crear el movimiento y llega vacía en cuanto se relee, así que
-    /// la tarjeta del iPhone decía «todavía no se guarda» en TODOS los
-    /// movimientos y el Mac no enseñaba nada (foto de Iván, 26-oct). Lo que sí
-    /// se guarda cuenta la historia igual: quién lo registró y cuándo, el
-    /// corte, el depósito y el banco. Vivía solo en la ficha del iPad; aquí, para
-    /// que los tres aparatos digan lo mismo. Las ediciones siguen sin
-    /// apuntarse: eso sí pide columna.
+    /// **El historial de un movimiento**, el mismo en los tres aparatos.
+    ///
+    /// Junta dos fuentes. La primera, lo que apunta el servidor
+    /// (`eventos`, de `public.transaction_historial`): quién lo creó, lo
+    /// editó y qué cambió, lo aprobó, le puso comprobante o lo dio de baja. La
+    /// segunda, lo que se deduce de otras tablas: el corte, el depósito y el
+    /// banco. `auditoria` no sirve para esto: se arma en memoria al crear el
+    /// movimiento y llega vacía en cuanto se relee (foto de Iván, 26-oct).
+    ///
+    /// Los movimientos de antes del 26-oct no tienen eventos: para ellos el
+    /// «Registrado» sale de `registradoPor` y la fecha del movimiento, como
+    /// hasta ahora.
     func historial(corte: OfflineDepositosRepository.CorteDeMovimiento?,
-                   linea: BancoLineaFila?) -> [(texto: String, cuando: String)] {
+                   linea: BancoLineaFila?,
+                   eventos: [EventoMovimiento] = []) -> [LineaHistorial] {
         let dia = L.formateador(L.t("d MMM", "MMM d"))
-        var e: [(texto: String, cuando: String)] = []
-        let fecha = dia.string(from: self.fecha).replacingOccurrences(of: ".", with: "")
-        e.append((registradoPor.isEmpty ? L.t("Registrado", "Recorded")
-                                        : L.t("Registrado por \(registradoPor)", "Recorded by \(registradoPor)"),
-                  hora.isEmpty ? fecha : "\(fecha), \(hora)"))
+        let reloj = L.formateador("HH:mm")
+        // Lo que solo tiene día (corte, depósito, banco) se ordena al final
+        // de ese día: lo apuntado a una hora concreta ese mismo día —el alta,
+        // una edición— casi siempre fue antes.
+        func finDe(_ d: Date) -> Date { d.addingTimeInterval(24 * 3600 - 1) }
+        func corto(_ d: Date) -> String { dia.string(from: d).replacingOccurrences(of: ".", with: "") }
+        var e: [(orden: Date, linea: LineaHistorial)] = []
+
+        if !eventos.contains(where: { $0.accion == "creado" }) {
+            e.append((fecha, LineaHistorial(
+                texto: registradoPor.isEmpty ? L.t("Registrado", "Recorded")
+                                             : L.t("Registrado por \(registradoPor)", "Recorded by \(registradoPor)"),
+                cuando: hora.isEmpty ? corto(fecha) : "\(corto(fecha)), \(self.hora)")))
+        }
+        for ev in eventos {
+            let cuando = ev.cuando.map { "\(corto($0)), \(reloj.string(from: $0))" } ?? ""
+            e.append((ev.cuando ?? fecha, LineaHistorial(texto: ev.texto, detalle: ev.detalle, cuando: cuando)))
+        }
         if let c = corte {
-            e.append((L.t("En el corte «\(c.titulo)»", "In the batch “\(c.titulo)”"), Fechas.diaLegibleCorto(c.fecha)))
+            let d = finDe(Fechas.diaDeCalendario(c.fecha) ?? fecha)
+            e.append((d, LineaHistorial(texto: L.t("En el corte «\(c.titulo)»", "In the batch “\(c.titulo)”"),
+                                        cuando: Fechas.diaLegibleCorto(c.fecha))))
             if c.depositado {
-                e.append((L.t("Depositado en el banco", "Deposited at the bank"),
-                          c.fechaDeposito.map(Fechas.diaLegibleCorto) ?? ""))
+                let dd = c.fechaDeposito.flatMap(Fechas.diaDeCalendario).map(finDe) ?? d
+                e.append((dd, LineaHistorial(texto: L.t("Depositado en el banco", "Deposited at the bank"),
+                                             cuando: c.fechaDeposito.map(Fechas.diaLegibleCorto) ?? "")))
             }
         }
         if let linea {
-            e.append((L.t("Visto en el banco", "Seen at the bank"), Fechas.diaLegibleCorto(linea.fecha)))
+            e.append((finDe(Fechas.diaDeCalendario(linea.fecha) ?? fecha),
+                      LineaHistorial(texto: L.t("Visto en el banco", "Seen at the bank"),
+                                     cuando: Fechas.diaLegibleCorto(linea.fecha))))
         }
-        return e
+        // Por fecha, y a igual fecha en el orden en que se añadieron: así lo
+        // del mismo día sale en el orden natural (registrado, corte, banco).
+        return e.enumerated()
+            .sorted { $0.element.orden != $1.element.orden ? $0.element.orden < $1.element.orden : $0.offset < $1.offset }
+            .map(\.element.linea)
     }
 }

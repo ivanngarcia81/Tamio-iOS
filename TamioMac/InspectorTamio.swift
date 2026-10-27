@@ -671,6 +671,7 @@ private struct EtiquetaPrincipal: ViewModifier {
 private struct HistorialMovimientoMac: View {
     let m: Movimiento
     @State private var corte: OfflineDepositosRepository.CorteDeMovimiento?
+    @State private var eventos: [EventoMovimiento] = []
     @State private var marcas = MarcasBancoMac.compartido
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
 
@@ -681,7 +682,7 @@ private struct HistorialMovimientoMac: View {
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
 
-            ForEach(Array(m.historial(corte: corte, linea: linea).enumerated()), id: \.offset) { _, e in
+            ForEach(Array(m.historial(corte: corte, linea: linea, eventos: eventos).enumerated()), id: \.offset) { _, e in
                 HStack(alignment: .top, spacing: 10) {
                     Circle()
                         .fill(Paleta.brand)
@@ -689,6 +690,12 @@ private struct HistorialMovimientoMac: View {
                         .padding(.top, 5)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(e.texto).font(.system(size: 12, weight: .medium))
+                        if let detalle = e.detalle {
+                            Text(detalle)
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         if !e.cuando.isEmpty {
                             Text(e.cuando)
                                 .font(.system(size: 11))
@@ -700,7 +707,14 @@ private struct HistorialMovimientoMac: View {
                 .padding(.top, 10)
             }
         }
-        .task(id: m) { corte = OfflineDepositosRepository.corteDelMovimiento(m.id) }
+        .task(id: m) { cargar() }
+        // La edición se apunta en el servidor y baja en la vuelta siguiente.
+        .onChange(of: MotorSincronizacion.compartido.ultimaSincronizacion) { cargar() }
+    }
+
+    private func cargar() {
+        corte = OfflineDepositosRepository.corteDelMovimiento(m.id)
+        eventos = OfflineMovimientosRepository.historial(de: m.id)
     }
 
     /// La del movimiento o, si entró en un corte, la de su depósito. Sin

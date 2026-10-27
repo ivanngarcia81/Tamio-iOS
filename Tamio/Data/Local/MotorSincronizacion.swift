@@ -197,6 +197,7 @@ final class MotorSincronizacion {
         // no pasa del hueco.
         await paso(L.t("Subir cambios", "Uploading changes")) { try await self.subirPendientes() }
         await paso(L.t("Movimientos", "Transactions")) { try await self.bajarCambios() }
+        await paso(L.t("Historial de movimientos", "Transaction history")) { try await self.bajarHistorialMovimientos() }
         await paso(L.t("Aportantes", "Members")) { try await self.bajarAportantes() }
         // Los parentescos DESPUÉS de las personas: cada fila apunta a dos
         // fichas por uid, y una relación cuyo otro extremo no ha bajado
@@ -1211,6 +1212,75 @@ final class MotorSincronizacion {
                     on conflict(entidad) do update set cursor = excluded.cursor
                     """, arguments: [ultimo])
             }
+        }
+    }
+
+    /// **El historial de los movimientos solo BAJA**, como las plantillas:
+    /// lo escribe un disparador de `transactions` en el servidor
+    /// (`20261026_el_historial_de_cada_movimiento`), así que ninguna app lo
+    /// sube ni lo puede falsear. Las líneas no cambian nunca: el cursor es el
+    /// momento en que se apuntaron.
+    ///
+    /// Baja en páginas hasta vaciar: la primera vez puede haber más de 500.
+    /// **Si la tabla todavía no existe** —una app nueva contra un servidor sin
+    /// la migración— se salta sin error: el historial es un extra de la
+    /// ficha, y un aviso de «no se pudo sincronizar» por él sería mentira
+    /// para todo lo demás.
+    private func bajarHistorialMovimientos() async throws {
+        struct FilaRemota: Decodable {
+            let uid: String
+            let txUid: String
+            let accion: String
+            let cambios: [String: [ValorDeCambio]]?
+            let quien: String?
+            let updatedAt: String
+            enum CodingKeys: String, CodingKey {
+                case uid, accion, cambios, quien
+                case txUid     = "tx_uid"
+                case updatedAt = "updated_at"
+            }
+        }
+        while true {
+            let cursor = try await cola.read { db in
+                try String.fetchOne(db, sql: "select cursor from syncEstado where entidad = 'movimientoHistorial'")
+            }
+            var consulta = supabase.from("transaction_historial").select().eq("church_id", value: churchIdActivo)
+            if let cursor { consulta = consulta.gt("updated_at", value: cursor) }
+            let filas: [FilaRemota]
+            do {
+                filas = try await consulta.order("updated_at", ascending: true).limit(500).execute().value
+            } catch let e as PostgrestError where e.code == "PGRST205" || e.code == "42P01" {
+                return
+            }
+            guard let ultimo = filas.last?.updatedAt else { return }
+
+            try await cola.write { db in
+                for r in filas {
+                    let cambios = (r.cambios ?? [:]).mapValues { $0.map(\.texto) }
+                    let json = (try? JSONEncoder().encode(cambios)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+                    try MovimientoHistorialFila(id: r.uid, movimientoId: r.txUid, accion: r.accion,
+                                                cambios: json, quien: r.quien, cuando: r.updatedAt).save(db)
+                }
+                try db.execute(sql: """
+                    insert into syncEstado (entidad, cursor) values ('movimientoHistorial', ?)
+                    on conflict(entidad) do update set cursor = excluded.cursor
+                    """, arguments: [ultimo])
+            }
+            if filas.count < 500 { return }
+        }
+    }
+
+    /// Un valor de `cambios`: texto, número (el importe en céntimos) o nulo.
+    /// Se guarda todo como texto; quien lo enseña sabe qué es cada campo.
+    private struct ValorDeCambio: Decodable {
+        let texto: String?
+        init(from decoder: Decoder) throws {
+            let c = try decoder.singleValueContainer()
+            if c.decodeNil() { texto = nil }
+            else if let s = try? c.decode(String.self) { texto = s }
+            else if let n = try? c.decode(Double.self) { texto = String(Int(n.rounded())) }
+            else if let b = try? c.decode(Bool.self) { texto = b ? "true" : "false" }
+            else { texto = nil }
         }
     }
 

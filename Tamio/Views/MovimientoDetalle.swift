@@ -39,6 +39,9 @@ struct MovimientoDetalle: View {
     /// ingreso en efectivo, la de su depósito (`porDeposito`).
     @State private var lineaBanco: BancoLineaFila?
     @State private var porDeposito = false
+    /// Lo que el servidor apuntó de este movimiento (altas, ediciones,
+    /// aprobaciones…), ya bajado a la base.
+    @State private var eventos: [EventoMovimiento] = []
     /// En iPad el detalle es una COLUMNA, no la pantalla: una barra inferior
     /// propia ahí quedaría bajo la columna de la lista y compartiendo borde con
     /// ella. Las acciones se quedan donde están. Es la misma frontera que en
@@ -63,6 +66,9 @@ struct MovimientoDetalle: View {
         .scrollEdgeEffectStyle(.soft, for: .all)
         .toolbar { barra }
         .task(id: m) { cargarRecorrido() }
+        // Una edición se apunta en el servidor y baja en la vuelta siguiente:
+        // sin esto, la ficha abierta no la enseñaba hasta volver a entrar.
+        .onChange(of: MotorSincronizacion.compartido.ultimaSincronizacion) { cargarRecorrido() }
         .fileImporter(isPresented: $mostrarImportador,
                       allowedContentTypes: [.image, .pdf],
                       allowsMultipleSelection: false) { resultado in
@@ -90,6 +96,7 @@ struct MovimientoDetalle: View {
         porDeposito = marcas.vistos[m.id] == nil && delDeposito != nil
         sinLlegar = marcas.sinLlegar.contains(m.id)
             || (corte?.depositoId.map { marcas.sinLlegar.contains($0) } ?? false)
+        eventos = OfflineMovimientosRepository.historial(de: m.id)
     }
 
     private var contenidoTelefono: some View {
@@ -378,6 +385,10 @@ struct MovimientoDetalle: View {
                     Circle().fill(Paleta.brand).frame(width: 7, height: 7).padding(.top, 5)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(e.texto).font(.subheadline.weight(.medium))
+                        if let detalle = e.detalle {
+                            Text(detalle).font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         if !e.cuando.isEmpty {
                             Text(e.cuando).font(.caption).foregroundStyle(.secondary)
                         }
@@ -943,8 +954,8 @@ extension MovimientoDetalle {
     // MARK: Historial
 
     /// Lo arma `Movimiento.historial`, el mismo para el teléfono y el Mac.
-    private var eventosHistorial: [(texto: String, cuando: String)] {
-        m.historial(corte: corteInfo, linea: linea)
+    private var eventosHistorial: [LineaHistorial] {
+        m.historial(corte: corteInfo, linea: linea, eventos: eventos)
     }
 
     private var tarjetaHistorial: some View {
@@ -954,7 +965,14 @@ extension MovimientoDetalle {
                 .padding(.bottom, 6)
             ForEach(Array(eventos.enumerated()), id: \.offset) { i, ev in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(ev.texto).font(.body).lineLimit(2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ev.texto).font(.body).lineLimit(2)
+                        // Lo que cambió en una edición, un campo por renglón.
+                        if let detalle = ev.detalle {
+                            Text(detalle).font(.subheadline).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     Spacer(minLength: 8)
                     Text(ev.cuando).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).fixedSize()
                 }

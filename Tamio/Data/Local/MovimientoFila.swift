@@ -467,3 +467,24 @@ struct MovimientoRecurrenteFila: Codable, FetchableRecord, PersistableRecord {
         )
     }
 }
+
+/// Una línea del historial de un movimiento. Espejo de
+/// `public.transaction_historial`, que escribe un disparador del servidor:
+/// aquí solo baja (ver `v32_historialMovimiento`).
+struct MovimientoHistorialFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "movimientoHistorial"
+
+    var id: String
+    var movimientoId: String
+    var accion: String
+    /// JSON tal cual llega: `{"campo": [antes, después]}`.
+    var cambios: String
+    var quien: String?
+    /// ISO 8601, del servidor.
+    var cuando: String
+
+    var evento: EventoMovimiento {
+        EventoMovimiento(accion: accion, cambios: EventoMovimiento.cambios(deJSON: cambios),
+                         quien: quien, cuando: EventoMovimiento.fecha(cuando))
+    }
+}

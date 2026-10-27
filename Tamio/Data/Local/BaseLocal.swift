@@ -1115,6 +1115,24 @@ final class BaseLocal {
             }
         }
 
+        // **El historial de cada movimiento** (`public.transaction_historial`,
+        // 26-oct): quién lo creó, lo editó —con el antes y el después—, lo
+        // aprobó o lo dio de baja. Lo escribe un disparador del servidor y
+        // aquí SOLO BAJA. Sin columna `borrado` a propósito: no se borra ni se
+        // purga, y así `BorradoMasivo` y `Compactacion` no la tocan.
+        m.registerMigration("v32_historialMovimiento") { db in
+            try db.create(table: "movimientoHistorial") { t in
+                t.primaryKey("id", .text)
+                t.column("movimientoId", .text).notNull()
+                t.column("accion", .text).notNull()
+                t.column("cambios", .text).notNull().defaults(to: "{}")
+                t.column("quien", .text)
+                t.column("cuando", .text).notNull()
+            }
+            try db.create(index: "idx_movimientoHistorial_mov", on: "movimientoHistorial",
+                          columns: ["movimientoId"])
+        }
+
         return m
     }
 

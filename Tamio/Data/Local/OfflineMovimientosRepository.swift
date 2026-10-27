@@ -12,6 +12,20 @@ struct OfflineMovimientosRepository: MovimientosRepository {
 
     private var cola: DatabaseQueue { BaseLocal.compartida.cola }
 
+    /// **Lo que el servidor apuntó de UN movimiento**, para su ficha: altas,
+    /// ediciones, aprobaciones, comprobantes, bajas. Síncrono, como
+    /// `corteDelMovimiento`: es una consulta por índice y la ficha la pide al
+    /// abrirse. Vacío sin base (la maqueta) o si aún no ha bajado nada.
+    static func historial(de movimientoId: String) -> [EventoMovimiento] {
+        let filas = (try? BaseLocal.compartida.cola.read { db in
+            try MovimientoHistorialFila
+                .filter(Column("movimientoId") == movimientoId)
+                .order(Column("cuando"))
+                .fetchAll(db)
+        }) ?? []
+        return filas.map(\.evento)
+    }
+
     func lista(tipo: TipoMovimiento) async throws -> [Movimiento] {
         let tipoStr = tipo == .ingreso ? "ingreso" : "gasto"
         return try await cola.read { db in
