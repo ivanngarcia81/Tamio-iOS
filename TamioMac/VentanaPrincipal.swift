@@ -48,6 +48,12 @@ struct VentanaPrincipal: View {
     @State private var selMembresia: String?
     @State private var subMembresia: PantallaMembresia.SubMembresia = .miembros
     @State private var selRevision: String?
+    /// Tesorería › Fondos: el fondo elegido ("" es el General), el que tiene el
+    /// detalle abierto y el traspaso elegido dentro del detalle.
+    @State private var selFondo: String?
+    @State private var fondoAbierto: FondoElegido?
+    @State private var selTraspaso: String?
+    @State private var fondos = FondosViewModel.compartido
 
     var body: some View {
         @Bindable var estado = estado
@@ -193,6 +199,8 @@ struct VentanaPrincipal: View {
             TablaMovimientos(vm: ingresos, seleccion: $selIngresos)
         case .gastos:
             TablaMovimientos(vm: gastos, seleccion: $selGastos)
+        case .fondos:
+            PantallaFondosMac(seleccion: $selFondo, abierto: $fondoAbierto, selTraspaso: $selTraspaso)
         case .registro:
             TablaRegistro(vm: registro, seleccion: $selRegistro)
         case .servicios:
@@ -349,9 +357,48 @@ struct VentanaPrincipal: View {
             guard selDepositos.count == 1, let id = selDepositos.first,
                   let c = depositos.items.first(where: { $0.id == id }) else { return .nada }
             return .corte(c)
+        case .fondos:
+            return fichaDeFondos()
         default:
             return .nada
         }
+    }
+
+    /// **Fondos**: con el detalle abierto y un traspaso elegido, el traspaso
+    /// con quién y cuándo, y sus dos acciones (F5 nota 8); si no, el fondo.
+    private func fichaDeFondos() -> FichaInspector {
+        let escribe = Permisos.vigentes(sesion).escribe
+        if fondoAbierto != nil, let sel = selTraspaso, sel.hasPrefix("t:"),
+           let t = fondos.traspasos.first(where: { "t:" + $0.id == sel }) {
+            let anotado = t.creadoEn.flatMap(Fechas.desdeISO).map {
+                L.formateador(L.t("d MMM, h:mm a", "MMM d, h:mm a")).string(from: $0).replacingOccurrences(of: ".", with: "")
+            }
+            return .resumen(.init(
+                antetitulo: L.t("TRASPASO", "TRANSFER"),
+                titulo: Money.fmt(t.monto),
+                subtitulo: "\(fondos.nombre(t.de)) → \(fondos.nombre(t.a))",
+                campos: [
+                    (L.t("Fecha", "Date"), Fechas.diaLegible(Fechas.claveDia(t.fecha))),
+                    (L.t("Motivo", "Reason"), t.motivo ?? "—"),
+                    (L.t("Acta", "Minutes"), fondos.folioActa(t.acta) ?? "—"),
+                    (L.t("Lo hizo", "Made by"), t.registradoPor.flatMap { $0.isEmpty ? nil : $0 } ?? "—"),
+                    (L.t("Anotado", "Recorded"), anotado ?? "—"),
+                ],
+                estado: nil,
+                nota: L.t("Eliminarlo devuelve los \(Money.fmt(t.monto)) a \(fondos.nombre(t.de)). Queda en el Registro.",
+                          "Deleting it returns the \(Money.fmt(t.monto)) to \(fondos.nombre(t.de)). It stays in the Log."),
+                acciones: [
+                    AccionInspector(titulo: L.t("Editar traspaso…", "Edit transfer…"), activa: escribe) {
+                        estado.traspasoPedido = PedidoTraspaso(original: t)
+                    },
+                    AccionInspector(titulo: L.t("Eliminar traspaso…", "Delete transfer…"), activa: escribe) {
+                        estado.traspasoABorrar = t
+                    },
+                ]))
+        }
+        let id = fondoAbierto.map { $0.id } ?? selFondo.flatMap { $0.isEmpty ? nil : $0 }
+        return .fondo(id, abrir: { fondoAbierto = FondoElegido(id: id) },
+                      traspaso: escribe ? { estado.traspasoPedido = PedidoTraspaso(a: id) } : nil)
     }
 
     /// **La ficha de un asunto por revisar**: qué es, lo que se sabe de él
@@ -645,7 +692,8 @@ struct VentanaPrincipal: View {
         // pone a cada elemento de la barra: es un rótulo, no un botón.
         ToolbarItem(placement: .navigation) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(estado.seccion.titulo)
+                Text(estado.seccion == .fondos ? (fondoAbierto.map { fondos.nombre($0.id) } ?? estado.seccion.titulo)
+                                               : estado.seccion.titulo)
                     .font(.system(size: 20, weight: .bold))
                     .kerning(-0.3)
                 if !subtitulo.isEmpty {
@@ -754,7 +802,7 @@ struct VentanaPrincipal: View {
 
     private var muestraPeriodo: Bool {
         switch estado.seccion {
-        case .ingresos, .gastos: return true
+        case .ingresos, .gastos, .fondos: return true
         default: return false
         }
     }
@@ -787,6 +835,7 @@ struct VentanaPrincipal: View {
     /// de lo que está viendo y no de todo el mes. Las secciones sin tabla no
     /// inventan nada.
     private var subtitulo: String {
+        if estado.seccion == .fondos { return estado.tituloPeriodo }
         if let vm = vmActual {
             let n = vm.itemsFiltrados.count
             let registros = n == 1 ? L.t("registro", "record") : L.t("registros", "records")

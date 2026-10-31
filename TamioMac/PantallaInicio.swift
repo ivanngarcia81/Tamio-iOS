@@ -15,12 +15,17 @@ struct PantallaInicio: View {
     let ir: (SeccionMac) -> Void
 
     private var d: DashboardData? { vm.data }
+    @State private var fondos = FondosViewModel.compartido
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 saludo
                 tarjetas
+                // **Fondos, en su fila y a lo ancho** mientras no exista el
+                // presupuesto, que irá a su izquierda (P7 · F7 nota 3).
+                if fondos.hayFondos && Permisos.vigentes(sesion).ve(.tesoreria) { tarjetaFondos }
                 HStack(alignment: .top, spacing: 14) {
                     grafica.frame(maxWidth: .infinity)
                     dona.frame(width: 300)
@@ -37,6 +42,51 @@ struct PantallaInicio: View {
         // distingue dónde acaba una.
         .background(Color.suelo)
         .task { await vm.cargar() }
+        .task { await fondos.cargarSaldos() }
+    }
+
+    // MARK: - Fondos (F7)
+
+    /// Hasta tres fondos de mayor a menor saldo, sin el General; un
+    /// restringido en negativo entra siempre, con el triángulo. Abajo, el
+    /// General y el saldo de tesorería (F4 nota 4).
+    private var tarjetaFondos: some View {
+        let otros = fondos.saldos.filter { $0.fondo?.activo ?? false }
+        let negativos = otros.filter(\.restringidoEnNegativo)
+        let resto = otros.filter { !$0.restringidoEnNegativo }.sorted { $0.final > $1.final }
+        let filas = Array(resto.prefix(max(0, 3 - negativos.count))) + negativos
+        return Tarjeta(titulo: L.t("Fondos", "Funds"), enlace: L.t("Ver todos", "See all"), accion: { ir(.fondos) }) {
+            VStack(spacing: 0) {
+                ForEach(filas) { s in filaFondo(s.fondo?.nombre ?? "", s.final, s.fondo, aviso: s.restringidoEnNegativo) }
+                Divider().padding(.vertical, 4)
+                filaFondo(fondos.general, fondos.saldo(nil)?.final ?? 0, nil, aviso: false)
+                HStack {
+                    Text(L.t("Saldo de tesorería", "Treasury balance")).font(.system(size: 13, weight: .semibold))
+                    Spacer()
+                    Text(Money.saldo(fondos.saldoTesoreria)).font(.system(size: 13, weight: .bold)).monospacedDigit()
+                }
+                .padding(.vertical, 5)
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    private func filaFondo(_ nombre: String, _ saldo: Centavos, _ f: Fondo?, aviso: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text(nombre).font(.system(size: 13)).lineLimit(1)
+            if f?.restringido == true {
+                Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Paleta.morado)
+                    .help(L.t("Restringido", "Restricted"))
+            }
+            if aviso {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(Paleta.aviso)
+                    .help(L.t("Restringido en negativo", "Restricted fund below zero"))
+            }
+            Spacer()
+            Text(Money.saldo(saldo)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(saldo < 0 ? Paleta.negativo : .primary)
+        }
+        .padding(.vertical, 5)
     }
 
     // MARK: - Saludo

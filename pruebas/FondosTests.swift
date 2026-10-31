@@ -118,6 +118,41 @@ final class FondosTests: XCTestCase {
                        "### la regla recurrente nace con el fondo del movimiento")
     }
 
+    /// F5: el cierre de cada mes es la apertura más lo de antes; los meses que
+    /// aún no llegan van en nil, y un traspaso cambia el cierre del mes en que
+    /// se hizo.
+    func testLosCierresDeCadaMes() {
+        let movs = [mov(.ingreso, 100_00, dia(2026, 1, 10), fondo: "mis"),
+                    mov(.gasto, 30_00, dia(2026, 3, 5), fondo: "mis")]
+        let tras = [TraspasoFondo(fecha: dia(2026, 2, 20), de: "mis", a: nil, monto: 20_00)]
+        let c = CalculadoraFondos.cierresMensuales(fondo: "mis", anio: 2026, fondos: [misiones], movimientos: movs,
+                                                   traspasos: tras, aperturaIglesia: 5_000_00,
+                                                   hoy: dia(2026, 4, 15))
+        XCTAssertEqual(c.count, 12)
+        XCTAssertEqual(c[0], 1_250_00 + 100_00)
+        XCTAssertEqual(c[1], 1_250_00 + 100_00 - 20_00)
+        XCTAssertEqual(c[2], 1_250_00 + 100_00 - 20_00 - 30_00)
+        XCTAssertEqual(c[3], c[2], "### abril, sin nada, cierra igual que marzo")
+        XCTAssertNil(c[4], "### mayo aún no llega")
+    }
+
+    /// F5: la lista de un fondo trae sus movimientos aprobados y sus traspasos,
+    /// con signo; un traspaso sale en los dos fondos, entrando en uno y saliendo
+    /// del otro. Lo pendiente no sale.
+    func testLosRenglonesDeUnFondo() {
+        let movs = [mov(.ingreso, 640_00, dia(2026, 10, 12), fondo: "tem"),
+                    mov(.gasto, 1_140_00, dia(2026, 10, 30), fondo: "tem"),
+                    mov(.gasto, 99_00, dia(2026, 10, 20), fondo: "tem", estado: .pendiente),
+                    mov(.ingreso, 5_00, dia(2026, 10, 1))]
+        let tras = [TraspasoFondo(fecha: dia(2026, 10, 15), de: nil, a: "tem", monto: 500_00)]
+        let r = CalculadoraFondos.renglones(fondo: "tem", fondos: [templo], movimientos: movs, traspasos: tras,
+                                            desde: dia(2026, 10, 1), hasta: dia(2026, 11, 1))
+        XCTAssertEqual(r.map(\.monto), [-1_140_00, 500_00, 640_00], "### lo más reciente primero, con su signo")
+        let g = CalculadoraFondos.renglones(fondo: nil, fondos: [templo], movimientos: movs, traspasos: tras,
+                                            desde: dia(2026, 10, 1), hasta: dia(2026, 11, 1))
+        XCTAssertEqual(g.map(\.monto), [-500_00, 5_00], "### en el General, el traspaso sale")
+    }
+
     /// El `uid` de la ligadura es la categoría: una por categoría y por iglesia.
     func testLaLigaduraEsUnaPorCategoria() {
         XCTAssertEqual(FondoCategoria.id(categoria: "misiones", iglesia: "abc"), "abc:misiones")

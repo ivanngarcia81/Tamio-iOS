@@ -20,7 +20,9 @@ import SwiftUI
 /// a la derecha—. Lo que cambia es el contenido, no el lenguaje.
 enum SeccionMac: String, CaseIterable, Identifiable {
     case inicio
-    case ingresos, gastos, miembros, reportes, depositos, banco, porRevisar
+    // Fondos después de Gastos (F4 nota 1); solo sale si la iglesia separa
+    // fondos, y eso lo decide la barra, que es quien lee los fondos.
+    case ingresos, gastos, fondos, miembros, reportes, depositos, banco, porRevisar
     // El orden de SECRETARÍA sigue al handoff donde éste manda —Membresía,
     // Actas, Informes de membresía, Agenda—; Servicios y Cartas, que el
     // handoff no dibuja, se colocan detrás de Informes.
@@ -52,7 +54,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
     var grupo: Grupo {
         switch self {
         case .inicio: return .portada
-        case .ingresos, .gastos, .miembros, .reportes, .depositos, .banco, .porRevisar:
+        case .ingresos, .gastos, .fondos, .miembros, .reportes, .depositos, .banco, .porRevisar:
             return .tesoreria
         case .membresia, .actas, .servicios, .cartas, .informes, .agenda:
             return .secretaria
@@ -67,6 +69,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .inicio:     return L.t("Inicio", "Home")
         case .ingresos:   return L.t("Ingresos", "Income")
         case .gastos:     return L.t("Gastos", "Expenses")
+        case .fondos:     return L.t("Fondos", "Funds")
         case .miembros:   return L.t("Aportantes", "Contributors")
         case .reportes:   return L.t("Reportes", "Reports")
         case .depositos:  return L.t("Depósitos", "Deposits")
@@ -108,6 +111,8 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .servicios: return L.t("Nuevo culto…", "New service…")
         case .registro:  return L.t("Anotar…", "Add note…")
         case .banco:     return L.t("Crear movimiento…", "Create entry…")
+        // El + de Fondos es el «Traspaso…» del diseño (F4 · F5).
+        case .fondos:    return L.t("Traspaso…", "Transfer…")
         default:         return nil
         }
     }
@@ -170,7 +175,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .inicio:    return p.ve(.inicio)
         case .reportes:  return p.ve(.reportes)
         case .banco:     return p.veBanco
-        case .ingresos, .gastos, .miembros, .depositos, .porRevisar:
+        case .ingresos, .gastos, .fondos, .miembros, .depositos, .porRevisar:
             return p.ve(.tesoreria)
         case .membresia: return p.vePadron
         case .actas, .servicios, .cartas, .informes, .agenda:
@@ -192,6 +197,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .inicio:     return "house"
         case .ingresos:   return "arrow.down"
         case .gastos:     return "arrow.up"
+        case .fondos:     return "chart.pie"
         case .miembros:   return "person.2"
         case .reportes:   return "chart.bar"
         case .depositos:  return "building.columns"
@@ -225,7 +231,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .registro:   return "0"
         case .membresia:  return "8"
         case .actas:      return "9"
-        case .servicios, .cartas, .informes, .agenda, .config, .banco:
+        case .servicios, .cartas, .informes, .agenda, .config, .banco, .fondos:
             return nil
         }
     }

@@ -48,6 +48,11 @@ final class EstadoVentana {
     /// responder a la vez; quién abre qué lo dice `SeccionMac.altaTitulo`. La
     /// pantalla lo apaga al cerrar su hoja.
     var pidiendoAlta = false
+    /// **El traspaso que pide abrirse o borrarse desde el inspector** (F5 nota
+    /// 8): el inspector es otra vista y no alcanza la hoja de Fondos, igual que
+    /// con `pidiendoAlta`.
+    var traspasoPedido: PedidoTraspaso?
+    var traspasoABorrar: TraspasoFondo?
 
     /// **Lo que pide un botón del inspector a la pantalla que se ve** (handoff
     /// 9, 8g–8m: «Pedir firmas…», «Asignar equipo», «Vista previa PDF»). Por

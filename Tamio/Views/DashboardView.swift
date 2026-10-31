@@ -13,6 +13,10 @@ struct DashboardView: View {
     /// la preview de una tarjeta suelta no necesite el entorno completo.
     @Environment(Navegacion.self) private var nav: Navegacion?
     private var esIPad: Bool { sizeClass == .regular }
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var fondos = FondosViewModel.compartido
+    /// La secretaria no ve la tarjeta de Fondos: le llegan por Reportes (F4 nota 8).
+    private var permisos: Permisos { Permisos.vigentes(sesion) }
 
     /// El "+ Nuevo" del Inicio crea un movimiento igual que en Ingresos, vía el
     /// mismo repositorio, así aparece también allí. Antes era el mock: lo que
@@ -45,7 +49,8 @@ struct DashboardView: View {
                 Text(errorGuardado ?? "")
             }
             .task { await vm.cargar() }
-            .sincronizable { await vm.cargar() }
+            .sincronizable { await vm.cargar(); await fondos.cargarSaldos() }
+            .task { await fondos.cargarSaldos() }
     }
 
     /// **El segmentado ocupa el lugar del título.** "Inicio" es lo mismo que ya
@@ -282,6 +287,15 @@ struct DashboardView: View {
             }
         }
 
+        // **Fondos, en su propia fila y a lo ancho** mientras no exista el
+        // presupuesto, que irá a su izquierda (P7 · F7 nota 3).
+        if fondos.hayFondos && permisos.ve(.tesoreria) {
+            TarjetaFondosInicio {
+                Button { nav?.seccion = "fondos" } label: { textoEnlace(L.t("Ver todos", "See all")) }
+                    .buttonStyle(.plain)
+            }
+        }
+
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 16) {
                 MonthlyBarChart(tramos: data.tramos)
@@ -316,6 +330,12 @@ struct DashboardView: View {
                 kpiGastosCompacto(data)
             }
             porRevisarBanner(data)
+            if fondos.hayFondos && permisos.ve(.tesoreria) {
+                TarjetaFondosInicio {
+                    NavigationLink { FondosTesoreriaView() } label: { textoEnlace(L.t("Ver todos", "See all")) }
+                        .buttonStyle(.plain)
+                }
+            }
             categoriasBarras(data)
             listaMovimientosIPhone(data)
             listaSemanaIPhone(data)

@@ -424,3 +424,501 @@ extension Movimiento {
         return 2
     }
 }
+
+// MARK: - Tesorería › Fondos (F4 · F5 · F6)
+
+/// **F4 en el Mac**: cuatro totales arriba —tesorería, libres, restringidos y,
+/// si hay alguno, en negativo, que filtra la tabla al pulsarlo— y la tabla del
+/// periodo elegido en la barra. Doble clic abre el detalle (F5), que vuelve con
+/// la flecha. El inspector enseña el fondo elegido (F4 nota 7).
+struct PantallaFondosMac: View {
+    /// El fondo elegido en la tabla; "" es el General.
+    @Binding var seleccion: String?
+    @Binding var abierto: FondoElegido?
+    @Binding var selTraspaso: String?
+
+    @Environment(EstadoVentana.self) private var estado
+    @State private var vm = FondosViewModel.compartido
+    @State private var soloNegativos = false
+
+    private var periodo: [SaldoFondo] {
+        let i = estado.intervalo
+        return vm.periodo(desde: i.start, hasta: i.end)
+    }
+    private var filas: [SaldoFondo] { soloNegativos ? periodo.filter(\.restringidoEnNegativo) : periodo }
+
+    var body: some View {
+        @Bindable var estado = estado
+        Group {
+            if let a = abierto {
+                DetalleFondoMac(fondoId: a.id, seleccion: $selTraspaso) {
+                    abierto = nil
+                    selTraspaso = nil
+                }
+            } else {
+                lista
+            }
+        }
+        .task(id: estado.recarga) { await vm.cargarSaldos(); await vm.cargarActas() }
+        .sheet(isPresented: $estado.pidiendoAlta) {
+            HojaTraspasoMac(pedido: PedidoTraspaso(a: abierto?.id ?? seleccion.flatMap { $0.isEmpty ? nil : $0 }))
+        }
+        .sheet(item: $estado.traspasoPedido) { HojaTraspasoMac(pedido: $0) }
+        .confirmationDialog(L.t("¿Eliminar este traspaso?", "Delete this transfer?"),
+                            isPresented: Binding(get: { estado.traspasoABorrar != nil },
+                                                 set: { if !$0 { estado.traspasoABorrar = nil } }),
+                            presenting: estado.traspasoABorrar) { t in
+            Button(L.t("Eliminar traspaso", "Delete transfer"), role: .destructive) {
+                Task {
+                    try? await vm.eliminar(t)
+                    selTraspaso = nil
+                    // Relee la ventana: el Registro tiene un apunte nuevo.
+                    estado.recargar()
+                    await MotorSincronizacion.compartido.sincronizar()
+                }
+            }
+        } message: { t in
+            Text(L.t("Devuelve los \(Money.fmt(t.monto)) a \(vm.nombre(t.de)). Queda en el Registro.",
+                     "It returns the \(Money.fmt(t.monto)) to \(vm.nombre(t.de)). It stays in the Log."))
+        }
+        .onChange(of: vm.enNegativo.isEmpty) { _, vacio in if vacio { soloNegativos = false } }
+    }
+
+    private var lista: some View {
+        VStack(spacing: 14) {
+            FranjaKPIMac(kpis: kpis)
+            // **Estrecha, sin la columna Tipo**: con el inspector abierto la
+            // tabla entera no cabía y cortaba el saldo. El candado va junto al
+            // nombre, como en Ingresos y Gastos.
+            VStack(spacing: 0) {
+                ViewThatFits(in: .horizontal) {
+                    tabla(estrecha: false)
+                        .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
+                    tabla(estrecha: true)
+                }
+                .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, 40)))
+                Divider()
+                pieSuma
+            }
+            .tablaEnTarjetaMac()
+            Text(L.t("Los traspasos suman $0.00: mueven dinero entre fondos, no entran ni salen de la iglesia. Doble clic en un fondo abre su detalle.",
+                     "Transfers add up to $0.00: they move money between funds; they don’t come into or leave the church. Double-click a fund to open it."))
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 0)
+        }
+        .margenPantallaMac()
+    }
+
+    private var kpis: [KPIMac] {
+        let libres = periodo.filter { !($0.fondo?.restringido ?? false) }
+        let restringidos = periodo.filter { $0.fondo?.restringido ?? false }
+        func nombres(_ s: [SaldoFondo]) -> String {
+            let n = s.map { $0.fondo?.nombre ?? vm.general }
+            return n.count <= 2 ? n.joined(separator: L.t(" y ", " and ")) : L.t("\(n.count) fondos", "\(n.count) funds")
+        }
+        var k = [
+            KPIMac(rotulo: L.t("Saldo de tesorería", "Treasury balance"), valor: Money.saldo(periodo.reduce(0) { $0 + $1.final }),
+                   detalle: L.t("Igual al Estado financiero", "Same as the financial statement")),
+            KPIMac(rotulo: L.t("En fondos libres", "In unrestricted funds"), valor: Money.saldo(libres.reduce(0) { $0 + $1.final }),
+                   detalle: nombres(libres)),
+            KPIMac(rotulo: L.t("En fondos restringidos", "In restricted funds"),
+                   valor: Money.saldo(restringidos.reduce(0) { $0 + $1.final }),
+                   detalle: restringidos.isEmpty ? nil : nombres(restringidos)),
+        ]
+        let negativos = periodo.filter(\.restringidoEnNegativo)
+        if !negativos.isEmpty {
+            k.append(KPIMac(rotulo: L.t("En negativo", "Below zero"), valor: "\(negativos.count)", color: Paleta.negativo,
+                            detalle: nombres(negativos), elegido: soloNegativos,
+                            accion: { soloNegativos.toggle() }))
+        }
+        return k
+    }
+
+    private static let anchoCompleto: CGFloat = 200 + 120 + 4 * 110 + 120 + 7 * 17 + 32
+
+    private func tabla(estrecha: Bool) -> some View {
+        Table(filas, selection: $seleccion) {
+            TableColumn(L.t("Fondo", "Fund")) { s in
+                HStack(spacing: 6) {
+                    Text(s.fondo?.nombre ?? vm.general).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    if estrecha, s.fondo?.restringido == true {
+                        Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Paleta.morado)
+                            .help(L.t("Restringido", "Restricted"))
+                    }
+                    if s.restringidoEnNegativo {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paleta.aviso)
+                            .help(L.t("Restringido en negativo", "Restricted fund below zero"))
+                    }
+                }
+                .frame(height: max(estado.altoDeFila, 40))
+            }
+            .width(min: 120, ideal: estrecha ? 150 : 200)
+            if !estrecha {
+            TableColumn(L.t("Tipo", "Type")) { s in
+                if let f = s.fondo {
+                    if f.restringido {
+                        Label(L.t("Restringido", "Restricted"), systemImage: "lock.fill")
+                            .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Paleta.morado)
+                            .padding(.horizontal, 8).padding(.vertical, 2)
+                            .background(Paleta.morado.opacity(0.15), in: Capsule())
+                    } else {
+                        PildoraMac(texto: L.t("Libre", "Unrestricted"), tono: .neu, chica: true)
+                    }
+                } else {
+                    Text("—").foregroundStyle(.secondary)
+                }
+            }
+            .width(min: 90, ideal: 120)
+            }
+            TableColumn(alEmpezar) { s in cifra(Money.saldo(s.anterior)) }.width(min: 84, ideal: estrecha ? 96 : 110)
+            TableColumn(L.t("Entradas", "In")) { s in cifra(Money.fmt(s.entradas)) }.width(min: 80, ideal: estrecha ? 96 : 110)
+            TableColumn(L.t("Salidas", "Out")) { s in cifra(Money.fmt(s.salidas)) }.width(min: 80, ideal: estrecha ? 96 : 110)
+            TableColumn(L.t("Traspasos", "Transfers")) { s in
+                cifra(s.traspasos == 0 ? "—" : (s.traspasos > 0 ? "+" : "−") + Money.fmt(abs(s.traspasos)), gris: true)
+            }
+            .width(min: 70, ideal: estrecha ? 84 : 110)
+            TableColumn(L.t("Saldo", "Balance")) { s in
+                Text(Money.saldo(s.final)).font(.system(size: 13, weight: .bold)).monospacedDigit()
+                    .foregroundStyle(s.final < 0 ? Paleta.negativo : .primary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .width(min: 90, ideal: 120)
+        }
+        .tableStyle(.inset)
+        .alternatingRowBackgrounds(.disabled)
+        .contextMenu(forSelectionType: String.self) { _ in } primaryAction: { ids in
+            if let id = ids.first { abierto = FondoElegido(id: id.isEmpty ? nil : id) }
+        }
+    }
+
+    /// «Al 1 de oct»: lo que había al empezar el periodo de la barra.
+    private var alEmpezar: String {
+        L.t("Al ", "As of ") + L.formateador(L.t("d 'de' MMM", "MMM d")).string(from: estado.intervalo.start)
+            .replacingOccurrences(of: ".", with: "")
+    }
+
+    private func cifra(_ t: String, gris: Bool = false) -> some View {
+        Text(t).monospacedDigit().foregroundStyle(gris ? .secondary : .primary)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    /// La suma al pie, fuera de la selección: no es un fondo.
+    private var pieSuma: some View {
+        HStack(spacing: 8) {
+            Text(L.t("Suma de los fondos", "Sum of funds")).font(.system(size: 13, weight: .bold))
+            Spacer()
+            Image(systemName: "checkmark").foregroundStyle(Paleta.brand)
+                .help(L.t("Cuadra con el saldo de tesorería", "Matches the treasury balance"))
+            Text(Money.saldo(periodo.reduce(0) { $0 + $1.final })).font(.system(size: 13, weight: .bold)).monospacedDigit()
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+    }
+}
+
+/// **F5 en el Mac**: arriba la flecha de volver, «Editar fondo» y
+/// «Traspaso…»; las cinco cifras del periodo de la barra; el saldo al cierre de
+/// cada mes del año y la tabla de lo que lo movió, con los traspasos en gris.
+/// Elegir un traspaso lo lleva al inspector (F5 nota 8).
+struct DetalleFondoMac: View {
+    let fondoId: String?
+    @Binding var seleccion: String?
+    let volver: () -> Void
+
+    @Environment(EstadoVentana.self) private var estado
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = FondosViewModel.compartido
+    @State private var editando = false
+
+    private var puedeEscribir: Bool { Permisos.vigentes(sesion).escribe }
+    private var fondo: Fondo? { vm.fondo(fondoId) }
+    private var cifras: SaldoFondo? {
+        let i = estado.intervalo
+        return vm.periodo(desde: i.start, hasta: i.end).first { $0.id == (fondoId ?? "") }
+    }
+    private var renglones: [RenglonFondo] {
+        let i = estado.intervalo
+        return vm.renglones(fondo: fondoId, desde: i.start, hasta: i.end)
+    }
+    private var anio: Int { Calendar.current.component(.year, from: estado.intervalo.start) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            cabecera
+            if let c = cifras { FranjaKPIMac(kpis: kpis(c)) }
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L.t("Saldo al cierre de cada mes", "Balance at each month’s close"))
+                        .font(.system(size: 13, weight: .semibold))
+                    BarrasCierreFondo(meses: vm.barrasDelAnio(fondo: fondoId, anio: anio, corto: false), alto: 180)
+                }
+                .padding(14)
+                .frame(width: 300)
+                .tarjetaMac(14)
+                tabla.tablaEnTarjetaMac()
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .margenPantallaMac()
+        .sheet(isPresented: $editando) { FichaFondoMac(original: fondo, puedeEscribir: puedeEscribir) }
+    }
+
+    private var cabecera: some View {
+        HStack(spacing: 10) {
+            Button(action: volver) { Image(systemName: "chevron.left") }
+                .help(L.t("Volver a Fondos", "Back to Funds"))
+                .keyboardShortcut("[", modifiers: .command)
+            // El nombre ya va grande en la barra; aquí, de qué tipo es y para qué.
+            Text(subtitulo).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+            Spacer()
+            if fondo != nil {
+                Button { editando = true } label: { Label(L.t("Editar fondo", "Edit fund"), systemImage: "pencil") }
+                    .disabled(!puedeEscribir)
+            }
+            Button { estado.traspasoPedido = PedidoTraspaso(a: fondoId) } label: {
+                Label(L.t("Traspaso…", "Transfer…"), systemImage: "arrow.left.arrow.right")
+            }
+            .buttonStyle(.borderedProminent).tint(Paleta.brand)
+            .disabled(!puedeEscribir)
+        }
+    }
+
+    private var subtitulo: String {
+        guard let f = fondo else { return L.t("Fondo libre · lo que no está apartado", "Unrestricted · what isn’t set aside") }
+        let tipo = f.restringido ? L.t("Fondo restringido", "Restricted fund") : L.t("Fondo libre", "Unrestricted fund")
+        return [tipo, f.proposito].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+    }
+
+    private func kpis(_ c: SaldoFondo) -> [KPIMac] {
+        let n = renglones.filter { if case .traspaso = $0 { return true } else { return false } }.count
+        let inicio = L.formateador(L.t("d 'de' MMMM", "MMMM d")).string(from: estado.intervalo.start)
+        return [
+            KPIMac(rotulo: L.t("Al \(inicio)", "As of \(inicio)"), valor: Money.saldo(c.anterior)),
+            KPIMac(rotulo: L.t("Entradas", "In"), valor: Money.fmt(c.entradas), color: Paleta.brand),
+            KPIMac(rotulo: L.t("Salidas", "Out"), valor: Money.fmt(c.salidas)),
+            KPIMac(rotulo: L.t("Traspasos", "Transfers"),
+                   valor: c.traspasos == 0 ? Money.fmt(0) : (c.traspasos > 0 ? "+" : "−") + Money.fmt(abs(c.traspasos)),
+                   detalle: n == 0 ? nil : (n == 1 ? L.t("1 traspaso", "1 transfer") : L.t("\(n) traspasos", "\(n) transfers"))),
+            KPIMac(rotulo: L.t("Saldo", "Balance"), valor: Money.saldo(c.final),
+                   color: c.final < 0 ? Paleta.negativo : .primary),
+        ]
+    }
+
+    private var tabla: some View {
+        Table(renglones, selection: $seleccion) {
+            TableColumn(L.t("Día", "Day")) { r in
+                Text(L.formateador("d").string(from: r.fecha)).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(height: max(estado.altoDeFila, 40))
+            }
+            .width(min: 34, ideal: 40, max: 50)
+            TableColumn(L.t("Concepto", "Description")) { r in concepto(r) }
+                .width(min: 140, ideal: 200)
+            TableColumn(L.t("Tipo", "Type")) { r in
+                switch r {
+                case .movimiento(let m):
+                    Text(m.tipo == .ingreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense"))
+                case .traspaso:
+                    Text(L.t("Traspaso", "Transfer")).foregroundStyle(.secondary)
+                }
+            }
+            .width(min: 64, ideal: 76)
+            TableColumn(L.t("Monto", "Amount")) { r in
+                let t = (r.monto > 0 ? "+" : "−") + Money.fmt(abs(r.monto))
+                Group {
+                    if case .movimiento(let m) = r, m.tipo == .ingreso {
+                        Text(t).foregroundStyle(Paleta.brand)
+                    } else {
+                        Text(t)
+                    }
+                }
+                .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .width(min: 84, ideal: 100)
+        }
+        .tableStyle(.inset)
+        .alternatingRowBackgrounds(.disabled)
+        .overlay {
+            if renglones.isEmpty {
+                Text(L.t("Nada movió este fondo en el periodo.", "Nothing moved this fund in the period."))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func concepto(_ r: RenglonFondo) -> some View {
+        switch r {
+        case .movimiento(let m):
+            VStack(alignment: .leading, spacing: 1) {
+                Text(m.nota.flatMap { $0.isEmpty ? nil : $0 } ?? m.titular).lineLimit(1)
+                Text("\(Catalogos.etiquetaDeCategoria(m.categoria)) · Folio \(m.folio)")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+            }
+        case .traspaso(let t, let entra):
+            HStack(spacing: 8) {
+                IconoTraspaso(lado: 22)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(entra ? L.t("Traspaso desde \(vm.nombre(t.de))", "Transfer from \(vm.nombre(t.de))")
+                               : L.t("Traspaso a \(vm.nombre(t.a))", "Transfer to \(vm.nombre(t.a))"))
+                        .lineLimit(2)
+                    if let folio = vm.folioActa(t.acta) {
+                        Text(L.t("Acta \(folio)", "Minutes \(folio)")).font(.system(size: 11.5))
+                            .foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// **F6 en el Mac**: los campos del iPhone dentro de `HojaMac` (respuesta del
+/// diseño). Enseña cómo quedan los dos fondos y avisa sin impedir.
+struct HojaTraspasoMac: View {
+    let pedido: PedidoTraspaso
+
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = FondosViewModel.compartido
+    @State private var montoTexto = ""
+    @State private var de: String? = nil
+    @State private var a: String? = nil
+    @State private var fecha = Date()
+    @State private var motivo = ""
+    @State private var acta: String? = nil
+    @State private var intento = false
+
+    private var original: TraspasoFondo? { pedido.original }
+    private var monto: Centavos { Money.desdeTexto(montoTexto) ?? 0 }
+    private var faltan: [String] {
+        var f: [String] = []
+        if monto <= 0 { f.append(L.t("el monto", "the amount")) }
+        if de == a { f.append(L.t("dos fondos distintos", "two different funds")) }
+        return f
+    }
+    private var opciones: [Fondo] {
+        var o = vm.activos
+        for id in [original?.de, original?.a].compactMap({ $0 }) where !o.contains(where: { $0.id == id }) {
+            if let f = vm.fondo(id) { o.append(f) }
+        }
+        return o
+    }
+
+    private func tiene(_ id: String?) -> Centavos {
+        var s = vm.saldo(id)?.final ?? 0
+        if let o = original {
+            if o.de == id { s += o.monto }
+            if o.a == id { s -= o.monto }
+        }
+        return s
+    }
+
+    var body: some View {
+        HojaMac(titulo: L.t("Traspaso entre fondos", "Transfer between funds"),
+                rotuloGuardar: original == nil ? L.t("Hacer traspaso", "Make transfer") : L.t("Guardar cambios", "Save changes"),
+                faltan: faltan, intentoGuardar: intento, alGuardar: guardar) {
+            Group { campos }.disabled(!Permisos.vigentes(sesion).escribe)
+        }
+        .task {
+            await vm.cargarActas()
+            if let o = original {
+                montoTexto = Money.fmt(o.monto); de = o.de; a = o.a; fecha = o.fecha
+                motivo = o.motivo ?? ""; acta = o.acta
+            } else {
+                de = pedido.de; a = pedido.a
+                if de == a { de = nil; if a == nil { a = vm.activos.first?.id } }
+                if let m = pedido.monto, m > 0 { montoTexto = Money.fmt(m) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var campos: some View {
+        SeccionHoja(titulo: L.t("TRASPASO", "TRANSFER")) {
+            FilaTexto(rotulo: L.t("Monto", "Amount"), valor: $montoTexto, marcador: "$0.00")
+            filaFondo(L.t("De", "From"), $de)
+            filaFondo(L.t("A", "To"), $a)
+            FilaFecha(rotulo: L.t("Fecha", "Date"), valor: $fecha)
+            FilaTexto(rotulo: L.t("Motivo", "Reason"), valor: $motivo, marcador: L.t("Para qué", "What for"))
+            ArmazonFila {
+                HStack(spacing: 12) {
+                    RotuloFila(texto: L.t("Acta · opcional", "Minutes · optional"))
+                    Picker("", selection: $acta) {
+                        Text(L.t("Ninguna", "None")).tag(String?.none)
+                        ForEach(vm.actas) { a in
+                            Text("\(a.folio) · \(Fechas.diaLegible(a.fecha))").tag(Optional(a.id))
+                        }
+                    }
+                    .labelsHidden().frame(maxWidth: 280, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        ForEach(vm.avisosTraspaso(de: de, monto: monto, original: original), id: \.self) { t in
+            Label(t, systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 12)).foregroundStyle(Paleta.aviso)
+        }
+        if de != a {
+            SeccionHoja(titulo: L.t("CÓMO QUEDAN", "HOW THEY END UP"),
+                        nota: L.t("El saldo de tesorería no cambia: \(Money.saldo(vm.saldoTesoreria)).",
+                                  "The treasury balance doesn’t change: \(Money.saldo(vm.saldoTesoreria)).")) {
+                comoQueda(de, -monto)
+                comoQueda(a, monto)
+            }
+        }
+    }
+
+    private func filaFondo(_ rotulo: String, _ valor: Binding<String?>) -> some View {
+        ArmazonFila {
+            HStack(spacing: 12) {
+                RotuloFila(texto: rotulo)
+                Picker("", selection: valor) {
+                    Text(vm.general).tag(String?.none)
+                    ForEach(opciones) { f in
+                        if f.restringido {
+                            Label(f.nombre, systemImage: "lock.fill").tag(Optional(f.id))
+                        } else {
+                            Text(f.nombre).tag(Optional(f.id))
+                        }
+                    }
+                }
+                .labelsHidden().frame(maxWidth: 220)
+                .accessibilityLabel(rotulo)
+                Text(L.t("Tiene \(Money.saldo(tiene(valor.wrappedValue)))", "Has \(Money.saldo(tiene(valor.wrappedValue)))"))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(tiene(valor.wrappedValue) < 0 ? Paleta.negativo : .secondary)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func comoQueda(_ id: String?, _ cambio: Centavos) -> some View {
+        let antes = tiene(id)
+        return ArmazonFila {
+            HStack(spacing: 8) {
+                RotuloFila(texto: vm.nombre(id))
+                Spacer()
+                Text(Money.saldo(antes)).foregroundStyle(antes < 0 ? Paleta.negativo : .secondary)
+                Image(systemName: "arrow.right").font(.system(size: 10)).foregroundStyle(.secondary)
+                Text(Money.saldo(antes + cambio)).fontWeight(.semibold)
+                    .foregroundStyle(antes + cambio < 0 ? Paleta.negativo : .primary)
+            }
+            .monospacedDigit()
+        }
+    }
+
+    private func guardar() -> Bool {
+        intento = true
+        guard faltan.isEmpty else { return false }
+        let limpio = motivo.trimmingCharacters(in: .whitespaces)
+        let t = TraspasoFondo(id: original?.id ?? UUID().uuidString, fecha: fecha, de: de, a: a, monto: monto,
+                              motivo: limpio.isEmpty ? nil : limpio, acta: acta,
+                              registradoPor: original?.registradoPor ?? (autorActual.isEmpty ? nil : autorActual),
+                              registradoPorId: original?.registradoPorId,
+                              creadoEn: original?.creadoEn ?? Fechas.iso())
+        Task {
+            try? await vm.guardar(t)
+            await MotorSincronizacion.compartido.sincronizar()
+        }
+        return true
+    }
+}

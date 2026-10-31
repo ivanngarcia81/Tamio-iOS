@@ -83,6 +83,48 @@ final class FondosUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Por la categoría"].exists, "### el fondo no vino de la categoría")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "queda en")).firstMatch.exists,
                       "### no avisa del restringido en negativo")
+
+        // F4 · F6 · F5 · F7: se guarda igual; Tesorería › Fondos avisa del
+        // negativo, «Hacer traspaso» trae los $750.00 del General, y después el
+        // aviso se va y el detalle enseña el traspaso en gris.
+        let pagadoA = app.textFields["Pagado a"]
+        bajarHasta(pagadoA)
+        pagadoA.tap(); app.typeText("Misionero Lopez")
+        app.buttons["Guardar"].firstMatch.tap(); sleep(3)
+        foto("fondos-7-guardado")
+        if app.buttons["Guardar"].exists {
+            XCTFail("### la hoja no se cerró al guardar")
+            return
+        }
+        app.tabBars.buttons["Tesorería"].tap(); sleep(2)
+        let mosaico = boton("Fondos")
+        bajarHasta(mosaico)
+        XCTAssertTrue(mosaico.exists, "### no hay mosaico «Fondos» en Tesorería")
+        mosaico.tap(); sleep(2)
+        foto("fondos-8-tesoreria")
+        XCTAssertTrue(app.staticTexts["Suma de los fondos"].exists, "### F4 sin la suma al pie")
+        let hacer = app.buttons["Hacer traspaso"]
+        XCTAssertTrue(hacer.waitForExistence(timeout: 5), "### F4 no avisa del restringido en negativo")
+        hacer.tap(); sleep(2)
+        foto("fondos-9-traspaso")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "no cambia")).firstMatch.exists,
+                      "### F6 no dice que el saldo de tesorería no cambia")
+        app.buttons["Hacer"].tap(); sleep(2)
+        foto("fondos-10-despues")
+        XCTAssertFalse(app.buttons["Hacer traspaso"].exists, "### el aviso no se fue tras el traspaso")
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Misiones")).firstMatch.tap(); sleep(2)
+        foto("fondos-11-detalle")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Traspaso desde")).firstMatch.exists,
+                      "### F5 no enseña el traspaso")
+        app.swipeUp(velocity: .slow); sleep(1)
+        foto("fondos-12-detalle-abajo")
+
+        app.tabBars.buttons["Inicio"].tap(); sleep(2)
+        let tarjeta = app.staticTexts["Saldo de tesorería"]
+        bajarHasta(tarjeta)
+        foto("fondos-13-inicio")
+        XCTAssertTrue(tarjeta.exists, "### Inicio sin la tarjeta de Fondos")
     }
 
     /// El iPad: Configuración › Fondos en el panel, «+» abre la hoja y tocar el
@@ -113,5 +155,23 @@ final class FondosUITests: XCTestCase {
         app.staticTexts["Benevolencia"].tap(); sleep(2)
         foto("fondos-ipad-4-ficha")
         XCTAssertTrue(boton("Fondos").exists, "### la ficha no tiene «‹ Fondos» para volver")
+
+        // F4 · F5 en el iPad ancho: la fila «Fondos» de la barra abre la tabla
+        // del Mac en el panel; tocar un fondo empuja su detalle (F4 nota 9).
+        let fila = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Fondos")).allElementsBoundByIndex
+            .first { $0.frame.minX < 200 }
+        XCTAssertNotNil(fila, "### no hay fila «Fondos» en la barra lateral del iPad")
+        fila?.tap(); sleep(2)
+        foto("fondos-ipad-5-tesoreria")
+        XCTAssertTrue(app.staticTexts["Suma de los fondos"].exists, "### F4 iPad sin la suma")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Benevolencia")).firstMatch.tap(); sleep(2)
+        foto("fondos-ipad-6-detalle")
+        XCTAssertTrue(app.staticTexts["Saldo al cierre de cada mes"].exists
+                      || app.staticTexts["SALDO AL CIERRE DE CADA MES"].exists, "### F5 iPad sin la gráfica")
+
+        let inicio = boton("Inicio")
+        inicio.tap(); sleep(2)
+        foto("fondos-ipad-7-inicio")
+        XCTAssertTrue(app.staticTexts["Saldo de tesorería"].exists, "### Inicio del iPad sin la tarjeta de Fondos")
     }
 }

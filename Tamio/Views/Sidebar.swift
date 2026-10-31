@@ -8,6 +8,9 @@ private struct SidebarRow: View {
     let icono: String
     var badge: Int? = nil
     var badgeRojo: Bool = false
+    /// El número naranja de Fondos: los restringidos en negativo. No es algo
+    /// por hacer, así que no va en rojo (F4 nota 6).
+    var badgeNaranja: Bool = false
     /// El «!» naranja del Banco cuando pide volver a entrar: sale en lugar del
     /// contador, para que se vea desde cualquier pantalla (B del handoff).
     var aviso: Bool = false
@@ -36,7 +39,7 @@ private struct SidebarRow: View {
                     Text("\(badge)")
                         .font(.caption2.weight(.semibold))
                         .monospacedDigit()
-                        .foregroundStyle(badgeRojo ? .white : .secondary)
+                        .foregroundStyle(badgeRojo ? .white : badgeNaranja ? Paleta.aviso : .secondary)
                         .padding(.horizontal, badgeRojo ? 7 : 2)
                         .padding(.vertical, badgeRojo ? 2 : 0)
                         .background {
@@ -93,6 +96,7 @@ struct Sidebar: View {
     /// El mismo ViewModel que el badge del tab del iPhone: el conteo de la
     /// bandeja se calcula UNA vez y lo leen todos.
     @State private var revisarVM = RevisarViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
     /// **Los otros dos badges también se CARGAN.** Iban como
     /// `MockMiembrosRepository.activosCount` y `MockAgendaRepository.pendientesCount`,
     /// leídos de la maqueta directamente y saltándose las fábricas, así que con
@@ -154,6 +158,8 @@ struct Sidebar: View {
         }
         .task { cargarBanco() }
         .recargaAlSincronizar { cargarBanco() }
+        .task { await fondos.cargarSaldos() }
+        .recargaAlSincronizar { await fondos.cargarSaldos() }
         // Una actividad nueva, hecha o borrada mueve el número de Agenda.
         .recargaAlSincronizar { agenda = await repositorioAgenda().resumen() }
         .onChange(of: seleccion) { cargarBanco() }
@@ -197,6 +203,7 @@ struct Sidebar: View {
     private func grupo(_ items: [(String, String, String, Int?, Bool)]) -> some View {
         ForEach(items, id: \.0) { item in
             SidebarRow(titulo: item.1, icono: item.2, badge: item.3, badgeRojo: item.4,
+                       badgeNaranja: item.0 == "fondos",
                        aviso: item.0 == "banco" && banco.pideLogin,
                        seleccionado: seleccion == item.0) { seleccion = item.0 }
         }
@@ -219,6 +226,8 @@ struct Sidebar: View {
         return [
             ("ingresos", L.t("Ingresos", "Income"), "arrow.down", nil, false),
             ("gastos", L.t("Gastos", "Expenses"), "arrow.up", nil, false),
+        ] + (fondos.hayFondos ? [("fondos", L.t("Fondos", "Funds"), "chart.pie",
+                                  fondos.enNegativo.isEmpty ? nil : fondos.enNegativo.count, false)] : []) + [
             ("miembros", L.t("Aportantes", "Contributors"), "person.2",
              aportantesActivos, false),
             ("reportes", L.t("Reportes", "Reports"), "chart.bar", nil, false),

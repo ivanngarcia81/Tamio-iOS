@@ -20,6 +20,8 @@ enum FichaInspector {
     case aportante(Aportante, anio: Int)
     case miembro(Miembro)
     case corte(Corte)
+    /// El fondo elegido en Tesorería › Fondos (F4 nota 7). nil es el General.
+    case fondo(String?, abrir: () -> Void, traspaso: (() -> Void)?)
     /// Para las pantallas que no eligen una fila sino que resumen lo que hay
     /// delante: Inicio, Cartas, Informes y Servicios. El handoff les da a las
     /// cuatro su propio contenido de inspector.
@@ -72,6 +74,8 @@ struct InspectorTamio: View {
                 case .miembro(let m):    fichaMiembro(m)
                 case .corte(let c):      fichaCorte(c)
                 case .resumen(let r):    fichaResumen(r)
+                case .fondo(let id, let abrir, let traspaso):
+                    FichaFondoInspectorMac(fondoId: id, abrir: abrir, traspaso: traspaso)
                 case .nada:              vacio
                 }
             }
@@ -779,6 +783,76 @@ private struct FondoInspectorMac: View {
                     await MotorSincronizacion.compartido.sincronizar()
                 }
             }
+        }
+    }
+}
+
+/// **El inspector de Tesorería › Fondos** (F4 nota 7): el fondo elegido con su
+/// pastilla y su saldo, sus seis meses en barras y las categorías que le llevan
+/// dinero. «Abrir detalle» va a F5; en solo lectura, «Hacer traspaso…» apagado.
+private struct FichaFondoInspectorMac: View {
+    let fondoId: String?
+    let abrir: () -> Void
+    let traspaso: (() -> Void)?
+    @State private var vm = FondosViewModel.compartido
+
+    private var fondo: Fondo? { vm.fondo(fondoId) }
+    private var categorias: [String] {
+        guard let id = fondoId else { return [] }
+        return vm.ligaduras.filter { $0.fondo == id }.map { Catalogos.etiquetaDeCategoria($0.categoria) }.sorted()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text(vm.nombre(fondoId)).font(.system(size: 17, weight: .bold))
+                if let f = fondo {
+                    if f.restringido {
+                        Label(L.t("Restringido", "Restricted"), systemImage: "lock.fill")
+                            .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Paleta.morado)
+                            .padding(.horizontal, 8).padding(.vertical, 2)
+                            .background(Paleta.morado.opacity(0.15), in: Capsule())
+                    } else {
+                        PildoraMac(texto: L.t("Libre", "Unrestricted"), tono: .neu, chica: true)
+                    }
+                }
+            }
+            if let p = fondo?.proposito, !p.isEmpty {
+                Text(p).font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 3)
+            }
+            let saldo = vm.saldo(fondoId)?.final ?? 0
+            Text(Money.saldo(saldo))
+                .font(.system(size: 28, weight: .heavy)).kerning(-0.6).monospacedDigit()
+                .foregroundStyle(saldo < 0 ? Paleta.negativo : .primary)
+                .padding(.top, 8)
+
+            Text(L.t("ÚLTIMOS 6 MESES", "LAST 6 MONTHS"))
+                .font(.system(size: 11, weight: .bold)).kerning(0.55).foregroundStyle(.secondary)
+                .padding(.top, 18)
+            BarrasCierreFondo(meses: vm.barrasUltimosMeses(fondo: fondoId), alto: 110)
+                .padding(.top, 8)
+
+            if fondo != nil {
+                Text(L.t("LE LLEVAN DINERO", "CATEGORIES THAT FEED IT"))
+                    .font(.system(size: 11, weight: .bold)).kerning(0.55).foregroundStyle(.secondary)
+                    .padding(.top, 18)
+                Text(categorias.isEmpty ? L.t("Ninguna categoría: se elige en cada movimiento.",
+                                              "No categories: it’s chosen on each transaction.")
+                                        : categorias.joined(separator: "\n"))
+                    .font(.system(size: 13)).foregroundStyle(categorias.isEmpty ? .secondary : .primary)
+                    .padding(.top, 6)
+            }
+
+            VStack(spacing: 8) {
+                Button(action: abrir) { Text(L.t("Abrir detalle", "Open details")).frame(maxWidth: .infinity) }
+                    .controlSize(.large)
+                Button { traspaso?() } label: {
+                    Text(L.t("Hacer traspaso…", "Make a transfer…")).frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+                .disabled(traspaso == nil)
+            }
+            .padding(.top, 22)
         }
     }
 }

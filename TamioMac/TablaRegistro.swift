@@ -163,6 +163,7 @@ extension Apunte {
     var accion: (String, TonoMac) {
         switch tipo {
         case .movEliminado:    return (L.t("Eliminado", "Deleted"), .neg)
+        case .traspasoEliminado: return (L.t("Traspaso eliminado", "Transfer deleted"), .neu)
         case .descuadre:       return (L.t("No cuadró", "Didn't match"), .neg)
         case .corteEntregado:  return (L.t("Salió de caja", "Left the cash box"), .neu)
         case .corteDepositado: return (L.t("Depositado", "Deposited"), .ok)

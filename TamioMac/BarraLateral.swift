@@ -15,6 +15,7 @@ struct BarraLateral: View {
     /// si el banco pide volver a entrar, un «!» naranja en su lugar.
     @State private var banco = BancoRepository.Estado(conexiones: [], cuentas: [])
     @State private var bancoCuenta = 0
+    @State private var fondos = FondosViewModel.compartido
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,6 +26,7 @@ struct BarraLateral: View {
         }
         .task { await revisar.cargar() }
         .task { leerBanco() }
+        .task { await fondos.cargarSaldos() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in leerBanco() }
         // La ventana arranca en Inicio, que la secretaria no tiene; y un
         // cambio de rol o del padrón del tesorero puede dejarla fuera de donde
@@ -113,7 +115,9 @@ struct BarraLateral: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 1) {
                 ForEach(SeccionMac.Grupo.allCases) { grupo in
-                    let secciones = SeccionMac.del(grupo).filter { $0 == .banco ? veBanco : visibles.contains($0) }
+                    let secciones = SeccionMac.del(grupo).filter {
+                        $0 == .banco ? veBanco : $0 == .fondos ? fondos.hayFondos && visibles.contains($0) : visibles.contains($0)
+                    }
                     if !secciones.isEmpty {
                         if let titulo = grupo.titulo {
                             cabeceraGrupo(titulo, grupo: grupo)
@@ -179,6 +183,15 @@ struct BarraLateral: View {
                         .padding(.horizontal, 7)
                         .padding(.vertical, 1)
                         .background(Color.primary.opacity(0.08), in: Capsule())
+                }
+                // Los restringidos en negativo, en naranja y sin cápsula: no es
+                // algo por hacer y se va solo al volver a $0.00 (F4 nota 6).
+                if s == .fondos, !fondos.enNegativo.isEmpty {
+                    Text("\(fondos.enNegativo.count)")
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Paleta.aviso)
+                        .help(L.t("Fondos restringidos en negativo", "Restricted funds below zero"))
                 }
                 if s == .porRevisar, revisar.porRevisarCount > 0 {
                     Text("\(revisar.porRevisarCount)")

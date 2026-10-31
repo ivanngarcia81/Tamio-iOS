@@ -543,6 +543,18 @@ extension RegistroView {
                            ("Folio", v("folio") ?? "—")]
                     + (tipoGuardado.map { [(L.t("Era un", "It was"), $0)] } ?? []) + dispositivo,
                 corteId: nil)
+        case .traspasoEliminado:
+            let de = v("de") ?? "—", aFondo = v("a") ?? "—"
+            return ResumenApunte(
+                capsula: L.t("Traspaso eliminado", "Transfer deleted"), colorCapsula: Paleta.brand,
+                icono: "arrow.left.arrow.right",
+                titulo: "\(de) → \(aFondo)", subtitulo: L.t("Traspaso entre fondos", "Transfer between funds"),
+                tipo: L.t("Traspaso", "Transfer"), monto: cifra(v("monto")), tachado: true, folio: nil,
+                guardado: [(L.t("De", "From"), de), (L.t("A", "To"), aFondo),
+                           (L.t("Monto", "Amount"), v("monto") ?? "—"),
+                           (L.t("Fecha", "Date"), v("fecha").map(Fechas.diaLegible) ?? "—")]
+                    + (v("motivo").map { [(L.t("Motivo", "Reason"), $0)] } ?? []) + dispositivo,
+                corteId: nil)
         case .corteEntregado:
             return ResumenApunte(
                 capsula: L.t("Salió de la caja", "Left the cash box"), colorCapsula: Paleta.brand, icono: "tray.and.arrow.up.fill",

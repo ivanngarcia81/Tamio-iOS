@@ -211,6 +211,33 @@ struct SaldoFondo: Identifiable, Equatable {
     var restringidoEnNegativo: Bool { (fondo?.restringido ?? false) && final < 0 }
 }
 
+/// Una fila de la lista de un fondo (F5): un movimiento, o un traspaso que
+/// entra o sale. El traspaso tiene su propia forma porque no es ingreso ni gasto.
+enum RenglonFondo: Identifiable {
+    case movimiento(Movimiento)
+    case traspaso(TraspasoFondo, entra: Bool)
+
+    var id: String {
+        switch self {
+        case .movimiento(let m): return "m:" + m.id
+        case .traspaso(let t, _): return "t:" + t.id
+        }
+    }
+    var fecha: Date {
+        switch self {
+        case .movimiento(let m): return m.fecha
+        case .traspaso(let t, _): return t.fecha
+        }
+    }
+    /// Con su signo, como en las cuatro cifras: + entra al fondo, − sale.
+    var monto: Centavos {
+        switch self {
+        case .movimiento(let m): return m.tipo == .ingreso ? m.monto : -m.monto
+        case .traspaso(let t, let entra): return entra ? t.monto : -t.monto
+        }
+    }
+}
+
 /// **Los saldos de los fondos.** Puro: lo prueban las unitarias sin base.
 enum CalculadoraFondos {
 
@@ -265,6 +292,40 @@ enum CalculadoraFondos {
         return ([""] + orden).compactMap { porFondo[$0] }
     }
 
+    /// **El saldo al cierre de cada mes del año** (F5 nota 3), enero primero.
+    /// Los meses que aún no empiezan van en nil: la gráfica los deja vacíos.
+    static func cierresMensuales(fondo: String?, anio: Int, fondos: [Fondo], movimientos: [Movimiento],
+                                 traspasos: [TraspasoFondo], aperturaIglesia: Centavos,
+                                 hoy: Date = Date(), cal: Calendar = .current) -> [Centavos?] {
+        (1...12).map { mes in
+            guard let inicio = cal.date(from: DateComponents(year: anio, month: mes)), inicio <= hoy,
+                  let fin = cal.date(byAdding: .month, value: 1, to: inicio) else { return nil }
+            return saldos(fondos: fondos, movimientos: movimientos, traspasos: traspasos,
+                          aperturaIglesia: aperturaIglesia, hasta: fin)
+                .first { $0.id == (fondo ?? "") }?.final
+        }
+    }
+
+    /// **Lo que movió un fondo en el periodo** (F5): sus movimientos aprobados
+    /// y sus traspasos, lo más reciente primero. Un fondo que el aparato no
+    /// conoce cuenta como el General, igual que en `saldos`.
+    static func renglones(fondo: String?, fondos: [Fondo], movimientos: [Movimiento],
+                          traspasos: [TraspasoFondo], desde: Date, hasta: Date) -> [RenglonFondo] {
+        let conocidos = Set(fondos.map(\.id))
+        func llave(_ id: String?) -> String { id.flatMap { conocidos.contains($0) ? $0 : nil } ?? "" }
+        let k = fondo ?? ""
+        let movs = movimientos.filter {
+            $0.estadoRevision == .aprobado && $0.fecha >= desde && $0.fecha < hasta && llave($0.fondo) == k
+        }.map(RenglonFondo.movimiento)
+        let tras = traspasos.filter { $0.fecha >= desde && $0.fecha < hasta && llave($0.de) != llave($0.a) }
+            .compactMap { t -> RenglonFondo? in
+                if llave(t.a) == k { return .traspaso(t, entra: true) }
+                if llave(t.de) == k { return .traspaso(t, entra: false) }
+                return nil
+            }
+        return (movs + tras).sorted { $0.fecha > $1.fecha }
+    }
+
     /// **De qué fondo es un movimiento nuevo de esta categoría** (decisión
     /// 1.g): el de su categoría si está ligada a un fondo activo, ingreso o
     /// gasto; si no, el General (nil).
@@ -297,6 +358,12 @@ final class FondosViewModel {
     private(set) var usos: [String: Int] = [:]
     /// Lo de este año de cada fondo («Este año» de la ficha del Mac).
     private(set) var delAnio: [SaldoFondo] = []
+    /// Ingresos y gastos, de todos los estados: con ellos se calculan los
+    /// periodos de Tesorería › Fondos sin volver a leer la base.
+    private(set) var movimientos: [Movimiento] = []
+    /// Las actas que pueden autorizar un traspaso (F6 nota 7), más recientes
+    /// primero. Se cargan al abrir la hoja (`cargarActas`).
+    private(set) var actas: [Acta] = []
 
     private let repo = repositorioFondos()
 
@@ -319,6 +386,7 @@ final class FondosViewModel {
         await cargar()
         let movs = repositorioMovimientos()
         let todos = ((try? await movs.lista(tipo: .ingreso)) ?? []) + ((try? await movs.lista(tipo: .gasto)) ?? [])
+        movimientos = todos
         saldos = CalculadoraFondos.saldos(fondos: fondos, movimientos: todos, traspasos: traspasos,
                                           aperturaIglesia: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial,
                                           hasta: .distantFuture)
@@ -402,12 +470,96 @@ final class FondosViewModel {
     func guardar(_ t: TraspasoFondo) async throws {
         try SoloLectura.comprobar()
         try await repo.guardar(t)
-        await cargar()
+        await cargarSaldos()
     }
 
+    /// Eliminar un traspaso devuelve el dinero al fondo de donde salió, y lo
+    /// apunta en el Registro (F5 nota 8): un traspaso no pasa por
+    /// `transaction_historial`, así que el Registro es su único rastro.
     func eliminar(_ t: TraspasoFondo) async throws {
         try SoloLectura.comprobar()
         try await repo.eliminar(traspaso: t.id)
-        await cargar()
+        await anotarSuceso(.traspasoEliminado, [
+            "de": nombre(t.de), "a": nombre(t.a), "monto": Money.fmt(t.monto),
+            "fecha": Fechas.claveDia(t.fecha), "motivo": t.motivo ?? "",
+        ])
+        await cargarSaldos()
+    }
+
+    // MARK: - Tesorería › Fondos (F4 · F5 · F6 · F7)
+
+    var general: String { L.t("Fondo general", "General fund") }
+    func nombre(_ id: String?) -> String { fondo(id)?.nombre ?? general }
+
+    /// Los restringidos que hoy están por debajo de $0.00: el número naranja de
+    /// la barra y del mosaico (F4 nota 6), que se va solo al volver a $0.00.
+    var enNegativo: [SaldoFondo] { saldos.filter(\.restringidoEnNegativo) }
+
+    /// Los saldos de un periodo `[desde, hasta)`: lo anterior, entradas,
+    /// salidas, traspasos y el final de cada fondo.
+    func periodo(desde: Date, hasta: Date) -> [SaldoFondo] {
+        CalculadoraFondos.saldos(fondos: fondos, movimientos: movimientos, traspasos: traspasos,
+                                 aperturaIglesia: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial,
+                                 desde: desde, hasta: hasta)
+    }
+
+    func cierres(fondo: String?, anio: Int) -> [Centavos?] {
+        CalculadoraFondos.cierresMensuales(fondo: fondo, anio: anio, fondos: fondos, movimientos: movimientos,
+                                           traspasos: traspasos,
+                                           aperturaIglesia: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial)
+    }
+
+    /// El saldo al cierre de los últimos `n` meses, el actual al final (el
+    /// inspector del Mac, F4 nota 7).
+    func ultimosMeses(fondo: String?, _ n: Int = 6) -> [(mes: Date, saldo: Centavos)] {
+        let cal = Calendar.current
+        let este = cal.date(from: cal.dateComponents([.year, .month], from: Date())) ?? Date()
+        return (0..<n).reversed().compactMap { atras in
+            guard let inicio = cal.date(byAdding: .month, value: -atras, to: este),
+                  let fin = cal.date(byAdding: .month, value: 1, to: inicio) else { return nil }
+            let s = CalculadoraFondos.saldos(fondos: fondos, movimientos: movimientos, traspasos: traspasos,
+                                             aperturaIglesia: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial,
+                                             hasta: fin).first { $0.id == (fondo ?? "") }?.final ?? 0
+            return (inicio, s)
+        }
+    }
+
+    func renglones(fondo: String?, desde: Date, hasta: Date) -> [RenglonFondo] {
+        CalculadoraFondos.renglones(fondo: fondo, fondos: fondos, movimientos: movimientos,
+                                    traspasos: traspasos, desde: desde, hasta: hasta)
+    }
+
+    func cargarActas() async {
+        let validas: Set<EstadoActa> = [.aprobada, .enmendada, .firmada, .cerrada]
+        actas = ((try? await repositorioActas().lista()) ?? [])
+            .filter { validas.contains($0.estado) }
+            .sorted { $0.fecha > $1.fecha }
+    }
+
+    /// El folio del acta ligada, para la fila del traspaso. Si el acta aún no
+    /// se ha cargado o ya no existe, nil: la fila no dice nada antes que un uid.
+    func folioActa(_ id: String?) -> String? {
+        id.flatMap { i in actas.first { $0.id == i }?.folio }
+    }
+
+    /// **Los avisos de la hoja de traspaso** (F6 nota 6): sacar de un
+    /// restringido y dejar «De» en negativo. Avisan, no impiden. Al editar, lo
+    /// que el traspaso ya movía se devuelve antes de contar.
+    func avisosTraspaso(de: String?, monto: Centavos, original: TraspasoFondo? = nil) -> [String] {
+        var avisos: [String] = []
+        if let f = fondo(de), f.restringido {
+            avisos.append(L.t("\(f.nombre) es restringido: muévelo solo si el donante lo permite.",
+                              "\(f.nombre) is restricted: move it only if the donor allows it."))
+        }
+        var base = saldo(de)?.final ?? 0
+        if let o = original {
+            if o.de == de { base += o.monto }
+            if o.a == de { base -= o.monto }
+        }
+        if monto > 0, base - monto < 0 {
+            avisos.append(L.t("Con este traspaso, \(nombre(de)) queda en \(Money.saldo(base - monto)).",
+                              "This transfer leaves \(nombre(de)) at \(Money.saldo(base - monto))."))
+        }
+        return avisos
     }
 }

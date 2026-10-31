@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreGraphics
+import Charts
 
 #if canImport(UIKit)
 import UIKit
@@ -258,5 +259,106 @@ struct LogoBanco: View {
         guard let datos = Data(base64Encoded: base64), let img = ImagenPlataforma(data: datos) else { return nil }
         cache[base64] = img
         return img
+    }
+}
+
+// MARK: - Fondos: lo que dibujan igual los tres aparatos
+
+/// **El saldo al cierre de cada mes** (F5 nota 3 y el inspector del Mac, F4
+/// nota 7): barras como `MonthlyBarChart`, el mes en curso en verde lleno y los
+/// demás atenuados. Un cierre en negativo baja de la línea, en rojo. Los meses
+/// que aún no llegan (nil) dejan su hueco sin barra.
+struct BarrasCierreFondo: View {
+    let meses: [(etiqueta: String, saldo: Centavos?)]
+    /// El que va en verde lleno; nil = el último con cifra.
+    var actual: Int? = nil
+    var alto: CGFloat = 120
+
+    private var resaltado: Int? { actual ?? meses.lastIndex { $0.saldo != nil } }
+
+    var body: some View {
+        Chart {
+            ForEach(Array(meses.enumerated()), id: \.offset) { i, m in
+                BarMark(x: .value("mes", "\(i)·\(m.etiqueta)"),
+                        y: .value("saldo", Double(m.saldo ?? 0) / 100))
+                    .foregroundStyle(color(i, m.saldo))
+                    .cornerRadius(3)
+            }
+            RuleMark(y: .value("cero", 0)).foregroundStyle(.secondary.opacity(0.3)).lineStyle(StrokeStyle(lineWidth: 0.5))
+        }
+        .chartXAxis {
+            AxisMarks { v in
+                AxisValueLabel {
+                    if let s = v.as(String.self) { Text(s.split(separator: "·").last.map(String.init) ?? "") }
+                }
+            }
+        }
+        .chartYAxis(.hidden)
+        .frame(height: alto)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.t("Saldo al cierre de cada mes", "Balance at each month’s close"))
+        .accessibilityValue(meses.compactMap { m in m.saldo.map { "\(m.etiqueta): \(Money.saldo($0))" } }
+            .joined(separator: ", "))
+    }
+
+    private func color(_ i: Int, _ saldo: Centavos?) -> Color {
+        if (saldo ?? 0) < 0 { return Paleta.negativo.opacity(i == resaltado ? 1 : 0.45) }
+        return i == resaltado ? Paleta.brand : Paleta.brand.opacity(0.25)
+    }
+}
+
+/// **El icono del traspaso** (F5 nota 4): flechas en gris dentro de un círculo
+/// de borde discontinuo. Nunca verde ni rojo: no es ingreso ni gasto.
+struct IconoTraspaso: View {
+    var lado: CGFloat = 30
+
+    var body: some View {
+        Image(systemName: "arrow.left.arrow.right")
+            .font(.system(size: lado * 0.42, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .frame(width: lado, height: lado)
+            .background(Circle().fill(Color.secondary.opacity(0.12)))
+            .overlay(Circle().strokeBorder(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Lo que entró y lo que salió de un fondo en el periodo, traspasos incluidos
+/// (F4 nota 3): «+$9,850.00 · −$9,209.50». Lo que es cero no se escribe.
+func entroYSalio(_ s: SaldoFondo) -> String {
+    let entro = s.entradas + max(s.traspasos, 0)
+    let salio = s.salidas + max(-s.traspasos, 0)
+    return [entro > 0 ? "+" + Money.fmt(entro) : nil, salio > 0 ? "−" + Money.fmt(salio) : nil]
+        .compactMap { $0 }.joined(separator: " · ")
+}
+
+/// Lo que abre la hoja de traspaso: uno que se edita, o uno nuevo con lo que
+/// ya se sabe (el «Hacer traspaso» del aviso trae el destino y la cifra).
+struct PedidoTraspaso: Identifiable {
+    let id = UUID()
+    var original: TraspasoFondo? = nil
+    var de: String? = nil
+    var a: String? = nil
+    var monto: Centavos? = nil
+}
+
+/// Un fondo elegido para empujar su detalle. `id` nil es el General.
+struct FondoElegido: Hashable { let id: String? }
+
+extension FondosViewModel {
+    /// Las barras del año de un fondo, con la inicial de cada mes (iPhone) o
+    /// su abreviatura (Mac).
+    func barrasDelAnio(fondo: String?, anio: Int, corto: Bool) -> [(etiqueta: String, saldo: Centavos?)] {
+        let cierres = cierres(fondo: fondo, anio: anio)
+        let f = L.formateador(corto ? "MMMMM" : "MMM")
+        return cierres.enumerated().map { i, s in
+            let d = Calendar.current.date(from: DateComponents(year: anio, month: i + 1)) ?? Date()
+            return (f.string(from: d).replacingOccurrences(of: ".", with: ""), s)
+        }
+    }
+
+    func barrasUltimosMeses(fondo: String?, _ n: Int = 6) -> [(etiqueta: String, saldo: Centavos?)] {
+        let f = L.formateador("MMM")
+        return ultimosMeses(fondo: fondo, n).map { (f.string(from: $0.mes).replacingOccurrences(of: ".", with: ""), $0.saldo) }
     }
 }
