@@ -3051,6 +3051,7 @@ final class MotorSincronizacion {
         let createdAt: String
         @NuloExplicito var deshechaEn: String?
         let deleted: Bool
+        let ajusteApertura: Int?
 
         // Sin `creada_por_id`: lo pone el servidor con la sesión
         // (`importacion_fijar_autor`), diga lo que diga el cuerpo.
@@ -3060,6 +3061,23 @@ final class MotorSincronizacion {
             case creadaPor  = "creada_por"
             case createdAt  = "created_at"
             case deshechaEn = "deshecha_en"
+            case ajusteApertura = "ajuste_apertura"
+        }
+
+        /// `ajuste_apertura` solo va cuando lo hay: un servidor sin la
+        /// migración del 31-oct rechazaría la fila entera por una columna que
+        /// no conoce, y así lo que no toca la apertura sigue subiendo.
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(uid, forKey: .uid)
+            try c.encode(churchId, forKey: .churchId)
+            try c.encode(archivo, forKey: .archivo)
+            try c.encode(movimientos, forKey: .movimientos)
+            try c.encodeIfPresent(creadaPor, forKey: .creadaPor)
+            try c.encode(createdAt, forKey: .createdAt)
+            try c.encode(_deshechaEn, forKey: .deshechaEn)
+            try c.encode(deleted, forKey: .deleted)
+            try c.encodeIfPresent(ajusteApertura, forKey: .ajusteApertura)
         }
     }
 
@@ -3075,7 +3093,8 @@ final class MotorSincronizacion {
         let remoto = ImportacionRemota(uid: fila.id, churchId: churchIdActivo,
                                        archivo: fila.archivo, movimientos: fila.movimientos,
                                        creadaPor: fila.creadaPor, createdAt: fila.creadaEn,
-                                       deshechaEn: fila.deshechaEn, deleted: fila.borrado)
+                                       deshechaEn: fila.deshechaEn, deleted: fila.borrado,
+                                       ajusteApertura: fila.ajusteApertura)
         try await supabase.from("importaciones")
             .upsert(remoto, onConflict: "uid").execute()
     }
@@ -3090,6 +3109,7 @@ final class MotorSincronizacion {
         let deshechaEn: String?
         let updatedAt: String?
         let deleted: Bool?
+        let ajusteApertura: Int?
 
         enum CodingKeys: String, CodingKey {
             case uid, archivo, movimientos, deleted
@@ -3098,6 +3118,7 @@ final class MotorSincronizacion {
             case createdAt   = "created_at"
             case deshechaEn  = "deshecha_en"
             case updatedAt   = "updated_at"
+            case ajusteApertura = "ajuste_apertura"
         }
     }
 
@@ -3137,7 +3158,8 @@ final class MotorSincronizacion {
                                         creadaPor: r.creadaPor, creadaPorId: r.creadaPorId,
                                         creadaEn: r.createdAt ?? r.updatedAt ?? "",
                                         deshechaEn: r.deshechaEn, actualizadoEn: r.updatedAt,
-                                        borrado: r.deleted ?? false).save(db)
+                                        borrado: r.deleted ?? false,
+                                        ajusteApertura: r.ajusteApertura).save(db)
                 }
                 if let ultimo = avance.cursor {
                     try db.execute(sql: """

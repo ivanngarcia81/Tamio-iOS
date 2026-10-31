@@ -117,18 +117,38 @@ final class ImportarMovimientosUITests: XCTestCase {
     }
 
     func testImportarContraElServidor() throws {
+        try importarContraElServidor("servidor-prueba", conApertura: false)
+    }
+
+    /// `pruebas/servidor-apertura.csv`: enero y febrero de 2024, antes del
+    /// primer movimiento de la Iglesia de prueba (3-mar-2024). Con la apertura
+    /// en $5,000.00 (puesta antes por SQL) se ofrece ajustarla a $5,250.00, y
+    /// la importación sube con `ajuste_apertura` = 25000. Deshacer:
+    /// `testDeshacerContraElServidor`, que debe dejarla otra vez en 5,000.
+    func testImportarConAperturaContraElServidor() throws {
+        try importarContraElServidor("servidor-apertura", conApertura: true)
+    }
+
+    private func importarContraElServidor(_ archivo: String, conApertura: Bool) throws {
         try conSesion()
         let importar = boton("Importar movimientos")
         bajarHasta(importar)
         importar.tap(); sleep(3)
         toque(0.5, 0.176); sleep(1)
-        app.typeText("servidor-prueba")
+        app.typeText(archivo)
         sleep(3)
         toque(0.176, 0.398); sleep(4)
         let continuar = app.buttons["Continuar"].firstMatch
         XCTAssertTrue(continuar.waitForExistence(timeout: 8), "### elegir el CSV no llevó a las columnas")
         continuar.tap(); sleep(3)
         foto("srv-1-revisar")
+        if conApertura {
+            let ajuste = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS %@", "$5,000.00 → $5,250.00")).firstMatch
+            bajarHasta(ajuste)
+            foto("srv-1b-apertura")
+            XCTAssertTrue(ajuste.exists, "### no ofrece ajustar la apertura de $5,000.00 a $5,250.00")
+        }
         let importarN = boton("Importar 3 movimientos")
         XCTAssertTrue(importarN.waitForExistence(timeout: 5), "### no hay «Importar 3 movimientos»")
         importarN.tap()

@@ -139,6 +139,11 @@ struct PantallaConfiguracion: View {
             aperturaTexto = textoApertura
         }
         .onAppear { aperturaTexto = textoApertura }
+        // Importar movimientos (Archivo › …) puede ajustar la apertura con
+        // Iglesia abierta: sin releerla, el campo se quedaba con la cifra vieja
+        // y `fijarApertura` la volvía a guardar al salir, deshaciendo el ajuste
+        // sin decir nada (visto el 31-oct).
+        .onChange(of: cfg.config.saldoInicial) { aperturaTexto = textoApertura }
         // Una sección que no le toca no se abre ni llegando por otro lado.
         .onChange(of: seccion, initial: true) {
             if !Permisos.vigentes(sesion).veAjuste(seccion) { seccion = .cuenta }
@@ -1348,8 +1353,7 @@ struct FilaImportacionMac: View {
                    role: .destructive) { deshacer() }
             Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
         } message: {
-            Text(L.t("Se da de baja todo lo que entró con «\(imp.archivo)». Queda anotado en el Registro.",
-                     "Everything that came in with “\(imp.archivo)” is deleted. It’s noted in the Log."))
+            Text(Importaciones.avisoAlDeshacer(imp))
         }
     }
 

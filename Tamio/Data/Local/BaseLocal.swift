@@ -1156,6 +1156,14 @@ final class BaseLocal {
             }
         }
 
+        // **Deshacer devuelve la apertura** (31-oct): la importación guarda
+        // cuánto la movió (`public.importaciones.ajuste_apertura`).
+        m.registerMigration("v34_importacionApertura") { db in
+            try db.alter(table: "importacion") { t in
+                t.add(column: "ajusteApertura", .integer)
+            }
+        }
+
         return m
     }
 

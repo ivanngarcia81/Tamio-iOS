@@ -119,8 +119,7 @@ struct ListaImportaciones: View {
                    role: .destructive) { deshacer(imp) }
             Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
         } message: { imp in
-            Text(L.t("Se da de baja todo lo que entró con «\(imp.archivo)». Queda anotado en el Registro.",
-                     "Everything that came in with “\(imp.archivo)” is deleted. It’s noted in the Log."))
+            Text(Importaciones.avisoAlDeshacer(imp))
         }
     }
 

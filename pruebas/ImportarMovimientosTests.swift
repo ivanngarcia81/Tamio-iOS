@@ -200,6 +200,37 @@ final class ImportarMovimientosTests: XCTestCase {
         XCTAssertEqual(a.categoriasNuevas.map(\.nombre), ["Agua"])
     }
 
+    /// Deshacer resta de la apertura lo que la importación le sumó, y nada si
+    /// no la tocó. Sobre la cifra de HOY: si alguien la cambió a mano después
+    /// de importar, ese cambio se queda (31-oct).
+    @MainActor
+    func testDeshacerDevuelveLaApertura() {
+        var imp = ImportacionFila(id: "i1", archivo: "a.csv", movimientos: 5, creadaPor: nil,
+                                  creadaPorId: nil, creadaEn: "", deshechaEn: nil,
+                                  actualizadoEn: nil, borrado: false)
+        XCTAssertNil(Importaciones.aperturaAlDeshacer(imp, apertura: 5_250_00))
+        imp.ajusteApertura = 250_00
+        XCTAssertEqual(Importaciones.aperturaAlDeshacer(imp, apertura: 5_250_00), 5_000_00)
+        XCTAssertEqual(Importaciones.aperturaAlDeshacer(imp, apertura: 6_250_00), 6_000_00,
+                       "### lo cambiado a mano después de importar se respeta")
+        imp.ajusteApertura = -970_00
+        XCTAssertEqual(Importaciones.aperturaAlDeshacer(imp, apertura: 4_030_00), 5_000_00)
+    }
+
+    /// Las categorías nuevas, de la más usada a la menos, y las empatadas por
+    /// nombre. Sin desempate el orden lo ponía el diccionario y la lista del
+    /// Mac saltaba al cambiar el orden de las fechas (visto el 31-oct).
+    func testLasCategoriasNuevasNoCambianDeOrden() {
+        let nombres = ["Kermés", "Luz", "Proyecto techo", "Agua", "Gas", "Viajes", "Bodas", "Sonido"]
+        let d = doc(["Fecha", "Importe", "Categoría", "Tipo"],
+                    nombres.enumerated().map { ["2025-03-\(10 + $0.offset)", "100", $0.element, "gasto"] }
+                    + [["2025-03-30", "100", "Sonido", "gasto"]])
+        let esperado = ["Sonido", "Agua", "Bodas", "Gas", "Kermés", "Luz", "Proyecto techo", "Viajes"]
+        for _ in 0..<20 {
+            XCTAssertEqual(analizar(d).categoriasNuevas.map(\.nombre), esperado)
+        }
+    }
+
     /// El ingreso de alguien de la iglesia se liga a su ficha y cuenta para su
     /// constancia; el de alguien de fuera se queda con el nombre suelto. En un
     /// gasto, la persona es a quién se pagó.

@@ -398,15 +398,38 @@ enum Importaciones {
             try? await depositos.agregarAlCorte(corteId: corte.id, movimientoIds: ingresos)
         }
 
-        imp.movimientos = creados
-        try await guardar(imp, operacion: .actualizar)
-
+        // La importación apunta cuánto movió la apertura: deshacerla lo resta.
         if let apertura = ajustarApertura, creados > 0 {
             let cfg = ConfiguracionIglesiaViewModel.compartido
+            let ajuste = apertura - cfg.config.saldoInicial
+            if ajuste != 0 { imp.ajusteApertura = ajuste }
             cfg.config.saldoInicial = apertura
             await cfg.guardarYa()
         }
+
+        imp.movimientos = creados
+        try await guardar(imp, operacion: .actualizar)
         return imp
+    }
+
+    /// **La apertura que deja deshacer `imp`**, o `nil` si no la toca. Resta
+    /// lo que la importación le sumó y no vuelve a la cifra de antes: si
+    /// alguien la cambió a mano después, su cambio se queda.
+    static func aperturaAlDeshacer(_ imp: ImportacionFila,
+                                   apertura: Centavos = ConfiguracionIglesiaViewModel.compartido.config.saldoInicial) -> Centavos? {
+        guard let ajuste = imp.ajusteApertura, ajuste != 0 else { return nil }
+        return apertura - ajuste
+    }
+
+    /// Lo que dice el diálogo de deshacer, en el iPhone, el iPad y el Mac.
+    static func avisoAlDeshacer(_ imp: ImportacionFila) -> String {
+        var texto = L.t("Se da de baja todo lo que entró con «\(imp.archivo)». Queda anotado en el Registro.",
+                        "Everything that came in with “\(imp.archivo)” is deleted. It’s noted in the Log.")
+        if let apertura = aperturaAlDeshacer(imp) {
+            texto += " " + L.t("El saldo de apertura vuelve a \(Money.fmt(apertura)).",
+                               "The opening balance goes back to \(Money.fmt(apertura)).")
+        }
+        return texto
     }
 
     /// **Deshace.** Primero se marca la importación como deshecha y después se
@@ -432,6 +455,13 @@ enum Importaciones {
                 }
             }
             (cuantos, total) = (n, t)
+        }
+        // Lo que la importación sumó a la apertura se va con ella (31-oct:
+        // antes se quedaba, y Reportes contaba de más o de menos para siempre).
+        if let apertura = aperturaAlDeshacer(imp) {
+            let cfg = ConfiguracionIglesiaViewModel.compartido
+            cfg.config.saldoInicial = apertura
+            await cfg.guardarYa()
         }
         // UN apunte para toda la importación, del mismo tipo que una baja
         // suelta: las versiones publicadas lo leen igual.

@@ -526,7 +526,10 @@ enum ImportadorMovimientos {
             fechaAmbigua: elegido == nil && detectado.orden == nil,
             categoriasNuevas: nuevas.values
                 .map { CategoriaNueva(nombre: $0.nombre, tipo: $0.tipo, filas: $0.filas) }
-                .sorted { $0.filas > $1.filas })
+                // Las empatadas, por nombre: sin desempate mandaba el orden
+                // del diccionario y la lista saltaba en cada análisis.
+                .sorted { $0.filas != $1.filas ? $0.filas > $1.filas
+                                               : $0.nombre.localizedStandardCompare($1.nombre) == .orderedAscending })
     }
 
     // MARK: - Piezas

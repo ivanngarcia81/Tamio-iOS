@@ -493,6 +493,9 @@ struct ImportacionFila: Codable, FetchableRecord, PersistableRecord, Identifiabl
     var deshechaEn: String?
     var actualizadoEn: String?
     var borrado: Bool
+    /// Cuánto sumó al saldo de apertura (nueva − anterior), en centavos; nil
+    /// si no lo tocó. Deshacer resta justo esto (`v34_importacionApertura`).
+    var ajusteApertura: Centavos? = nil
 }
 
 /// Una línea del historial de un movimiento. Espejo de
