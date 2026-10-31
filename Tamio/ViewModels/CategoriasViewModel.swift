@@ -487,6 +487,15 @@ final class FondosViewModel {
         return ligaduras.first { Catalogos.categoriaGuardable($0.categoria) == clave }?.fondo
     }
 
+    /// **Lo que cambia un fondo cambia la bandeja.** El aviso F10 se calcula de
+    /// los saldos, y Por revisar no se enteraba: en el Mac, crear un fondo
+    /// restringido en negativo no sacaba el aviso ni movía el número de la
+    /// barra hasta la siguiente sincronización (visto el 31-oct).
+    private func cambio() async {
+        await cargarSaldos()
+        await RevisarViewModel.compartido.cargar()
+    }
+
     /// **Guarda la ficha de un fondo y sus categorías.** Las que marca y eran de
     /// otro fondo se pasan a este; las que desmarca se desligan.
     func guardar(_ f: Fondo, categorias: Set<String>) async throws {
@@ -496,7 +505,7 @@ final class FondosViewModel {
         let ahora = Set(categorias.map(Catalogos.categoriaGuardable))
         for c in ahora.subtracting(antes) { try await repo.ligar(categoria: c, a: f.id) }
         for c in antes.subtracting(ahora) { try await repo.ligar(categoria: c, a: nil) }
-        await cargarSaldos()
+        await cambio()
     }
 
     func fondo(_ id: String?) -> Fondo? { id.flatMap { i in fondos.first { $0.id == i } } }
@@ -508,7 +517,7 @@ final class FondosViewModel {
     func guardar(_ f: Fondo) async throws {
         try SoloLectura.comprobar()
         try await repo.guardar(f)
-        await cargar()
+        await cambio()
     }
 
     /// Solo un fondo sin movimientos ni traspasos se borra; con ellos se
@@ -518,7 +527,7 @@ final class FondosViewModel {
         try SoloLectura.comprobar()
         try await repo.eliminar(fondo: f.id)
         for l in ligaduras where l.fondo == f.id { try await repo.ligar(categoria: l.categoria, a: nil) }
-        await cargar()
+        await cambio()
     }
 
     /// Liga la categoría a este fondo; si ya era de otro, la cambia (una
@@ -526,13 +535,13 @@ final class FondosViewModel {
     func ligar(categoria: String, a fondo: String?) async throws {
         try SoloLectura.comprobar()
         try await repo.ligar(categoria: Catalogos.categoriaGuardable(categoria), a: fondo)
-        await cargar()
+        await cambio()
     }
 
     func guardar(_ t: TraspasoFondo) async throws {
         try SoloLectura.comprobar()
         try await repo.guardar(t)
-        await cargarSaldos()
+        await cambio()
     }
 
     /// Eliminar un traspaso devuelve el dinero al fondo de donde salió, y lo
@@ -545,7 +554,7 @@ final class FondosViewModel {
             "de": nombre(t.de), "a": nombre(t.a), "monto": Money.fmt(t.monto),
             "fecha": Fechas.claveDia(t.fecha), "motivo": t.motivo ?? "",
         ])
-        await cargarSaldos()
+        await cambio()
     }
 
     // MARK: - Tesorería › Fondos (F4 · F5 · F6 · F7)

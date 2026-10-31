@@ -863,8 +863,7 @@ struct SaldosFondoHojaPDF: HojaPaginadaPDF {
         h.cabecera(VStack(spacing: 0) {
             HStack(spacing: 3) {
                 Text(L.t("FONDO", "FUND")).frame(maxWidth: .infinity, alignment: .leading)
-                Text(L.t("TIPO", "TYPE")).frame(width: 70, alignment: .leading)
-                Text(alEmpezar).frame(width: ancho, alignment: .trailing)
+                Text(alEmpezar).fixedSize(horizontal: false, vertical: true).frame(width: ancho, alignment: .trailing)
                 Text(L.t("ENTRADAS", "IN")).frame(width: ancho, alignment: .trailing)
                 Text(L.t("SALIDAS", "OUT")).frame(width: ancho, alignment: .trailing)
                 Text(L.t("TRASPASOS", "TRANSFERS")).frame(width: ancho, alignment: .trailing)
@@ -877,8 +876,15 @@ struct SaldosFondoHojaPDF: HojaPaginadaPDF {
         for s in r.saldos {
             h.poner(VStack(spacing: 0) {
                 HStack(spacing: 3) {
-                    Text(nombre(s)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(tipo(s)).lineLimit(1).foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
+                    // **El tipo, debajo del nombre y no en su columna**: con
+                    // la columna, en el iPad salía «Benevo-lencia» partido.
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(nombre(s)).lineLimit(2)
+                        if s.fondo != nil {
+                            Text(tipo(s)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Text(Money.saldo(s.anterior)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
                     Text(Money.fmt(s.entradas)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
                     Text(Money.fmt(s.salidas)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
@@ -894,7 +900,6 @@ struct SaldosFondoHojaPDF: HojaPaginadaPDF {
         }
         h.poner(HStack(spacing: 3) {
             Text(L.t("Saldo de tesorería", "Treasury balance")).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-            Text("").frame(width: 70)
             Text(Money.saldo(r.anterior)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
             Text(Money.fmt(r.entradas)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
             Text(Money.fmt(r.salidas)).cifraEnHoja().frame(width: ancho, alignment: .trailing)

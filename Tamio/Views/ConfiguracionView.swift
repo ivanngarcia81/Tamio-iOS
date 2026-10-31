@@ -2013,9 +2013,13 @@ struct ListaFondosIOS: View {
                     if let f = s.fondo {
                         Section {
                             Label {
-                                Text(L.t("**\(f.nombre) está en \(Money.saldo(s.final)).** Es restringido: el dinero de otro fondo no debería cubrirlo.",
-                                         "**\(f.nombre) is at \(Money.saldo(s.final)).** It’s restricted: money from another fund shouldn’t cover it."))
-                                    .font(.subheadline)
+                                // En negrita el fondo y la cifra. Era Markdown dentro de un
+                            // `String`, y un `String` no se interpreta: salían los
+                            // asteriscos (visto en el Mac el 31-oct).
+                            (Text(L.t("\(f.nombre) está en \(Money.saldo(s.final)).", "\(f.nombre) is at \(Money.saldo(s.final)).")).bold()
+                             + Text(L.t(" Es restringido: el dinero de otro fondo no debería cubrirlo.",
+                                        " It’s restricted: money from another fund shouldn’t cover it.")))
+                                .font(.subheadline)
                             } icon: {
                                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paleta.aviso)
                             }

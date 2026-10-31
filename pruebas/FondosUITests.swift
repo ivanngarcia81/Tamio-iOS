@@ -184,6 +184,9 @@ final class FondosUITests: XCTestCase {
         campos.element(boundBy: 0).tap(); app.typeText("Benevolencia")
         campos.element(boundBy: 1).tap(); app.typeText("Ayuda a familias")
         app.buttons["Restringido"].firstMatch.tap()
+        // Apertura en negativo: el restringido nace por debajo de $0.00 y así
+        // salen el aviso de Por revisar (F10) y el número de la barra.
+        campos.element(boundBy: 2).tap(); app.typeText("-120")
         foto("fondos-ipad-2-hoja")
         app.buttons["Guardar"].tap(); sleep(2)
         foto("fondos-ipad-3-lista")
@@ -209,5 +212,34 @@ final class FondosUITests: XCTestCase {
         inicio.tap(); sleep(2)
         foto("fondos-ipad-7-inicio")
         XCTAssertTrue(app.staticTexts["Saldo de tesorería"].exists, "### Inicio del iPad sin la tarjeta de Fondos")
+
+        // F10 en el iPad ancho: la lista con su ficha y las dos acciones.
+        boton("Por revisar").tap(); sleep(3)
+        let aviso = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Benevolencia está en")).firstMatch
+        XCTAssertTrue(aviso.waitForExistence(timeout: 5), "### Por revisar del iPad sin el aviso del fondo")
+        aviso.tap(); sleep(2)
+        foto("fondos-ipad-8-porrevisar")
+        let hacer = boton("Hacer traspaso")
+        XCTAssertTrue(hacer.exists, "### el aviso del iPad sin «Hacer traspaso»")
+        hacer.tap(); sleep(2)
+        foto("fondos-ipad-9-traspaso")
+        app.buttons["Cancelar"].firstMatch.tap(); sleep(2)
+
+        // F8: «Saldos por fondo» en Reportes, con su PDF.
+        boton("Reportes").tap(); sleep(3)
+        let chip = boton("Saldos por fondo")
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "### Reportes del iPad sin «Saldos por fondo»")
+        chip.tap(); sleep(3)
+        foto("fondos-ipad-10-reporte")
+        boton("Vista previa PDF").tap(); sleep(4)
+        foto("fondos-ipad-11-pdf")
+        app.buttons["Cerrar"].firstMatch.tap(); sleep(2)
+
+        // F12: el filtro por fondo en Gastos.
+        boton("Gastos").tap(); sleep(3)
+        boton("Filtros").tap(); sleep(2)
+        foto("fondos-ipad-12-filtros")
+        XCTAssertTrue(app.staticTexts["FONDO"].exists || app.staticTexts["Fondo"].exists,
+                      "### la hoja de filtros del iPad sin la sección Fondo")
     }
 }

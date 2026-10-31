@@ -79,8 +79,18 @@ diseño (`docs/diseno-fondos/`, artifact Ee8Q9mCXJeYqLYZ4QNh4xU) y su respuesta;
   fondo en la fila, el de su categoría. Los «Crear» viajan como `nuevo:<clave>` hasta `importar`.
 - Visto en el iPhone (maqueta): F10 y su ficha, F12 con la píldora, Reportes con la tarjeta verde
   azulada, el resumen y el PDF. Unitarias: fondos 10/10, importador 20/20 (con la de la columna Fondo).
-- **No visto**: F8/F10/F11/F12 en el Mac y el iPad, la constancia con desglose, la hoja de importar con
-  fondos en ninguno, oscuro, letra grande.
+- **Revisión en el iPad y el Mac (después de `106f0a2`)**: iPad (`testFondosEnElIPad`, un restringido
+  con apertura −$120): aviso F10 con su ficha y «Hacer traspaso» con los $120, Saldos por fondo y su
+  PDF, la sección Fondo en los filtros. Mac a mano: Configuración, F10 (tarjeta y hoja de traspaso
+  desde la tarjeta; al guardar el aviso se va y la barra baja de 14 a 13), Saldos por fondo con Mes/Año
+  y su PDF, «Fondo: Todos» en Gastos, la fila de Fondos en Inicio. Arreglos de esa revisión:
+  - Por revisar no se recalculaba al cambiar un fondo (el Mac no sacaba el aviso):
+    `FondosViewModel.cambio()` recarga la bandeja.
+  - Configuración del Mac y del iPad: el aviso enseñaba `**…**` (Markdown en un `String`) y la apertura
+    del Mac salía «$-120.00».
+  - PDF: el tipo va debajo del nombre y no en su columna; en el iPad salía «Benevo-lencia».
+- **No visto**: la constancia con desglose, la hoja de importar con fondos (en ninguno), oscuro,
+  letra grande.
 
 ### Queda
 - Ver en pantalla lo de arriba que no se vio. Después: constancias en el Mac (1.e), QuickBooks, presupuesto.

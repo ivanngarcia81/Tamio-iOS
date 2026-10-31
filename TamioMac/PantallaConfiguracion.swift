@@ -1955,8 +1955,12 @@ struct SeccionFondosMac: View {
                 ForEach(vm.saldos.filter(\.restringidoEnNegativo)) { s in
                     if let f = s.fondo {
                         Label {
-                            Text(L.t("**\(f.nombre) está en \(Money.saldo(s.final)).** Es restringido: el dinero de otro fondo no debería cubrirlo.",
-                                     "**\(f.nombre) is at \(Money.saldo(s.final)).** It’s restricted: money from another fund shouldn’t cover it."))
+                            // En negrita el fondo y la cifra. Era Markdown dentro de un
+                            // `String`, y un `String` no se interpreta: salían los
+                            // asteriscos (visto en el Mac el 31-oct).
+                            (Text(L.t("\(f.nombre) está en \(Money.saldo(s.final)).", "\(f.nombre) is at \(Money.saldo(s.final)).")).bold()
+                             + Text(L.t(" Es restringido: el dinero de otro fondo no debería cubrirlo.",
+                                        " It’s restricted: money from another fund shouldn’t cover it.")))
                                 .font(.system(size: 12.5))
                         } icon: {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paleta.aviso)
@@ -2048,7 +2052,7 @@ struct SeccionFondosMac: View {
             VStack(spacing: 0) {
                 columnas { nombre(f.nombre, f.proposito) }
                 _: { PastillaFondoMac(restringido: f.restringido) }
-                _: { Text(Money.fmt(f.saldoInicial)).font(.system(size: 14)).monospacedDigit().foregroundStyle(.secondary) }
+                _: { Text(Money.saldo(f.saldoInicial)).font(.system(size: 14)).monospacedDigit().foregroundStyle(.secondary) }
                 _: { cifra(vm.saldo(f.id)?.final ?? f.saldoInicial) }
                 .frame(minHeight: 48)
                 .contentShape(Rectangle())
