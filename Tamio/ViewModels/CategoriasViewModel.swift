@@ -290,6 +290,13 @@ final class FondosViewModel {
     private(set) var fondos: [Fondo] = []
     private(set) var ligaduras: [FondoCategoria] = []
     private(set) var traspasos: [TraspasoFondo] = []
+    /// El saldo de hoy de cada fondo, el General primero (`cargarSaldos`).
+    private(set) var saldos: [SaldoFondo] = []
+    /// Cuántos movimientos y traspasos usan cada fondo: con alguno, el fondo
+    /// no se borra, se archiva (diseño, F2).
+    private(set) var usos: [String: Int] = [:]
+    /// Lo de este año de cada fondo («Este año» de la ficha del Mac).
+    private(set) var delAnio: [SaldoFondo] = []
 
     private let repo = repositorioFondos()
 
@@ -304,6 +311,46 @@ final class FondosViewModel {
         fondos = (try? await repo.fondos()) ?? []
         ligaduras = (try? await repo.ligaduras()) ?? []
         traspasos = (try? await repo.traspasos()) ?? []
+    }
+
+    /// Recarga y recalcula los saldos de hoy con todos los movimientos. La
+    /// suma es el «Saldo de tesorería» del Estado financiero.
+    func cargarSaldos() async {
+        await cargar()
+        let movs = repositorioMovimientos()
+        let todos = ((try? await movs.lista(tipo: .ingreso)) ?? []) + ((try? await movs.lista(tipo: .gasto)) ?? [])
+        saldos = CalculadoraFondos.saldos(fondos: fondos, movimientos: todos, traspasos: traspasos,
+                                          aperturaIglesia: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial,
+                                          hasta: .distantFuture)
+        let enero = Calendar.current.date(from: Calendar.current.dateComponents([.year], from: Date())) ?? Date()
+        delAnio = CalculadoraFondos.saldos(fondos: fondos, movimientos: todos, traspasos: traspasos,
+                                           aperturaIglesia: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial,
+                                           desde: enero, hasta: .distantFuture)
+        var cuenta: [String: Int] = [:]
+        for id in todos.compactMap(\.fondo) { cuenta[id, default: 0] += 1 }
+        for t in traspasos { for id in [t.de, t.a].compactMap({ $0 }) { cuenta[id, default: 0] += 1 } }
+        usos = cuenta
+    }
+
+    func saldo(_ id: String?) -> SaldoFondo? { saldos.first { $0.id == (id ?? "") } }
+    var saldoTesoreria: Centavos { saldos.reduce(0) { $0 + $1.final } }
+
+    /// El fondo al que hoy va esta categoría, si va a alguno.
+    func fondoDe(categoria: String) -> String? {
+        let clave = Catalogos.categoriaGuardable(categoria)
+        return ligaduras.first { Catalogos.categoriaGuardable($0.categoria) == clave }?.fondo
+    }
+
+    /// **Guarda la ficha de un fondo y sus categorías.** Las que marca y eran de
+    /// otro fondo se pasan a este; las que desmarca se desligan.
+    func guardar(_ f: Fondo, categorias: Set<String>) async throws {
+        try SoloLectura.comprobar()
+        try await repo.guardar(f)
+        let antes = Set(ligaduras.filter { $0.fondo == f.id }.map { Catalogos.categoriaGuardable($0.categoria) })
+        let ahora = Set(categorias.map(Catalogos.categoriaGuardable))
+        for c in ahora.subtracting(antes) { try await repo.ligar(categoria: c, a: f.id) }
+        for c in antes.subtracting(ahora) { try await repo.ligar(categoria: c, a: nil) }
+        await cargarSaldos()
     }
 
     func fondo(_ id: String?) -> Fondo? { id.flatMap { i in fondos.first { $0.id == i } } }

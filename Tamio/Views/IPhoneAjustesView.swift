@@ -45,6 +45,7 @@ struct IPhoneAjustesView: View {
                 // Las categorías son las de ingresos y gastos: no las ve quien
                 // no entra a Tesorería.
                 if permisos.veAjuste(.categorias) { filaNav(.categorias) }
+                if permisos.veAjuste(.fondos) { filaNav(.fondos) }
                 // Solo iglesias en dólares (Plaid). La ruta ya existía y no
                 // tenía fila: en el teléfono no se llegaba a conectar el banco
                 // más que desde el mosaico de Tesorería.
@@ -182,6 +183,8 @@ struct IPhoneAjustesView: View {
             AjustesAccesoView(invEmail: $invEmail, invNom: $invNom)
         case .categorias:
             AjustesCategoriasView()
+        case .fondos:
+            AjustesFondosView()
         // La misma vista: en el teléfono pinta su diseño propio (1b–1d).
         case .banco:
             SeccionBanco()
@@ -1104,6 +1107,40 @@ private struct AjustesAccesoView: View {
 ///
 /// Ahora las integradas salen de `Catalogos`, las propias de la tabla que ya
 /// existía en Supabase, y la cuenta se calcula sobre los movimientos.
+/// **Ajustes › Iglesia › Fondos en el iPhone (F1 · F2).** La lista; tocar un
+/// fondo empuja su ficha, y «+» la abre en hoja para crear uno.
+private struct AjustesFondosView: View {
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = FondosViewModel.compartido
+    @State private var creando = false
+    @State private var abierto: Fondo?
+
+    private var puedeEscribir: Bool { Permisos.vigentes(sesion).escribe }
+
+    var body: some View {
+        ListaFondosIOS(puedeEscribir: puedeEscribir, alElegir: { abierto = $0 }, alCrear: { creando = true })
+            .navigationTitle(L.t("Fondos", "Funds"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                // Vacío, el botón está en el centro (F1, «Vacío»).
+                if puedeEscribir && !vm.fondos.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { creando = true } label: { Image(systemName: "plus") }
+                            .accessibilityLabel(L.t("Nuevo fondo", "New fund"))
+                    }
+                }
+            }
+            .navigationDestination(item: $abierto) { f in
+                FichaFondoIOS(original: f, puedeEscribir: puedeEscribir) { abierto = nil }
+            }
+            .sheet(isPresented: $creando) {
+                NavigationStack {
+                    FichaFondoIOS(original: nil, puedeEscribir: puedeEscribir) { creando = false }
+                }
+            }
+    }
+}
+
 private struct AjustesCategoriasView: View {
     @State private var vm = CategoriasViewModel.compartido
     @State private var tipo: TipoMovimiento = .ingreso

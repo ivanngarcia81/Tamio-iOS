@@ -234,7 +234,7 @@ struct PantallaConfiguracion: View {
     /// Las secciones de los dos grupos, las mismas que enseña la barra.
     private var seccionesIglesia: [SeccionAjustes] { [.iglesia, .institucion, .tesorero, .acceso] }
     private var seccionesGenerales: [SeccionAjustes] {
-        [.categorias, .banco, .datos, .preferencias].filter { Permisos.vigentes(sesion).veAjuste($0) }
+        [.categorias, .fondos, .banco, .datos, .preferencias].filter { Permisos.vigentes(sesion).veAjuste($0) }
     }
 
     /// **El riel de 60 pt del handoff 8**: el botón que abre la lista, y cada
@@ -399,6 +399,7 @@ struct PantallaConfiguracion: View {
         case .tesorero:     seccionTesorero
         case .acceso:       seccionAcceso
         case .categorias:   seccionCategorias
+        case .fondos:       SeccionFondosMac()
         // Conecta por el navegador (M2): ver `SeccionBancoMac`.
         case .banco:        SeccionBancoMac()
         case .datos:        seccionDatos
@@ -1895,5 +1896,367 @@ struct HojaFirmaMac: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+}
+
+// MARK: - Fondos (F1 · F2, `docs/diseno-fondos/Fondos-F1-F2-iPad-Mac.dc.html`)
+
+/// **Configuración › Fondos en el Mac.** La tabla de cuatro columnas con la
+/// suma al pie; elegir un fondo abre su ficha y «Nuevo fondo» la misma en
+/// blanco.
+///
+/// **La ficha va en hoja y no en el inspector** del diseño: Configuración no
+/// alimenta el inspector (`SeccionMac.alimentaInspector`), y encenderlo solo
+/// para una sección es el quitar-y-poner del inspector al cambiar de sección,
+/// sospechoso de la caída del 23-sep (CONTEXTO, «Lo que queda» 6). La hoja es
+/// la misma que el diseño dibuja para crear.
+struct SeccionFondosMac: View {
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = FondosViewModel.compartido
+    @State private var creando = false
+    @State private var abierto: Fondo?
+    @State private var verArchivados = false
+
+    private var puedeEscribir: Bool { Permisos.vigentes(sesion).escribe }
+    private var activos: [Fondo] { vm.fondos.filter(\.activo) }
+    private var archivados: [Fondo] { vm.fondos.filter { !$0.activo } }
+    private var visibles: [Fondo] { verArchivados ? archivados : activos }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Spacer()
+                Button { creando = true } label: { Label(L.t("Nuevo fondo", "New fund"), systemImage: "plus") }
+                    .keyboardShortcut("n", modifiers: [.command, .option])
+                    .disabled(!puedeEscribir)
+            }
+            if vm.fondos.isEmpty {
+                vacio
+            } else {
+                Grupo {
+                    cabecera
+                    if !verArchivados { filaGeneral }
+                    ForEach(visibles) { f in filaFondo(f) }
+                    if !verArchivados { filaSuma }
+                }
+                if !archivados.isEmpty || verArchivados {
+                    Button(verArchivados
+                           ? L.t("Ver los activos", "Show active funds")
+                           : (archivados.count == 1 ? L.t("1 fondo archivado · Ver archivados", "1 archived fund · Show archived")
+                                                    : L.t("\(archivados.count) fondos archivados · Ver archivados",
+                                                          "\(archivados.count) archived funds · Show archived"))) {
+                        verArchivados.toggle()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Paleta.enlace)
+                    .padding(.horizontal, 8)
+                }
+                ForEach(vm.saldos.filter(\.restringidoEnNegativo)) { s in
+                    if let f = s.fondo {
+                        Label {
+                            Text(L.t("**\(f.nombre) está en \(Money.fmt(s.final)).** Es restringido: el dinero de otro fondo no debería cubrirlo.",
+                                     "**\(f.nombre) is at \(Money.fmt(s.final)).** It’s restricted: money from another fund shouldn’t cover it."))
+                                .font(.system(size: 12.5))
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paleta.aviso)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Paleta.aviso.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    }
+                }
+            }
+        }
+        .task { await vm.cargarSaldos() }
+        .sheet(isPresented: $creando) { FichaFondoMac(original: nil, puedeEscribir: puedeEscribir) }
+        .sheet(item: $abierto) { f in FichaFondoMac(original: f, puedeEscribir: puedeEscribir) }
+    }
+
+    private var vacio: some View {
+        Grupo {
+            VStack(spacing: 10) {
+                Image(systemName: "banknote").font(.system(size: 36)).foregroundStyle(.secondary)
+                Text(L.t("Aparta dinero con nombre", "Set money aside by name")).font(.system(size: 15, weight: .semibold))
+                Text(L.t("Un fondo guarda dinero para algo: el templo nuevo, las misiones, ayudar a una familia. El saldo de la iglesia no cambia: solo se reparte.",
+                         "A fund holds money for something: the new building, missions, helping a family. The church’s balance doesn’t change; it’s only split."))
+                    .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button { creando = true } label: {
+                    Text(L.t("Crear el primer fondo", "Create the first fund")).etiquetaSobreRelleno()
+                }
+                .buttonStyle(.borderedProminent).tint(Paleta.brand)
+                .disabled(!puedeEscribir)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(28)
+        }
+    }
+
+    private func columnas<A: View, B: View, C: View, D: View>(
+        @ViewBuilder _ a: () -> A, @ViewBuilder _ b: () -> B, @ViewBuilder _ c: () -> C, @ViewBuilder _ d: () -> D
+    ) -> some View {
+        HStack(spacing: 12) {
+            a().frame(maxWidth: .infinity, alignment: .leading)
+            b().frame(width: 120, alignment: .leading)
+            c().frame(width: 110, alignment: .trailing)
+            d().frame(width: 120, alignment: .trailing)
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var cabecera: some View {
+        VStack(spacing: 0) {
+            columnas { rotulo(L.t("FONDO", "FUND")) } _: { rotulo(L.t("TIPO", "TYPE")) } _: {
+                rotulo(L.t("APERTURA", "OPENING"))
+            } _: { rotulo(L.t("SALDO", "BALANCE")) }
+            .frame(minHeight: 34)
+            Divider()
+        }
+    }
+
+    private func rotulo(_ t: String) -> some View {
+        Text(t).font(.system(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.tertiary)
+    }
+
+    private func nombre(_ n: String, _ sub: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(n).font(.system(size: 14.5))
+            if let sub, !sub.isEmpty { Text(sub).font(.system(size: 12)).foregroundStyle(.secondary) }
+        }
+    }
+
+    private func cifra(_ c: Centavos, negrita: Bool = false) -> some View {
+        Text(Money.fmt(c)).font(.system(size: 14.5, weight: negrita ? .semibold : .regular)).monospacedDigit()
+            .foregroundStyle(c < 0 ? Paleta.negativo : .primary)
+    }
+
+    /// **La apertura del General dice «resto»: no se escribe** (nota 4).
+    private var filaGeneral: some View {
+        VStack(spacing: 0) {
+            columnas { nombre(L.t("Fondo general", "General fund"), L.t("Lo que no está apartado", "What isn’t set aside")) }
+            _: { Text("—").foregroundStyle(.tertiary) }
+            _: { Text(L.t("resto", "remainder")).font(.system(size: 13)).foregroundStyle(.secondary) }
+            _: { cifra(vm.saldo(nil)?.final ?? 0) }
+            .frame(minHeight: 48)
+            Divider().padding(.leading, 16)
+        }
+    }
+
+    private func filaFondo(_ f: Fondo) -> some View {
+        Button { abierto = f } label: {
+            VStack(spacing: 0) {
+                columnas { nombre(f.nombre, f.proposito) }
+                _: { PastillaFondoMac(restringido: f.restringido) }
+                _: { Text(Money.fmt(f.saldoInicial)).font(.system(size: 14)).monospacedDigit().foregroundStyle(.secondary) }
+                _: { cifra(vm.saldo(f.id)?.final ?? f.saldoInicial) }
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
+                Divider().padding(.leading, 16)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var filaSuma: some View {
+        columnas {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L.t("Suma de los fondos", "Sum of funds")).font(.system(size: 14.5, weight: .semibold))
+                Label(L.t("Cuadra con el saldo de tesorería", "Matches the treasury balance"), systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 12)).foregroundStyle(Paleta.brand)
+            }
+        } _: { EmptyView() } _: { EmptyView() } _: { cifra(vm.saldoTesoreria, negrita: true) }
+        .frame(minHeight: 52)
+        .background(Color.primary.opacity(0.04))
+    }
+}
+
+/// La pastilla de tipo en el Mac: candado en los restringidos (nota 4).
+struct PastillaFondoMac: View {
+    let restringido: Bool
+    var body: some View {
+        HStack(spacing: 4) {
+            if restringido { Image(systemName: "lock.fill").font(.system(size: 9.5)) }
+            Text(restringido ? L.t("Restringido", "Restricted") : L.t("Libre", "Unrestricted"))
+        }
+        .font(.system(size: 11.5, weight: .semibold))
+        .lineLimit(1)
+        .foregroundStyle(restringido ? Paleta.morado : Color.secondary)
+        .padding(.horizontal, 8).padding(.vertical, 3)
+        .background((restringido ? Paleta.morado : Color.secondary).opacity(0.14), in: Capsule())
+    }
+}
+
+/// **La ficha de un fondo en el Mac (F2)**, para crearlo o editarlo. Las
+/// categorías con casillas: si una ya lleva a otro fondo, su nombre va al lado
+/// en gris, y marcarla la cambia de fondo (nota 5).
+struct FichaFondoMac: View {
+    let original: Fondo?
+    let puedeEscribir: Bool
+
+    @Environment(\.dismiss) private var cerrar
+    @State private var vm = FondosViewModel.compartido
+    @State private var nombre = ""
+    @State private var proposito = ""
+    @State private var restringido = false
+    @State private var apertura = ""
+    @State private var categorias: Set<String> = []
+    @State private var intento = false
+    @State private var preguntandoBorrar = false
+
+    private var usos: Int { original.map { vm.usos[$0.id] ?? 0 } ?? 0 }
+    private var saldoHoy: Centavos { original.flatMap { vm.saldo($0.id)?.final } ?? 0 }
+    private var nombreLimpio: String { nombre.trimmingCharacters(in: .whitespaces) }
+    private var aperturaValida: Centavos? {
+        let t = apertura.trimmingCharacters(in: .whitespaces)
+        return t.isEmpty ? 0 : Money.desdeTexto(t)
+    }
+    private var faltan: [String] {
+        var f: [String] = []
+        if nombreLimpio.isEmpty { f.append(L.t("el nombre", "the name")) }
+        if aperturaValida == nil { f.append(L.t("un saldo de apertura válido", "a valid opening balance")) }
+        return f
+    }
+
+    var body: some View {
+        HojaMac(titulo: original == nil ? L.t("Nuevo fondo", "New fund") : (original?.nombre ?? ""),
+                rotuloGuardar: original == nil ? L.t("Crear fondo", "Create fund") : L.t("Guardar cambios", "Save changes"),
+                faltan: faltan, intentoGuardar: intento, alGuardar: guardar) {
+            // Solo lectura apaga los campos, no la hoja: «Cancelar» tiene que
+            // seguir cerrándola.
+            Group { campos }.disabled(!puedeEscribir)
+        }
+        .onAppear(perform: rellenar)
+        .confirmationDialog(L.t("¿Borrar este fondo?", "Delete this fund?"), isPresented: $preguntandoBorrar) {
+            Button(L.t("Borrar fondo", "Delete fund"), role: .destructive) {
+                guard let f = original else { return }
+                Task { try? await vm.eliminar(f); await vm.cargarSaldos(); cerrar() }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var campos: some View {
+            SeccionHoja(titulo: L.t("FONDO", "FUND")) {
+                FilaTexto(rotulo: L.t("Nombre", "Name"), valor: $nombre)
+                FilaTexto(rotulo: L.t("Para qué", "Purpose"), valor: $proposito, marcador: L.t("Templo nuevo · fase 2", "New building · phase 2"))
+                ArmazonFila {
+                    HStack(spacing: 12) {
+                        RotuloFila(texto: L.t("Tipo", "Type"))
+                        Picker("", selection: $restringido) {
+                            Text(L.t("Libre", "Unrestricted")).tag(false)
+                            Text(L.t("Restringido", "Restricted")).tag(true)
+                        }
+                        .pickerStyle(.segmented).labelsHidden().frame(width: 240)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                FilaTexto(rotulo: L.t("Saldo de apertura", "Opening balance"), valor: $apertura, marcador: "$0.00")
+            }
+            Text(restringido
+                 ? L.t("El donante dijo para qué y no se puede usar en otra cosa. Tamio avisa si un gasto lo deja en negativo. El saldo de apertura se descuenta del Fondo general.",
+                       "The donor said what it’s for and it can’t be used for anything else. Tamio warns you if an expense takes it below zero. The opening balance is taken from the general fund.")
+                 : L.t("La junta lo apartó y puede cambiar de idea. El saldo de apertura se descuenta del Fondo general.",
+                       "The board set it aside and can change its mind. The opening balance is taken from the general fund."))
+                .font(.system(size: 11.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+
+            SeccionHoja(titulo: L.t("CATEGORÍAS QUE LE LLEVAN DINERO", "CATEGORIES THAT FEED IT"),
+                        nota: L.t("Un ingreso o gasto de estas categorías entra a este fondo sin preguntar. En cada movimiento se puede cambiar.",
+                                  "Income or expenses in these categories go to this fund automatically. You can change it on each transaction.")) {
+                ForEach(todasLasCategorias, id: \.self) { etiqueta in casilla(etiqueta) }
+            }
+
+            if let f = original, let anio = vm.delAnio.first(where: { $0.id == f.id }) {
+                SeccionHoja(titulo: L.t("ESTE AÑO", "THIS YEAR")) {
+                    filaDato(L.t("Entradas", "In"), Money.fmt(anio.entradas))
+                    filaDato(L.t("Salidas", "Out"), Money.fmt(anio.salidas))
+                    filaDato(L.t("Movimientos", "Transactions"), "\(usos)")
+                }
+            }
+
+            if let f = original {
+                HStack(spacing: 10) {
+                    if usos == 0 {
+                        Button(L.t("Borrar fondo…", "Delete fund…"), role: .destructive) { preguntandoBorrar = true }
+                    } else if f.activo {
+                        Button(L.t("Archivar…", "Archive…")) { archivar(true) }.disabled(saldoHoy != 0)
+                    } else {
+                        Button(L.t("Reactivar", "Reactivate")) { archivar(false) }
+                    }
+                    Spacer()
+                }
+                .disabled(!puedeEscribir)
+                if usos > 0 && f.activo && saldoHoy != 0 {
+                    Text(L.t("Para archivar, el saldo tiene que quedar en $0.00. Hoy tiene \(Money.fmt(saldoHoy)).",
+                             "To archive it, its balance must be $0.00. Today it’s \(Money.fmt(saldoHoy))."))
+                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                }
+            }
+    }
+
+    private var todasLasCategorias: [String] {
+        var vistas = Set<String>()
+        return (Catalogos.categorias(.ingreso) + Catalogos.categorias(.gasto)).filter {
+            vistas.insert(Catalogos.categoriaGuardable($0)).inserted
+        }
+    }
+
+    private func casilla(_ etiqueta: String) -> some View {
+        let clave = Catalogos.categoriaGuardable(etiqueta)
+        let otro = vm.fondoDe(categoria: clave).flatMap { $0 == original?.id ? nil : vm.fondo($0)?.nombre }
+        return ArmazonFila(alto: 34) {
+            Toggle(isOn: Binding(get: { categorias.contains(clave) },
+                                 set: { if $0 { categorias.insert(clave) } else { categorias.remove(clave) } })) {
+                HStack(spacing: 6) {
+                    Text(etiqueta).font(.system(size: 13))
+                    if let otro, !categorias.contains(clave) {
+                        Text(L.t("· va a \(otro)", "· goes to \(otro)")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .toggleStyle(.checkbox)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func filaDato(_ r: String, _ v: String) -> some View {
+        ArmazonFila(alto: 34) {
+            HStack {
+                Text(r).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                Spacer()
+                Text(v).font(.system(size: 13)).monospacedDigit()
+            }
+        }
+    }
+
+    private func rellenar() {
+        guard let f = original else { return }
+        nombre = f.nombre
+        proposito = f.proposito ?? ""
+        restringido = f.restringido
+        apertura = f.saldoInicial == 0 ? "" : Money.fmt(f.saldoInicial)
+        categorias = Set(vm.ligaduras.filter { $0.fondo == f.id }.map { Catalogos.categoriaGuardable($0.categoria) })
+    }
+
+    private func guardar() -> Bool {
+        guard puedeEscribir else { return true }
+        intento = true
+        guard faltan.isEmpty, let centavos = aperturaValida else { return false }
+        var f = original ?? Fondo(nombre: nombreLimpio, orden: (vm.fondos.map(\.orden).max() ?? 0) + 1)
+        f.nombre = nombreLimpio
+        let p = proposito.trimmingCharacters(in: .whitespaces)
+        f.proposito = p.isEmpty ? nil : p
+        f.restringido = restringido
+        f.saldoInicial = centavos
+        let fondo = f, marcadas = categorias
+        Task { try? await vm.guardar(fondo, categorias: marcadas) }
+        return true
+    }
+
+    private func archivar(_ si: Bool) {
+        guard var f = original else { return }
+        f.activo = !si
+        let fondo = f, marcadas = categorias
+        Task { try? await vm.guardar(fondo, categorias: marcadas); cerrar() }
     }
 }

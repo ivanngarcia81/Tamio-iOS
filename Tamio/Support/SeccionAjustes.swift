@@ -26,7 +26,7 @@ import SwiftUI
 /// siempre. Son cromo de lista al estilo de los Ajustes de iOS, no color de
 /// marca: el verde de Tamio sigue reservado a lo seleccionado y a las cifras.
 enum SeccionAjustes: String, CaseIterable, Identifiable, Hashable {
-    case cuenta, iglesia, institucion, tesorero, acceso, categorias, banco, datos, preferencias, zona
+    case cuenta, iglesia, institucion, tesorero, acceso, categorias, fondos, banco, datos, preferencias, zona
 
     var id: String { rawValue }
 
@@ -38,6 +38,7 @@ enum SeccionAjustes: String, CaseIterable, Identifiable, Hashable {
         case .tesorero:     return L.t("Tesorero y pastor", "Treasurer & pastor")
         case .acceso:       return L.t("Acceso y áreas", "Access & areas")
         case .categorias:   return L.t("Categorías", "Categories")
+        case .fondos:       return L.t("Fondos", "Funds")
         case .banco:        return L.t("Banco", "Bank")
         case .datos:        return L.t("Datos", "Data")
         case .preferencias: return L.t("Preferencias", "Preferences")
@@ -58,6 +59,9 @@ enum SeccionAjustes: String, CaseIterable, Identifiable, Hashable {
         case .tesorero:     return "signature"
         case .acceso:       return "person.badge.key.fill"
         case .categorias:   return "tag.fill"
+        // Dinero apartado: los billetes, no la cuenta del banco (que ya es
+        // `building.columns` en Banco).
+        case .fondos:       return "banknote.fill"
         case .banco:        return "building.columns.fill"
         // Traer datos de fuera: la bandeja con la flecha que entra.
         case .datos:        return "tray.and.arrow.down.fill"
@@ -95,6 +99,9 @@ enum SeccionAjustes: String, CaseIterable, Identifiable, Hashable {
         case .tesorero:     return Paleta.placa(claro: 0x007993, oscuroSistema: .systemCyan)
         case .acceso:       return Paleta.placa(claro: 0x006FD1, oscuroSistema: .systemBlue)
         case .categorias:   return Paleta.placa(claro: 0xA75C1A, oscuroSistema: .systemOrange)
+        // El índigo de Institución, ya medido a 5:1: distinto de sus vecinas
+        // (Categorías naranja, Banco gris) sin pedir un color nuevo sin medir.
+        case .fondos:       return Paleta.placa(claro: 0x6155F5, oscuroSistema: .systemIndigo)
         // Placa gris como Datos (handoff del iPhone, 1): el banco es una
         // herramienta, no un área de la iglesia.
         case .banco:        return Paleta.placa(claro: 0x6F6F73, oscuroSistema: .systemGray)
@@ -127,6 +134,9 @@ enum SeccionAjustes: String, CaseIterable, Identifiable, Hashable {
         case .categorias:
             return L.t("Las categorías de ingresos y gastos que aparecen en formularios, filtros, reportes y PDFs.",
                        "Income and expense categories shown in forms, filters, reports, and PDFs.")
+        case .fondos:
+            return L.t("Dinero apartado para algo: construcción, misiones, ayuda. Los fondos reparten el saldo de la iglesia, no lo multiplican.",
+                       "Money set aside for a purpose: building, missions, benevolence. Funds split the church’s balance; they don’t add to it.")
         case .banco:
             return L.t("La cuenta de la iglesia conectada por Plaid, en solo lectura, para comparar los libros con el banco.",
                        "The church account connected through Plaid, read-only, to compare the books with the bank.")

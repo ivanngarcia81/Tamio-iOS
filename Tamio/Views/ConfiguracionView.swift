@@ -238,7 +238,7 @@ struct ConfiguracionView: View {
                         .padding(.bottom, 20)
 
                     grupoSidebar(titulo: L.t("GENERAL", "GENERAL"),
-                                 items: visibles([.categorias, .banco, .datos, .preferencias]))
+                                 items: visibles([.categorias, .fondos, .banco, .datos, .preferencias]))
                 }
                 .padding(.bottom, 12)
             }
@@ -333,6 +333,7 @@ struct ConfiguracionView: View {
         case .tesorero:     SeccionTesorero()
         case .acceso:       SeccionAcceso()
         case .categorias:   SeccionCategorias()
+        case .fondos:       SeccionFondos()
         case .banco:        SeccionBanco()
         case .datos:        SeccionDatos()
         case .preferencias: SeccionPreferencias()
@@ -1941,5 +1942,478 @@ private struct SeccionZona: View {
             }
         }
         trabajando = false
+    }
+}
+
+// MARK: - Fondos (F1 · F2, `docs/diseno-fondos/Fondos-F1-F2-*`)
+
+/// La pastilla de tipo de un fondo. **Restringido lleva candado**: así no
+/// depende solo del color (diseño, F1 nota 4). Libre, gris.
+struct PastillaFondo: View {
+    let restringido: Bool
+
+    var body: some View {
+        if restringido {
+            Label(L.t("Restringido", "Restricted"), systemImage: "lock.fill")
+                .labelStyle(.titleAndIcon)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .foregroundStyle(Paleta.morado)
+                .padding(.horizontal, Esp.chip)
+                .padding(.vertical, 3)
+                .background(Paleta.morado.opacity(0.15), in: Capsule())
+        } else {
+            Pill(texto: L.t("Libre", "Unrestricted"))
+        }
+    }
+}
+
+/// **Ajustes › Fondos en el iPhone y el iPad (F1).** El total arriba, el
+/// General siempre primero, la suma al pie con su check y los restringidos en
+/// negativo avisados. Sin fondos, el estado vacío.
+struct ListaFondosIOS: View {
+    let puedeEscribir: Bool
+    let alElegir: (Fondo) -> Void
+    let alCrear: () -> Void
+
+    @State private var vm = FondosViewModel.compartido
+    @State private var verArchivados = false
+
+    private var activos: [Fondo] { vm.fondos.filter(\.activo) }
+    private var archivados: [Fondo] { vm.fondos.filter { !$0.activo } }
+    private var negativos: [SaldoFondo] { vm.saldos.filter(\.restringidoEnNegativo) }
+
+    var body: some View {
+        List {
+            if vm.fondos.isEmpty {
+                Section { filaGeneral(subtitulo: L.t("Todo el dinero de la iglesia", "All of the church’s money")) }
+                    header: { Text(L.t("Fondos", "Funds")).textCase(nil) }
+                Section { vacio.listRowBackground(Color.clear) }
+            } else {
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L.t("Saldo de tesorería", "Treasury balance"))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Text(Money.fmt(vm.saldoTesoreria))
+                            .font(.title.weight(.bold)).monospacedDigit()
+                            .foregroundStyle(vm.saldoTesoreria < 0 ? Paleta.negativo : .primary)
+                        Text(activos.count == 1 ? L.t("Repartido en 1 fondo", "Split across 1 fund")
+                                                : L.t("Repartido en \(activos.count) fondos", "Split across \(activos.count) funds"))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .listRowBackground(Color.clear)
+                }
+                Section {
+                    filaGeneral(subtitulo: L.t("Lo que no está apartado", "What isn’t set aside"))
+                    ForEach(activos) { f in filaFondo(f) }
+                    filaSuma
+                } header: { Text(L.t("Fondos", "Funds")).textCase(nil) }
+
+                ForEach(negativos) { s in
+                    if let f = s.fondo {
+                        Section {
+                            Label {
+                                Text(L.t("**\(f.nombre) está en \(Money.fmt(s.final)).** Es restringido: el dinero de otro fondo no debería cubrirlo.",
+                                         "**\(f.nombre) is at \(Money.fmt(s.final)).** It’s restricted: money from another fund shouldn’t cover it."))
+                                    .font(.subheadline)
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paleta.aviso)
+                            }
+                            .listRowBackground(Paleta.avisoFill)
+                        }
+                    }
+                }
+
+                if !archivados.isEmpty {
+                    Section {
+                        Button { withAnimation { verArchivados.toggle() } } label: {
+                            HStack {
+                                Label(L.t("Archivados", "Archived"), systemImage: "archivebox")
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Text("\(archivados.count)").foregroundStyle(.secondary)
+                                Image(systemName: verArchivados ? "chevron.down" : "chevron.right")
+                                    .font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                        }
+                        if verArchivados { ForEach(archivados) { f in filaFondo(f) } }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .task { await vm.cargarSaldos() }
+        .refreshable { await vm.cargarSaldos() }
+    }
+
+    /// **El Fondo general va siempre primero, sin pastilla**, y no se abre: no
+    /// se borra, ni se archiva, ni se renombra (F1 nota 2).
+    private func filaGeneral(subtitulo: String) -> some View {
+        FilaConCola {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L.t("Fondo general", "General fund"))
+                Text(subtitulo).font(.footnote).foregroundStyle(.secondary)
+            }
+        } cola: {
+            cifra(vm.saldo(nil)?.final ?? vm.saldoTesoreria)
+        }
+    }
+
+    private func filaFondo(_ f: Fondo) -> some View {
+        Button { alElegir(f) } label: {
+            FilaConCola {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(f.nombre).foregroundStyle(.primary)
+                    if let p = f.proposito, !p.isEmpty {
+                        Text(p).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            } cola: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        cifra(vm.saldo(f.id)?.final ?? f.saldoInicial)
+                        PastillaFondo(restringido: f.restringido)
+                    }
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// La suma al pie con su check. Si no cuadrara sería un fallo de Tamio, no
+    /// de quien captura (F1 nota 3): por construcción siempre cuadra.
+    private var filaSuma: some View {
+        FilaConCola {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L.t("Suma de los fondos", "Sum of funds")).fontWeight(.semibold)
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark.circle.fill")
+                    Text(L.t("Cuadra con el saldo de tesorería", "Matches the treasury balance"))
+                }
+                .font(.footnote).foregroundStyle(Paleta.brand)
+            }
+        } cola: {
+            cifra(vm.saldos.reduce(0) { $0 + $1.final })
+        }
+        .listRowBackground(Color(.tertiarySystemFill))
+    }
+
+    private func cifra(_ c: Centavos) -> some View {
+        Text(Money.fmt(c)).monospacedDigit()
+            .foregroundStyle(c < 0 ? Paleta.negativo : .primary)
+    }
+
+    /// Mientras no haya fondos, nada más cambia en la app (F1 nota 6).
+    private var vacio: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "banknote").font(.system(size: 40)).foregroundStyle(.secondary)
+            Text(L.t("Aparta dinero con nombre", "Set money aside by name")).font(.headline)
+            Text(L.t("Un fondo guarda dinero para algo: el templo nuevo, las misiones, ayudar a una familia. El saldo de la iglesia no cambia: solo se reparte.",
+                     "A fund holds money for something: the new building, missions, helping a family. The church’s balance doesn’t change; it’s only split."))
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if puedeEscribir {
+                Button(action: alCrear) {
+                    Label(L.t("Crear el primer fondo", "Create the first fund"), systemImage: "plus")
+                        .etiquetaSobreRelleno()
+                }
+                .buttonStyle(.borderedProminent).tint(Paleta.brand)
+                .padding(.top, 6)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+    }
+}
+
+/// **La ficha de un fondo (F2)**, para crearlo (en hoja) o editarlo (empujada).
+/// Rótulos a la izquierda (la regla de `FilaCampo`), Tipo en segmentado, la
+/// apertura que se descuenta del General y las categorías que le llevan dinero.
+struct FichaFondoIOS: View {
+    /// nil = nuevo.
+    let original: Fondo?
+    let puedeEscribir: Bool
+    let alTerminar: () -> Void
+
+    @State private var vm = FondosViewModel.compartido
+    @State private var nombre = ""
+    @State private var proposito = ""
+    @State private var restringido = false
+    @State private var apertura = ""
+    @State private var categorias: Set<String> = []
+    @State private var eligiendo = false
+    @State private var error: String?
+    @State private var preguntandoBorrar = false
+
+    private var nuevo: Bool { original == nil }
+    private var usos: Int { original.map { vm.usos[$0.id] ?? 0 } ?? 0 }
+    private var saldoHoy: Centavos { original.flatMap { vm.saldo($0.id)?.final } ?? 0 }
+    private var nombreLimpio: String { nombre.trimmingCharacters(in: .whitespaces) }
+
+    var body: some View {
+        Form {
+            if puedeEscribir {
+                Section {
+                    FilaCampo(L.t("Nombre", "Name"), $nombre)
+                    FilaCampo(L.t("Para qué", "Purpose"), $proposito)
+                }
+                Section {
+                    Picker(L.t("Tipo", "Type"), selection: $restringido) {
+                        Text(L.t("Libre", "Unrestricted")).tag(false)
+                        Label(L.t("Restringido", "Restricted"), systemImage: "lock.fill").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                } header: { Text(L.t("Tipo", "Type")).textCase(nil) } footer: {
+                    Text(restringido
+                         ? L.t("El donante dijo para qué y no se puede usar en otra cosa. Tamio avisa si un gasto lo deja en negativo.",
+                               "The donor said what it’s for and it can’t be used for anything else. Tamio warns you if an expense takes it below zero.")
+                         : L.t("La junta lo apartó y puede cambiar de idea.", "The board set it aside and can change its mind."))
+                }
+                Section {
+                    LabeledContent(L.t("Saldo de apertura", "Opening balance")) {
+                        TextField("$0.00", text: $apertura)
+                            .multilineTextAlignment(.trailing)
+                            .keyboardType(.decimalPad)
+                    }
+                } footer: {
+                    Text(L.t("Lo que este fondo ya tenía antes de usar Tamio. Se descuenta del Fondo general.",
+                             "What this fund already had before using Tamio. It’s taken from the general fund."))
+                }
+            } else {
+                Section {
+                    LabeledContent(L.t("Nombre", "Name"), value: nombre)
+                    LabeledContent(L.t("Para qué", "Purpose"), value: proposito)
+                    LabeledContent(L.t("Tipo", "Type"),
+                                   value: restringido ? L.t("Restringido", "Restricted") : L.t("Libre", "Unrestricted"))
+                    LabeledContent(L.t("Saldo de apertura", "Opening balance"), value: apertura)
+                }
+            }
+
+            Section {
+                ForEach(categorias.sorted(), id: \.self) { c in
+                    Text(Catalogos.etiquetaDeCategoria(c))
+                }
+                if puedeEscribir {
+                    Button(L.t("Elegir categorías…", "Choose categories…")) { eligiendo = true }
+                        .foregroundStyle(Paleta.brand)
+                }
+            } header: {
+                Text(L.t("Categorías que le llevan dinero", "Categories that feed it")).textCase(nil)
+            } footer: {
+                Text(L.t("Un ingreso o gasto de estas categorías entra a este fondo sin preguntar. En cada movimiento se puede cambiar.",
+                         "Income or expenses in these categories go to this fund automatically. You can change it on each transaction."))
+            }
+
+            if let original, puedeEscribir {
+                Section {
+                    if usos == 0 {
+                        Button(L.t("Borrar fondo", "Delete fund"), role: .destructive) { preguntandoBorrar = true }
+                    } else if original.activo {
+                        Button { archivar(true) } label: {
+                            Label(L.t("Archivar fondo", "Archive fund"), systemImage: "archivebox")
+                        }
+                        .disabled(saldoHoy != 0)
+                    } else {
+                        Button { archivar(false) } label: {
+                            Label(L.t("Reactivar", "Reactivate"), systemImage: "arrow.uturn.backward")
+                        }
+                    }
+                } footer: {
+                    if usos > 0 && original.activo {
+                        Text(L.t("Tiene \(usos) movimientos: no se borra, se archiva. Para archivarlo, el saldo tiene que quedar en $0.00; hoy tiene \(Money.fmt(saldoHoy)).",
+                                 "It has \(usos) transactions, so it can’t be deleted, only archived. To archive it, its balance must be $0.00; today it’s \(Money.fmt(saldoHoy))."))
+                    }
+                }
+            }
+
+            if let error {
+                Section { Text(error).foregroundStyle(Paleta.negativo) }
+            }
+        }
+        .navigationTitle(nuevo ? L.t("Nuevo fondo", "New fund") : (original?.nombre ?? ""))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if nuevo {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.t("Cancelar", "Cancel"), action: alTerminar)
+                }
+            }
+            if puedeEscribir {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L.t("Guardar", "Save"), action: guardar)
+                        .disabled(nombreLimpio.isEmpty)
+                }
+            }
+        }
+        .sheet(isPresented: $eligiendo) {
+            NavigationStack {
+                ElegirCategoriasFondo(fondo: original?.id, marcadas: $categorias)
+            }
+        }
+        .confirmationDialog(L.t("¿Borrar este fondo?", "Delete this fund?"), isPresented: $preguntandoBorrar,
+                            titleVisibility: .visible) {
+            Button(L.t("Borrar fondo", "Delete fund"), role: .destructive) { borrar() }
+            Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
+        }
+        .onAppear(perform: rellenar)
+    }
+
+    private func rellenar() {
+        guard let f = original else { return }
+        nombre = f.nombre
+        proposito = f.proposito ?? ""
+        restringido = f.restringido
+        apertura = f.saldoInicial == 0 ? "" : Money.fmt(f.saldoInicial)
+        categorias = Set(vm.ligaduras.filter { $0.fondo == f.id }.map { Catalogos.categoriaGuardable($0.categoria) })
+    }
+
+    private func guardar() {
+        let limpia = apertura.trimmingCharacters(in: .whitespaces)
+        let centavos: Centavos
+        if limpia.isEmpty { centavos = 0 } else if let c = Money.desdeTexto(limpia) { centavos = c } else {
+            // Un cero silencioso en una cifra de dinero es peor que no aceptar el
+            // texto: misma regla que la apertura de la iglesia.
+            error = L.t("No se entiende el saldo de apertura.", "The opening balance isn’t a valid amount.")
+            return
+        }
+        var f = original ?? Fondo(nombre: nombreLimpio, orden: (vm.fondos.map(\.orden).max() ?? 0) + 1)
+        f.nombre = nombreLimpio
+        let p = proposito.trimmingCharacters(in: .whitespaces)
+        f.proposito = p.isEmpty ? nil : p
+        f.restringido = restringido
+        f.saldoInicial = centavos
+        let fondo = f
+        Task {
+            do {
+                try await vm.guardar(fondo, categorias: categorias)
+                alTerminar()
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    private func archivar(_ si: Bool) {
+        guard var f = original else { return }
+        f.activo = !si
+        let fondo = f
+        Task {
+            do {
+                try await vm.guardar(fondo, categorias: categorias)
+                alTerminar()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func borrar() {
+        guard let f = original else { return }
+        Task {
+            do {
+                try await vm.eliminar(f)
+                await vm.cargarSaldos()
+                alTerminar()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// **Las categorías que le llevan dinero a un fondo.** Una categoría lleva a un
+/// solo fondo: si ya es de otro, la fila lo dice («Ahora va a Construcción») y
+/// marcarla la cambia (F2 nota 9).
+struct ElegirCategoriasFondo: View {
+    let fondo: String?
+    @Binding var marcadas: Set<String>
+    @Environment(\.dismiss) private var cerrar
+    @State private var vm = FondosViewModel.compartido
+
+    var body: some View {
+        List {
+            seccion(.ingreso, L.t("Ingresos", "Income"))
+            seccion(.gasto, L.t("Gastos", "Expenses"))
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(L.t("Categorías", "Categories"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) { Button(L.t("Listo", "Done")) { cerrar() } }
+        }
+    }
+
+    private func seccion(_ tipo: TipoMovimiento, _ titulo: String) -> some View {
+        Section {
+            ForEach(Catalogos.categorias(tipo), id: \.self) { etiqueta in
+                let clave = Catalogos.categoriaGuardable(etiqueta)
+                let marcada = marcadas.contains(clave)
+                Button {
+                    if marcada { marcadas.remove(clave) } else { marcadas.insert(clave) }
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(etiqueta).foregroundStyle(.primary)
+                            if !marcada, let otro = vm.fondoDe(categoria: clave), otro != fondo,
+                               let nombre = vm.fondo(otro)?.nombre {
+                                Text(L.t("Ahora va a \(nombre)", "Now goes to \(nombre)"))
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        if marcada { Image(systemName: "checkmark").foregroundStyle(Paleta.brand) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(marcada ? .isSelected : [])
+            }
+        } header: { Text(titulo).textCase(nil) }
+    }
+}
+
+/// **Configuración › Fondos en el iPad**: la lista en el panel derecho con «+»
+/// en la barra; crear es una hoja de formulario, y tocar un fondo pone su
+/// ficha en el mismo panel, no en otra hoja (F1 · F2 iPad y Mac, nota 2).
+private struct SeccionFondos: View {
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = FondosViewModel.compartido
+    @State private var creando = false
+    @State private var abierto: Fondo?
+
+    private var puedeEscribir: Bool { Permisos.vigentes(sesion).escribe }
+
+    var body: some View {
+        Group {
+            if let f = abierto {
+                // Sin pila propia: la ficha usa la barra de Configuración, con
+                // su «‹ Fondos» para volver a la lista en el mismo panel.
+                FichaFondoIOS(original: f, puedeEscribir: puedeEscribir) { abierto = nil }
+                    .id(f.id)
+                    .toolbar {
+                        ToolbarItem(placement: .navigation) {
+                            Button { abierto = nil } label: {
+                                Label(L.t("Fondos", "Funds"), systemImage: "chevron.backward")
+                            }
+                        }
+                    }
+            } else {
+                ListaFondosIOS(puedeEscribir: puedeEscribir, alElegir: { abierto = $0 },
+                               alCrear: { creando = true })
+                    .toolbar {
+                        // Vacío, el botón está en el centro (F1, «Vacío»).
+                        if puedeEscribir && !vm.fondos.isEmpty {
+                            ToolbarItem(placement: .primaryAction) {
+                                Button { creando = true } label: { Image(systemName: "plus") }
+                                    .accessibilityLabel(L.t("Nuevo fondo", "New fund"))
+                            }
+                        }
+                    }
+            }
+        }
+        .sheet(isPresented: $creando) {
+            NavigationStack {
+                FichaFondoIOS(original: nil, puedeEscribir: puedeEscribir) { creando = false }
+            }
+            .presentationSizing(.form)
+        }
     }
 }
