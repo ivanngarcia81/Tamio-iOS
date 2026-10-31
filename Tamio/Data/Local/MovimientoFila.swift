@@ -42,6 +42,8 @@ struct MovimientoFila: Codable, FetchableRecord, PersistableRecord {
     var recurrenteId: String?
     /// De qué importación vino (ver `Movimiento.importacion`).
     var importacion: String?
+    /// De qué fondo es; null = el General (ver `Movimiento.fondo`).
+    var fondo: String?
     var actualizadoEn: String?
     var folioProvisional: Bool
     var borrado: Bool
@@ -78,6 +80,7 @@ struct MovimientoFila: Codable, FetchableRecord, PersistableRecord {
         repiteMensual = m.repiteMensual
         recurrenteId = m.recurrenteId
         importacion = m.importacion
+        fondo = m.fondo
         self.actualizadoEn = actualizadoEn
         self.folioProvisional = folioProvisional
         self.borrado = borrado
@@ -114,7 +117,8 @@ struct MovimientoFila: Codable, FetchableRecord, PersistableRecord {
             memberUid: memberUid,
             subcategoria: subcategoria,
             aportanteNombre: aportanteNombre,
-            importacion: importacion
+            importacion: importacion,
+            fondo: fondo
         )
     }
 }
@@ -432,6 +436,7 @@ struct MovimientoRecurrenteFila: Codable, FetchableRecord, PersistableRecord {
     var mesInicio: String
     var ultimoMesGenerado: String?
     var activo: Bool
+    var fondo: String?
     var actualizadoEn: String?
     var borrado: Bool
 
@@ -449,6 +454,7 @@ struct MovimientoRecurrenteFila: Codable, FetchableRecord, PersistableRecord {
         mesInicio = r.mesInicio
         ultimoMesGenerado = r.ultimoMesGenerado
         activo = r.activo
+        fondo = r.fondo
         self.actualizadoEn = actualizadoEn
         self.borrado = borrado
     }
@@ -467,7 +473,8 @@ struct MovimientoRecurrenteFila: Codable, FetchableRecord, PersistableRecord {
             dia: dia,
             mesInicio: mesInicio,
             ultimoMesGenerado: ultimoMesGenerado,
-            activo: activo
+            activo: activo,
+            fondo: fondo
         )
     }
 }

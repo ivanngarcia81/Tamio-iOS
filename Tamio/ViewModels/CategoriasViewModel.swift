@@ -192,3 +192,159 @@ final class CategoriasViewModel {
         return "suelta:\(n)"
     }
 }
+
+// MARK: - Fondos
+
+/// **Lo que hizo un fondo en un periodo.** `fondo` nil es el Fondo general.
+/// Las cuatro cifras cuadran siempre: anterior + entradas − salidas ±
+/// traspasos = final (diseño, F5 nota 2).
+struct SaldoFondo: Identifiable, Equatable {
+    let fondo: Fondo?
+    var id: String { fondo?.id ?? "" }
+    /// Al empezar el periodo: su apertura más todo lo aprobado antes.
+    var anterior: Centavos = 0
+    var entradas: Centavos = 0
+    var salidas: Centavos = 0
+    /// El neto de los traspasos, con su signo: + si entró, − si salió.
+    var traspasos: Centavos = 0
+    var final: Centavos { anterior + entradas - salidas + traspasos }
+    var restringidoEnNegativo: Bool { (fondo?.restringido ?? false) && final < 0 }
+}
+
+/// **Los saldos de los fondos.** Puro: lo prueban las unitarias sin base.
+enum CalculadoraFondos {
+
+    /// Un saldo por fondo, el General primero.
+    ///
+    /// - **Solo cuenta lo aprobado**, como Reportes: así la suma de los finales
+    ///   es siempre el «Saldo de tesorería» del Estado financiero.
+    /// - **La apertura del General no se guarda**: es la de la iglesia menos
+    ///   las de los demás fondos, archivados incluidos.
+    /// - **Un movimiento o un traspaso que apunta a un fondo que este aparato no
+    ///   conoce cuenta en el General**, para que el total cuadre igual (pasa un
+    ///   momento, mientras el fondo nuevo baja).
+    /// - El periodo es `[desde, hasta)`. Sin `desde`, todo lo anterior a `hasta`.
+    static func saldos(fondos: [Fondo], movimientos: [Movimiento], traspasos: [TraspasoFondo],
+                       aperturaIglesia: Centavos, desde: Date? = nil, hasta: Date) -> [SaldoFondo] {
+        let conocidos = Set(fondos.map(\.id))
+        func llave(_ id: String?) -> String {
+            guard let id, conocidos.contains(id) else { return "" }
+            return id
+        }
+
+        var porFondo: [String: SaldoFondo] = ["": SaldoFondo(fondo: nil)]
+        for f in fondos { porFondo[f.id] = SaldoFondo(fondo: f, anterior: f.saldoInicial) }
+        porFondo[""]?.anterior = aperturaIglesia - fondos.reduce(0) { $0 + $1.saldoInicial }
+
+        func antes(_ fecha: Date) -> Bool { desde.map { fecha < $0 } ?? false }
+
+        for m in movimientos where m.estadoRevision == .aprobado && m.fecha < hasta {
+            let k = llave(m.fondo)
+            let signo: Centavos = m.tipo == .ingreso ? 1 : -1
+            if antes(m.fecha) {
+                porFondo[k]?.anterior += signo * m.monto
+            } else if m.tipo == .ingreso {
+                porFondo[k]?.entradas += m.monto
+            } else {
+                porFondo[k]?.salidas += m.monto
+            }
+        }
+        for t in traspasos where t.fecha < hasta {
+            let de = llave(t.de), a = llave(t.a)
+            guard de != a else { continue }
+            if antes(t.fecha) {
+                porFondo[de]?.anterior -= t.monto
+                porFondo[a]?.anterior += t.monto
+            } else {
+                porFondo[de]?.traspasos -= t.monto
+                porFondo[a]?.traspasos += t.monto
+            }
+        }
+
+        let orden = fondos.sorted { ($0.orden, $0.nombre) < ($1.orden, $1.nombre) }.map(\.id)
+        return ([""] + orden).compactMap { porFondo[$0] }
+    }
+
+    /// **De qué fondo es un movimiento nuevo de esta categoría** (decisión
+    /// 1.g): el de su categoría si está ligada a un fondo activo, ingreso o
+    /// gasto; si no, el General (nil).
+    static func fondoPorOmision(categoria: String, ligaduras: [FondoCategoria],
+                                fondos: [Fondo]) -> String? {
+        let clave = Catalogos.categoriaGuardable(categoria)
+        guard let lig = ligaduras.first(where: { Catalogos.categoriaGuardable($0.categoria) == clave }),
+              fondos.contains(where: { $0.id == lig.fondo && $0.activo }) else { return nil }
+        return lig.fondo
+    }
+}
+
+/// **Los fondos de la iglesia**, compartidos por los tres aparatos como las
+/// categorías: el fondo que se crea en Ajustes lo tienen que ver la hoja de
+/// alta, los filtros y los reportes sin relanzar la app.
+@MainActor
+@Observable
+final class FondosViewModel {
+
+    static let compartido = FondosViewModel()
+
+    /// Los vivos, archivados incluidos.
+    private(set) var fondos: [Fondo] = []
+    private(set) var ligaduras: [FondoCategoria] = []
+    private(set) var traspasos: [TraspasoFondo] = []
+
+    private let repo = repositorioFondos()
+
+    private init() {}
+
+    /// **¿La iglesia separa fondos?** Sin ninguno activo además del General, la
+    /// app se queda como antes: ni selector, ni tarjeta, ni columna (diseño).
+    var hayFondos: Bool { fondos.contains(where: \.activo) }
+    var activos: [Fondo] { fondos.filter(\.activo) }
+
+    func cargar() async {
+        fondos = (try? await repo.fondos()) ?? []
+        ligaduras = (try? await repo.ligaduras()) ?? []
+        traspasos = (try? await repo.traspasos()) ?? []
+    }
+
+    func fondo(_ id: String?) -> Fondo? { id.flatMap { i in fondos.first { $0.id == i } } }
+
+    func fondoPorOmision(categoria: String) -> String? {
+        CalculadoraFondos.fondoPorOmision(categoria: categoria, ligaduras: ligaduras, fondos: fondos)
+    }
+
+    func guardar(_ f: Fondo) async throws {
+        try SoloLectura.comprobar()
+        try await repo.guardar(f)
+        await cargar()
+    }
+
+    /// Solo un fondo sin movimientos ni traspasos se borra; con ellos se
+    /// archiva, y solo en $0.00 (diseño, F2). Esa regla la aplica quien llama,
+    /// que es quien tiene los movimientos.
+    func eliminar(_ f: Fondo) async throws {
+        try SoloLectura.comprobar()
+        try await repo.eliminar(fondo: f.id)
+        for l in ligaduras where l.fondo == f.id { try await repo.ligar(categoria: l.categoria, a: nil) }
+        await cargar()
+    }
+
+    /// Liga la categoría a este fondo; si ya era de otro, la cambia (una
+    /// categoría, un solo fondo). Con `nil`, la desliga.
+    func ligar(categoria: String, a fondo: String?) async throws {
+        try SoloLectura.comprobar()
+        try await repo.ligar(categoria: Catalogos.categoriaGuardable(categoria), a: fondo)
+        await cargar()
+    }
+
+    func guardar(_ t: TraspasoFondo) async throws {
+        try SoloLectura.comprobar()
+        try await repo.guardar(t)
+        await cargar()
+    }
+
+    func eliminar(_ t: TraspasoFondo) async throws {
+        try SoloLectura.comprobar()
+        try await repo.eliminar(traspaso: t.id)
+        await cargar()
+    }
+}

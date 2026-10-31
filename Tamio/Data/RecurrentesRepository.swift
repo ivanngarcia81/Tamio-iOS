@@ -240,7 +240,8 @@ enum MaterializadorRecurrentes {
             dia: dia,
             mesInicio: mes,
             ultimoMesGenerado: mes,
-            activo: true)
+            activo: true,
+            fondo: m.fondo)
     }
 
     /// **El id de un movimiento generado, derivado y no sorteado.**
@@ -323,7 +324,8 @@ enum MaterializadorRecurrentes {
             recurrenteId: def.id,
             memberUid: nil,
             subcategoria: def.subcategoria,
-            aportanteNombre: nil
+            aportanteNombre: nil,
+            fondo: def.fondo
         )
     }
 }

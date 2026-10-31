@@ -29,10 +29,11 @@ struct SupabaseMovimientosRepository: MovimientosRepository {
         let folioSeq: Int?
         let recurrenteUid: String?
         let importacion: String?
+        let fondo: String?
         let createdAt: String?
 
         enum CodingKeys: String, CodingKey {
-            case uid, importacion
+            case uid, importacion, fondo
             case memberUid        = "member_uid"
             case tipo, categoria, subcategoria, concepto, fecha, monto, estado, notas, folio
             case metodoPago       = "metodo_pago"
@@ -94,9 +95,14 @@ struct SupabaseMovimientosRepository: MovimientosRepository {
         /// lo que se mande: el servidor no deja cambiarla
         /// (`tx_importacion_fija`).
         let importacion: String?
+        /// De qué fondo es; null = el General. **Con `@NuloExplicito`**, al
+        /// revés que `importacion`: el fondo sí se cambia, y volver al General
+        /// tiene que borrarlo en el servidor. La columna existe desde la
+        /// migración del 31-oct (`20261031b_los_fondos.sql`).
+        @NuloExplicito var fondo: String?
 
         enum CodingKeys: String, CodingKey {
-            case uid, deleted, importacion
+            case uid, deleted, importacion, fondo
             case churchId         = "church_id"
             case memberUid        = "member_uid"
             case tipo, categoria, subcategoria, concepto, fecha, monto, estado, notas, folio
@@ -276,7 +282,8 @@ struct SupabaseMovimientosRepository: MovimientosRepository {
             memberUid: dto.memberUid,
             subcategoria: dto.subcategoria,
             aportanteNombre: dto.aportanteNombre,
-            importacion: dto.importacion
+            importacion: dto.importacion,
+            fondo: dto.fondo
         )
     }
 
@@ -318,7 +325,8 @@ struct SupabaseMovimientosRepository: MovimientosRepository {
             folio: folioSeq.map(String.init) ?? m.folio,
             folioSeq: folioSeq ?? Int(m.folio),
             recurrenteUid: m.recurrenteId,
-            importacion: m.importacion
+            importacion: m.importacion,
+            fondo: m.fondo
         )
     }
 

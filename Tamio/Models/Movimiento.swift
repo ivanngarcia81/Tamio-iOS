@@ -123,6 +123,11 @@ struct Movimiento: Identifiable {
     /// Por revisar se fía de él para no pedirle el recibo a un gasto de hace
     /// seis meses, y «Deshacer esta importación» para saber qué dar de baja.
     var importacion: String? = nil
+    /// **De qué fondo es el dinero**: el `uid` de `fondos`. Null = el Fondo
+    /// general, que no tiene fila (ver `Fondo`). Sí se cambia después: quien
+    /// captura se equivoca de fondo y lo corrige, y el aviso de «restringido en
+    /// negativo» se arregla cambiando el fondo del gasto.
+    var fondo: String? = nil
 
     /// La categoría como identidad y no como texto: es lo que eligen el ícono
     /// y el color. `nil` si la iglesia la escribió a mano y no se parece a

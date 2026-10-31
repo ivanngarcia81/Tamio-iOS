@@ -325,6 +325,15 @@ enum Fechas {
         return f.string(from: d)
     }
 
+    /// La vuelta de `claveDia`: la medianoche de ese día en el calendario del
+    /// aparato, como `inicioDeMesDeClave` para el mes.
+    static func inicioDeDiaDeClave(_ clave: String) -> Date? {
+        let partes = clave.prefix(10).split(separator: "-")
+        guard partes.count == 3, let a = Int(partes[0]), let m = Int(partes[1]),
+              let d = Int(partes[2]) else { return nil }
+        return Calendar.current.date(from: DateComponents(year: a, month: m, day: d))
+    }
+
     /// Una fecha guardada, escrita para leer. Acepta la clave ISO y, para lo
     /// que quedó de antes, el texto de la semilla; si no reconoce nada
     /// devuelve lo que le dieron.

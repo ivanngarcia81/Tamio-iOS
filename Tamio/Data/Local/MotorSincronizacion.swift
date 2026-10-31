@@ -231,6 +231,7 @@ final class MotorSincronizacion {
         await paso(L.t("Banco", "Bank")) { try await self.bajarBanco() }
         await paso(L.t("Categorías", "Categories")) { try await self.bajarCategorias() }
         await paso(L.t("Importaciones", "Imports")) { try await self.bajarImportaciones() }
+        await paso(L.t("Fondos", "Funds")) { try await self.bajarFondos() }
         // Las definiciones recurrentes, ANTES de que la app las
         // materialice: si otro aparato creó la renta, este tiene que
         // conocerla para no volver a registrarla por su cuenta.
@@ -453,6 +454,18 @@ final class MotorSincronizacion {
         }
         if op.entidad == "importacion" {
             try await subirImportacion(op)
+            return
+        }
+        if op.entidad == "fondo" {
+            try await subirFondo(op)
+            return
+        }
+        if op.entidad == "fondoCategoria" {
+            try await subirFondoCategoria(op)
+            return
+        }
+        if op.entidad == "traspasoFondo" {
+            try await subirTraspasoFondo(op)
             return
         }
         guard let fila = try await cola.read({ db in
@@ -3173,6 +3186,234 @@ final class MotorSincronizacion {
         }
     }
 
+    // MARK: - Fondos
+
+    private struct FondoRemoto: Encodable {
+        let uid: String
+        let churchId: String
+        let nombre: String
+        let restringido: Bool
+        @NuloExplicito var proposito: String?
+        let saldoInicial: Int
+        let orden: Int
+        let activo: Bool
+        let deleted: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case uid, nombre, restringido, proposito, orden, activo, deleted
+            case churchId     = "church_id"
+            case saldoInicial = "saldo_inicial"
+        }
+    }
+
+    private func subirFondo(_ op: OperacionPendiente) async throws {
+        guard let f = try await cola.read({ db in try FondoFila.fetchOne(db, key: op.registroId) })
+        else { return }
+        try await supabase.from("fondos").upsert(
+            FondoRemoto(uid: f.id, churchId: churchIdActivo, nombre: f.nombre,
+                        restringido: f.restringido, proposito: f.proposito,
+                        saldoInicial: f.saldoInicial, orden: f.orden, activo: f.activo,
+                        deleted: f.borrado),
+            onConflict: "uid").execute()
+    }
+
+    private struct FondoCategoriaRemota: Encodable {
+        let uid: String
+        let churchId: String
+        let categoria: String
+        let fondo: String
+        let deleted: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case uid, categoria, fondo, deleted
+            case churchId = "church_id"
+        }
+    }
+
+    /// El `uid` es la categoría (`fondo_categorias_uid_es_la_categoria`): se
+    /// rehace con la iglesia de AHORA, por si la fila se escribió con otra.
+    private func subirFondoCategoria(_ op: OperacionPendiente) async throws {
+        guard let f = try await cola.read({ db in try FondoCategoriaFila.fetchOne(db, key: op.registroId) })
+        else { return }
+        try await supabase.from("fondo_categorias").upsert(
+            FondoCategoriaRemota(uid: FondoCategoria.id(categoria: f.categoria, iglesia: churchIdActivo),
+                                 churchId: churchIdActivo, categoria: f.categoria,
+                                 fondo: f.fondo, deleted: f.borrado),
+            onConflict: "uid").execute()
+    }
+
+    private struct TraspasoFondoRemoto: Encodable {
+        let uid: String
+        let churchId: String
+        let fecha: String
+        @NuloExplicito var deFondo: String?
+        @NuloExplicito var aFondo: String?
+        let monto: Int
+        @NuloExplicito var motivo: String?
+        @NuloExplicito var actaUid: String?
+        @NuloExplicito var registradoPor: String?
+        let deleted: Bool
+
+        // Sin `registrado_por_id` ni `created_at`: los pone el servidor
+        // (`traspaso_fijar_autor`) y no cambian.
+        enum CodingKeys: String, CodingKey {
+            case uid, fecha, monto, motivo, deleted
+            case churchId      = "church_id"
+            case deFondo       = "de_fondo"
+            case aFondo        = "a_fondo"
+            case actaUid       = "acta_uid"
+            case registradoPor = "registrado_por"
+        }
+    }
+
+    private func subirTraspasoFondo(_ op: OperacionPendiente) async throws {
+        guard let t = try await cola.read({ db in try TraspasoFondoFila.fetchOne(db, key: op.registroId) })
+        else { return }
+        try await supabase.from("traspasos_fondo").upsert(
+            TraspasoFondoRemoto(uid: t.id, churchId: churchIdActivo, fecha: t.fecha,
+                                deFondo: t.deFondo, aFondo: t.aFondo, monto: t.monto,
+                                motivo: t.motivo, actaUid: t.acta,
+                                registradoPor: t.registradoPor, deleted: t.borrado),
+            onConflict: "uid").execute()
+    }
+
+    private struct FondoLeido: Decodable {
+        let uid: String
+        let nombre: String?
+        let restringido: Bool?
+        let proposito: String?
+        let saldoInicial: Int?
+        let orden: Int?
+        let activo: Bool?
+        let updatedAt: String?
+        let deleted: Bool?
+
+        enum CodingKeys: String, CodingKey {
+            case uid, nombre, restringido, proposito, orden, activo, deleted
+            case saldoInicial = "saldo_inicial"
+            case updatedAt    = "updated_at"
+        }
+    }
+
+    private struct FondoCategoriaLeida: Decodable {
+        let uid: String
+        let categoria: String?
+        let fondo: String?
+        let updatedAt: String?
+        let deleted: Bool?
+
+        enum CodingKeys: String, CodingKey {
+            case uid, categoria, fondo, deleted
+            case updatedAt = "updated_at"
+        }
+    }
+
+    private struct TraspasoFondoLeido: Decodable {
+        let uid: String
+        let fecha: String?
+        let deFondo: String?
+        let aFondo: String?
+        let monto: Int?
+        let motivo: String?
+        let actaUid: String?
+        let registradoPor: String?
+        let registradoPorId: String?
+        let createdAt: String?
+        let updatedAt: String?
+        let deleted: Bool?
+
+        enum CodingKeys: String, CodingKey {
+            case uid, fecha, monto, motivo, deleted
+            case deFondo         = "de_fondo"
+            case aFondo          = "a_fondo"
+            case actaUid         = "acta_uid"
+            case registradoPor   = "registrado_por"
+            case registradoPorId = "registrado_por_id"
+            case createdAt       = "created_at"
+            case updatedAt       = "updated_at"
+        }
+    }
+
+    /// Las tres tablas de fondos, cada una con su cursor, como las
+    /// importaciones: páginas hasta vaciar y, **sin la tabla en el servidor,
+    /// se salta sin error**. Las tres guardan la lápida (`borrado`) en vez de
+    /// borrar la fila: los movimientos apuntan al fondo por id.
+    private func bajarFondos() async throws {
+        try await bajarPaginas("fondo", tabla: "fondos") { (r: FondoLeido) in
+            (r.uid, r.updatedAt, { db in
+                try FondoFila(Fondo(id: r.uid, nombre: r.nombre ?? "", restringido: r.restringido ?? false,
+                                    proposito: r.proposito, saldoInicial: r.saldoInicial ?? 0,
+                                    orden: r.orden ?? 0, activo: r.activo ?? true),
+                              actualizadoEn: r.updatedAt, borrado: r.deleted ?? false).save(db)
+            })
+        }
+        try await bajarPaginas("fondoCategoria", tabla: "fondo_categorias") { (r: FondoCategoriaLeida) in
+            // La fila local lleva el mismo `uid` que el servidor, que es la
+            // categoría: ligarla en este aparato reescribe esta misma.
+            (r.uid, r.updatedAt, { db in
+                try FondoCategoriaFila(id: r.uid, categoria: r.categoria ?? "", fondo: r.fondo ?? "",
+                                       actualizadoEn: r.updatedAt, borrado: r.deleted ?? false).save(db)
+            })
+        }
+        try await bajarPaginas("traspasoFondo", tabla: "traspasos_fondo") { (r: TraspasoFondoLeido) in
+            (r.uid, r.updatedAt, { db in
+                var t = TraspasoFondoFila(
+                    TraspasoFondo(id: r.uid, fecha: Date(), de: r.deFondo, a: r.aFondo, monto: r.monto ?? 0,
+                                  motivo: r.motivo, acta: r.actaUid, registradoPor: r.registradoPor,
+                                  registradoPorId: r.registradoPorId, creadoEn: r.createdAt),
+                    actualizadoEn: r.updatedAt, borrado: r.deleted ?? false)
+                t.fecha = String((r.fecha ?? "").prefix(10))
+                try t.save(db)
+            })
+        }
+    }
+
+    /// Una bajada por cursor de una tabla de la iglesia, con las reglas de
+    /// todas: lo que tiene algo por subir no se pisa y planta el cursor (ver
+    /// `AvanceCursor`), y sin la tabla en el servidor se calla. `leer` da de
+    /// cada fila su uid, su `updated_at` y cómo guardarla.
+    private func bajarPaginas<Fila: Decodable>(
+        _ entidad: String, tabla: String,
+        leer: @escaping (Fila) -> (uid: String, updatedAt: String?, guardar: (Database) throws -> Void)
+    ) async throws {
+        while true {
+            let cursor = try await cola.read { db in
+                try String.fetchOne(db, sql: "select cursor from syncEstado where entidad = ?",
+                                    arguments: [entidad])
+            }
+            var consulta = supabase.from(tabla).select().eq("church_id", value: churchIdActivo)
+            if let cursor { consulta = consulta.gt("updated_at", value: cursor) }
+            let filas: [Fila]
+            do {
+                filas = try await consulta.order("updated_at", ascending: true).limit(500).execute().value
+            } catch let e as PostgrestError where e.code == "PGRST205" || e.code == "42P01" {
+                return
+            }
+            guard !filas.isEmpty else { return }
+
+            let avanzo: Bool = try await cola.write { db in
+                var avance = AvanceCursor()
+                for r in filas {
+                    let fila = leer(r)
+                    let tienePendiente = try OperacionPendiente
+                        .filter(Column("entidad") == entidad && Column("registroId") == fila.uid)
+                        .fetchCount(db) > 0
+                    if tienePendiente { avance.saltada(); continue }
+                    avance.aplicada(fila.updatedAt)
+                    try fila.guardar(db)
+                }
+                if let ultimo = avance.cursor {
+                    try db.execute(sql: """
+                        insert into syncEstado (entidad, cursor) values (?, ?)
+                        on conflict(entidad) do update set cursor = excluded.cursor
+                        """, arguments: [entidad, ultimo])
+                }
+                return avance.cursor != nil
+            }
+            if filas.count < 500 || !avanzo { return }
+        }
+    }
+
     // MARK: - Movimientos recurrentes
 
     /// La DEFINICIÓN, no los movimientos que genera: esos suben como cualquier
@@ -3198,9 +3439,12 @@ final class MotorSincronizacion {
         let ultimoMesGenerado: String?
         let activo: Bool
         let deleted: Bool
+        /// Null = el General. Con `@NuloExplicito`: volver al General tiene que
+        /// borrar el fondo en el servidor, no dejarlo como estaba.
+        @NuloExplicito var fondo: String?
 
         enum CodingKeys: String, CodingKey {
-            case uid, tipo, categoria, subcategoria, concepto, monto, dia, activo, deleted
+            case uid, tipo, categoria, subcategoria, concepto, monto, dia, activo, deleted, fondo
             case churchId          = "church_id"
             case metodoPago        = "metodo_pago"
             case beneficiario
@@ -3225,7 +3469,7 @@ final class MotorSincronizacion {
             metodoPago: fila.metodo, beneficiario: fila.pagadoA,
             beneficiarioRfc: fila.rfc, dia: fila.dia,
             mesInicio: fila.mesInicio, ultimoMesGenerado: fila.ultimoMesGenerado,
-            activo: fila.activo, deleted: fila.borrado)
+            activo: fila.activo, deleted: fila.borrado, fondo: fila.fondo)
         try await supabase.from("movimientos_recurrentes")
             .upsert(remoto, onConflict: "uid").execute()
     }
@@ -3244,11 +3488,12 @@ final class MotorSincronizacion {
         let mesInicio: String?
         let ultimoMesGenerado: String?
         let activo: Bool?
+        let fondo: String?
         let updatedAt: String?
         let deleted: Bool?
 
         enum CodingKeys: String, CodingKey {
-            case uid, tipo, categoria, subcategoria, concepto, monto, dia, activo, deleted
+            case uid, tipo, categoria, subcategoria, concepto, monto, dia, activo, deleted, fondo
             case metodoPago        = "metodo_pago"
             case beneficiario
             case beneficiarioRfc   = "beneficiario_rfc"
@@ -3295,7 +3540,8 @@ final class MotorSincronizacion {
                     dia: r.dia ?? 1,
                     mesInicio: mesInicio,
                     ultimoMesGenerado: r.ultimoMesGenerado,
-                    activo: r.activo ?? true)
+                    activo: r.activo ?? true,
+                    fondo: r.fondo)
                 try MovimientoRecurrenteFila(def, actualizadoEn: r.updatedAt,
                                              borrado: r.deleted ?? false).save(db)
             }
@@ -3335,12 +3581,13 @@ private extension MotorSincronizacion {
         let folioSeq: Int?
         let recurrenteUid: String?
         let importacion: String?
+        let fondo: String?
         let updatedAt: String?
         let deleted: Bool?
 
         enum CodingKeys: String, CodingKey {
             case uid, tipo, categoria, subcategoria, concepto, fecha, monto
-            case notas, estado, folio, deleted, beneficiario, importacion
+            case notas, estado, folio, deleted, beneficiario, importacion, fondo
             case recurrenteUid     = "recurrente_uid"
             case memberUid         = "member_uid"
             case metodoPago        = "metodo_pago"
@@ -3395,6 +3642,7 @@ private extension MotorSincronizacion {
                 repiteMensual: recurrenteUid != nil,
                 recurrenteId: recurrenteUid,
                 importacion: importacion,
+                fondo: fondo,
                 actualizadoEn: updatedAt,
                 folioProvisional: false,
                 borrado: deleted ?? false
@@ -3419,7 +3667,7 @@ private extension MovimientoFila {
          nota: String?, sinDepositar: Bool, comprobante: String?, pagadoA: String?,
          rfc: String?, notasAuditoria: String?, estadoRevision: String,
          incluidoEnCorte: Bool, darConstanciaAnual: Bool, repiteMensual: Bool,
-         recurrenteId: String? = nil, importacion: String? = nil,
+         recurrenteId: String? = nil, importacion: String? = nil, fondo: String? = nil,
          actualizadoEn: String?, folioProvisional: Bool, borrado: Bool) {
         self.id = id; self.tipo = tipo; self.categoria = categoria
         self.subcategoria = subcategoria; self.persona = persona; self.folio = folio
@@ -3431,7 +3679,7 @@ private extension MovimientoFila {
         self.pagadoA = pagadoA; self.rfc = rfc; self.notasAuditoria = notasAuditoria
         self.estadoRevision = estadoRevision; self.incluidoEnCorte = incluidoEnCorte
         self.darConstanciaAnual = darConstanciaAnual; self.repiteMensual = repiteMensual
-        self.recurrenteId = recurrenteId; self.importacion = importacion
+        self.recurrenteId = recurrenteId; self.importacion = importacion; self.fondo = fondo
         self.actualizadoEn = actualizadoEn; self.folioProvisional = folioProvisional
         self.borrado = borrado
     }

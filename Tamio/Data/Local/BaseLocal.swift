@@ -1164,6 +1164,51 @@ final class BaseLocal {
             }
         }
 
+        // **Los fondos** (`public.fondos`, `fondo_categorias`, `traspasos_fondo`
+        // y la columna `fondo` de `transactions` y `movimientos_recurrentes`,
+        // 31-oct). Suben y bajan como las categorías. Null en `fondo` es el
+        // Fondo general, que no tiene fila.
+        m.registerMigration("v35_fondos") { db in
+            try db.alter(table: "movimiento") { t in
+                t.add(column: "fondo", .text)
+            }
+            try db.alter(table: "movimientoRecurrente") { t in
+                t.add(column: "fondo", .text)
+            }
+            try db.create(table: "fondo") { t in
+                t.primaryKey("id", .text)
+                t.column("nombre", .text).notNull().defaults(to: "")
+                t.column("restringido", .boolean).notNull().defaults(to: false)
+                t.column("proposito", .text)
+                t.column("saldoInicial", .integer).notNull().defaults(to: 0)
+                t.column("orden", .integer).notNull().defaults(to: 0)
+                t.column("activo", .boolean).notNull().defaults(to: true)
+                t.column("actualizadoEn", .text)
+                t.column("borrado", .boolean).notNull().defaults(to: false)
+            }
+            try db.create(table: "fondoCategoria") { t in
+                t.primaryKey("id", .text)
+                t.column("categoria", .text).notNull()
+                t.column("fondo", .text).notNull()
+                t.column("actualizadoEn", .text)
+                t.column("borrado", .boolean).notNull().defaults(to: false)
+            }
+            try db.create(table: "traspasoFondo") { t in
+                t.primaryKey("id", .text)
+                t.column("fecha", .text).notNull()
+                t.column("deFondo", .text)
+                t.column("aFondo", .text)
+                t.column("monto", .integer).notNull()
+                t.column("motivo", .text)
+                t.column("acta", .text)
+                t.column("registradoPor", .text)
+                t.column("registradoPorId", .text)
+                t.column("creadoEn", .text)
+                t.column("actualizadoEn", .text)
+                t.column("borrado", .boolean).notNull().defaults(to: false)
+            }
+        }
+
         return m
     }
 

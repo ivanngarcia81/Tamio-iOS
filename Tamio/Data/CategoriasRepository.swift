@@ -136,3 +136,220 @@ struct MockCategoriasRepository: CategoriasRepository {
 func repositorioCategorias() -> CategoriasRepository {
     ModoRevision.sinLogin ? MockCategoriasRepository() : OfflineCategoriasRepository()
 }
+
+// MARK: - Fondos
+
+/// El fondo tal y como vive en SQLite (`v35_fondos`). Espejo de `public.fondos`.
+struct FondoFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "fondo"
+
+    var id: String
+    var nombre: String
+    var restringido: Bool
+    var proposito: String?
+    var saldoInicial: Int
+    var orden: Int
+    var activo: Bool
+    var actualizadoEn: String?
+    var borrado: Bool
+
+    init(_ f: Fondo, actualizadoEn: String? = nil, borrado: Bool = false) {
+        id = f.id; nombre = f.nombre; restringido = f.restringido
+        proposito = f.proposito; saldoInicial = f.saldoInicial; orden = f.orden
+        activo = f.activo
+        self.actualizadoEn = actualizadoEn
+        self.borrado = borrado
+    }
+
+    var fondo: Fondo {
+        Fondo(id: id, nombre: nombre, restringido: restringido, proposito: proposito,
+              saldoInicial: saldoInicial, orden: orden, activo: activo)
+    }
+}
+
+/// Qué categoría lleva dinero a qué fondo. Espejo de `public.fondo_categorias`:
+/// el `id` es `FondoCategoria.id(categoria:iglesia:)`, uno por categoría.
+struct FondoCategoriaFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "fondoCategoria"
+
+    var id: String
+    var categoria: String
+    var fondo: String
+    var actualizadoEn: String?
+    var borrado: Bool
+}
+
+/// Un traspaso entre fondos. Espejo de `public.traspasos_fondo`. La fecha es
+/// la clave del día («2026-10-31») del aparato, como la de un corte.
+struct TraspasoFondoFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "traspasoFondo"
+
+    var id: String
+    var fecha: String
+    var deFondo: String?
+    var aFondo: String?
+    var monto: Int
+    var motivo: String?
+    var acta: String?
+    var registradoPor: String?
+    var registradoPorId: String?
+    var creadoEn: String?
+    var actualizadoEn: String?
+    var borrado: Bool
+
+    init(_ t: TraspasoFondo, actualizadoEn: String? = nil, borrado: Bool = false) {
+        id = t.id; fecha = Fechas.claveDia(t.fecha); deFondo = t.de; aFondo = t.a
+        monto = t.monto; motivo = t.motivo; acta = t.acta
+        registradoPor = t.registradoPor; registradoPorId = t.registradoPorId
+        creadoEn = t.creadoEn
+        self.actualizadoEn = actualizadoEn
+        self.borrado = borrado
+    }
+
+    var traspaso: TraspasoFondo {
+        TraspasoFondo(id: id,
+                      fecha: Fechas.inicioDeDiaDeClave(fecha) ?? Date(timeIntervalSince1970: 0),
+                      de: deFondo, a: aFondo, monto: monto, motivo: motivo, acta: acta,
+                      registradoPor: registradoPor, registradoPorId: registradoPorId,
+                      creadoEn: creadoEn)
+    }
+}
+
+/// Frontera de datos de los fondos, sus categorías y sus traspasos.
+protocol FondosRepository {
+    /// Los vivos, archivados incluidos: los reportes los necesitan.
+    func fondos() async throws -> [Fondo]
+    func guardar(_ f: Fondo) async throws
+    /// Borrado lógico. Quien llama decide si se puede (sin movimientos).
+    func eliminar(fondo id: String) async throws
+    func ligaduras() async throws -> [FondoCategoria]
+    /// Liga la categoría a un fondo, o la desliga con `nil`.
+    func ligar(categoria: String, a fondo: String?) async throws
+    func traspasos() async throws -> [TraspasoFondo]
+    func guardar(_ t: TraspasoFondo) async throws
+    func eliminar(traspaso id: String) async throws
+}
+
+/// Guarda en el aparato y encola, como las categorías: crear un fondo sin señal
+/// y capturar en él en el acto es el caso normal.
+struct OfflineFondosRepository: FondosRepository {
+
+    private var cola: DatabaseQueue { BaseLocal.compartida.cola }
+
+    func fondos() async throws -> [Fondo] {
+        try await cola.read { db in
+            try FondoFila.filter(Column("borrado") == false)
+                .order(Column("orden"), Column("nombre"))
+                .fetchAll(db).map(\.fondo)
+        }
+    }
+
+    func guardar(_ f: Fondo) async throws {
+        try await cola.write { db in
+            let vivo = try FondoFila.fetchOne(db, key: f.id)
+            try FondoFila(f, actualizadoEn: vivo?.actualizadoEn).save(db)
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "fondo", id: f.id,
+                                                         operacion: vivo == nil ? .crear : .actualizar)
+        }
+    }
+
+    func eliminar(fondo id: String) async throws {
+        try await cola.write { db in
+            try db.execute(sql: "update fondo set borrado = 1 where id = ?", arguments: [id])
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "fondo", id: id, operacion: .eliminar)
+        }
+    }
+
+    func ligaduras() async throws -> [FondoCategoria] {
+        try await cola.read { db in
+            try FondoCategoriaFila.filter(Column("borrado") == false).fetchAll(db)
+                .map { FondoCategoria(categoria: $0.categoria, fondo: $0.fondo) }
+        }
+    }
+
+    func ligar(categoria: String, a fondo: String?) async throws {
+        let id = FondoCategoria.id(categoria: categoria, iglesia: churchIdActivo)
+        try await cola.write { db in
+            let previa = try FondoCategoriaFila.fetchOne(db, key: id)
+            if let fondo {
+                try FondoCategoriaFila(id: id, categoria: categoria, fondo: fondo,
+                                       actualizadoEn: previa?.actualizadoEn, borrado: false).save(db)
+            } else if var previa {
+                // Desligar es la lápida de la misma fila: la fila del servidor
+                // sigue siendo una por categoría.
+                previa.borrado = true
+                try previa.update(db)
+            } else {
+                return
+            }
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "fondoCategoria", id: id,
+                                                         operacion: previa == nil ? .crear : .actualizar)
+        }
+    }
+
+    func traspasos() async throws -> [TraspasoFondo] {
+        try await cola.read { db in
+            try TraspasoFondoFila.filter(Column("borrado") == false)
+                .order(Column("fecha").desc).fetchAll(db).map(\.traspaso)
+        }
+    }
+
+    func guardar(_ t: TraspasoFondo) async throws {
+        try await cola.write { db in
+            let vivo = try TraspasoFondoFila.fetchOne(db, key: t.id)
+            var fila = TraspasoFondoFila(t, actualizadoEn: vivo?.actualizadoEn)
+            // Quién y cuándo los pone el servidor y no cambian: lo que ya bajó
+            // se conserva aunque el modelo venga sin ellos.
+            fila.registradoPorId = vivo?.registradoPorId ?? fila.registradoPorId
+            fila.creadoEn = vivo?.creadoEn ?? fila.creadoEn
+            try fila.save(db)
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "traspasoFondo", id: t.id,
+                                                         operacion: vivo == nil ? .crear : .actualizar)
+        }
+    }
+
+    func eliminar(traspaso id: String) async throws {
+        try await cola.write { db in
+            try db.execute(sql: "update traspasoFondo set borrado = 1 where id = ?", arguments: [id])
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "traspasoFondo", id: id, operacion: .eliminar)
+        }
+    }
+}
+
+/// En la maqueta, en memoria, como las categorías. Empieza sin fondos: una
+/// iglesia que no los crea no ve nada nuevo, y la maqueta es esa iglesia.
+struct MockFondosRepository: FondosRepository {
+    private static var almacen: [Fondo] = []
+    private static var ligadas: [String: String] = [:]
+    private static var historial: [TraspasoFondo] = []
+
+    func fondos() async throws -> [Fondo] {
+        Self.almacen.sorted { ($0.orden, $0.nombre) < ($1.orden, $1.nombre) }
+    }
+
+    func guardar(_ f: Fondo) async throws {
+        Self.almacen.removeAll { $0.id == f.id }
+        Self.almacen.append(f)
+    }
+
+    func eliminar(fondo id: String) async throws { Self.almacen.removeAll { $0.id == id } }
+
+    func ligaduras() async throws -> [FondoCategoria] {
+        Self.ligadas.map { FondoCategoria(categoria: $0.key, fondo: $0.value) }
+    }
+
+    func ligar(categoria: String, a fondo: String?) async throws { Self.ligadas[categoria] = fondo }
+
+    func traspasos() async throws -> [TraspasoFondo] { Self.historial.sorted { $0.fecha > $1.fecha } }
+
+    func guardar(_ t: TraspasoFondo) async throws {
+        Self.historial.removeAll { $0.id == t.id }
+        Self.historial.append(t)
+    }
+
+    func eliminar(traspaso id: String) async throws { Self.historial.removeAll { $0.id == id } }
+}
+
+func repositorioFondos() -> FondosRepository {
+    ModoRevision.sinLogin ? MockFondosRepository() : OfflineFondosRepository()
+}

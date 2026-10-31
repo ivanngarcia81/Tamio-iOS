@@ -58,6 +58,9 @@ struct MovimientoRecurrente: Identifiable, Equatable {
     /// contrato que acaba se para y su historial se queda. Borrar la definición
     /// dejaría los movimientos ya generados sin explicación.
     var activo: Bool = true
+    /// El fondo que hereda cada movimiento que genera. Cambiarlo aquí no toca
+    /// los que ya se crearon.
+    var fondo: String? = nil
 
     /// Lo que se enseña en la lista. La nota manda porque es lo que la persona
     /// escribió; si no la puso, la categoría.
