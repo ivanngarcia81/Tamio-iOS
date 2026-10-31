@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>F10 · F11 · F12 · Aviso, importar y filtro</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tamio.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#136E44}a:hover{color:#0E5434}
+.tj{background:var(--cell);border-radius:24px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.shs{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--sec);padding:0 22px}
+.mrow{display:grid;grid-template-columns:150px 1fr 70px;gap:12px;align-items:center;padding:5px 22px;font-size:13px}
+</style>
+</helmet>
+<div class="board" style="width: 2300px; height: 1560px">
+  <div class="bh">
+    <div class="codes"><span class="cd">F10</span><span class="cd">F11</span><span class="cd">F12</span><span class="cd l">iPhone</span><span class="cd l">Mac</span></div>
+    <h1>El aviso en Por revisar, la columna Fondo al importar y el filtro</h1>
+    <p>Tres añadidos sobre pantallas que ya existen. Por revisar gana un aviso por fondo restringido en negativo. Importar movimientos aprende la columna «Fondo» y una sección «Fondos que Tamio no tiene», gemela de la de categorías. Ingresos y Gastos filtran por fondo.</p>
+  </div>
+  <div class="row">
+
+    <div class="col">
+      <div class="cap">F10 · Por revisar <span class="st">claro</span> <span class="st o">con aviso</span></div>
+      <div class="phone t">
+        <div class="safe"></div>
+        <div class="nav"><span style="width: 44px"></span><div class="navt"><b>Por revisar</b><span>4 asuntos por revisar</span></div><span style="width: 44px"></span></div>
+        <div class="pills"><span class="fp on">Todos</span><span class="fp">Gastos</span><span class="fp">Ingresos</span><span class="fp">Depósitos</span></div>
+        <div class="scroll" style="gap: 12px; padding: 0 16px 110px">
+          <div class="tj" style="box-shadow: 0 0 0 1.5px var(--avisoStroke)">
+            <div style="display: flex; align-items: center; gap: 8px"><span class="pill aw"><span class="ic s i-warn"></span>Fondo restringido en negativo</span><span class="nb s">1</span></div>
+            <div style="font-size: 17px; font-weight: 600">Benevolencia está en −$120.00</div>
+            <p style="margin: 0; font-size: 15px; line-height: 1.4; color: var(--sec)">Lo dejó así «Despensa familia Ortiz», $350.00, el 29 oct. Es restringido: lo que falta no debería salir de otro fondo sin acuerdo.</p>
+            <div style="display: flex; flex-direction: column; gap: 8px"><button class="btn tint w" style="height: 44px; font-size: 15px"><span class="ic s i-swap"></span>Hacer traspaso</button><button class="btn sec w" style="height: 44px; font-size: 15px">Cambiar el fondo del gasto</button></div>
+          </div>
+          <div class="tj">
+            <div style="display: flex; align-items: center"><span class="pill aw">Por aprobar</span><span style="flex: 1"></span><span class="amt">$1,140.00</span></div>
+            <div style="font-size: 17px; font-weight: 600">Reparación del techo</div>
+            <span class="sc" style="font-size: 15px">Mantenimiento · Construcción · Cheque</span>
+          </div>
+          <div class="tj">
+            <div style="display: flex; align-items: center"><span class="pill aw">Por aprobar</span><span style="flex: 1"></span><span class="amt">$350.00</span></div>
+            <div style="font-size: 17px; font-weight: 600">Despensa familia Ortiz</div>
+            <span class="sc" style="font-size: 15px">Ayuda social · Benevolencia · Cheque</span>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab on"><span class="ic m i-tray"></span>Por revisar<span class="badge">4</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">F12 · Filtro por fondo <span class="st d">oscuro</span> <span class="st">hoja de filtros</span></div>
+      <div class="phone t dark">
+        <div class="safe"></div>
+        <div class="nav"><button class="gb" aria-label="Volver"><span class="ic i-back"></span></button><div class="navt"><b>Gastos</b><span>Octubre 2026 · Benevolencia</span></div><button class="gb" aria-label="Filtros" style="color: var(--brand)"><span class="ic i-filter"></span></button></div>
+        <div class="pills"><span class="fp">Todos</span><span class="fp on"><span class="ic s i-lock"></span>Benevolencia<span class="ic s i-x"></span></span><span class="fp">Sin comprobante</span></div>
+        <div class="scroll" style="padding: 0 16px 110px; gap: 10px">
+          <div class="tj"><div style="display: flex; gap: 12px; align-items: center"><span class="ib" style="background: var(--c1); border-radius: 15px"><span class="ic s i-people"></span></span><div style="flex: 1">Despensa familia Ortiz<span class="sub">Folio 110 · Cheque</span></div><span class="amt">$350.00</span></div></div>
+        </div>
+        <div class="dimbg"></div>
+        <div class="sheetp half" style="height: 520px">
+          <div class="grab"></div>
+          <div class="nav" style="padding-top: 8px"><button class="gcap">Limpiar</button><div class="navt"><b>Filtrar</b></div><button class="gb pri" aria-label="Listo"><span class="ic i-check"></span></button></div>
+          <div class="sh">Fondo <span class="nb s">2</span></div>
+          <div class="grp">
+            <div class="r"><span class="grow">Todos los fondos</span></div>
+            <div class="r"><span class="grow">Fondo general</span></div>
+            <div class="r"><span class="grow">Construcción</span></div>
+            <div class="r"><span class="grow">Misiones</span><span class="ic s i-lock" style="color: var(--restr)"></span></div>
+            <div class="r"><span class="grow">Benevolencia</span><span class="ic s i-lock" style="color: var(--restr)"></span><span class="ic i-check lk"></span></div>
+          </div>
+          <div class="sh">Categoría</div>
+          <div class="grp"><div class="r"><span class="grow">Todas</span><span class="ic s chev i-chev"></span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col" style="margin-left: 8px">
+      <div class="cap">F11 · Importar movimientos <span class="st">claro</span> <span class="st">hoja</span></div>
+      <div class="mac t">
+        <aside class="side" aria-label="Barra lateral">
+          <div class="lights"><i></i><i></i><i></i></div>
+          <div class="si"><span class="ic i-house"></span>Inicio</div>
+          <div class="ssec">TESORERÍA</div>
+          <div class="si"><span class="ic i-in"></span>Ingresos</div>
+          <div class="si on"><span class="ic i-out"></span>Gastos</div>
+          <div class="si"><span class="ic i-fund"></span>Fondos</div>
+          <div class="si"><span class="ic i-gauge"></span>Presupuesto</div>
+          <div class="si"><span class="ic i-people"></span>Aportantes</div>
+          <div class="si"><span class="ic i-chart"></span>Reportes</div>
+          <div class="si"><span class="ic i-bank"></span>Depósitos</div>
+          <div class="si"><span class="ic i-tray"></span>Por revisar<span class="n">4</span></div>
+          <div style="flex: 1"></div>
+          <div class="si"><span class="ic i-list"></span>Registro</div>
+          <div class="si"><span class="ic i-gear"></span>Configuración</div>
+        </aside>
+        <div class="mmain">
+          <div class="tb"><div class="tt"><b>Gastos</b><span>Octubre 2026</span></div></div>
+        </div>
+        <div style="position: absolute; inset: 0; background: rgba(0,0,0,.18)"></div>
+        <div class="msheet" style="width: 680px; top: 26px; bottom: 26px">
+          <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 18px 22px 10px"><b style="font-size: 15px">Importar movimientos</b><span class="sc">registro-2025.csv · 214 filas</span></div>
+          <div style="margin: 0 22px 12px; padding: 10px 14px; border-radius: 10px; background: var(--fill); display: flex; gap: 24px; font-size: 13px"><span>Entran <b class="pos">$18,420.00</b></span><span>Salen <b>$12,310.55</b></span><span>198 movimientos</span></div>
+          <div class="shs">COLUMNAS DEL ARCHIVO</div>
+          <div class="mrow"><span class="sc" style="text-align: right">Date</span><span class="popup" style="width: 200px">Fecha<span class="ic i-updown"></span></span><span class="sc">03/01/2025</span></div>
+          <div class="mrow"><span class="sc" style="text-align: right">Amount</span><span class="popup" style="width: 200px">Importe<span class="ic i-updown"></span></span><span class="sc">−45.00</span></div>
+          <div class="mrow"><span class="sc" style="text-align: right">Category</span><span class="popup" style="width: 200px">Categoría<span class="ic i-updown"></span></span><span class="sc">Utilities</span></div>
+          <div class="mrow" style="background: var(--brandFill)"><span style="text-align: right; font-weight: 600">Fund</span><span class="popup" style="width: 200px">Fondo <span class="nb s">3</span><span class="ic i-updown"></span></span><span class="sc">Missions</span></div>
+          <div class="mrow"><span class="sc" style="text-align: right">Memo</span><span class="popup" style="width: 200px">Concepto<span class="ic i-updown"></span></span><span class="sc">PSE&amp;G</span></div>
+          <div class="shs" style="margin-top: 14px">CATEGORÍAS QUE TAMIO NO TIENE</div>
+          <div class="mrow"><span style="text-align: right">Utilities · 12 filas</span><span class="popup" style="width: 260px">Usar «Servicios»<span class="ic i-updown"></span></span><span class="sc">Gasto</span></div>
+          <div class="shs" style="margin-top: 14px; display: flex; gap: 8px; align-items: center">FONDOS QUE TAMIO NO TIENE <span class="nb s">4</span></div>
+          <div class="mrow"><span style="text-align: right">Missions · 22 filas</span><span class="popup" style="width: 260px">Usar «Misiones»<span class="ic i-updown"></span></span><span class="sc">propuesto</span></div>
+          <div class="mrow"><span style="text-align: right">Youth Camp · 6 filas</span><span class="popup" style="width: 260px; box-shadow: 0 0 0 3px var(--brandMuted)">Crear «Youth Camp» · restringido<span class="ic i-updown"></span></span><span></span></div>
+          <div class="mrow"><span style="text-align: right">Building · 9 filas</span><span class="popup" style="width: 260px">Usar «Construcción»<span class="ic i-updown"></span></span><span class="sc">propuesto</span></div>
+          <div class="mrow"><span style="text-align: right">(vacío) · 151 filas</span><span class="sc">Fondo general, o el de su categoría</span><span></span></div>
+          <p class="sc" style="margin: 4px 22px 0; font-size: 12px; line-height: 1.45">Los que dejes en «Crear» se añaden a los fondos de la iglesia como libres; cámbialo aquí si el donante dijo para qué.</p>
+          <div style="position: absolute; left: 380px; top: 470px; width: 280px; background: var(--glass); border-radius: 10px; box-shadow: 0 0 0 .5px var(--sep), 0 10px 30px rgba(0,0,0,.2); padding: 5px; display: flex; flex-direction: column; font-size: 13px">
+            <span style="padding: 4px 8px">Crear «Youth Camp» · libre</span>
+            <span style="padding: 4px 8px; border-radius: 5px; background: var(--brand); color: var(--onBrand)">Crear «Youth Camp» · restringido</span>
+            <span style="height: .5px; background: var(--sep); margin: 4px 0"></span>
+            <span style="padding: 4px 8px">Usar «Fondo general»</span>
+            <span style="padding: 4px 8px">Usar «Construcción»</span>
+            <span style="padding: 4px 8px">Usar «Misiones»</span>
+            <span style="padding: 4px 8px">Usar «Benevolencia»</span>
+          </div>
+          <div style="flex: 1"></div>
+          <div class="mfoot"><button class="mb">Cancelar</button><button class="mb pri">Importar 198 movimientos</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes ngrid">
+    <div class="note"><span class="nb">1</span><p><b>F10</b>: un aviso <b>por fondo</b>, no por gasto, del tipo «Pide un arreglo». Título con el saldo de hoy; debajo, qué movimiento lo dejó así. Se va solo cuando el fondo vuelve a $0.00 o más, por traspaso, por un ingreso o por cambiar el fondo del gasto.</p></div>
+    <div class="note"><span class="nb">2</span><p><b>F10, acciones</b>: «Hacer traspaso» abre F6 con este fondo en «A» y el monto que falta; «Cambiar el fondo del gasto» abre la ficha del movimiento con la fila Fondo lista. En el iPad y el Mac, las mismas dos en la ficha del inspector de Por revisar.</p></div>
+    <div class="note"><span class="nb">3</span><p><b>F11, columna</b>: «Fondo» es una opción más del menú de cada columna del archivo. Tamio la propone sola si la cabecera dice Fund, Fondo o Class. Si el archivo no trae fondo, cada movimiento va al fondo de su categoría, y si no tiene, al General.</p></div>
+    <div class="note"><span class="nb">4</span><p><b>«Fondos que Tamio no tiene»</b>, igual que la de categorías: una fila por nombre con cuántas filas lo usan y un menú: crear como libre, crear como restringido o usar uno que ya existe. Tamio propone el que se parece («Missions» → Misiones). Por omisión, crear como libre.</p></div>
+    <div class="note"><span class="nb">5</span><p><b>Deshacer la importación</b> (ya existe) deja los fondos que creó, como las categorías: alguien pudo usarlos después. <i>Pendiente de Iván (decisión 1.f); es lo recomendado.</i></p></div>
+    <div class="note"><span class="nb">6</span><p><b>F12 en el iPhone</b>: la sección «Fondo» en la hoja de filtros que ya existe, antes de Categoría, una sola selección. Con un fondo elegido sale como píldora llena con su ×, y el subtítulo de la barra lo dice.</p></div>
+    <div class="note"><span class="nb">7</span><p><b>F12 en el Mac</b>: un menú «Fondo: Todos» en la barra de Ingresos y de Gastos, a la izquierda del botón de crear (dibujado en el tablero F3). Los totales de arriba siguen al filtro.</p></div>
+    <div class="note"><span class="nb">8</span><p><b>Sin fondos creados</b>: ni la sección del filtro, ni la columna, ni el aviso. En la importación, la opción «Fondo» sí sale; elegirla crea los fondos y Ajustes › Fondos deja de estar vacío.</p></div>
+    <div class="note"><span class="nb">9</span><p><b>Solo lectura</b>: «Importar» va apagado como cualquier escritura, y los botones del aviso F10 se apagan; el aviso se sigue viendo. El filtro funciona igual.</p></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2300,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

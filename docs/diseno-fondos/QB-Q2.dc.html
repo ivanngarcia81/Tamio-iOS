@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Q2 · El mapeo para QuickBooks</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tamio.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#136E44}a:hover{color:#0E5434}
+.mp{font-size:16px}
+.mp .val{font-size:15px}
+.falta{color:var(--aviso);font-weight:600;display:inline-flex;gap:4px;align-items:center}
+</style>
+</helmet>
+<div class="board" style="width: 2300px; height: 1560px">
+  <div class="bh">
+    <div class="codes"><span class="cd">Q2</span><span class="cd l">iPhone</span><span class="cd l">Mac</span></div>
+    <h1>Ajustes › QuickBooks: el mapeo</h1>
+    <p>Tres grupos —categorías, métodos de pago y fondos—, cada fila con lo de Tamio a la izquierda y la cuenta o Class de QuickBooks a la derecha. Lo que falta se ve de un vistazo en naranja y con «Falta», y un filtro deja solo eso. Se hace una vez y vale para toda la iglesia.</p>
+  </div>
+  <div class="row">
+
+    <div class="col">
+      <div class="cap">Q2 · Lista <span class="st">claro</span> <span class="st o">3 faltan</span></div>
+      <div class="phone t">
+        <div class="safe"></div>
+        <div class="nav"><button class="gb" aria-label="Volver a Ajustes"><span class="ic i-back"></span></button><div class="navt"><b>QuickBooks</b><span>3 sin asignar</span></div><span style="width: 44px"></span></div>
+        <div style="margin: 0 16px 6px"><div class="seg"><button class="on">Mapeo</button><button>Exportaciones</button></div></div>
+        <div class="pills" style="padding-top: 8px"><span class="fp">Todo</span><span class="fp on">Solo lo que falta · 3</span></div>
+        <div class="scroll">
+          <div class="sh" style="padding-top: 8px">Categorías <span class="nb s">1</span></div>
+          <div class="grp mp">
+            <div class="r"><div class="grow">Ofrenda especial<span class="sub">Ingreso</span></div><span class="falta"><span class="ic s i-warn"></span>Falta</span><span class="ic s chev i-chev"></span></div>
+            <div class="r"><div class="grow">Pro-templo<span class="sub">Ingreso</span></div><span class="falta"><span class="ic s i-warn"></span>Falta</span><span class="ic s chev i-chev"></span></div>
+            <div class="r"><div class="grow">Ayuda social<span class="sub">Gasto</span></div><span class="falta"><span class="ic s i-warn"></span>Falta</span><span class="ic s chev i-chev"></span></div>
+          </div>
+          <div class="sf">Todas las demás tienen cuenta. Quita el filtro para verlas.</div>
+          <div class="sh">Métodos de pago</div>
+          <div class="grp mp"><div class="r"><span class="grow sc" style="font-size: 15px">Los 4 tienen cuenta</span><span class="ic s i-check pos"></span></div></div>
+          <div class="sh">Fondos <span class="nb s">2</span></div>
+          <div class="grp mp">
+            <div class="r"><div class="grow">Separar fondos con Class<span class="sub">Necesita QuickBooks Online Plus o Advanced</span></div><button class="tg" aria-label="Separar fondos con Class"></button></div>
+            <div class="r"><span class="grow sc" style="font-size: 15px">Los 4 tienen Class</span><span class="ic s i-check pos"></span></div>
+          </div>
+          <div class="grp mp" style="margin-top: 20px">
+            <div class="r"><span class="grow lk">Restaurar las sugerencias</span></div>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar<span class="badge">4</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab on"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">Q2 · Una cuenta <span class="st d">oscuro</span></div>
+      <div class="phone t dark">
+        <div class="safe"></div>
+        <div class="nav"><button class="gb" aria-label="Volver a QuickBooks"><span class="ic i-back"></span></button><div class="navt"><b>Ofrenda especial</b><span>Categoría de ingreso</span></div><button class="gb pri" aria-label="Guardar"><span class="ic i-check"></span></button></div>
+        <div class="scroll">
+          <div class="sh">Cuenta de QuickBooks <span class="nb s">3</span></div>
+          <div class="grp"><label class="r"><input class="tinp l" value="Special Offerings" aria-label="Cuenta de QuickBooks"></label></div>
+          <div class="sf">Escríbela igual que en el plan de cuentas del contador. Para una subcuenta: Cuenta:Subcuenta.</div>
+          <div class="sh">Ya usadas en Tamio</div>
+          <div class="grp">
+            <div class="r"><span class="grow">Tithes</span><span class="sc" style="font-size: 13px">Diezmo</span></div>
+            <div class="r"><span class="grow">Offerings</span><span class="sc" style="font-size: 13px">Ofrenda</span></div>
+            <div class="r"><span class="grow">Missions Income</span><span class="sc" style="font-size: 13px">Misiones</span></div>
+            <div class="r"><span class="grow">Designated Contributions</span><span class="sc" style="font-size: 13px">sugerida</span></div>
+          </div>
+          <div class="sf">Dos categorías pueden ir a la misma cuenta: en el resumen mensual se suman.</div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar</button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab on"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col" style="margin-left: 8px">
+      <div class="cap">Mac · Q2 tabla editable <span class="st">claro</span></div>
+      <div class="mac t">
+        <aside class="side" aria-label="Barra lateral">
+          <div class="lights"><i></i><i></i><i></i></div>
+          <div class="si"><span class="ic i-house"></span>Inicio</div>
+          <div class="ssec">TESORERÍA</div>
+          <div class="si"><span class="ic i-in"></span>Ingresos</div>
+          <div class="si"><span class="ic i-out"></span>Gastos</div>
+          <div class="si"><span class="ic i-fund"></span>Fondos</div>
+          <div class="si"><span class="ic i-gauge"></span>Presupuesto</div>
+          <div class="si"><span class="ic i-people"></span>Aportantes</div>
+          <div class="si"><span class="ic i-chart"></span>Reportes</div>
+          <div class="si"><span class="ic i-bank"></span>Depósitos</div>
+          <div class="si"><span class="ic i-tray"></span>Por revisar<span class="n">4</span></div>
+          <div style="flex: 1"></div>
+          <div class="si"><span class="ic i-list"></span>Registro</div>
+          <div class="si on"><span class="ic i-gear"></span>Configuración</div>
+        </aside>
+        <div class="mmain">
+          <div class="tb"><div class="tt"><b>Configuración</b><span>QuickBooks</span></div><div style="flex: 1"></div><div class="mtabs"><span class="on">Mapeo</span><span>Exportaciones</span></div><button class="mb"><span class="ic i-filter"></span>Solo lo que falta</button><button class="mb"><span class="ic i-export"></span>Exportar…</button></div>
+          <div class="mbody" style="flex-direction: row; gap: 16px">
+            <div style="width: 170px; flex: none; display: flex; flex-direction: column; gap: 1px">
+              <div class="ssec" style="padding-top: 2px">IGLESIA</div>
+              <div class="si">Iglesia</div><div class="si">Institución</div><div class="si">Tesorero y pastor</div><div class="si">Acceso y áreas</div>
+              <div class="ssec">GENERAL</div>
+              <div class="si">Categorías</div><div class="si">Fondos</div>
+              <div class="si on">QuickBooks<span class="n" style="color: var(--aviso)">3</span></div><div class="si">Banco</div><div class="si">Datos</div>
+            </div>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+              <p style="margin: 0; color: var(--sec); font-size: 13px; line-height: 1.45">A qué cuenta de QuickBooks Online va cada cosa de Tamio. Vale para toda la iglesia. Doble clic en una celda para cambiarla; Tab pasa a la siguiente.</p>
+              <div class="card" style="overflow: hidden">
+                <table class="mt">
+                  <thead><tr><th style="width: 34%">En Tamio</th><th>Cuenta o Class de QuickBooks</th><th style="width: 120px">Estado</th></tr></thead>
+                  <tbody>
+                    <tr class="grp"><td colspan="3">CATEGORÍAS · INGRESOS</td></tr>
+                    <tr><td>Diezmo</td><td><div class="cell">Tithes</div></td><td class="sc">Sugerida</td></tr>
+                    <tr><td>Ofrenda</td><td><div class="cell">Offerings</div></td><td class="sc">Sugerida</td></tr>
+                    <tr class="sel"><td>Ofrenda especial</td><td><div class="cell focus">Special Offerings<span class="ic s i-down sc"></span></div></td><td><span class="falta"><span class="ic s i-warn"></span>Falta</span></td></tr>
+                    <tr><td>Pro-templo</td><td><div class="cell" style="color: var(--sec)">Escribe la cuenta…</div></td><td><span class="falta"><span class="ic s i-warn"></span>Falta</span></td></tr>
+                    <tr class="grp"><td colspan="3">CATEGORÍAS · GASTOS</td></tr>
+                    <tr><td>Salarios</td><td><div class="cell">Salaries &amp; Wages</div></td><td class="sc">Cambiada</td></tr>
+                    <tr><td>Mantenimiento</td><td><div class="cell">Repairs &amp; Maintenance</div></td><td class="sc">Sugerida</td></tr>
+                    <tr><td>Ayuda social</td><td><div class="cell" style="color: var(--sec)">Escribe la cuenta…</div></td><td><span class="falta"><span class="ic s i-warn"></span>Falta</span></td></tr>
+                    <tr class="grp"><td colspan="3">MÉTODOS DE PAGO</td></tr>
+                    <tr><td>Efectivo</td><td><div class="cell">Undeposited Funds</div></td><td class="sc">Sugerida</td></tr>
+                    <tr><td>Cheque</td><td><div class="cell">Checking</div></td><td class="sc">Sugerida</td></tr>
+                    <tr><td>Transferencia</td><td><div class="cell">Checking</div></td><td class="sc">Sugerida</td></tr>
+                    <tr class="grp"><td colspan="3">FONDOS · CLASS <span style="float: right; font-weight: 500; letter-spacing: 0; display: inline-flex; gap: 6px; align-items: center"><span class="ckb"><span class="ic i-check"></span></span>Separar fondos con Class</span></td></tr>
+                    <tr><td>Fondo general</td><td><div class="cell">General Fund</div></td><td class="sc">Sugerida</td></tr>
+                    <tr><td>Construcción</td><td><div class="cell">Building Fund</div></td><td class="sc">Sugerida</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes ngrid">
+    <div class="note"><span class="nb">1</span><p><b>Lo que falta se ve sin buscar</b>: palabra «Falta» y triángulo en naranja (no solo color), el subtítulo de la barra con el número y el filtro «Solo lo que falta». Con el filtro puesto, un grupo completo se resume en una fila con check.</p></div>
+    <div class="note"><span class="nb">2</span><p><b>Fondos</b>: el interruptor «Separar fondos con Class» (encendido por omisión). Apagado, los fondos no salen en el archivo y Q1 avisa: «Sin Class, QuickBooks no separa los fondos». Las clases solo existen en QuickBooks Online Plus y Advanced.</p></div>
+    <div class="note"><span class="nb">3</span><p><b>Una cuenta</b>: campo de texto libre, porque el plan de cuentas es del contador. Debajo, las cuentas ya usadas para elegir de un toque. Subcuentas con dos puntos, como pide QuickBooks al importar.</p></div>
+    <div class="note"><span class="nb">4</span><p><b>Sugerencias</b> en inglés (Tithes, Offerings, Salaries &amp; Wages, Undeposited Funds, General Fund…): vienen puestas, y Estado dice «Sugerida» hasta que alguien la cambie («Cambiada»). «Restaurar las sugerencias» pregunta antes y solo toca las sugeridas.</p></div>
+    <div class="note"><span class="nb">5</span><p><b>Categorías nuevas</b> de la iglesia nacen sin cuenta: aparecen como «Falta» y suben el número de la barra lateral del Mac. Una categoría archivada sale en gris al final de su grupo.</p></div>
+    <div class="note"><span class="nb">6</span><p><b>Mac</b>: tabla agrupada con celdas editables (doble clic o Intro), Tab baja a la siguiente. Escribir ofrece las cuentas ya usadas debajo de la celda. «Exportar…» abre Q1. El número naranja junto a «QuickBooks» cuenta lo que falta.</p></div>
+    <div class="note"><span class="nb">7</span><p><b>Pestañas</b> Mapeo y Exportaciones (Q3), en el iPhone como segmentado arriba y en el Mac en la barra. El mapeo se sincroniza: vale para los tres aparatos.</p></div>
+    <div class="note"><span class="nb">8</span><p><b>Solo lectura</b>: celdas y campos como texto, sin check de guardar; el filtro sí funciona. <b>Secretaría</b> no ve la sección.</p></div>
+    <div class="note"><span class="nb">9</span><p><b>Letra grande</b> (iPhone): el valor baja debajo del nombre, alineado a la izquierda, y «Falta» se queda con su triángulo.</p></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2300,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

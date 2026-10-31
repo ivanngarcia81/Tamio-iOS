@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Índice · Fondos, presupuesto y QuickBooks</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tamio.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#136E44}a:hover{color:#0E5434}
+.ix{width:100%;border-collapse:collapse;font-size:14px}
+.ix th{text-align:left;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#6C6C70;padding:8px 8px;border-bottom:1px solid #D9D9DE}
+.ix td{padding:7px 8px;border-bottom:1px solid #ECECF0;vertical-align:top}
+.ix tr.g td{background:#EFEFF4;font-weight:700;font-size:13px;letter-spacing:.03em}
+.ix td.c{font-weight:700;white-space:nowrap}
+.f{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:9px;background:#E4E4E9;color:#3A3A3F;white-space:nowrap}
+.f.y{background:#D7EDE1;color:#0F5534}
+.f.n{background:#FBE3D3;color:#8A3207}
+.f.p{background:#E6E0F8;color:#4C2A9E}
+.tb2{font-size:12px;color:#6C6C70;display:block;margin-top:2px}
+.box{background:#fff;border-radius:16px;box-shadow:0 0 0 1px #E4E4E9;padding:22px 24px;display:flex;flex-direction:column;gap:12px}
+.box h2{margin:0;font:700 13px var(--f);letter-spacing:.06em;text-transform:uppercase;color:#6C6C70}
+.box ul,.box ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14.5px;line-height:1.5;color:#2C2C30}
+.lg{display:flex;align-items:center;gap:10px;font-size:14px;line-height:1.4}
+</style>
+</helmet>
+<div class="board" style="width: 1720px; height: 1960px">
+  <div class="bh">
+    <div class="codes"><span class="cd">Encargo 31-oct-2026</span><span class="cd l">25 pantallas · 3 aparatos</span><span class="cd l">Con la devolución del 31-oct</span></div>
+    <h1>Fondos, presupuesto y exportar a QuickBooks</h1>
+    <p>Tres funciones nuevas de Tesorería dibujadas sobre las pantallas de hoy. El plan es <span class="q">docs/PLAN-FONDOS-PRESUPUESTO-QUICKBOOKS.md</span> y la devolución <span class="q">docs/DEVOLUCION-DISENO-FONDOS.md</span>, rama <span class="q">mac-target</span> (e9ea431). La tabla dice qué forma tiene cada código en cada aparato: dibujada, o la del iPhone o la del Mac. Lo que faltaba está en la página «Lo que faltaba».</p>
+  </div>
+
+  <div style="display: flex; gap: 40px; align-items: flex-start">
+    <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+      <table class="ix">
+        <thead><tr><th>Código</th><th>Pantalla</th><th>iPhone</th><th>iPad</th><th>Mac</th></tr></thead>
+        <tbody>
+          <tr class="g"><td colspan="5">A · FONDOS</td></tr>
+          <tr><td class="c">F1</td><td>Ajustes › Fondos y su estado vacío</td><td><span class="f y">dibujado</span><span class="tb2">F1 · F2 iPhone</span></td><td><span class="f y">dibujado</span><span class="tb2">F1 · F2 iPad y Mac</span></td><td><span class="f y">dibujado</span><span class="tb2">F1 · F2 iPad y Mac</span></td></tr>
+          <tr><td class="c">F2</td><td>Crear o editar un fondo</td><td><span class="f y">hoja</span></td><td><span class="f y">hoja de formulario</span></td><td><span class="f y">inspector</span><span class="tb2">«Nuevo fondo»: la misma ficha en HojaMac</span></td></tr>
+          <tr><td class="c">F3</td><td>El fondo al capturar</td><td><span class="f y">dibujado</span><span class="tb2">F3</span></td><td><span class="f">= iPhone</span></td><td><span class="f y">dibujado</span><span class="tb2">F3</span></td></tr>
+          <tr><td class="c">F4</td><td>Fondos en Tesorería</td><td><span class="f y">dibujado</span><span class="tb2">F4 · F7</span></td><td><span class="f">= Mac</span><span class="tb2">ancho; estrecho = iPhone</span></td><td><span class="f y">dibujado</span><span class="tb2">F4 · F7</span></td></tr>
+          <tr><td class="c">F5</td><td>Detalle de un fondo</td><td><span class="f y">dibujado</span><span class="tb2">F5 · F6</span></td><td><span class="f">= Mac</span><span class="tb2">sin inspector: la fila empuja</span></td><td><span class="f y">dibujado</span><span class="tb2">F5 · F6</span></td></tr>
+          <tr><td class="c">F6</td><td>Traspaso y cómo se ve en la lista</td><td><span class="f y">hoja</span><span class="tb2">F5 · F6</span></td><td><span class="f">= iPhone</span><span class="tb2">hoja de formulario</span></td><td><span class="f">= iPhone</span><span class="tb2">mismos campos en HojaMac; la fila, dibujada en F5</span></td></tr>
+          <tr><td class="c">F7</td><td>Tarjeta «Fondos» en Inicio</td><td><span class="f y">dibujado</span><span class="tb2">F4 · F7</span></td><td><span class="f">= Mac</span><span class="tb2">la fila nueva de Inicio</span></td><td><span class="f y">dibujado</span><span class="tb2">Lo que faltaba · Q5 P5 P7 P8</span></td></tr>
+          <tr><td class="c">F8</td><td>«Saldos por fondo»: pantalla y PDF</td><td><span class="f y">dibujado</span><span class="tb2">Lo que faltaba · iPhone</span></td><td><span class="f y">dibujado</span><span class="tb2">F8 · F9</span></td><td><span class="f y">dibujado</span><span class="tb2">Lo que faltaba · F8 F10</span></td></tr>
+          <tr><td class="c">F9</td><td>Constancia con desglose por fondo</td><td><span class="f y">PDF</span><span class="tb2">F8 · F9</span></td><td><span class="f">= iPhone</span></td><td><span class="f p">propuesta</span><span class="tb2">pendiente de Iván (1.e)</span></td></tr>
+          <tr><td class="c">F10</td><td>Aviso «Fondo restringido en negativo»</td><td><span class="f y">dibujado</span><span class="tb2">F10–F12</span></td><td><span class="f">= Mac</span><span class="tb2">lista ancha con ficha</span></td><td><span class="f y">dibujado</span><span class="tb2">Lo que faltaba · F8 F10</span></td></tr>
+          <tr><td class="c">F11</td><td>Importar CSV con fondos</td><td><span class="f y">dibujado</span><span class="tb2">Lo que faltaba · iPhone</span></td><td><span class="f">= iPhone</span><span class="tb2">HojaImportarIOS</span></td><td><span class="f y">dibujado</span><span class="tb2">F10–F12</span></td></tr>
+          <tr><td class="c">F12</td><td>Filtro por fondo</td><td><span class="f y">dibujado</span><span class="tb2">F10–F12</span></td><td><span class="f">= iPhone</span><span class="tb2">hoja de filtros</span></td><td><span class="f y">dibujado</span><span class="tb2">F3 (barra de Gastos)</span></td></tr>
+          <tr class="g"><td colspan="5">B · EXPORTAR A QUICKBOOKS</td></tr>
+          <tr><td class="c">Q1</td><td>Hoja «Exportar para QuickBooks»</td><td><span class="f y">dibujado</span><span class="tb2">Q1 · Q5</span></td><td><span class="f">= iPhone</span><span class="tb2">hoja de formulario</span></td><td><span class="f y">dibujado</span><span class="tb2">Q1 · Q5</span></td></tr>
+          <tr><td class="c">Q2</td><td>Ajustes › QuickBooks: el mapeo</td><td><span class="f y">dibujado</span><span class="tb2">Q2</span></td><td><span class="f">= iPhone</span><span class="tb2">en el panel de Configuración, como F1</span></td><td><span class="f y">dibujado</span><span class="tb2">Q2</span></td></tr>
+          <tr><td class="c">Q3</td><td>Lo exportado y lo que cambió</td><td><span class="f y">dibujado</span><span class="tb2">Q3 · Q4</span></td><td><span class="f">= iPhone</span><span class="tb2">en el panel de Configuración</span></td><td><span class="f y">dibujado</span><span class="tb2">Q3 · Q4</span></td></tr>
+          <tr><td class="c">Q4</td><td>«Cómo subirlo a QuickBooks»</td><td colspan="3"><span class="f y">PDF</span> <span class="tb2" style="display: inline">el mismo en los tres · Q3 · Q4</span></td></tr>
+          <tr><td class="c">Q5</td><td>Antes de configurar</td><td><span class="f y">dibujado</span><span class="tb2">Q1 · Q5</span></td><td><span class="f">= iPhone</span></td><td><span class="f y">dibujado</span><span class="tb2">Lo que faltaba · Q5 P5 P7 P8</span></td></tr>
+          <tr class="g"><td colspan="5">C · PRESUPUESTO</td></tr>
+          <tr><td class="c">P1</td><td>Presupuesto del año</td><td><span class="f y">dibujado</span><span class="tb2">P1 · P5 iPhone</span></td><td><span class="f y">dibujado</span><span class="tb2">P1 · P2 iPad y Mac</span></td><td><span class="f y">dibujado</span><span class="tb2">P1 · P2 iPad y Mac</span></td></tr>
+          <tr><td class="c">P2</td><td>Detalle de una categoría</td><td><span class="f y">dibujado</span></td><td><span class="f y">dibujado</span></td><td><span class="f y">inspector</span></td></tr>
+          <tr><td class="c">P3</td><td>Editor del presupuesto</td><td><span class="f y">dibujado</span><span class="tb2">P3 · P4</span></td><td><span class="f y">apaisado: dibujado</span><span class="tb2">vertical o estrecho = iPhone · Lo que faltaba</span></td><td><span class="f y">dibujado</span><span class="tb2">P3 · P4</span></td></tr>
+          <tr><td class="c">P4</td><td>Aprobar y reabrir</td><td><span class="f y">hoja</span><span class="tb2">P3 · P4</span></td><td><span class="f">= iPhone</span><span class="tb2">hoja de formulario</span></td><td><span class="f">= iPhone</span><span class="tb2">mismos campos en HojaMac</span></td></tr>
+          <tr><td class="c">P5</td><td>Estado vacío</td><td><span class="f y">dibujado</span><span class="tb2">P1 · P5 iPhone</span></td><td><span class="f">= iPhone</span><span class="tb2">en el panel</span></td><td><span class="f y">dibujado</span><span class="tb2">Lo que faltaba · Q5 P5 P7 P8</span></td></tr>
+          <tr><td class="c">P6</td><td>PDF contra lo real y propuesta</td><td colspan="3"><span class="f y">PDF</span> <span class="tb2" style="display: inline">el mismo en los tres · P6–P8</span></td></tr>
+          <tr><td class="c">P7</td><td>Tarjeta del presupuesto en Inicio</td><td><span class="f y">dibujado</span><span class="tb2">P6–P8</span></td><td><span class="f">= Mac</span><span class="tb2">la fila nueva de Inicio</span></td><td><span class="f y">dibujado</span><span class="tb2">Lo que faltaba · Q5 P5 P7 P8</span></td></tr>
+          <tr><td class="c">P8</td><td>Aviso «se pasó del presupuesto»</td><td><span class="f y">dibujado</span><span class="tb2">P6–P8</span></td><td><span class="f">= Mac</span><span class="tb2">lista ancha con ficha</span></td><td><span class="f y">dibujado</span><span class="tb2">Lo que faltaba · Q5 P5 P7 P8</span></td></tr>
+        </tbody>
+      </table>
+      <p style="margin: 0; font-size: 13px; color: #6C6C70; line-height: 1.5">«= Mac» en el iPad: la composición de dos columnas o de filas del Mac, dentro de la barra lateral del iPad; en vertical estrecho o en Split View cae a la forma del iPhone, como hoy Ingresos y Gastos. «= iPhone»: la misma pantalla, en hoja de formulario o en el panel derecho.</p>
+    </div>
+
+    <div style="width: 600px; flex: none; display: flex; flex-direction: column; gap: 18px">
+      <div class="box">
+        <h2>Dónde entra cada cosa</h2>
+        <ul>
+          <li><b>Ajustes / Configuración</b>, grupo <b>GENERAL</b>, después de Categorías: <b>Fondos</b> (F1) y <b>QuickBooks</b> (Q2, Q3), en <span class="q">SeccionAjustes</span>.</li>
+          <li><b>Tesorería</b>: filas <b>Fondos</b> y <b>Presupuesto</b> en la barra lateral del iPad y del Mac, después de Gastos, y dos mosaicos en el iPhone. Fondos solo si hay un fondo además del General.</li>
+          <li><b>Reportes</b>: «Saldos por fondo» (F8) y «Presupuesto contra lo real» (P6), y <b>Exportar para QuickBooks…</b> (Q1). En el Mac también en Archivo.</li>
+          <li><b>Inicio</b>: Presupuesto (P7) y Fondos (F7). <b>Por revisar</b>: F10 y P8.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h2>Reglas que valen para las tres</h2>
+        <ul>
+          <li><b>Secretaría</b> no ve Tesorería ni Ajustes › Fondos/QuickBooks. En Reportes ve los dos reportes nuevos sin editar ni exportar a QuickBooks, y del presupuesto solo el aprobado.</li>
+          <li><b>Solo lectura</b>: la franja de siempre y los botones que escriben apagados; ver, exportar y compartir siguen vivos.</li>
+          <li><b>Sin fondos creados</b>: nada nuevo salvo la fila Fondos de Ajustes.</li>
+          <li><b>Letra grande</b>: cifras y pastillas bajan de renglón (<span class="q">FilaConCola</span>), nunca se cortan.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h2>Lenguaje nuevo</h2>
+        <div class="t" style="background: transparent; display: flex; flex-direction: column; gap: 10px">
+          <div class="lg"><span class="pill rs"><span class="ic s i-lock"></span>Restringido</span><span>El donante dijo para qué. Siempre con candado.</span></div>
+          <div class="lg"><span class="pill nu">Libre</span><span>Lo apartó la junta; puede cambiar de idea.</span></div>
+          <div class="lg"><span class="ic i-swap" style="color: #6C6C70"></span><span>Traspaso: gris, ni verde de ingreso ni rojo de gasto.</span></div>
+          <div class="lg"><div class="bar" style="width: 120px; flex: none"><i style="width: 62%"></i><span class="hoy" style="left: 83%"></span></div><span>La raya fina es <b>hoy</b>: cuánto del año pasó.</span></div>
+          <div class="lg"><div class="bar" style="width: 120px; flex: none"><i class="aw" style="width: 96%"></i><span class="hoy" style="left: 83%"></span></div><span>Naranja: más del 90 % y por delante del año.</span></div>
+          <div class="lg"><div class="bar" style="width: 120px; flex: none"><i class="ng" style="width: 100%"></i><span class="hoy" style="left: 83%"></span></div><span>Rojo y «Se pasó $540»: el texto lo dice.</span></div>
+        </div>
+      </div>
+      <div class="box">
+        <h2>Lo que cambió con la devolución</h2>
+        <ul>
+          <li><b>Número de asiento del detalle</b> con el tipo: <span class="q">TAMIO-I-1043</span> / <span class="q">TAMIO-G-521</span> (Q1, nota 8).</li>
+          <li><b>Quién hizo un traspaso</b> va en la fila del traspaso, no en <span class="q">transaction_historial</span> (F5 · F6, nota 8).</li>
+          <li><b>Fondos y QuickBooks en GENERAL</b>, después de Categorías, también en los dibujos del iPad y el Mac. La apertura de la iglesia está en Ajustes › Iglesia › «Fiscal y contable».</li>
+          <li>Con el plan: Cheque → «Checking»; «lo real» proyectado = lo que va ÷ la parte del año que pasó; aprobar y reabrir, solo el administrador.</li>
+          <li>Confirmadas: apertura del General, traspaso fuera del Estado financiero, ingresos «Por encima» sin aviso, Class con su interruptor, línea sin fondo en el General.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h2>Pendiente de Iván</h2>
+        <ol>
+          <li><b>1.e · F9 en el Mac</b> (constancias): el dibujo se queda como propuesta.</li>
+          <li><b>1.f · Deshacer una importación</b>: la nota de F11 ya dice lo recomendado, que los fondos creados se quedan como las categorías.</li>
+          <li><b>Nueva · el fondo de un gasto.</b> El plan dice «al registrar un gasto, el General por omisión», pero el diseño (F2 y F3) también toma el fondo de la categoría en los gastos: «Ayuda social» → Benevolencia es lo que dispara el aviso de F3. Recomiendo: el General, salvo que la categoría de gasto esté ligada a un fondo en F2. Así cabe en el plan y los restringidos gastan de lo suyo sin elegirlo cada vez.</li>
+          <li><b>Nueva · Reportes del Mac sin inspector.</b> La devolución lo nombra, pero hoy <span class="q">alimentaInspector</span> es falso para Reportes; F8 en el Mac se dibujó sin él.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1720,"height":1960}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

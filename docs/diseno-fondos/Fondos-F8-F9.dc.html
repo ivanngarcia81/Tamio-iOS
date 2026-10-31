@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>F8 · F9 · Saldos por fondo y constancia</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tamio.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#136E44}a:hover{color:#0E5434}
+</style>
+</helmet>
+<div class="board" style="width: 3060px; height: 1940px">
+  <div class="bh">
+    <div class="codes"><span class="cd">F8</span><span class="cd">F9</span><span class="cd l">iPad</span><span class="cd l">PDF</span><span class="cd l">Mac</span></div>
+    <h1>Reporte «Saldos por fondo» y constancia con desglose</h1>
+    <p>Un tipo nuevo en Reportes, en pantalla y en PDF, mensual y anual: por fondo, saldo anterior, entradas, salidas, traspasos y saldo final. Aquí se ve con la sesión de Secretaría, que lo lee sin botones de editar. La constancia anual añade un desglose por fondo solo cuando la persona dio a más de uno.</p>
+  </div>
+  <div class="row">
+
+    <div class="col" style="gap: 14px">
+      <div class="cap">iPad · Reportes › Fondos <span class="st">claro</span> <span class="st g">sesión de Secretaría</span></div>
+      <div class="ipad t">
+        <aside class="ipside" aria-label="Barra lateral">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 4px 10px 12px"><span class="ib" style="background: var(--brand)"><span class="ic s i-house"></span></span><b style="font-size: 17px">Iglesia Nueva Vida</b></div>
+          <div class="ipr"><span class="ic i-house"></span>Inicio</div>
+          <div class="ipsec">TESORERÍA</div>
+          <div class="ipr on"><span class="ic i-chart"></span>Reportes</div>
+          <div class="ipsec">SECRETARÍA</div>
+          <div class="ipr"><span class="ic i-card"></span>Membresía</div>
+          <div class="ipr"><span class="ic i-doc"></span>Actas</div>
+          <div class="ipr"><span class="ic i-list"></span>Registro de servicios</div>
+          <div class="ipr"><span class="ic i-mail"></span>Cartas y traslados</div>
+          <div class="ipr"><span class="ic i-chart"></span>Informes de membresía</div>
+          <div class="ipr"><span class="ic i-cal"></span>Agenda</div>
+          <div style="flex: 1"></div>
+          <div class="ipr"><span class="ic i-list"></span>Registro</div>
+          <div class="ipr"><span class="ic i-gear"></span>Configuración</div>
+        </aside>
+        <div class="ipmain">
+          <div class="nav" style="padding-top: 22px"><div class="navt" style="text-align: left; padding-left: 4px"><b style="font-size: 22px; font-weight: 700">Reportes</b><span>Octubre 2026</span></div><button class="gcap"><span class="ic i-doc"></span>Ver PDF</button><button class="gb" aria-label="Compartir"><span class="ic i-share"></span></button></div>
+          <div style="padding: 0 16px 14px; display: flex; gap: 12px; align-items: center">
+            <div class="seg" style="flex: 1"><button>Estado financiero</button><button>Anual</button><button class="on">Fondos</button><button>Presupuesto</button></div>
+            <div class="seg" style="width: 170px"><button class="on">Mes</button><button>Año</button></div>
+          </div>
+          <div class="grp" style="padding: 4px 0">
+            <table class="mt" style="font-size: 15px">
+              <thead><tr><th style="padding-left: 18px">Fondo</th><th class="num">Saldo anterior</th><th class="num">Entradas</th><th class="num">Salidas</th><th class="num">Traspasos</th><th class="num" style="padding-right: 18px">Saldo final</th></tr></thead>
+              <tbody>
+                <tr><td style="padding: 11px 18px">Fondo general</td><td class="num">$17,600.00</td><td class="num">$9,850.00</td><td class="num">$8,709.50</td><td class="num">−$500.00</td><td class="num" style="padding-right: 18px"><b>$18,240.50</b></td></tr>
+                <tr><td style="padding: 11px 18px">Construcción <span class="pill nu" style="margin-left: 4px">Libre</span></td><td class="num">$12,500.00</td><td class="num">$640.00</td><td class="num">$1,140.00</td><td class="num">+$500.00</td><td class="num" style="padding-right: 18px"><b>$12,500.00</b></td></tr>
+                <tr><td style="padding: 11px 18px">Misiones <span class="pill rs" style="margin-left: 4px"><span class="ic s i-lock"></span>Restringido</span></td><td class="num">$3,240.00</td><td class="num">$620.00</td><td class="num">$680.00</td><td class="num">—</td><td class="num" style="padding-right: 18px"><b>$3,180.00</b></td></tr>
+                <tr><td style="padding: 11px 18px">Benevolencia <span class="pill rs" style="margin-left: 4px"><span class="ic s i-lock"></span>Restringido</span></td><td class="num">$230.00</td><td class="num">$0.00</td><td class="num">$350.00</td><td class="num">—</td><td class="num neg" style="padding-right: 18px"><b>−$120.00</b></td></tr>
+                <tr class="tot"><td style="padding: 11px 18px">Saldo de tesorería</td><td class="num">$33,570.00</td><td class="num">$11,110.00</td><td class="num">$10,879.50</td><td class="num">$0.00</td><td class="num" style="padding-right: 18px">$33,800.50</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="sf" style="padding-top: 10px">No incluye 2 movimientos del periodo que esperan visto bueno. Los traspasos mueven dinero entre fondos y suman $0.00.</div>
+          <div class="sh">Traspasos del mes</div>
+          <div class="grp">
+            <div class="r"><span class="ic i-swap sc"></span><div class="grow">Fondo general → Construcción<span class="sub">15 oct · Segunda fase del techo · ACT-2026-0014</span></div><span class="amt">$500.00</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="cap" style="margin-top: 26px">Mac · F9 en tanda <span class="st">claro</span> <span class="st o">propuesta: hoy no existe en el Mac</span></div>
+      <div class="t" style="width: 600px; background: var(--macRow); border-radius: 18px; box-shadow: 0 0 0 .5px rgba(0,0,0,.2), 0 20px 50px rgba(0,0,0,.18); font-size: 13px">
+        <div class="msh">Constancias anuales</div>
+        <div class="mform">
+          <span class="lb">Año</span><span class="popup" style="width: 110px">2026<span class="ic i-updown"></span></span>
+          <span class="lb">Para</span><div style="display: flex; flex-direction: column; gap: 6px"><span style="display: flex; gap: 6px; align-items: center"><span class="radio on"></span>Todos los que aportaron en 2026 · 84</span><span style="display: flex; gap: 6px; align-items: center"><span class="radio"></span>Los aportantes elegidos en la tabla · 3</span></div>
+          <span class="lb">Por fondo</span><span style="display: flex; gap: 6px; align-items: center"><span class="ckb"><span class="ic i-check"></span></span>Desglosar cuando dio a más de un fondo · 31 personas</span>
+          <span class="lb">Salida</span><span style="display: flex; gap: 6px; align-items: center"><span class="radio on"></span>Un PDF por persona, en una carpeta<span style="width: 10px"></span><span class="radio"></span>Un solo PDF</span>
+        </div>
+        <div style="padding: 0 22px 12px"><div class="aviso" style="font-size: 13px; padding: 10px 12px"><span class="ic s i-warn"></span><span>4 aportantes no tienen dirección: su constancia sale sin ella.</span></div></div>
+        <div class="mfoot"><button class="mb">Cancelar</button><button class="mb pri">Generar 84 constancias</button></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">F8 · PDF «Saldos por fondo» <span class="st">carta</span></div>
+      <div class="pdf">
+        <div class="ph"><div class="logo">LOGO</div><div><h1>Saldos por fondo</h1><div class="per">Octubre 2026</div><div class="mem">Iglesia Nueva Vida · Newark, New Jersey · EIN 12-3456789</div></div></div>
+        <table class="ptab">
+          <thead><tr><th>Fondo</th><th>Tipo</th><th style="text-align: right">Saldo anterior</th><th style="text-align: right">Entradas</th><th style="text-align: right">Salidas</th><th style="text-align: right">Traspasos</th><th style="text-align: right">Saldo final</th></tr></thead>
+          <tbody>
+            <tr><td>Fondo general</td><td>—</td><td style="text-align: right">$17,600.00</td><td style="text-align: right">$9,850.00</td><td style="text-align: right">$8,709.50</td><td style="text-align: right">−$500.00</td><td style="text-align: right"><b>$18,240.50</b></td></tr>
+            <tr><td>Construcción</td><td>Libre</td><td style="text-align: right">$12,500.00</td><td style="text-align: right">$640.00</td><td style="text-align: right">$1,140.00</td><td style="text-align: right">+$500.00</td><td style="text-align: right"><b>$12,500.00</b></td></tr>
+            <tr><td>Misiones</td><td>Restringido</td><td style="text-align: right">$3,240.00</td><td style="text-align: right">$620.00</td><td style="text-align: right">$680.00</td><td style="text-align: right">—</td><td style="text-align: right"><b>$3,180.00</b></td></tr>
+            <tr><td>Benevolencia</td><td>Restringido</td><td style="text-align: right">$230.00</td><td style="text-align: right">$0.00</td><td style="text-align: right">$350.00</td><td style="text-align: right">—</td><td style="text-align: right; color: #B72020"><b>−$120.00</b></td></tr>
+            <tr class="tot"><td>Saldo de tesorería</td><td></td><td style="text-align: right">$33,570.00</td><td style="text-align: right">$11,110.00</td><td style="text-align: right">$10,879.50</td><td style="text-align: right">$0.00</td><td style="text-align: right">$33,800.50</td></tr>
+          </tbody>
+        </table>
+        <div class="pnote">Libre: apartado por decisión de la junta. Restringido: el donante indicó para qué se usa. Los traspasos mueven dinero entre fondos; no son ingresos ni gastos y suman $0.00. No incluye 2 movimientos del periodo que esperan visto bueno.</div>
+        <div class="pt">Fondos restringidos</div>
+        <table class="ptab">
+          <thead><tr><th>Fondo</th><th>Para qué</th><th style="text-align: right">Saldo final</th></tr></thead>
+          <tbody>
+            <tr><td>Misiones</td><td>Ofrendas para misioneros</td><td style="text-align: right">$3,180.00</td></tr>
+            <tr><td>Benevolencia</td><td>Ayuda a familias</td><td style="text-align: right; color: #B72020">−$120.00</td></tr>
+            <tr class="tot"><td>Total restringido</td><td></td><td style="text-align: right">$3,060.00</td></tr>
+          </tbody>
+        </table>
+        <div class="pt">Traspasos del periodo</div>
+        <table class="ptab">
+          <thead><tr><th>Fecha</th><th>De</th><th>A</th><th>Motivo</th><th>Acta</th><th style="text-align: right">Importe</th></tr></thead>
+          <tbody>
+            <tr><td>15 oct</td><td>Fondo general</td><td>Construcción</td><td>Segunda fase del techo</td><td>ACT-2026-0014</td><td style="text-align: right">$500.00</td></tr>
+          </tbody>
+        </table>
+        <div class="firmas"><div>Marta Ruiz<br>Tesorera</div><div>Pastor Abel Ramos<br>Pastor</div></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">F9 · Constancia anual con desglose <span class="st">carta</span></div>
+      <div class="pdf" style="gap: 16px">
+        <div class="ph"><div class="logo">LOGO</div><div><div style="font: 700 18px var(--serif)">Iglesia Nueva Vida</div><div class="mem">123 Broad St · Newark, NJ 07102 · ID fiscal: 12-3456789</div></div></div>
+        <div style="font: 700 20px var(--serif)">Constancia de aportaciones 2026</div>
+        <div><div style="font-size: 15px; font-weight: 600">Laura Méndez</div><div class="pnote">48 Elm St · Newark, NJ 07104</div></div>
+        <div style="font-size: 13.5px; line-height: 1.5">Se hace constar que la persona arriba señalada realizó durante el año 2026 las aportaciones voluntarias que se detallan a continuación.</div>
+        <table class="ptab">
+          <tbody>
+            <tr><td style="padding: 8px 6px">Diezmo</td><td style="text-align: right">$4,200.00</td></tr>
+            <tr><td style="padding: 8px 6px">Ofrenda</td><td style="text-align: right">$360.00</td></tr>
+            <tr><td style="padding: 8px 6px">Ofrenda especial</td><td style="text-align: right">$500.00</td></tr>
+            <tr><td style="padding: 8px 6px; border-bottom: 0">Misiones</td><td style="text-align: right; border-bottom: 0">$240.00</td></tr>
+          </tbody>
+        </table>
+        <div style="display: flex; justify-content: space-between; align-items: center; border: 1px solid #D0D0D6; border-radius: 12px; padding: 14px 16px"><b style="font-size: 15px">Total aportado en 2026</b><b style="font-size: 18px; color: #136E44">$5,300.00</b></div>
+        <div class="pt">Por fondo</div>
+        <table class="ptab">
+          <thead><tr><th>Fondo</th><th>Tipo</th><th style="text-align: right">Importe</th></tr></thead>
+          <tbody>
+            <tr><td>Fondo general</td><td>—</td><td style="text-align: right">$4,560.00</td></tr>
+            <tr><td>Construcción</td><td>Libre</td><td style="text-align: right">$500.00</td></tr>
+            <tr><td>Misiones</td><td>Restringido</td><td style="text-align: right">$240.00</td></tr>
+            <tr class="tot"><td>Total</td><td></td><td style="text-align: right">$5,300.00</td></tr>
+          </tbody>
+        </table>
+        <div class="pnote">El desglose por fondo es informativo: el total aportado es el mismo.</div>
+        <div class="firmas"><div>Marta Ruiz<br>Tesorera</div><div>Pastor Abel Ramos<br>Pastor</div></div>
+        <div class="pnote" style="text-align: center">Iglesia Nueva Vida · 123 Broad St · Newark, NJ 07102</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes ngrid">
+    <div class="note"><span class="nb">1</span><p><b>Dónde:</b> «Fondos» es una pestaña más de Reportes, después de Anual, en los tres aparatos. Mes o año con el selector de al lado; el periodo es el mismo que el resto de Reportes. Solo sale si hay un fondo además del General.</p></div>
+    <div class="note"><span class="nb">2</span><p><b>Columnas</b>: saldo anterior, entradas, salidas, traspasos con signo, saldo final. La última fila se llama <b>«Saldo de tesorería»</b> y su saldo final es el del Estado financiero. Mismo aviso de «No incluye N movimientos… que esperan visto bueno».</p></div>
+    <div class="note"><span class="nb">3</span><p><b>PDF</b>: membrete de siempre (serif, logo, periodo), la tabla, la de restringidos aparte (es lo que pregunta un auditor) y los traspasos con su acta. Firmas al pie como el Estado financiero. En el anual, la primera columna dice «Al 1 de enero».</p></div>
+    <div class="note"><span class="nb">4</span><p><b>Dentro del Estado financiero</b>: después de «Saldo de tesorería», una sección «Por fondo» con fondo, tipo y saldo final, y una línea «Traspasos del periodo: N, $X». Sin fondos creados, la sección no sale.</p></div>
+    <div class="note"><span class="nb">5</span><p><b>Secretaría</b> ve la pestaña con «Ver PDF» y «Compartir». No ve «Exportar para QuickBooks…» ni enlaces a F4/F5: las filas no se tocan.</p></div>
+    <div class="note"><span class="nb">6</span><p><b>F9</b>: la sección «Por fondo» va después del total, solo si la persona dio a más de un fondo en el año. Con un solo fondo la constancia queda igual que hoy. Los conceptos y el total no cambian.</p></div>
+    <div class="note"><span class="nb">7</span><p><b>F9 en el Mac</b> (propuesta): en Aportantes, «Constancias anuales…» en la barra y en Archivo, para todo el año en una tanda o para los elegidos. Si Iván dice que no, el Mac sigue sin constancia y el iPhone y el iPad llevan el desglose igual.</p></div>
+    <div class="note"><span class="nb">8</span><p><b>Fondo archivado</b> sigue saliendo en los reportes de los periodos en que tuvo movimientos o saldo, con «(archivado)» tras el nombre.</p></div>
+    <div class="note"><span class="nb">9</span><p><b>Oscuro</b>: la pantalla sigue la paleta; los PDF siempre en claro, como hoy (<span class="q">colorScheme .light</span>).</p></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":3060,"height":1940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

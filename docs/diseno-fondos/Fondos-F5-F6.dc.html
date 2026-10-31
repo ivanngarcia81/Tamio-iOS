@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>F5 · F6 · Detalle de un fondo y traspaso</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tamio.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#136E44}a:hover{color:#0E5434}
+.q4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 16px}
+.qc{background:var(--cell);border-radius:20px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.qc span:first-child{font-size:13px;color:var(--sec)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:110px}
+.bars i{flex:1;border-radius:4px;background:var(--brandMuted)}
+.bars i.u{background:var(--brand)}
+.mr{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 16px;position:relative}
+.mr+.mr::before{content:"";position:absolute;top:0;left:58px;right:0;height:.5px;background:var(--sep)}
+</style>
+</helmet>
+<div class="board" style="width: 2740px; height: 1560px">
+  <div class="bh">
+    <div class="codes"><span class="cd">F5</span><span class="cd">F6</span><span class="cd l">iPhone</span><span class="cd l">Mac</span></div>
+    <h1>Detalle de un fondo y traspaso entre fondos</h1>
+    <p>El detalle enseña saldo, apertura, entradas, salidas y traspasos del periodo, sus movimientos y cómo creció mes a mes. El traspaso tiene su propia forma en la lista: gris, con flechas, sin verde ni rojo, porque no es ingreso ni gasto.</p>
+  </div>
+  <div class="row">
+
+    <div class="col">
+      <div class="cap">F5 · Arriba <span class="st">claro</span></div>
+      <div class="phone t">
+        <div class="safe"></div>
+        <div class="nav"><button class="gb" aria-label="Volver a Fondos"><span class="ic i-back"></span></button><div class="navt"><b>Construcción</b></div><button class="gb" aria-label="Más acciones"><span class="ic i-more"></span></button></div>
+        <div class="scroll" style="gap: 0">
+          <div style="padding: 4px 20px 14px; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; gap: 8px; align-items: center"><span class="pill nu">Libre</span><span style="font-size: 15px; color: var(--sec)">Templo nuevo · fase 2</span></div>
+            <span class="kbig">$12,500.00</span>
+          </div>
+          <div style="margin: 0 16px 12px"><div class="seg"><button class="on">Octubre</button><button>2026</button></div></div>
+          <div class="q4">
+            <div class="qc"><span>Al 1 de octubre</span><span class="amt">$12,500.00</span></div>
+            <div class="qc"><span>Entradas</span><span class="amt pos">+$640.00</span></div>
+            <div class="qc"><span>Salidas</span><span class="amt">−$1,140.00</span></div>
+            <div class="qc"><span>Traspasos <span class="nb s">2</span></span><span class="amt">+$500.00</span></div>
+          </div>
+          <div class="sh">Saldo al cierre de cada mes <span class="nb s">3</span></div>
+          <div class="grp" style="padding: 16px">
+            <div class="bars"><i style="height: 64%"></i><i style="height: 68%"></i><i style="height: 71%"></i><i style="height: 74%"></i><i style="height: 77%"></i><i style="height: 80%"></i><i style="height: 83%"></i><i style="height: 87%"></i><i style="height: 100%"></i><i class="u" style="height: 100%"></i></div>
+            <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--sec); margin-top: 6px"><span>E</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span></div>
+          </div>
+          <div class="sh">Movimientos de octubre</div>
+          <div class="grp">
+            <div class="mr"><span class="ib" style="background: var(--c6); border-radius: 15px"><span class="ic s i-out"></span></span><div style="flex: 1">Reparación del techo<span class="sub">30 oct · Mantenimiento</span></div><span class="amt">−$1,140.00</span></div>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab on"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar<span class="badge">4</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">F5 · Movimientos, con un traspaso <span class="st">claro</span></div>
+      <div class="phone t">
+        <div class="safe"></div>
+        <div class="nav"><button class="gb" aria-label="Volver a Fondos"><span class="ic i-back"></span></button><div class="navt"><b>Construcción</b><span>$12,500.00</span></div><button class="gb" aria-label="Más acciones"><span class="ic i-more"></span></button></div>
+        <div class="scroll">
+          <div class="sh">Movimientos de octubre</div>
+          <div class="grp">
+            <div class="mr"><span class="ib" style="background: var(--c6); border-radius: 15px"><span class="ic s i-out"></span></span><div style="flex: 1">Reparación del techo<span class="sub">30 oct · Mantenimiento</span></div><span class="amt">−$1,140.00</span></div>
+            <div class="mr" style="background: var(--fill)"><span class="ib" style="background: var(--fill2); color: var(--label); border-radius: 15px; border: 1.5px dashed var(--sec)"><span class="ic s i-swap"></span></span><div style="flex: 1">Traspaso desde Fondo general<span class="sub">15 oct · Acta ACT-2026-0014</span></div><span class="amt" style="color: var(--label)">+$500.00</span><span class="nb s">4</span></div>
+            <div class="mr"><span class="ib" style="background: var(--brand); border-radius: 15px"><span class="ic s i-in"></span></span><div style="flex: 1">Ofrenda especial<span class="sub">12 oct · Ofrenda especial</span></div><span class="amt pos">+$640.00</span></div>
+          </div>
+          <div class="sh">Septiembre</div>
+          <div class="grp">
+            <div class="mr" style="background: var(--fill)"><span class="ib" style="background: var(--fill2); color: var(--label); border-radius: 15px; border: 1.5px dashed var(--sec)"><span class="ic s i-swap"></span></span><div style="flex: 1">Traspaso desde Fondo general<span class="sub">28 sep · Acta ACT-2026-0011</span></div><span class="amt" style="color: var(--label)">+$1,500.00</span></div>
+            <div class="mr"><span class="ib" style="background: var(--brand); border-radius: 15px"><span class="ic s i-in"></span></span><div style="flex: 1">Pro-templo · cena<span class="sub">14 sep · Pro-templo</span></div><span class="amt pos">+$420.00</span></div>
+            <div class="mr"><span class="ib" style="background: var(--brand); border-radius: 15px"><span class="ic s i-in"></span></span><div style="flex: 1">Ofrenda especial<span class="sub">7 sep · Ofrenda especial</span></div><span class="amt pos">+$380.00</span></div>
+          </div>
+          <div class="sf">Un traspaso no es ingreso ni gasto: no entra en el Estado financiero ni en el presupuesto.</div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab on"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar<span class="badge">4</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">F6 · Traspaso <span class="st d">oscuro</span> <span class="st">hoja</span></div>
+      <div class="phone t dark" style="background: #111">
+        <div class="safe"></div>
+        <div class="dimbg"></div>
+        <div class="sheetp">
+          <div class="grab"></div>
+          <div class="nav" style="padding-top: 8px"><button class="gb" aria-label="Cancelar"><span class="ic i-x"></span></button><div class="navt"><b>Traspaso entre fondos</b></div><button class="gcap" style="color: var(--brand); font-weight: 600">Hacer</button></div>
+          <div class="scroll" style="padding-bottom: 16px">
+            <div style="text-align: center; padding: 6px 0 14px" class="kbig">$120.00</div>
+            <div class="grp">
+              <div class="r"><span>De</span><span class="grow val" style="display: flex; flex-direction: column; align-items: flex-end"><span style="color: var(--label)">Fondo general</span><span style="font-size: 13px">Tiene $18,240.50</span></span><span class="ic s chev i-updown"></span></div>
+              <div class="r"><span>A</span><span class="grow val" style="display: flex; flex-direction: column; align-items: flex-end"><span style="color: var(--label); display: inline-flex; gap: 4px; align-items: center"><span class="ic s i-lock" style="color: var(--restr)"></span>Benevolencia</span><span style="font-size: 13px" class="neg">Tiene −$120.00</span></span><span class="ic s chev i-updown"></span></div>
+            </div>
+            <div class="grp" style="margin-top: 16px">
+              <div class="r"><span>Fecha</span><span class="grow val">31 oct 2026</span></div>
+              <label class="r"><span>Motivo</span><input class="tinp" value="Cubrir la despensa de los Ortiz"></label>
+              <div class="r"><span>Acta · opcional</span><span class="grow val lk">Elegir acta…</span></div>
+            </div>
+            <div class="sh">Cómo quedan <span class="nb s">5</span></div>
+            <div class="grp">
+              <div class="r"><span class="grow">Fondo general</span><span class="sc amt" style="font-weight: 400">$18,240.50 →</span><span class="amt">$18,120.50</span></div>
+              <div class="r"><span class="grow">Benevolencia</span><span class="neg amt" style="font-weight: 400">−$120.00 →</span><span class="amt">$0.00</span></div>
+            </div>
+            <div class="sf">El saldo de tesorería no cambia: $33,800.50.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col" style="margin-left: 8px">
+      <div class="cap">Mac · F5 con un traspaso elegido <span class="st">claro</span></div>
+      <div class="mac t">
+        <aside class="side" aria-label="Barra lateral">
+          <div class="lights"><i></i><i></i><i></i></div>
+          <div class="si"><span class="ic i-house"></span>Inicio</div>
+          <div class="ssec">TESORERÍA</div>
+          <div class="si"><span class="ic i-in"></span>Ingresos</div>
+          <div class="si"><span class="ic i-out"></span>Gastos</div>
+          <div class="si on"><span class="ic i-fund"></span>Fondos<span class="n" style="color: var(--aviso)">1</span></div>
+          <div class="si"><span class="ic i-gauge"></span>Presupuesto</div>
+          <div class="si"><span class="ic i-people"></span>Aportantes</div>
+          <div class="si"><span class="ic i-chart"></span>Reportes</div>
+          <div class="si"><span class="ic i-bank"></span>Depósitos</div>
+          <div class="si"><span class="ic i-dollar"></span>Banco<span class="n">2</span></div>
+          <div class="si"><span class="ic i-tray"></span>Por revisar<span class="n">4</span></div>
+          <div class="ssec">SECRETARÍA</div>
+          <div class="si"><span class="ic i-card"></span>Membresía</div>
+          <div class="si"><span class="ic i-doc"></span>Actas</div>
+          <div class="si"><span class="ic i-cal"></span>Agenda</div>
+          <div style="flex: 1"></div>
+          <div class="si"><span class="ic i-list"></span>Registro</div>
+          <div class="si"><span class="ic i-gear"></span>Configuración</div>
+        </aside>
+        <div class="mmain">
+          <div class="tb"><button class="mb i" aria-label="Volver a Fondos"><span class="ic i-back"></span></button><div class="tt"><b>Construcción</b><span>Fondo libre · Templo nuevo · fase 2</span></div><div style="flex: 1"></div><div class="mtabs"><span>Mes</span><span class="on">Año</span></div><button class="mb"><span class="ic i-pencil"></span>Editar fondo</button><button class="mb pri"><span class="ic i-swap"></span>Traspaso…</button></div>
+          <div class="mbody">
+            <div class="kpis">
+              <div class="card kpi"><span class="k">Al 1 de enero</span><span class="v">$8,000.00</span><span class="n">Apertura</span></div>
+              <div class="card kpi"><span class="k">Entradas</span><span class="v pos">$4,640.00</span></div>
+              <div class="card kpi"><span class="k">Salidas</span><span class="v">$2,140.00</span></div>
+              <div class="card kpi"><span class="k">Traspasos</span><span class="v">+$2,000.00</span><span class="n">3 traspasos</span></div>
+              <div class="card kpi"><span class="k">Saldo</span><span class="v">$12,500.00</span></div>
+            </div>
+            <div style="display: flex; gap: 14px; min-height: 0; flex: 1">
+              <div class="card" style="width: 300px; flex: none; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+                <b>Saldo al cierre de cada mes</b>
+                <div class="bars" style="height: 150px"><i style="height: 64%"></i><i style="height: 68%"></i><i style="height: 71%"></i><i style="height: 74%"></i><i style="height: 77%"></i><i style="height: 80%"></i><i style="height: 83%"></i><i style="height: 87%"></i><i style="height: 100%"></i><i class="u" style="height: 100%"></i><i style="height: 0; background: transparent"></i><i style="height: 0; background: transparent"></i></div>
+                <div style="display: flex; justify-content: space-between; font-size: 11px" class="sc"><span>ene</span><span>abr</span><span>jul</span><span>oct</span><span>dic</span></div>
+              </div>
+              <div class="card" style="flex: 1; min-width: 0; overflow: hidden">
+                <table class="mt">
+                  <thead><tr><th>Día</th><th>Concepto</th><th>Tipo</th><th class="num">Monto</th></tr></thead>
+                  <tbody>
+                    <tr class="grp"><td colspan="4">OCTUBRE</td></tr>
+                    <tr><td>30</td><td>Reparación del techo<br><span class="sc">Mantenimiento · Folio 112</span></td><td>Gasto</td><td class="num">−$1,140.00</td></tr>
+                    <tr class="sel"><td>15</td><td><span style="display: inline-flex; gap: 6px; align-items: center"><span class="ic s i-swap sc"></span>Traspaso desde Fondo general</span><br><span class="sc">Acta ACT-2026-0014</span></td><td class="sc">Traspaso</td><td class="num">+$500.00</td></tr>
+                    <tr><td>12</td><td>Ofrenda especial<br><span class="sc">Ofrenda especial · Folio 98</span></td><td>Ingreso</td><td class="num pos">+$640.00</td></tr>
+                    <tr class="grp"><td colspan="4">SEPTIEMBRE</td></tr>
+                    <tr><td>28</td><td><span style="display: inline-flex; gap: 6px; align-items: center"><span class="ic s i-swap sc"></span>Traspaso desde Fondo general</span><br><span class="sc">Acta ACT-2026-0011</span></td><td class="sc">Traspaso</td><td class="num">+$1,500.00</td></tr>
+                    <tr><td>14</td><td>Pro-templo · cena<br><span class="sc">Pro-templo · Folio 81</span></td><td>Ingreso</td><td class="num pos">+$420.00</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="insp" aria-label="Inspector">
+          <span class="pill nu" style="align-self: flex-start"><span class="ic s i-swap"></span>Traspaso</span>
+          <span class="kbig" style="font-size: 26px">$500.00</span>
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 14px"><b>Fondo general</b><span class="ic s i-chev sc"></span><b>Construcción</b></div>
+          <div class="ih">Traspaso</div>
+          <div class="kv"><span>Fecha</span><span>15 oct 2026</span></div>
+          <div class="kv"><span>Motivo</span><span style="text-align: right">Segunda fase del techo</span></div>
+          <div class="kv"><span>Acta</span><a href="#" style="color: var(--brand)">ACT-2026-0014</a></div>
+          <div class="kv"><span>Lo hizo</span><span>Marta Ruiz · tesorera</span></div>
+          <div class="kv"><span>Anotado</span><span>15 oct, 7:42 p. m.</span></div>
+          <div style="flex: 1"></div>
+          <button class="mb" style="justify-content: center"><span class="ic i-pencil"></span>Editar traspaso…</button>
+          <button class="mb" style="justify-content: center; color: var(--neg)">Eliminar traspaso…</button>
+          <span class="sc" style="font-size: 11px; line-height: 1.4">Eliminarlo devuelve los $500.00 al Fondo general. Queda en el Registro.</span>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes ngrid">
+    <div class="note"><span class="nb">1</span><p><b>Arriba</b>: pastilla de tipo, para qué es y el saldo de hoy. El segmentado cambia el periodo de todo lo de abajo: el mes en curso o el año. En el iPhone el ⋯ trae «Editar fondo» (F2) y «Traspaso» (F6).</p></div>
+    <div class="note"><span class="nb">2</span><p><b>Las cuatro cifras</b> cuadran: al empezar el periodo + entradas − salidas ± traspasos = saldo. Traspasos lleva su signo (+ si entró, − si salió) y va en negro.</p></div>
+    <div class="note"><span class="nb">3</span><p><b>Evolución</b>: el saldo al cierre de cada mes del año, en barras como <span class="q">MonthlyBarChart</span>; el mes en curso en verde lleno, los demás atenuados. Un mes en negativo baja de la línea en rojo.</p></div>
+    <div class="note"><span class="nb">4</span><p><b>Cómo se ve un traspaso en la lista:</b> icono de flechas en gris con borde discontinuo, fila con fondo gris suave, «Traspaso desde X» o «Traspaso a X», el acta debajo si la hay, y la cifra en negro con su signo. Nunca en verde ni en rojo.</p></div>
+    <div class="note"><span class="nb">5</span><p><b>F6 enseña cómo quedan</b> los dos fondos antes de hacerlo, y recuerda que el saldo de tesorería no cambia. «Hacer» se queda vivo: si falta algo, lo dice y lleva el foco al campo (§4, «Comenzar»).</p></div>
+    <div class="note"><span class="nb">6</span><p><b>Sacar de un restringido</b>: si «De» es restringido, sale un aviso naranja: «Misiones es restringido: muévelo solo si el donante lo permite.» No impide. Dejar «De» en negativo también avisa, como en F3.</p></div>
+    <div class="note"><span class="nb">7</span><p><b>Acta</b>: lista de actas aprobadas, las más recientes primero; elegir una la liga y el folio sale en la fila. Desde el acta, en Secretaría, no se ve el traspaso: la liga es solo de ida.</p></div>
+    <div class="note"><span class="nb">8</span><p><b>Mac</b>: el detalle se abre con doble clic en Fondos y vuelve con la flecha. El inspector del traspaso dice quién lo hizo y cuándo, que se guardan en la propia fila del traspaso: un traspaso no es un movimiento y no pasa por <span class="q">transaction_historial</span>. Eliminar pregunta antes y lo apunta en el Registro.</p></div>
+    <div class="note"><span class="nb">9</span><p><b>Solo lectura</b>: el ⋯ no se enseña; «Editar fondo», «Traspaso…» y los botones del inspector, apagados. El Fondo general tiene el mismo detalle, sin «Editar fondo».</p></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2740,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

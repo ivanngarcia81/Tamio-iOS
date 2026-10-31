@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>F3 · El fondo al capturar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tamio.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#136E44}a:hover{color:#0E5434}
+.tj{background:var(--cell);border-radius:24px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.tjr{display:flex;align-items:center;gap:12px}
+.rej{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;font-size:15px}
+.rej span{display:block;font-size:12px;color:var(--sec);font-weight:600;letter-spacing:.02em}
+</style>
+</helmet>
+<div class="board" style="width: 3200px; height: 1560px">
+  <div class="bh">
+    <div class="codes"><span class="cd">F3</span><span class="cd l">iPhone</span><span class="cd l">Mac</span></div>
+    <h1>El fondo al capturar un ingreso o un gasto</h1>
+    <p>Una fila «Fondo» justo debajo de Categoría, que se elige sola por la categoría. Cabe en el alta, en el ⋯ de la tarjeta, en Por revisar, en «Crear gasto» del Banco y en los recurrentes. Si el gasto deja un fondo restringido en negativo, avisa y deja guardar.</p>
+  </div>
+  <div class="row">
+
+    <div class="col">
+      <div class="cap">Alta · con aviso <span class="st">claro</span> <span class="st">hoja</span></div>
+      <div class="phone t" style="background: #8E8E93">
+        <div class="safe"></div>
+        <div class="dimbg"></div>
+        <div class="sheetp">
+          <div class="grab"></div>
+          <div class="nav" style="padding-top: 8px">
+            <button class="gb" aria-label="Cancelar"><span class="ic i-x"></span></button>
+            <div class="navt"><b>Nuevo gasto</b></div>
+            <button class="gcap" style="color: var(--brand); font-weight: 600">Guardar</button>
+          </div>
+          <div class="scroll" style="padding-bottom: 12px">
+            <div style="margin: 4px 16px 0"><div class="seg"><button>Ingreso</button><button class="on">Gasto</button></div></div>
+            <div style="text-align: center; padding: 14px 0 12px" class="kbig">$350.00</div>
+            <div class="grp">
+              <div class="r"><span>Categoría</span><span class="grow val">Ayuda social</span><span class="ic s chev i-chev"></span></div>
+              <div class="r"><span>Fondo <span class="nb s">1</span></span><span class="grow val" style="display: flex; flex-direction: column; align-items: flex-end"><span style="color: var(--label); display: inline-flex; gap: 4px; align-items: center"><span class="ic s i-lock" style="color: var(--restr)"></span>Benevolencia</span><span style="font-size: 13px">Por la categoría</span></span><span class="ic s chev i-chev"></span></div>
+            </div>
+            <div style="margin: 10px 16px 0"><div class="aviso"><span class="ic i-warn"></span><span>Con este gasto, <b>Benevolencia queda en −$120.00</b>. Es un fondo restringido. Puedes guardarlo igual. <span class="nb s">2</span></span></div></div>
+            <div class="sh" style="font-size: 13px; color: var(--sec); font-weight: 400">DETALLE</div>
+            <div class="grp">
+              <div class="r"><span class="grow">Despensa familia Ortiz</span></div>
+              <div class="r"><span>Fecha</span><span class="grow val">31 oct 2026</span></div>
+              <div class="r"><span>Método de pago</span><span class="grow val">Cheque</span></div>
+            </div>
+            <div class="sh" style="font-size: 13px; color: var(--sec); font-weight: 400">BENEFICIARIO</div>
+            <div class="grp">
+              <div class="r"><span class="grow">Supermercado La Fe</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">⋯ de la tarjeta <span class="st">claro</span></div>
+      <div class="phone t">
+        <div class="safe"></div>
+        <div class="nav">
+          <button class="gb" aria-label="Volver"><span class="ic i-back"></span></button>
+          <div class="navt"><b>Gastos</b><span>Octubre 2026</span></div>
+          <button class="gb" aria-label="Nuevo gasto"><span class="ic i-plus"></span></button>
+        </div>
+        <div class="pills"><span class="fp on">Todos</span><span class="fp">Sin comprobante</span><span class="fp">Pendientes</span></div>
+        <div class="scroll" style="gap: 10px; padding-left: 16px; padding-right: 16px">
+          <div class="sh" style="padding: 6px 4px 0">Viernes 30</div>
+          <div class="tj"><div class="tjr"><span class="ib" style="background: var(--c6); border-radius: 15px"><span class="ic s i-house"></span></span><div class="grow" style="flex: 1">Reparación del techo<span class="sub">Folio 112 · Cheque · Construcción</span></div><span class="amt">$1,140.00</span><button class="gb" style="width: 32px; height: 32px; box-shadow: none" aria-label="Más acciones"><span class="ic s i-more"></span></button></div></div>
+          <div class="tj"><div class="tjr"><span class="ib" style="background: var(--c4); border-radius: 15px"><span class="ic s i-bank"></span></span><div class="grow" style="flex: 1">Luz · PSE&amp;G<span class="sub">Folio 111 · Transferencia</span></div><span class="amt">$212.40</span><button class="gb" style="width: 32px; height: 32px; box-shadow: none" aria-label="Más acciones"><span class="ic s i-more"></span></button></div></div>
+          <div class="sh" style="padding: 6px 4px 0">Jueves 29</div>
+          <div class="tj"><div class="tjr"><span class="ib" style="background: var(--c1); border-radius: 15px"><span class="ic s i-people"></span></span><div class="grow" style="flex: 1">Despensa familia Ortiz<span class="sub">Folio 110 · Cheque · Benevolencia</span></div><span class="amt">$350.00</span><button class="gb" style="width: 32px; height: 32px; box-shadow: none" aria-label="Más acciones"><span class="ic s i-more"></span></button></div></div>
+        </div>
+        <div class="dimbg" style="background: rgba(0,0,0,.08)"></div>
+        <div class="menu" style="right: 22px; top: 248px">
+          <div class="mi">Editar<span class="ic i-pencil"></span></div>
+          <div class="mi">Adjuntar comprobante<span class="ic i-doc"></span></div>
+          <div class="mi" style="font-weight: 600">Fondo<span style="display: inline-flex; align-items: center; gap: 4px; font-weight: 400; color: var(--sec); font-size: 15px">Construcción<span class="ic s i-down"></span></span></div>
+          <div class="mi" style="padding-left: 30px; font-size: 16px">Fondo general</div>
+          <div class="mi" style="padding-left: 30px; font-size: 16px">Construcción<span class="ic i-check"></span></div>
+          <div class="mi" style="padding-left: 30px; font-size: 16px">Misiones<span class="ic s i-lock" style="color: var(--restr)"></span></div>
+          <div class="mi" style="padding-left: 30px; font-size: 16px">Benevolencia<span class="ic s i-lock" style="color: var(--restr)"></span></div>
+          <div class="mi">Marcar como pendiente<span class="ic i-warn"></span></div>
+          <div class="msep"></div>
+          <div class="mi neg">Eliminar<span class="ic i-x"></span></div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab on"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar<span class="badge">4</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">Por revisar <span class="st d">oscuro</span></div>
+      <div class="phone t dark">
+        <div class="safe"></div>
+        <div class="nav">
+          <span style="width: 44px"></span>
+          <div class="navt"><b>Por revisar</b><span>4 asuntos por revisar</span></div>
+          <span style="width: 44px"></span>
+        </div>
+        <div class="pills"><span class="fp on">Todos</span><span class="fp">Gastos</span><span class="fp">Ingresos</span><span class="fp">Depósitos</span></div>
+        <div class="scroll" style="gap: 12px; padding: 0 16px 110px">
+          <div class="tj">
+            <div class="tjr"><span class="pill aw">Por aprobar</span><span class="grow" style="flex: 1"></span><span class="amt">$1,140.00</span></div>
+            <div style="font-size: 17px; font-weight: 600">Reparación del techo</div>
+            <div class="rej">
+              <div><span>Categoría</span>Mantenimiento</div>
+              <div><span>Fondo <span class="nb s">3</span></span><button style="border: 0; background: none; padding: 0; color: var(--brand); font-size: 15px; display: inline-flex; gap: 3px; align-items: center">Construcción<span class="ic s i-down"></span></button></div>
+              <div><span>Tipo</span>Gasto</div>
+              <div><span>Recibo</span>Adjunto</div>
+            </div>
+            <div style="display: flex; gap: 8px"><button class="btn tint" style="height: 40px; flex: 1; font-size: 15px">Aprobar</button><button class="btn sec" style="height: 40px; font-size: 15px">Ver el asunto</button></div>
+          </div>
+          <div class="tj">
+            <div class="tjr"><span class="pill aw">Por aprobar</span><span class="grow" style="flex: 1"></span><span class="amt">$350.00</span></div>
+            <div style="font-size: 17px; font-weight: 600">Despensa familia Ortiz</div>
+            <div class="rej">
+              <div><span>Categoría</span>Ayuda social</div>
+              <div><span>Fondo</span><button style="border: 0; background: none; padding: 0; color: var(--brand); font-size: 15px; display: inline-flex; gap: 3px; align-items: center"><span class="ic s i-lock"></span>Benevolencia<span class="ic s i-down"></span></button></div>
+              <div><span>Tipo</span>Gasto</div>
+              <div><span>Recibo</span><span class="av">Falta</span></div>
+            </div>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab on"><span class="ic m i-tray"></span>Por revisar<span class="badge">4</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">Banco · «Crear gasto» <span class="st">claro</span></div>
+      <div class="phone t">
+        <div class="safe"></div>
+        <div class="nav">
+          <button class="gb" aria-label="Volver al Banco"><span class="ic i-back"></span></button>
+          <div class="navt"><b>Home Depot #4127</b><span>Chase ••4821 · 28 oct</span></div>
+          <span style="width: 44px"></span>
+        </div>
+        <div class="scroll" style="padding: 0 16px 110px; gap: 12px">
+          <div style="text-align: center; padding: 8px 0 4px"><span class="kbig neg">−$486.19</span></div>
+          <div class="tj" style="gap: 12px">
+            <div class="tjr"><span class="ib" style="background: var(--brand); border-radius: 15px"><span class="ic s i-plus"></span></span><b style="font-size: 17px">Un gasto que falta registrar</b></div>
+            <p style="margin: 0; font-size: 15px; color: var(--sec); line-height: 1.4">Las otras veces con este comercio fue Mantenimiento.</p>
+            <div class="rej">
+              <div><span>Fecha</span>28 oct</div>
+              <div><span>Monto</span>$486.19</div>
+              <div><span>Pagado a</span>Home Depot</div>
+              <div><span>Categoría</span>Mantenimiento</div>
+              <div><span>Fondo <span class="nb s">4</span></span>Fondo general</div>
+              <div><span>Método</span>Tarjeta</div>
+            </div>
+            <button class="btn pri w">Crear gasto</button>
+            <button class="btn sec w"><span class="ic i-pencil"></span>Cambiar datos antes</button>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab on"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar<span class="badge">4</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col" style="margin-left: 8px">
+      <div class="cap">Mac · Gastos con la ficha del movimiento <span class="st">claro</span></div>
+      <div class="mac t">
+        <aside class="side" aria-label="Barra lateral">
+          <div class="lights"><i></i><i></i><i></i></div>
+          <div class="si"><span class="ic i-house"></span>Inicio</div>
+          <div class="ssec">TESORERÍA</div>
+          <div class="si"><span class="ic i-in"></span>Ingresos</div>
+          <div class="si on"><span class="ic i-out"></span>Gastos</div>
+          <div class="si"><span class="ic i-fund"></span>Fondos</div>
+          <div class="si"><span class="ic i-gauge"></span>Presupuesto</div>
+          <div class="si"><span class="ic i-people"></span>Aportantes</div>
+          <div class="si"><span class="ic i-chart"></span>Reportes</div>
+          <div class="si"><span class="ic i-bank"></span>Depósitos</div>
+          <div class="si"><span class="ic i-dollar"></span>Banco<span class="n">2</span></div>
+          <div class="si"><span class="ic i-tray"></span>Por revisar<span class="n">4</span></div>
+          <div class="ssec">SECRETARÍA</div>
+          <div class="si"><span class="ic i-card"></span>Membresía</div>
+          <div class="si"><span class="ic i-doc"></span>Actas</div>
+          <div class="si"><span class="ic i-cal"></span>Agenda</div>
+          <div style="flex: 1"></div>
+          <div class="si"><span class="ic i-list"></span>Registro</div>
+          <div class="si"><span class="ic i-gear"></span>Configuración</div>
+        </aside>
+        <div class="mmain">
+          <div class="tb"><div class="tt"><b>Gastos</b><span>Octubre 2026 · 31 movimientos</span></div><div style="flex: 1"></div><button class="mb"><span class="ic i-filter"></span>Fondo: Todos<span class="ic s i-down"></span></button><button class="mb pri"><span class="ic i-plus"></span>Nuevo gasto</button></div>
+          <div class="mbody">
+            <div class="card">
+              <table class="mt">
+                <thead><tr><th>Día</th><th>Concepto</th><th>Categoría</th><th>Fondo <span class="nb s">5</span></th><th>Estado</th><th class="num">Monto</th></tr></thead>
+                <tbody>
+                  <tr class="sel"><td>30</td><td><b>Reparación del techo</b><br><span class="sc">Folio 112 · Cheque</span></td><td>Mantenimiento</td><td>Construcción</td><td><span class="pill aw">Por aprobar</span></td><td class="num">$1,140.00</td></tr>
+                  <tr><td>30</td><td><b>Luz · PSE&amp;G</b><br><span class="sc">Folio 111 · Transferencia</span></td><td>Servicios</td><td class="sc">General</td><td><span class="pill ok">Contabilizado</span></td><td class="num">$212.40</td></tr>
+                  <tr><td>29</td><td><b>Despensa familia Ortiz</b><br><span class="sc">Folio 110 · Cheque</span></td><td>Ayuda social</td><td><span style="display: inline-flex; gap: 4px; align-items: center"><span class="ic s i-lock" style="color: var(--restr)"></span>Benevolencia</span></td><td><span class="pill aw">Por aprobar</span></td><td class="num">$350.00</td></tr>
+                  <tr><td>28</td><td><b>Home Depot</b><br><span class="sc">Folio 109 · Tarjeta</span></td><td>Mantenimiento</td><td class="sc">General</td><td><span class="pill ok">Contabilizado</span></td><td class="num">$486.19</td></tr>
+                  <tr><td>26</td><td><b>Pasaje misionero Ruiz</b><br><span class="sc">Folio 108 · Transferencia</span></td><td>Misiones</td><td><span style="display: inline-flex; gap: 4px; align-items: center"><span class="ic s i-lock" style="color: var(--restr)"></span>Misiones</span></td><td><span class="pill ok">Contabilizado</span></td><td class="num">$680.00</td></tr>
+                  <tr><td>25</td><td><b>Salario pastoral</b><br><span class="sc">Folio 107 · Cheque</span></td><td>Salarios</td><td class="sc">General</td><td><span class="pill ok">Contabilizado</span></td><td class="num">$3,500.00</td></tr>
+                  <tr><td>20</td><td><b>Renta del local</b><br><span class="sc">Folio 106 · Cheque · recurrente</span></td><td>Renta</td><td class="sc">General</td><td><span class="pill ok">Contabilizado</span></td><td class="num">$2,000.00</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <aside class="insp" aria-label="Inspector" style="position: relative">
+          <span class="pill aw" style="align-self: flex-start">Por aprobar</span>
+          <b style="font-size: 17px">Reparación del techo</b>
+          <span class="kbig" style="font-size: 26px">$1,140.00</span>
+          <div class="ih">Movimiento</div>
+          <div class="kv"><span>Fecha</span><span>30 oct 2026</span></div>
+          <div class="kv" style="align-items: center"><span>Categoría</span><span class="popup" style="width: 160px">Mantenimiento<span class="ic i-updown"></span></span></div>
+          <div class="kv" style="align-items: center"><span>Fondo</span><span class="popup" style="width: 160px; box-shadow: 0 0 0 3px var(--brandMuted)">Construcción<span class="ic i-updown"></span></span></div>
+          <div class="kv"><span>Método</span><span>Cheque</span></div>
+          <div class="kv"><span>Folio</span><span>112</span></div>
+          <div class="kv"><span>Comprobante</span><span>Adjunto</span></div>
+          <div style="position: absolute; left: 108px; top: 214px; width: 182px; background: var(--glass); border-radius: 10px; box-shadow: 0 0 0 .5px var(--sep), 0 10px 30px rgba(0,0,0,.2); padding: 5px; display: flex; flex-direction: column; font-size: 13px">
+            <span style="padding: 4px 8px; border-radius: 5px">Fondo general</span>
+            <span style="padding: 4px 8px; border-radius: 5px; background: var(--brand); color: var(--onBrand); display: flex; justify-content: space-between">Construcción<span class="ic s i-check"></span></span>
+            <span style="padding: 4px 8px; display: flex; justify-content: space-between">Misiones<span class="ic s i-lock"></span></span>
+            <span style="padding: 4px 8px; display: flex; justify-content: space-between">Benevolencia<span class="ic s i-lock"></span></span>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes ngrid">
+    <div class="note"><span class="nb">1</span><p><b>La fila Fondo</b> va justo debajo de Categoría y solo aparece si hay un fondo además del General. Viene elegida por la categoría y lo dice debajo: «Por la categoría». Si la persona la cambia, ya no se mueve al cambiar la categoría. Sin fondo para esa categoría: «Fondo general», sin subtítulo.</p></div>
+    <div class="note"><span class="nb">2</span><p><b>Aviso, no bloqueo.</b> Sale bajo la fila Fondo solo en gastos que dejan un fondo <b>restringido</b> por debajo de $0.00, con el saldo que quedaría. «Guardar» sigue vivo. Al guardar, el aviso pasa a Por revisar (F10). Un fondo libre en negativo no avisa aquí.</p></div>
+    <div class="note"><span class="nb">3</span><p><b>Por revisar</b>: «Fondo» entra en la rejilla de la tarjeta, que pasa de tres datos a cuatro (dos por fila). El valor es un menú: cambiarlo no aprueba el movimiento.</p></div>
+    <div class="note"><span class="nb">4</span><p><b>«Crear gasto» del Banco</b> propone el fondo de la categoría sugerida y lo enseña en la rejilla. Para cambiarlo, «Cambiar datos antes», que abre el alta con todo puesto.</p></div>
+    <div class="note"><span class="nb">5</span><p><b>Mac:</b> columna «Fondo» en Ingresos y Gastos (el General en gris) y un menú «Fondo» en la ficha del inspector, debajo de Categoría. Captura rápida lleva el mismo menú, después de Categoría.</p></div>
+    <div class="note"><span class="nb">6</span><p><b>⋯ de la tarjeta (iPhone):</b> un submenú «Fondo» después de «Adjuntar comprobante», con el actual marcado y el candado en los restringidos. Elegir uno lo cambia al momento; si deja un restringido en negativo, sale el mismo aviso como mensaje abajo con «Deshacer».</p></div>
+    <div class="note"><span class="nb">7</span><p><b>Recurrentes</b> (<span class="q">EditarRecurrenteView</span> y su hoja en el Mac): la misma fila Fondo bajo Categoría. Cada movimiento que genera hereda el fondo; cambiarlo en el recurrente no toca los que ya se crearon.</p></div>
+    <div class="note"><span class="nb">8</span><p><b>Ingresos</b>: igual que los gastos. Un ingreso nunca dispara el aviso. Los aportes de un aportante también llevan la fila, para la constancia por fondo (F9).</p></div>
+    <div class="note"><span class="nb">9</span><p><b>iPad</b>: el alta, el ⋯ y Por revisar son los del iPhone dentro de su columna; la ficha del iPad añade la fila Fondo como el resto de filas de la ficha. <b>Solo lectura</b>: el menú Fondo no sale y la fila se ve como texto.</p></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":3200,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

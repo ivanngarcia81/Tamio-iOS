@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Textos ES/EN</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tamio.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#136E44}a:hover{color:#0E5434}
+.tx{width:100%;border-collapse:collapse;font-size:13.5px;line-height:1.4}
+.tx th{text-align:left;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#6C6C70;padding:6px 8px;border-bottom:1px solid #D9D9DE}
+.tx td{padding:6px 8px;border-bottom:1px solid #ECECF0;vertical-align:top}
+.tx td:first-child{font-weight:700;white-space:nowrap;color:#3A3A3F;width:44px}
+.tx tr.g td{background:#EFEFF4;font-weight:700;font-size:12px;letter-spacing:.04em;color:#1D1D1F}
+</style>
+</helmet>
+<div class="board" style="width: 1720px; height: 2800px">
+  <div class="bh">
+    <div class="codes"><span class="cd">Textos</span><span class="cd l">L.t("es", "en")</span></div>
+    <h1>Los textos, en español y en inglés</h1>
+    <p>Los rótulos y frases fijas de los tableros, en el orden de <span class="q">L.t("…", "…")</span>. Las cifras y nombres de ejemplo no van. Donde la app ya tiene el texto («Saldo de tesorería», «Por revisar», «Solo lectura»), se reutiliza el suyo.</p>
+  </div>
+  <div style="display: flex; gap: 40px; align-items: flex-start">
+    <table class="tx" style="flex: 1">
+      <thead><tr><th>Cód.</th><th>Español</th><th>English</th></tr></thead>
+      <tbody>
+        <tr class="g"><td colspan="3">A · FONDOS</td></tr>
+        <tr><td>F1</td><td>Fondos</td><td>Funds</td></tr>
+        <tr><td>F1</td><td>Dinero apartado para algo: construcción, misiones, ayuda. Los fondos reparten el saldo de la iglesia, no lo multiplican.</td><td>Money set aside for a purpose: building, missions, benevolence. Funds split the church’s balance; they don’t add to it.</td></tr>
+        <tr><td>F1</td><td>Fondo general</td><td>General fund</td></tr>
+        <tr><td>F1</td><td>Todo el dinero de la iglesia · Lo que no está apartado</td><td>All of the church’s money · What isn’t set aside</td></tr>
+        <tr><td>F1</td><td>Repartido en N fondos</td><td>Split across N funds</td></tr>
+        <tr><td>F1</td><td>Suma de los fondos · Cuadra con el saldo de tesorería</td><td>Sum of funds · Matches the treasury balance</td></tr>
+        <tr><td>F1</td><td>Libre · Restringido</td><td>Unrestricted · Restricted</td></tr>
+        <tr><td>F1</td><td>Archivados</td><td>Archived</td></tr>
+        <tr><td>F1</td><td>Aparta dinero con nombre</td><td>Set money aside by name</td></tr>
+        <tr><td>F1</td><td>Un fondo guarda dinero para algo: el templo nuevo, las misiones, ayudar a una familia. El saldo de la iglesia no cambia: solo se reparte.</td><td>A fund holds money for something: the new building, missions, helping a family. The church’s balance doesn’t change; it’s only split.</td></tr>
+        <tr><td>F1</td><td>Crear el primer fondo</td><td>Create the first fund</td></tr>
+        <tr><td>F1</td><td>X está en −$N. Es restringido: el dinero de otro fondo no debería cubrirlo.</td><td>X is at −$N. It’s restricted: money from another fund shouldn’t cover it.</td></tr>
+        <tr><td>F2</td><td>Nuevo fondo · Nombre · Para qué · Tipo · Saldo de apertura</td><td>New fund · Name · Purpose · Type · Opening balance</td></tr>
+        <tr><td>F2</td><td>El donante dijo para qué y no se puede usar en otra cosa. Tamio avisa si un gasto lo deja en negativo.</td><td>The donor said what it’s for and it can’t be used for anything else. Tamio warns you if an expense takes it below zero.</td></tr>
+        <tr><td>F2</td><td>La junta lo apartó y puede cambiar de idea.</td><td>The board set it aside and can change its mind.</td></tr>
+        <tr><td>F2</td><td>Lo que este fondo ya tenía antes de usar Tamio. Se descuenta del Fondo general.</td><td>What this fund already had before using Tamio. It’s taken from the general fund.</td></tr>
+        <tr><td>F2</td><td>Categorías que le llevan dinero · Elegir categorías… · Ahora va a X</td><td>Categories that feed it · Choose categories… · Now goes to X</td></tr>
+        <tr><td>F2</td><td>Un ingreso o gasto de estas categorías entra a este fondo sin preguntar. En cada movimiento se puede cambiar.</td><td>Income or expenses in these categories go to this fund automatically. You can change it on each transaction.</td></tr>
+        <tr><td>F2</td><td>Archivar fondo · Borrar fondo · Reactivar</td><td>Archive fund · Delete fund · Reactivate</td></tr>
+        <tr><td>F2</td><td>Tiene N movimientos: no se borra, se archiva. Para archivarlo, el saldo tiene que quedar en $0.00.</td><td>It has N transactions, so it can’t be deleted, only archived. To archive it, its balance must be $0.00.</td></tr>
+        <tr><td>F3</td><td>Fondo · Por la categoría</td><td>Fund · From the category</td></tr>
+        <tr><td>F3</td><td>Con este gasto, X queda en −$N. Es un fondo restringido. Puedes guardarlo igual.</td><td>This expense leaves X at −$N. It’s a restricted fund. You can still save it.</td></tr>
+        <tr><td>F4</td><td>Saldo de tesorería · Lo mismo que el Estado financiero</td><td>Treasury balance · Same as the financial statement</td></tr>
+        <tr><td>F4</td><td>En fondos libres · En fondos restringidos · En negativo</td><td>In unrestricted funds · In restricted funds · Below zero</td></tr>
+        <tr><td>F4</td><td>Al 1 de oct · Entradas · Salidas · Traspasos · Saldo</td><td>As of Oct 1 · In · Out · Transfers · Balance</td></tr>
+        <tr><td>F5</td><td>Saldo al cierre de cada mes</td><td>Balance at the end of each month</td></tr>
+        <tr><td>F5</td><td>Editar fondo · Abrir detalle · Hacer traspaso</td><td>Edit fund · Open details · Make a transfer</td></tr>
+        <tr><td>F6</td><td>Traspaso entre fondos · De · A · Motivo · Acta · opcional · Hacer</td><td>Transfer between funds · From · To · Reason · Minutes · optional · Transfer</td></tr>
+        <tr><td>F6</td><td>Traspaso desde X · Traspaso a X</td><td>Transfer from X · Transfer to X</td></tr>
+        <tr><td>F6</td><td>Cómo quedan · El saldo de tesorería no cambia: $N.</td><td>After the transfer · The treasury balance doesn’t change: $N.</td></tr>
+        <tr><td>F6</td><td>X es restringido: muévelo solo si el donante lo permite.</td><td>X is restricted: move it only if the donor allows it.</td></tr>
+        <tr><td>F6</td><td>Un traspaso no es ingreso ni gasto: no entra en el Estado financiero ni en el presupuesto.</td><td>A transfer isn’t income or an expense: it’s not in the financial statement or the budget.</td></tr>
+        <tr><td>F8</td><td>Saldos por fondo · Saldo anterior · Saldo final · Fondos restringidos · Traspasos del periodo</td><td>Fund balances · Previous balance · Ending balance · Restricted funds · Transfers this period</td></tr>
+        <tr><td>F8</td><td>Libre: apartado por decisión de la junta. Restringido: el donante indicó para qué se usa.</td><td>Unrestricted: set aside by the board. Restricted: the donor said how it’s used.</td></tr>
+        <tr><td>F8</td><td>Saldos por fondo · Cuánto tiene cada fondo · Traspasos del mes · no cambian el saldo</td><td>Fund balances · What each fund holds · Transfers this month · don’t change the balance</td></tr>
+        <tr><td>F9</td><td>Por fondo · El desglose por fondo es informativo: el total aportado es el mismo.</td><td>By fund · The breakdown by fund is for information; the total given is the same.</td></tr>
+        <tr><td>F9</td><td>Constancias anuales · Desglosar cuando dio a más de un fondo · Generar N constancias</td><td>Annual statements · Break down when they gave to more than one fund · Create N statements</td></tr>
+        <tr><td>F10</td><td>Fondo restringido en negativo</td><td>Restricted fund below zero</td></tr>
+        <tr><td>F10</td><td>Lo dejó así «X», $N, el D. · Cambiar el fondo del gasto</td><td>“X” ($N, on D) left it there. · Change the expense’s fund</td></tr>
+        <tr><td>F10</td><td>Fondo en negativo (N) · N fondo en negativo · Cambiar el fondo del gasto…</td><td>Fund below zero (N) · N fund below zero · Change the expense’s fund…</td></tr>
+        <tr><td>F11</td><td>Propuesta por la cabecera «X»</td><td>Suggested from the “X” header</td></tr>
+        <tr><td>F11</td><td>FONDOS QUE TAMIO NO TIENE</td><td>FUNDS TAMIO DOESN’T HAVE</td></tr>
+        <tr><td>F11</td><td>Crear «X» · libre · Crear «X» · restringido · Usar «X»</td><td>Create “X” · unrestricted · Create “X” · restricted · Use “X”</td></tr>
+        <tr><td>F11</td><td>Los que dejes en «Crear» se añaden a los fondos de la iglesia como libres; cámbialo aquí si el donante dijo para qué.</td><td>Any left on “Create” are added to the church’s funds as unrestricted; change it here if the donor said what it’s for.</td></tr>
+        <tr><td>F12</td><td>Fondo: Todos · Todos los fondos</td><td>Fund: All · All funds</td></tr>
+      </tbody>
+    </table>
+    <table class="tx" style="flex: 1">
+      <thead><tr><th>Cód.</th><th>Español</th><th>English</th></tr></thead>
+      <tbody>
+        <tr class="g"><td colspan="3">B · QUICKBOOKS</td></tr>
+        <tr><td>Q1</td><td>Exportar para QuickBooks… · Un archivo para el contador</td><td>Export for QuickBooks… · A file for your accountant</td></tr>
+        <tr><td>Q1</td><td>Desde · Hasta · Forma · Resumen mensual · Detalle</td><td>From · To · Format · Monthly summary · Detail</td></tr>
+        <tr><td>Q1</td><td>Un asiento por mes, con el total de cada categoría y fondo.</td><td>One journal entry per month, with totals by category and fund.</td></tr>
+        <tr><td>Q1</td><td>Un asiento por movimiento, con su folio y su concepto.</td><td>One journal entry per transaction, with its number and description.</td></tr>
+        <tr><td>Q1</td><td>Va en el archivo · Asientos</td><td>In the file · Journal entries</td></tr>
+        <tr><td>Q1</td><td>N movimientos pendientes no van ($X). Verlos en Por revisar</td><td>N pending transactions aren’t included ($X). See them in To review</td></tr>
+        <tr><td>Q1</td><td>N categorías sin cuenta: … Irán a «Uncategorized». Asignar</td><td>N categories have no account: … They’ll go to “Uncategorized”. Assign</td></tr>
+        <tr><td>Q1</td><td>X ya se exportó el D (persona). Si el contador lo sube otra vez, QuickBooks lo duplica y allí no se deshace.</td><td>X was already exported on D (person). If your accountant imports it again, QuickBooks will duplicate it and can’t undo it.</td></tr>
+        <tr><td>Q1</td><td>Exportar y compartir · Exportar otra vez · Guardar en el Mac… · Correo al contador…</td><td>Export and share · Export again · Save to Mac… · Email to accountant…</td></tr>
+        <tr><td>Q1</td><td>Cuadra: débitos = créditos</td><td>Balanced: debits = credits</td></tr>
+        <tr><td>Q5</td><td>Primero, a qué cuenta va cada cosa</td><td>First, which account each item goes to</td></tr>
+        <tr><td>Q5</td><td>Tu contador lleva las cuentas en QuickBooks Online. Dile a Tamio a qué cuenta de QuickBooks va cada categoría, cada método de pago y cada fondo. Se hace una vez y vale para toda la iglesia.</td><td>Your accountant keeps the books in QuickBooks Online. Tell Tamio which QuickBooks account each category, payment method and fund goes to. You do it once and it applies to the whole church.</td></tr>
+        <tr><td>Q5</td><td>Preparar el mapeo · Ya viene relleno con sugerencias en inglés. Solo revisa.</td><td>Set up the mapping · It comes filled in with suggestions. Just review it.</td></tr>
+        <tr><td>Q5</td><td>No es una conexión. Tamio prepara un archivo y tú se lo mandas al contador. Tamio no entra en su cuenta de QuickBooks.</td><td>This isn’t a connection. Tamio prepares a file and you send it to your accountant. Tamio never signs in to their QuickBooks account.</td></tr>
+        <tr><td>Q2</td><td>Mapeo · Exportaciones · Solo lo que falta · Falta · Sugerida · Cambiada</td><td>Mapping · Exports · Only what’s missing · Missing · Suggested · Changed</td></tr>
+        <tr><td>Q2</td><td>Separar fondos con Class · Necesita QuickBooks Online Plus o Advanced</td><td>Track funds as classes · Requires QuickBooks Online Plus or Advanced</td></tr>
+        <tr><td>Q2</td><td>Cuenta de QuickBooks · Ya usadas en Tamio · Restaurar las sugerencias</td><td>QuickBooks account · Already used in Tamio · Restore suggestions</td></tr>
+        <tr><td>Q2</td><td>Escríbela igual que en el plan de cuentas del contador. Para una subcuenta: Cuenta:Subcuenta.</td><td>Type it exactly as in your accountant’s chart of accounts. For a sub-account: Account:Sub-account.</td></tr>
+        <tr><td>Q3</td><td>N cambiaron después · Qué cambió · Lo hizo</td><td>N changed afterwards · What changed · Done by</td></tr>
+        <tr><td>Q3</td><td>N movimientos de X cambiaron después de exportarlo. El contador tiene que corregirlos a mano en QuickBooks.</td><td>N transactions in X changed after it was exported. Your accountant needs to fix them by hand in QuickBooks.</td></tr>
+        <tr><td>Q3</td><td>Mandar la lista al contador · Ya se corrigió en QuickBooks</td><td>Send the list to the accountant · Already fixed in QuickBooks</td></tr>
+        <tr><td>Q4</td><td>Cómo subirlo a QuickBooks</td><td>How to import this file into QuickBooks Online</td></tr>
+        <tr class="g"><td colspan="3">C · PRESUPUESTO</td></tr>
+        <tr><td>P1</td><td>Presupuesto · Borrador · Aprobado</td><td>Budget · Draft · Approved</td></tr>
+        <tr><td>P1</td><td>Octubre · En lo que va · Año completo</td><td>October · Year to date · Full year</td></tr>
+        <tr><td>P1</td><td>Va el N % del año · N días para cerrar</td><td>N% of the year has passed · N days left</td></tr>
+        <tr><td>P1</td><td>$X de $Y · Queda $Z · Se pasó $Z · Por encima $Z · Justo</td><td>$X of $Y · $Z left · $Z over · $Z above · On target</td></tr>
+        <tr><td>P1</td><td>Sin presupuesto · No tiene línea en AAAA</td><td>Not budgeted · No line in YYYY</td></tr>
+        <tr><td>P2</td><td>Mes a mes · Presupuesto · Real · Se pasó · de $Y presupuestados</td><td>Month by month · Budget · Actual · Over · of $Y budgeted</td></tr>
+        <tr><td>P3</td><td>Se guarda solo · $X al mes · A mano · Igual cada mes · Agregar categoría</td><td>Saves automatically · $X a month · Manual · Same every month · Add category</td></tr>
+        <tr><td>P3</td><td>Los meses suman $X: faltan $Y para el año. · Dejar el año en $X · Repartir los $Y</td><td>The months add up to $X: $Y short of the year. · Set the year to $X · Spread the $Y</td></tr>
+        <tr><td>P3</td><td>Copiar del año pasado… · Lo presupuestado · Lo real (proyectado al año) · Ajuste para todo · Redondear a $10</td><td>Copy last year… · Budgeted · Actual (projected for the year) · Adjust everything by · Round to $10</td></tr>
+        <tr><td>P3</td><td>Sobra · Falta</td><td>Surplus · Shortfall</td></tr>
+        <tr><td>P4</td><td>Aprobar presupuesto AAAA · Lo aprobó · Acta · Aprobar · Ver la propuesta en PDF</td><td>Approve YYYY budget · Approved by · Minutes · Approve · View proposal PDF</td></tr>
+        <tr><td>P4</td><td>Aprobado ya no se edita. Para cambiarlo hay que reabrirlo, y eso queda en el Registro.</td><td>Once approved it can’t be edited. To change it, reopen it; that’s recorded in the Log.</td></tr>
+        <tr><td>P4</td><td>Reabrir el presupuesto AAAA aprobado. Vuelve a borrador hasta que se apruebe otra vez, y queda en el Registro.</td><td>Reopen the approved YYYY budget. It goes back to draft until it’s approved again, and it’s recorded in the Log.</td></tr>
+        <tr><td>P5</td><td>Aún no hay presupuesto para AAAA · Copiar de AAAA… · Empezar en blanco</td><td>No budget for YYYY yet · Copy from YYYY… · Start from scratch</td></tr>
+        <tr><td>P6</td><td>Lo que se planeó y lo que pasó (subtítulo de la tarjeta del reporte)</td><td>What was planned and what happened</td></tr>
+        <tr><td>P6</td><td>Presupuesto contra lo real · Propuesta de presupuesto AAAA · Para aprobación de la asamblea</td><td>Budget vs. actual · YYYY budget proposal · For approval by the congregation</td></tr>
+        <tr><td>P6</td><td>SE PASÓ · POR ENCIMA · AÑO CORRIDO · Aprobado en el acta: · Fecha:</td><td>OVER · ABOVE · YEAR ELAPSED · Approved in minutes: · Date:</td></tr>
+        <tr><td>P7</td><td>Gastos del año · N % gastado · N % del año · Todo va dentro del presupuesto</td><td>Expenses this year · N% spent · N% of the year · Everything is within budget</td></tr>
+        <tr><td>P8</td><td>Se pasó del presupuesto · X se pasó del presupuesto de M · Ver el presupuesto · Enterado</td><td>Over budget · X went over its M budget · View budget · Got it</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1720,"height":2800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

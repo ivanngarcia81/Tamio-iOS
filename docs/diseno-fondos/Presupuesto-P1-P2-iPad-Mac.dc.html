@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P1 · P2 · Presupuesto en el iPad y el Mac</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tamio.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#136E44}a:hover{color:#0E5434}
+.pb{display:flex;flex-direction:column;gap:6px;padding:11px 16px;position:relative}
+.pb+.pb::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}
+.pt1{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:16px}
+.pt1 .amt{font-size:14px;font-weight:500;color:var(--sec)}
+.pt1 .amt b{color:var(--label);font-weight:600}
+.est{font-size:13px;display:flex;align-items:center;gap:4px}
+.mbar{width:150px}
+</style>
+</helmet>
+<div class="board" style="width: 2640px; height: 1560px">
+  <div class="bh">
+    <div class="codes"><span class="cd">P1</span><span class="cd">P2</span><span class="cd l">iPad</span><span class="cd l">Mac</span></div>
+    <h1>Presupuesto en el iPad y el Mac</h1>
+    <p>En el iPad, la lista con barras en la columna y el detalle de la categoría al lado. En el Mac, una tabla con presupuesto, real, diferencia en dinero y en % y la barra con la raya de hoy; el inspector es el mes a mes de la fila elegida.</p>
+  </div>
+  <div class="row">
+
+    <div class="col">
+      <div class="cap">iPad · P1 + P2 <span class="st">claro</span></div>
+      <div class="ipad t">
+        <aside class="ipside" aria-label="Barra lateral">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 4px 10px 12px"><span class="ib" style="background: var(--brand)"><span class="ic s i-house"></span></span><b style="font-size: 17px">Iglesia Nueva Vida</b></div>
+          <div style="flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 1px">
+            <div class="ipr"><span class="ic i-house"></span>Inicio</div>
+            <div class="ipsec">TESORERÍA</div>
+            <div class="ipr"><span class="ic i-in"></span>Ingresos</div>
+            <div class="ipr"><span class="ic i-out"></span>Gastos</div>
+            <div class="ipr"><span class="ic i-fund"></span>Fondos</div>
+            <div class="ipr on"><span class="ic i-gauge"></span>Presupuesto<span class="n" style="color: var(--neg)">1</span></div>
+            <div class="ipr"><span class="ic i-people"></span>Aportantes</div>
+            <div class="ipr"><span class="ic i-chart"></span>Reportes</div>
+            <div class="ipr"><span class="ic i-bank"></span>Depósitos</div>
+            <div class="ipr"><span class="ic i-tray"></span>Por revisar<span class="n">5</span></div>
+            <div class="ipsec">SECRETARÍA</div>
+            <div class="ipr"><span class="ic i-card"></span>Membresía</div>
+          </div>
+          <div class="ipr"><span class="ic i-list"></span>Registro</div>
+          <div class="ipr"><span class="ic i-gear"></span>Configuración</div>
+        </aside>
+        <div class="ipcol" style="width: 380px; background: var(--bg)">
+          <div class="nav" style="padding-top: 22px"><div class="navt" style="text-align: left; padding-left: 4px"><b style="font-size: 22px; font-weight: 700">Presupuesto 2026</b><span style="display: inline-flex; gap: 4px; align-items: center"><span class="ic s i-seal pos"></span>Aprobado · ACT-2026-0003</span></div><button class="gb" aria-label="Más acciones"><span class="ic i-more"></span></button></div>
+          <div style="margin: 0 14px 10px"><div class="seg"><button>Octubre</button><button>En lo que va</button><button class="on">Año</button></div></div>
+          <div style="margin: 0 14px; background: var(--cell); border-radius: 22px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+            <span class="klab">Va el 83 % del año</span>
+            <div class="pt1"><span style="font-weight: 600">Gastos</span><span class="amt"><b>$73,690</b> de $88,200</span></div>
+            <div class="bar big"><i style="width: 84%"></i><span class="hoy" style="left: 83%"></span></div>
+          </div>
+          <div class="sh">Gastos</div>
+          <div class="grp" style="margin: 0 14px">
+            <div class="pb"><div class="pt1"><span>Mantenimiento</span><span class="amt"><b>$5,340</b> de $4,800</span></div><div class="bar"><i class="ng" style="width: 100%"></i><span class="hoy" style="left: 83%"></span></div><span class="est neg"><span class="ic s i-warn"></span>Se pasó $540</span></div>
+            <div class="pb" style="background: var(--brandFill)"><div class="pt1"><span style="font-weight: 600">Benevolencia</span><span class="amt"><b>$2,890</b> de $3,000</span></div><div class="bar"><i class="aw" style="width: 96%"></i><span class="hoy" style="left: 83%"></span></div><span class="est av">Queda $110 · 96 %</span></div>
+            <div class="pb"><div class="pt1"><span>Servicios</span><span class="amt"><b>$5,210</b> de $6,000</span></div><div class="bar"><i style="width: 87%"></i><span class="hoy" style="left: 83%"></span></div><span class="est sc">Queda $790 · 87 %</span></div>
+            <div class="pb"><div class="pt1"><span>Misiones</span><span class="amt"><b>$4,100</b> de $6,000</span></div><div class="bar"><i style="width: 68%"></i><span class="hoy" style="left: 83%"></span></div><span class="est sc">Queda $1,900 · 68 %</span></div>
+          </div>
+        </div>
+        <div class="ipmain" style="background: var(--bg)">
+          <div class="nav" style="padding-top: 22px"><div class="navt" style="text-align: left; padding-left: 4px"><b style="font-size: 22px; font-weight: 700">Benevolencia</b><span>Gasto · Fondo Benevolencia · restringido</span></div></div>
+          <div style="padding: 0 20px 14px; display: flex; gap: 28px; align-items: flex-end">
+            <div style="display: flex; flex-direction: column; gap: 2px"><span class="kbig">$2,890.00</span><span class="sc">de $3,000.00 presupuestados</span></div>
+            <span class="est av" style="font-size: 15px; padding-bottom: 4px"><span class="ic s i-warn"></span>Ya va en 96 % con dos meses por delante</span>
+          </div>
+          <div class="grp" style="padding: 4px 0">
+            <table class="mt" style="font-size: 15px">
+              <thead><tr><th style="padding-left: 18px">Mes</th><th class="num">Presupuesto</th><th class="num">Real</th><th class="num" style="padding-right: 18px">Diferencia</th></tr></thead>
+              <tbody>
+                <tr><td style="padding: 9px 18px">Julio</td><td class="num">$250.00</td><td class="num">$310.00</td><td class="num neg" style="padding-right: 18px">−$60.00</td></tr>
+                <tr><td style="padding: 9px 18px">Agosto</td><td class="num">$250.00</td><td class="num">$480.00</td><td class="num neg" style="padding-right: 18px">−$230.00</td></tr>
+                <tr><td style="padding: 9px 18px">Septiembre</td><td class="num">$250.00</td><td class="num">$200.00</td><td class="num" style="padding-right: 18px">$50.00</td></tr>
+                <tr><td style="padding: 9px 18px">Octubre</td><td class="num">$250.00</td><td class="num">$0.00</td><td class="num" style="padding-right: 18px">$250.00</td></tr>
+                <tr><td style="padding: 9px 18px" class="sc">Noviembre</td><td class="num sc">$250.00</td><td class="num sc">—</td><td class="num sc" style="padding-right: 18px">—</td></tr>
+                <tr><td style="padding: 9px 18px" class="sc">Diciembre</td><td class="num sc">$250.00</td><td class="num sc">—</td><td class="num sc" style="padding-right: 18px">—</td></tr>
+                <tr class="tot"><td style="padding: 9px 18px">Año</td><td class="num">$3,000.00</td><td class="num">$2,890.00</td><td class="num" style="padding-right: 18px">$110.00</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="sf">Enero a junio arriba, al deslizar. Octubre no cuenta la despensa de $350.00 que espera visto bueno.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">Mac · P1 con P2 en el inspector <span class="st d">oscuro</span></div>
+      <div class="mac t dark">
+        <aside class="side" aria-label="Barra lateral">
+          <div class="lights"><i></i><i></i><i></i></div>
+          <div class="si"><span class="ic i-house"></span>Inicio</div>
+          <div class="ssec">TESORERÍA</div>
+          <div class="si"><span class="ic i-in"></span>Ingresos</div>
+          <div class="si"><span class="ic i-out"></span>Gastos</div>
+          <div class="si"><span class="ic i-fund"></span>Fondos</div>
+          <div class="si on"><span class="ic i-gauge"></span>Presupuesto</div>
+          <div class="si"><span class="ic i-people"></span>Aportantes</div>
+          <div class="si"><span class="ic i-chart"></span>Reportes</div>
+          <div class="si"><span class="ic i-bank"></span>Depósitos</div>
+          <div class="si"><span class="ic i-dollar"></span>Banco<span class="n">2</span></div>
+          <div class="si"><span class="ic i-tray"></span>Por revisar<span class="n">5</span></div>
+          <div class="ssec">SECRETARÍA</div>
+          <div class="si"><span class="ic i-card"></span>Membresía</div>
+          <div class="si"><span class="ic i-doc"></span>Actas</div>
+          <div class="si"><span class="ic i-cal"></span>Agenda</div>
+          <div style="flex: 1"></div>
+          <div class="si"><span class="ic i-list"></span>Registro</div>
+          <div class="si"><span class="ic i-gear"></span>Configuración</div>
+        </aside>
+        <div class="mmain">
+          <div class="tb"><div class="tt"><b>Presupuesto 2026</b><span style="display: inline-flex; gap: 4px; align-items: center"><span class="ic s i-seal pos"></span>Aprobado el 26 ene · ACT-2026-0003</span></div><div style="flex: 1"></div><span class="popup" style="height: 30px; width: 84px">2026<span class="ic i-updown"></span></span><div class="mtabs"><span>Mes</span><span>En lo que va</span><span class="on">Año</span></div><button class="mb"><span class="ic i-doc"></span>PDF</button><button class="mb"><span class="ic i-unlock"></span>Reabrir…</button></div>
+          <div class="mbody">
+            <div class="kpis">
+              <div class="card kpi"><span class="k">Va del año</span><span class="v">83 %</span><span class="n">61 días para cerrar</span></div>
+              <div class="card kpi"><span class="k">Gastos</span><span class="v">84 %</span><span class="n">$73,690 de $88,200</span></div>
+              <div class="card kpi"><span class="k">Ingresos</span><span class="v pos">85 %</span><span class="n">$101,950 de $120,000</span></div>
+              <div class="card kpi" style="box-shadow: 0 0 0 1px var(--negFill)"><span class="k neg">Se pasaron</span><span class="v neg">1</span><span class="n">Mantenimiento</span></div>
+            </div>
+            <div class="card" style="overflow: hidden">
+              <table class="mt">
+                <thead><tr><th>Categoría</th><th class="num">Presupuesto</th><th class="num">Real</th><th class="num">Diferencia</th><th class="num">%</th><th>Avance</th></tr></thead>
+                <tbody>
+                  <tr class="grp"><td colspan="6">GASTOS</td></tr>
+                  <tr class="sel"><td><b>Mantenimiento</b></td><td class="num">$4,800.00</td><td class="num">$5,340.00</td><td class="num neg">−$540.00</td><td class="num neg">111 %</td><td><div style="display: flex; gap: 8px; align-items: center"><div class="bar mbar"><i class="ng" style="width: 100%"></i><span class="hoy" style="left: 83%"></span></div><span class="neg" style="font-size: 11px; font-weight: 600">Se pasó</span></div></td></tr>
+                  <tr><td>Benevolencia <span class="ic s i-lock" style="color: var(--restr); vertical-align: -3px"></span></td><td class="num">$3,000.00</td><td class="num">$2,890.00</td><td class="num">$110.00</td><td class="num av">96 %</td><td><div class="bar mbar"><i class="aw" style="width: 96%"></i><span class="hoy" style="left: 83%"></span></div></td></tr>
+                  <tr><td>Salario pastoral</td><td class="num">$42,000.00</td><td class="num">$35,000.00</td><td class="num">$7,000.00</td><td class="num">83 %</td><td><div class="bar mbar"><i style="width: 83%"></i><span class="hoy" style="left: 83%"></span></div></td></tr>
+                  <tr><td>Renta</td><td class="num">$24,000.00</td><td class="num">$20,000.00</td><td class="num">$4,000.00</td><td class="num">83 %</td><td><div class="bar mbar"><i style="width: 83%"></i><span class="hoy" style="left: 83%"></span></div></td></tr>
+                  <tr><td>Servicios</td><td class="num">$6,000.00</td><td class="num">$5,210.00</td><td class="num">$790.00</td><td class="num">87 %</td><td><div class="bar mbar"><i style="width: 87%"></i><span class="hoy" style="left: 83%"></span></div></td></tr>
+                  <tr><td>Misiones <span class="ic s i-lock" style="color: var(--restr); vertical-align: -3px"></span></td><td class="num">$6,000.00</td><td class="num">$4,100.00</td><td class="num">$1,900.00</td><td class="num">68 %</td><td><div class="bar mbar"><i style="width: 68%"></i><span class="hoy" style="left: 83%"></span></div></td></tr>
+                  <tr><td>Ministerio de jóvenes</td><td class="num">$2,400.00</td><td class="num">$1,150.00</td><td class="num">$1,250.00</td><td class="num">48 %</td><td><div class="bar mbar"><i style="width: 48%"></i><span class="hoy" style="left: 83%"></span></div></td></tr>
+                  <tr class="tot"><td>Total gastos</td><td class="num">$88,200.00</td><td class="num">$73,690.00</td><td class="num">$14,510.00</td><td class="num">84 %</td><td></td></tr>
+                  <tr class="grp"><td colspan="6">INGRESOS</td></tr>
+                  <tr><td>Diezmos</td><td class="num">$96,000.00</td><td class="num">$81,420.00</td><td class="num">$14,580.00</td><td class="num">85 %</td><td><div class="bar mbar"><i style="width: 85%"></i><span class="hoy" style="left: 83%"></span></div></td></tr>
+                  <tr><td>Donativos</td><td class="num">$6,000.00</td><td class="num">$6,350.00</td><td class="num pos">−$350.00</td><td class="num pos">106 %</td><td><div style="display: flex; gap: 8px; align-items: center"><div class="bar mbar"><i style="width: 100%"></i><span class="hoy" style="left: 83%"></span></div><span class="pos" style="font-size: 11px; font-weight: 600">Por encima</span></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <aside class="insp" aria-label="Inspector">
+          <b style="font-size: 17px">Mantenimiento</b>
+          <span class="sc">Gasto · Fondo general</span>
+          <span class="kbig" style="font-size: 26px">$5,340.00</span>
+          <span class="est neg" style="font-size: 13px; display: flex; gap: 4px; align-items: center"><span class="ic s i-warn"></span>Se pasó $540.00 de $4,800.00</span>
+          <div class="ih">Mes a mes</div>
+          <table class="mt" style="font-size: 12px">
+            <thead><tr><th style="padding: 4px 6px">Mes</th><th class="num" style="padding: 4px 6px">Pres.</th><th class="num" style="padding: 4px 6px">Real</th></tr></thead>
+            <tbody>
+              <tr><td style="padding: 3px 6px">Marzo</td><td class="num" style="padding: 3px 6px">$400</td><td class="num neg" style="padding: 3px 6px">$1,250.00</td></tr>
+              <tr><td style="padding: 3px 6px">Julio</td><td class="num" style="padding: 3px 6px">$400</td><td class="num neg" style="padding: 3px 6px">$640.00</td></tr>
+              <tr><td style="padding: 3px 6px">Agosto</td><td class="num" style="padding: 3px 6px">$400</td><td class="num neg" style="padding: 3px 6px">$430.00</td></tr>
+              <tr><td style="padding: 3px 6px">Septiembre</td><td class="num" style="padding: 3px 6px">$400</td><td class="num neg" style="padding: 3px 6px">$473.81</td></tr>
+              <tr><td style="padding: 3px 6px">Octubre</td><td class="num" style="padding: 3px 6px">$400</td><td class="num neg" style="padding: 3px 6px">$486.19</td></tr>
+            </tbody>
+          </table>
+          <span class="sc" style="font-size: 11px">Solo los meses que se pasaron. <a href="#" style="color: var(--brand)">Ver los 12</a></span>
+          <div style="flex: 1"></div>
+          <button class="mb" style="justify-content: center">Ver movimientos</button>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes ngrid">
+    <div class="note"><span class="nb">1</span><p><b>iPad ancho</b>: la columna es P1 en pequeño (resumen y filas con barra) y el panel derecho es P2 de la fila elegida, con la tabla mes a mes en lugar de las barras dobles del iPhone. Estrecho, la forma del iPhone.</p></div>
+    <div class="note"><span class="nb">2</span><p><b>Mac</b>: la barra lleva el año, las tres vistas y, según el estado, «Editar…» y «Aprobar…» (borrador) o «Reabrir…» (aprobado). Aprobar y Reabrir son solo del administrador (decisión 3.b): al tesorero le salen apagados. El subtítulo dice el estado con su fecha y su acta.</p></div>
+    <div class="note"><span class="nb">3</span><p><b>Diferencia</b> = presupuesto − real, en las dos. Positiva es lo que queda por gastar o por entrar (sin color). Negativa en gastos es que se pasó (rojo); negativa en ingresos es que entró de más (verde, «Por encima»). El % siempre es real ÷ presupuesto.</p></div>
+    <div class="note"><span class="nb">4</span><p><b>Orden de la tabla</b>: lo que se pasó, lo naranja y luego por monto de mayor a menor, dentro de Gastos y de Ingresos. Clic en una cabecera cambia el orden como en las demás tablas del Mac.</p></div>
+    <div class="note"><span class="nb">5</span><p><b>«Se pasaron»</b> filtra la tabla al pulsarlo. El número rojo junto a «Presupuesto» en la barra lateral del iPad y del Mac cuenta las categorías de gasto que se pasaron en el año; no sale si es 0.</p></div>
+    <div class="note"><span class="nb">6</span><p><b>Inspector</b>: los meses que se pasaron (con enlace para ver los 12) y «Ver movimientos», que abre Gastos filtrado por esa categoría y el año.</p></div>
+    <div class="note"><span class="nb">7</span><p><b>Con fondos</b>, el Mac añade un grupo por fondo dentro de Gastos (como el iPhone en oscuro); los restringidos llevan su candado junto al nombre de la categoría.</p></div>
+    <div class="note"><span class="nb">8</span><p><b>Secretaría</b> ve esto mismo en Reportes › Presupuesto, solo el aprobado, sin «Editar», «Aprobar» ni «Reabrir». Si el año está en borrador: «El presupuesto de 2027 todavía no se aprueba».</p></div>
+    <div class="note"><span class="nb">9</span><p><b>Barras en oscuro</b>: las mismas reglas con los colores oscuros de la paleta; la raya de hoy en blanco al 60 %, visible sobre verde, naranja y rojo.</p></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2640,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

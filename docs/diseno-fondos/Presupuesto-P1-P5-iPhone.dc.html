@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P1 · P2 · P5 · Presupuesto en el iPhone</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tamio.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#136E44}a:hover{color:#0E5434}
+.pb{display:flex;flex-direction:column;gap:7px;padding:12px 16px;position:relative}
+.pb+.pb::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}
+.pt1{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:16px}
+.pt1 .amt{font-size:14px;font-weight:500;color:var(--sec)}
+.pt1 .amt b{color:var(--label);font-weight:600}
+.est{font-size:13px;display:flex;align-items:center;gap:4px}
+.sumc{margin:0 16px;background:var(--cell);border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.pair{flex:1;display:flex;align-items:flex-end;gap:2px;height:100%}
+.pair i{flex:1;border-radius:3px 3px 0 0}
+.pair i.b{background:transparent;box-shadow:inset 0 0 0 1.5px var(--sec)}
+.pair i.r{background:var(--brand)}
+.pair i.r.ng{background:var(--neg)}
+</style>
+</helmet>
+<div class="board" style="width: 2320px; height: 1240px">
+  <div class="bh">
+    <div class="codes"><span class="cd">P1</span><span class="cd">P2</span><span class="cd">P5</span><span class="cd l">iPhone</span></div>
+    <h1>Presupuesto del año, detalle de una categoría y estado vacío</h1>
+    <p>Arriba, cuánto del año ha pasado: así «gastamos el 84 %» se lee contra un 83 % de año corrido. Debajo, una fila por categoría con su barra y la raya de hoy. Lo que se pasó va primero y lo dice con palabras. Datos: presupuesto 2026 aprobado, hoy 31 de octubre.</p>
+  </div>
+  <div class="row">
+
+    <div class="col">
+      <div class="cap">P1 · Año completo <span class="st">claro</span></div>
+      <div class="phone t">
+        <div class="safe"></div>
+        <div class="nav"><button class="gb" aria-label="Volver a Tesorería"><span class="ic i-back"></span></button><div class="navt"><b>Presupuesto 2026</b><span style="display: inline-flex; gap: 4px; align-items: center; justify-content: center"><span class="ic s i-seal pos"></span>Aprobado · ACT-2026-0003</span></div><button class="gb" aria-label="Más acciones"><span class="ic i-more"></span></button></div>
+        <div style="margin: 0 16px 10px"><div class="seg"><button>Octubre</button><button>En lo que va</button><button class="on">Año completo</button></div></div>
+        <div class="scroll">
+          <div class="sumc">
+            <div style="display: flex; justify-content: space-between; align-items: baseline"><span class="klab">Va el 83 % del año <span class="nb s">1</span></span><span class="sc" style="font-size: 13px">61 días para cerrar</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div class="pt1"><span style="font-weight: 600">Gastos</span><span class="amt"><b>$73,690</b> de $88,200 · 84 %</span></div>
+              <div class="bar big"><i style="width: 84%"></i><span class="hoy" style="left: 83%"></span></div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div class="pt1"><span style="font-weight: 600">Ingresos</span><span class="amt"><b>$101,950</b> de $120,000 · 85 %</span></div>
+              <div class="bar big"><i style="width: 85%"></i><span class="hoy" style="left: 83%"></span></div>
+            </div>
+          </div>
+          <div class="sh">Gastos <span class="nb s">2</span></div>
+          <div class="grp">
+            <div class="pb"><div class="pt1"><span>Mantenimiento</span><span class="amt"><b>$5,340</b> de $4,800</span></div><div class="bar"><i class="ng" style="width: 100%"></i><span class="hoy" style="left: 83%"></span></div><span class="est neg"><span class="ic s i-warn"></span>Se pasó $540</span></div>
+            <div class="pb"><div class="pt1"><span>Benevolencia</span><span class="amt"><b>$2,890</b> de $3,000</span></div><div class="bar"><i class="aw" style="width: 96%"></i><span class="hoy" style="left: 83%"></span></div><span class="est av">Queda $110 · 96 %</span></div>
+            <div class="pb"><div class="pt1"><span>Salario pastoral</span><span class="amt"><b>$35,000</b> de $42,000</span></div><div class="bar"><i style="width: 83%"></i><span class="hoy" style="left: 83%"></span></div><span class="est sc">Queda $7,000 · 83 %</span></div>
+            <div class="pb"><div class="pt1"><span>Renta</span><span class="amt"><b>$20,000</b> de $24,000</span></div><div class="bar"><i style="width: 83%"></i><span class="hoy" style="left: 83%"></span></div><span class="est sc">Queda $4,000 · 83 %</span></div>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab on"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar<span class="badge">5</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">P1 · Octubre, por fondo <span class="st d">oscuro</span></div>
+      <div class="phone t dark">
+        <div class="safe"></div>
+        <div class="nav"><button class="gb" aria-label="Volver a Tesorería"><span class="ic i-back"></span></button><div class="navt"><b>Presupuesto 2026</b><span>Aprobado</span></div><button class="gb" aria-label="Más acciones"><span class="ic i-more"></span></button></div>
+        <div style="margin: 0 16px 10px"><div class="seg"><button class="on">Octubre</button><button>En lo que va</button><button>Año completo</button></div></div>
+        <div class="scroll">
+          <div class="sumc" style="gap: 6px">
+            <div class="pt1"><span style="font-weight: 600">Gastos de octubre</span><span class="amt"><b>$9,389.50</b> de $7,350 · 128 %</span></div>
+            <div class="bar big"><i class="ng" style="width: 100%"></i></div>
+            <span class="est neg"><span class="ic s i-warn"></span>Se pasó $2,039.50</span>
+            <span class="sc" style="font-size: 13px">No incluye 2 pendientes por $1,490.00. <span class="nb s">3</span></span>
+          </div>
+          <div class="sh">Fondo general <span class="nb s">4</span></div>
+          <div class="grp">
+            <div class="pb"><div class="pt1"><span>Servicios</span><span class="amt"><b>$712.40</b> de $500</span></div><div class="bar"><i class="ng" style="width: 100%"></i></div><span class="est neg"><span class="ic s i-warn"></span>Se pasó $212.40</span></div>
+            <div class="pb"><div class="pt1"><span>Mantenimiento</span><span class="amt"><b>$486.19</b> de $400</span></div><div class="bar"><i class="ng" style="width: 100%"></i></div><span class="est neg"><span class="ic s i-warn"></span>Se pasó $86.19</span></div>
+            <div class="pb"><div class="pt1"><span>Eventos especiales</span><span class="amt"><b>$2,010.91</b></span></div><span class="est"><span class="pill nu">Sin presupuesto</span><span class="sc">No tiene línea en 2026</span></span></div>
+            <div class="pb"><div class="pt1"><span>Salario pastoral</span><span class="amt"><b>$3,500</b> de $3,500</span></div><div class="bar"><i style="width: 100%"></i></div><span class="est sc">Justo · 100 %</span></div>
+          </div>
+          <div class="sh" style="display: flex; justify-content: flex-start; gap: 8px; align-items: center">Misiones <span class="pill rs"><span class="ic s i-lock"></span>Restringido</span></div>
+          <div class="grp">
+            <div class="pb"><div class="pt1"><span>Misiones</span><span class="amt"><b>$680</b> de $500</span></div><div class="bar"><i class="ng" style="width: 100%"></i></div><span class="est neg"><span class="ic s i-warn"></span>Se pasó $180</span></div>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab on"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar<span class="badge">5</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">P5 · Vacío <span class="st">claro</span></div>
+      <div class="phone t">
+        <div class="safe"></div>
+        <div class="nav"><button class="gb" aria-label="Volver a Tesorería"><span class="ic i-back"></span></button><div class="navt"><b>Presupuesto 2027</b></div><span style="width: 44px"></span></div>
+        <div style="margin: 0 16px 10px"><div class="seg"><button>2025</button><button>2026</button><button class="on">2027</button></div></div>
+        <div class="scroll" style="justify-content: center">
+          <div class="empty">
+            <span class="ic xl i-gauge"></span>
+            <h3>Aún no hay presupuesto para 2027</h3>
+            <p>Cuánto piensa la iglesia recibir y gastar en el año, por categoría. Después Tamio lo compara con lo real cada mes.</p>
+            <button class="btn pri w" style="margin-top: 12px"><span class="ic i-copy"></span>Copiar de 2026…</button>
+            <button class="btn sec w">Empezar en blanco</button>
+            <span style="font-size: 13px; color: var(--sec)">Al copiar eliges lo presupuestado o lo real de 2026 y un ajuste para todo, como +5 %. <span class="nb s">5</span></span>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab on"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar<span class="badge">5</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">P2 · Detalle de una categoría <span class="st">claro</span></div>
+      <div class="phone t">
+        <div class="safe"></div>
+        <div class="nav"><button class="gb" aria-label="Volver al presupuesto"><span class="ic i-back"></span></button><div class="navt"><b>Mantenimiento</b><span>Gasto · Fondo general · 2026</span></div><span style="width: 44px"></span></div>
+        <div class="scroll">
+          <div style="padding: 4px 20px 12px; display: flex; flex-direction: column; gap: 6px">
+            <span class="kbig">$5,340.00</span>
+            <span style="font-size: 15px; color: var(--sec)">de $4,800.00 presupuestados</span>
+            <span class="est neg" style="font-size: 15px"><span class="ic s i-warn"></span>Se pasó $540.00 en el año</span>
+          </div>
+          <div class="sh">Mes a mes <span class="nb s">6</span></div>
+          <div class="grp" style="padding: 14px 16px 10px">
+            <div style="display: flex; gap: 6px; height: 110px; align-items: flex-end">
+              <div class="pair"><i class="b" style="height: 32%"></i><i class="r" style="height: 30%"></i></div>
+              <div class="pair"><i class="b" style="height: 32%"></i><i class="r ng" style="height: 34%"></i></div>
+              <div class="pair"><i class="b" style="height: 32%"></i><i class="r ng" style="height: 100%"></i></div>
+              <div class="pair"><i class="b" style="height: 32%"></i><i class="r" style="height: 25%"></i></div>
+              <div class="pair"><i class="b" style="height: 32%"></i><i class="r ng" style="height: 45%"></i></div>
+              <div class="pair"><i class="b" style="height: 32%"></i><i class="r" style="height: 31%"></i></div>
+              <div class="pair"><i class="b" style="height: 32%"></i><i class="r ng" style="height: 51%"></i></div>
+              <div class="pair"><i class="b" style="height: 32%"></i><i class="r ng" style="height: 34%"></i></div>
+              <div class="pair"><i class="b" style="height: 32%"></i><i class="r ng" style="height: 38%"></i></div>
+              <div class="pair"><i class="b" style="height: 32%"></i><i class="r ng" style="height: 39%"></i></div>
+              <div class="pair"><i class="b" style="height: 32%"></i><i style="height: 0"></i></div>
+              <div class="pair"><i class="b" style="height: 32%"></i><i style="height: 0"></i></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--sec); margin-top: 6px"><span>E</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span>N</span><span>D</span></div>
+            <div style="display: flex; gap: 14px; font-size: 12px; color: var(--sec); margin-top: 8px"><span style="display: inline-flex; gap: 5px; align-items: center"><i style="width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--sec)"></i>Presupuesto</span><span style="display: inline-flex; gap: 5px; align-items: center"><i style="width: 10px; height: 10px; border-radius: 2px; background: var(--brand)"></i>Real</span><span style="display: inline-flex; gap: 5px; align-items: center"><i style="width: 10px; height: 10px; border-radius: 2px; background: var(--neg)"></i>Se pasó</span></div>
+          </div>
+          <div class="sh">Octubre</div>
+          <div class="grp">
+            <div class="r"><div class="grow">Home Depot<span class="sub">28 oct · Folio 109 · Tarjeta</span></div><span class="amt">$486.19</span></div>
+            <div class="r"><div class="grow">Reparación del techo<span class="sub">30 oct · Por aprobar · no cuenta</span></div><span class="amt sc">$1,140.00</span></div>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab on"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar<span class="badge">5</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="notes" style="width: 420px; flex: none; padding-top: 42px">
+      <h2>Reglas · P1, P2 y P5</h2>
+      <div class="note"><span class="nb">1</span><p><b>Cuánto del año pasó</b> va arriba, con la raya fina de «hoy» en cada barra a la misma altura. En «Octubre» la raya es el día del mes; en «En lo que va» no hay raya: el presupuesto ya es el de enero a hoy.</p></div>
+      <div class="note"><span class="nb">2</span><p><b>Color y palabras</b>: verde va bien; naranja cuando pasó del 90 % y va por delante del año; rojo y «Se pasó $X» cuando lo real supera lo presupuestado. Lo que se pasó va primero, luego lo naranja, luego por monto. En ingresos, pasar es bueno: verde y «Por encima $X».</p></div>
+      <div class="note"><span class="nb">3</span><p><b>Lo real</b> es lo aprobado, igual que en Reportes. Si hay pendientes del periodo, una línea gris lo dice con su suma.</p></div>
+      <div class="note"><span class="nb">4</span><p><b>Agrupado por fondo</b> solo si hay fondos y alguna línea los usa; cada grupo con su pastilla. Una línea sin fondo cuenta en el General. Lo gastado en una categoría <b>sin línea</b> sale igual, con la pastilla «Sin presupuesto» y sin barra, y suma al total.</p></div>
+      <div class="note"><span class="nb">5</span><p><b>P5</b>: con el año elegido sin presupuesto. «Copiar de 2026…» abre P3 con la opción lo presupuestado / lo real y el ajuste ±%. Si 2026 tampoco tiene, solo «Empezar en blanco».</p></div>
+      <div class="note"><span class="nb">6</span><p><b>P2</b>: para cada mes, el presupuesto como barra hueca y lo real llena encima (roja si se pasó). Debajo, los movimientos del mes elegido; los pendientes, en gris y con «no cuenta».</p></div>
+      <div class="note"><span class="nb">7</span><p>El ⋯ trae <b>Editar</b> (P3), <b>Aprobar…</b> o <b>Reabrir…</b> (P4) y <b>Ver PDF</b> (P6). <b>Solo lectura</b>: solo Ver PDF.</p></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2320,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

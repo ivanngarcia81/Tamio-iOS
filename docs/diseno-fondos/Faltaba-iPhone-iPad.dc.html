@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>F8 · F11 en el iPhone y P3 en el iPad apaisado</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tamio.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#136E44}a:hover{color:#0E5434}
+.rcard{border-radius:28px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.rcard .top{display:flex;align-items:center;gap:12px}
+.rcard .ico{width:48px;height:48px;border-radius:15px;display:flex;align-items:center;justify-content:center;flex:none}
+.rcard b{font-size:19px;font-weight:700;display:block}
+.rcard span.s{font-size:14px;opacity:.85}
+.rcard .pv{align-self:flex-start;height:34px;border-radius:17px;padding:0 14px;border:0;font-size:14px;font-weight:600;display:inline-flex;gap:6px;align-items:center}
+.q4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 16px}
+.qc{background:var(--cell);border-radius:20px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.qc span:first-child{font-size:13px;color:var(--sec)}
+.mp{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 16px;position:relative;font-size:16px}
+.mp+.mp::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}
+.menuv{display:inline-flex;align-items:center;gap:4px;color:var(--brand);font-size:15px;white-space:nowrap}
+.et{width:100%;border-collapse:collapse;font-size:15px}
+.et th{font-size:12px;font-weight:600;color:var(--sec);text-align:left;padding:10px 14px;border-bottom:.5px solid var(--sep)}
+.et td{padding:0 14px;height:54px;border-bottom:.5px solid var(--sep)}
+.fld{height:40px;border-radius:12px;background:var(--fill);display:flex;align-items:center;justify-content:flex-end;padding:0 12px;font-weight:600;font-variant-numeric:tabular-nums}
+.fld.focus{background:var(--cell);box-shadow:0 0 0 2px var(--brand)}
+</style>
+</helmet>
+<div class="board" style="width: 3100px; height: 1560px">
+  <div class="bh">
+    <div class="codes"><span class="cd">F8</span><span class="cd">F11</span><span class="cd l">iPhone</span><span class="cd">P3</span><span class="cd l">iPad apaisado</span><span class="cd l">Devolución 31-oct</span></div>
+    <h1>Reportes y Importar en el iPhone, y el editor del presupuesto en el iPad apaisado</h1>
+    <p>En el iPhone, Reportes pasa de dos tarjetas a cuatro, con «Exportar para QuickBooks…» debajo, y el detalle de «Saldos por fondo» sigue la forma del Estado financiero del teléfono. Importar es la hoja de dos pasos del iPhone y el iPad (<span class="q">HojaImportarIOS</span>), con la fila Fondo en el paso 1 y «Fondos que Tamio no tiene» en el paso 2. El editor del iPad apaisado no es ni la lista del iPhone ni la tabla del Mac: es una tabla para el dedo.</p>
+  </div>
+  <div class="row">
+
+    <div class="col">
+      <div class="cap">F8 · Reportes con cuatro tarjetas <span class="st">claro</span></div>
+      <div class="phone t">
+        <div class="safe"></div>
+        <div class="lt" style="padding-top: 6px">Reportes<div style="font-size: 15px; font-weight: 400; color: var(--sec)">Listos para imprimir o compartir</div></div>
+        <div class="scroll" style="gap: 12px; padding: 8px 16px 110px">
+          <div class="rcard" style="background: rgba(21,122,75,.14); color: #0E5434"><div class="top"><span class="ico" style="background: rgba(21,122,75,.18)"><span class="ic m i-chart"></span></span><div><b>Estado financiero</b><span class="s">Ingresos, gastos y saldo</span></div></div></div>
+          <div class="rcard" style="background: rgba(124,58,237,.12); color: #5B21B6"><div class="top"><span class="ico" style="background: rgba(124,58,237,.16)"><span class="ic m i-cal"></span></span><div><b>Reporte anual</b><span class="s">Los doce meses en una hoja</span></div></div></div>
+          <div class="rcard" style="background: rgba(15,118,110,.13); color: #0F5E58"><div class="top"><span class="ico" style="background: rgba(15,118,110,.18)"><span class="ic m i-fund"></span></span><div><b>Saldos por fondo</b><span class="s">Cuánto tiene cada fondo <span class="nb s">1</span></span></div></div></div>
+          <div class="rcard" style="background: rgba(37,99,235,.12); color: #1E4FC2"><div class="top"><span class="ico" style="background: rgba(37,99,235,.16)"><span class="ic m i-gauge"></span></span><div><b>Presupuesto contra lo real</b><span class="s">Lo que se planeó y lo que pasó</span></div></div></div>
+          <div class="grp" style="margin: 6px 0 0"><div class="r"><span class="ic i-export lk"></span><span class="grow">Exportar para QuickBooks…<span class="sub">Un archivo para el contador <span class="nb s">2</span></span></span><span class="ic s chev i-chev"></span></div></div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab on"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar<span class="badge">5</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">F8 · Saldos por fondo <span class="st d">oscuro</span></div>
+      <div class="phone t dark">
+        <div class="safe"></div>
+        <div class="nav"><button class="gb" aria-label="Volver a Reportes"><span class="ic i-back"></span></button><div class="navt"><b>Saldos por fondo</b></div><button class="gcap" style="font-size: 15px; padding: 0 12px">Octubre<span class="ic s i-down"></span></button><button class="gb" aria-label="Más acciones"><span class="ic i-more"></span></button></div>
+        <div class="scroll" style="gap: 0">
+          <div style="margin: 4px 16px 10px"><div class="seg"><button class="on">Mes</button><button>Año</button></div></div>
+          <div style="margin: 0 16px 12px"><div class="aviso" style="font-size: 14px"><span class="ic s i-warn"></span><span>2 movimientos esperan visto bueno y no están en estas cifras.</span></div></div>
+          <div class="q4">
+            <div class="qc"><span>Saldo de tesorería</span><span class="amt">$33,800.50</span></div>
+            <div class="qc"><span>Traspasos</span><span class="amt">$500.00</span></div>
+            <div class="qc"><span>En libres</span><span class="amt">$30,740.50</span></div>
+            <div class="qc"><span>En restringidos</span><span class="amt">$3,060.00</span></div>
+          </div>
+          <div class="sh" style="font-size: 13px; color: var(--sec); font-weight: 400">POR FONDO <span class="nb s">3</span></div>
+          <div class="grp">
+            <div class="r"><div class="grow">Fondo general<span class="sub">Antes $17,600.00 · +$9,850.00 · −$9,209.50</span></div><span class="amt">$18,240.50</span></div>
+            <div class="r"><div class="grow">Construcción <span class="pill nu">Libre</span><span class="sub">Antes $12,500.00 · +$1,140.00 · −$1,140.00</span></div><span class="amt">$12,500.00</span></div>
+            <div class="r"><div class="grow">Misiones <span class="pill rs"><span class="ic s i-lock"></span></span><span class="sub">Antes $3,240.00 · +$620.00 · −$680.00</span></div><span class="amt">$3,180.00</span></div>
+            <div class="r"><div class="grow">Benevolencia <span class="pill rs"><span class="ic s i-lock"></span></span><span class="sub">Antes $230.00 · −$350.00</span></div><span class="amt neg">−$120.00</span></div>
+          </div>
+          <div class="sf">Entradas y salidas incluyen los traspasos. El detalle de traspasos va en el PDF.</div>
+        </div>
+        <nav class="tabbar" aria-label="Pestañas">
+          <button class="tab"><span class="ic m i-house"></span>Inicio</button>
+          <button class="tab on"><span class="ic m i-dollar"></span>Tesorería</button>
+          <button class="tab"><span class="ic m i-tray"></span>Por revisar<span class="badge">5</span></button>
+          <button class="tab"><span class="ic m i-card"></span>Secretaría</button>
+          <button class="tab"><span class="ic m i-gear"></span>Ajustes</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">F11 · Importar, paso 1 <span class="st">claro</span> <span class="st">hoja</span></div>
+      <div class="phone t" style="background: #8E8E93">
+        <div class="safe"></div>
+        <div class="dimbg"></div>
+        <div class="sheetp">
+          <div class="grab"></div>
+          <div class="nav" style="padding-top: 8px"><button class="gcap" style="font-size: 16px">Cancelar</button><div class="navt"><b>Importar movimientos</b><span>registro-2025.csv · 214 filas</span></div><button class="gcap" style="font-size: 16px; color: var(--brand); font-weight: 600">Revisar</button></div>
+          <div class="scroll" style="padding-bottom: 14px">
+            <div style="padding: 6px 20px 0; font-size: 13px; color: var(--sec)">Paso 1 de 2</div>
+            <div class="sh">Qué columna es cuál</div>
+            <div class="grp">
+              <div class="mp"><div style="flex: 1">Fecha<span class="sub">obligatorio</span></div><span class="menuv">Date<span class="ic s i-updown"></span></span></div>
+              <div class="mp"><div style="flex: 1">Importe<span class="sub">obligatorio</span></div><span class="menuv">Amount<span class="ic s i-updown"></span></span></div>
+              <div class="mp"><div style="flex: 1">Categoría</div><span class="menuv">Category<span class="ic s i-updown"></span></span></div>
+              <div class="mp" style="background: var(--brandFill)"><div style="flex: 1; font-weight: 600">Fondo <span class="nb s">4</span><span class="sub">Propuesta por la cabecera «Fund»</span></div><span class="menuv">Fund<span class="ic s i-updown"></span></span></div>
+              <div class="mp"><div style="flex: 1">Concepto</div><span class="menuv">Memo<span class="ic s i-updown"></span></span></div>
+              <div class="mp"><div style="flex: 1">Tipo</div><span class="menuv" style="color: var(--sec)">— No importar —<span class="ic s i-updown"></span></span></div>
+            </div>
+            <div class="sf">Basta con la fecha y el importe: en una sola columna (en negativo los gastos) o en Entradas y Salidas.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">F11 · Importar, paso 2 <span class="st">claro</span> <span class="st">hoja</span></div>
+      <div class="phone t" style="background: #8E8E93">
+        <div class="safe"></div>
+        <div class="dimbg"></div>
+        <div class="sheetp">
+          <div class="grab"></div>
+          <div class="nav" style="padding-top: 8px"><button class="gb" aria-label="Volver al paso 1"><span class="ic i-back"></span></button><div class="navt"><b>Importar movimientos</b><span>Paso 2 de 2</span></div><button class="gcap" style="font-size: 16px; color: var(--brand); font-weight: 600">Importar 198</button></div>
+          <div class="scroll" style="padding-bottom: 14px">
+            <div class="sh">Qué va a pasar</div>
+            <div class="grp">
+              <div class="r"><span class="grow">Entradas<span class="sub">87 ingresos</span></span><span class="amt pos">$18,420.00</span></div>
+              <div class="r"><span class="grow">Salidas<span class="sub">111 gastos</span></span><span class="amt">$12,310.55</span></div>
+              <div class="r"><span class="grow sc" style="font-size: 15px">16 ya estaban registrados, se omiten</span></div>
+            </div>
+            <div class="sh">Categorías que Tamio no tiene</div>
+            <div class="grp">
+              <div class="mp"><div style="flex: 1">Utilities<span class="sub">12 filas · Gasto</span></div><span class="menuv">Usar «Servicios»<span class="ic s i-updown"></span></span></div>
+            </div>
+            <div class="sh">Fondos que Tamio no tiene <span class="nb s">5</span></div>
+            <div class="grp">
+              <div class="mp"><div style="flex: 1">Missions<span class="sub">22 filas</span></div><span class="menuv">Usar «Misiones»<span class="ic s i-updown"></span></span></div>
+              <div class="mp"><div style="flex: 1">Youth Camp<span class="sub">6 filas</span></div><span class="menuv" style="flex-direction: column; align-items: flex-end; gap: 0">Crear «Youth Camp»<span style="font-size: 12px; color: var(--restr); display: inline-flex; gap: 3px; align-items: center"><span class="ic s i-lock"></span>restringido</span></span><span class="ic s i-updown lk"></span></div>
+              <div class="mp"><div style="flex: 1">Building<span class="sub">9 filas</span></div><span class="menuv">Usar «Construcción»<span class="ic s i-updown"></span></span></div>
+            </div>
+            <div class="sf">Los que dejes en «Crear» se añaden a los fondos de la iglesia como libres; cámbialo aquí si el donante dijo para qué.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col" style="margin-left: 8px">
+      <div class="cap">P3 · Editor en el iPad apaisado <span class="st">claro</span> <span class="st">borrador</span></div>
+      <div class="ipad t">
+        <aside class="ipside" aria-label="Barra lateral">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 4px 10px 12px"><span class="ib" style="background: var(--brand)"><span class="ic s i-house"></span></span><b style="font-size: 17px">Iglesia Nueva Vida</b></div>
+          <div style="flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 1px">
+            <div class="ipr"><span class="ic i-house"></span>Inicio</div>
+            <div class="ipsec">TESORERÍA</div>
+            <div class="ipr"><span class="ic i-in"></span>Ingresos</div>
+            <div class="ipr"><span class="ic i-out"></span>Gastos</div>
+            <div class="ipr"><span class="ic i-fund"></span>Fondos</div>
+            <div class="ipr on"><span class="ic i-gauge"></span>Presupuesto</div>
+            <div class="ipr"><span class="ic i-people"></span>Aportantes</div>
+            <div class="ipr"><span class="ic i-chart"></span>Reportes</div>
+            <div class="ipr"><span class="ic i-bank"></span>Depósitos</div>
+            <div class="ipr"><span class="ic i-tray"></span>Por revisar<span class="n">5</span></div>
+          </div>
+          <div class="ipr"><span class="ic i-list"></span>Registro</div>
+          <div class="ipr"><span class="ic i-gear"></span>Configuración</div>
+        </aside>
+        <div class="ipmain" style="background: var(--bg); position: relative">
+          <div class="nav" style="padding-top: 20px"><button class="gb" aria-label="Cerrar el editor"><span class="ic i-x"></span></button><div class="navt" style="text-align: left; padding-left: 6px"><b style="font-size: 22px; font-weight: 700">Presupuesto 2027</b><span>Borrador · se guarda solo</span></div><button class="gcap" style="font-size: 15px"><span class="ic s i-copy"></span>Copiar del año pasado</button><button class="gcap" style="font-size: 15px"><span class="ic s i-plus"></span>Categoría</button><button class="gcap" style="font-size: 15px; background: var(--brand); color: var(--onBrand)">Aprobar…</button></div>
+          <div style="display: flex; gap: 12px; padding: 0 16px 12px">
+            <div class="qc" style="flex: 1"><span>Ingresos 2027</span><span class="amt pos" style="font-size: 20px">$126,000.00</span></div>
+            <div class="qc" style="flex: 1"><span>Gastos 2027</span><span class="amt" style="font-size: 20px">$92,610.00</span></div>
+            <div class="qc" style="flex: 1"><span>Sobra</span><span class="amt" style="font-size: 20px">$33,390.00</span></div>
+          </div>
+          <div class="grp" style="margin: 0 16px">
+            <table class="et">
+              <thead><tr><th>Gastos</th><th>Fondo</th><th class="num">2026 presup.</th><th class="num">2026 real*</th><th class="num" style="color: var(--label)">2027 <span class="nb s">6</span></th><th>Reparto</th></tr></thead>
+              <tbody>
+                <tr><td>Salario pastoral</td><td class="sc">General</td><td class="num sc">$42,000</td><td class="num sc">$42,000</td><td style="width: 150px"><div class="fld">$44,100</div></td><td>$3,675 al mes</td></tr>
+                <tr><td>Renta</td><td class="sc">General</td><td class="num sc">$24,000</td><td class="num sc">$24,000</td><td><div class="fld">$25,200</div></td><td>$2,100 al mes</td></tr>
+                <tr style="background: var(--brandFill)"><td><b>Mantenimiento</b></td><td class="sc">General</td><td class="num sc">$4,800</td><td class="num sc">$6,408</td><td><div class="fld focus">$5,040</div></td><td><span class="pill nu">A mano</span> <span class="av" style="font-size: 13px">Faltan $100</span></td></tr>
+                <tr><td>Misiones</td><td><span style="display: inline-flex; gap: 3px; align-items: center"><span class="ic s i-lock" style="color: var(--restr)"></span>Misiones</span></td><td class="num sc">$6,000</td><td class="num sc">$4,920</td><td><div class="fld">$6,300</div></td><td>$525 al mes</td></tr>
+                <tr><td>Benevolencia</td><td><span style="display: inline-flex; gap: 3px; align-items: center"><span class="ic s i-lock" style="color: var(--restr)"></span>Benevolencia</span></td><td class="num sc">$3,000</td><td class="num sc">$3,468</td><td><div class="fld">$3,150</div></td><td>$262.50 al mes</td></tr>
+                <tr style="border-bottom: 0"><td style="border-bottom: 0">Ministerio de jóvenes</td><td class="sc" style="border-bottom: 0">General</td><td class="num sc" style="border-bottom: 0">$2,400</td><td class="num sc" style="border-bottom: 0">$1,380</td><td style="border-bottom: 0"><div class="fld">$2,520</div></td><td style="border-bottom: 0">$210 al mes</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="sf" style="padding-top: 10px">* Proyectado al año: lo aprobado de enero a octubre ÷ la parte del año que ha pasado. Ingresos, más abajo al deslizar.</div>
+          <div style="position: absolute; right: 22px; top: 340px; width: 300px; background: var(--glass); border-radius: 24px; border: .5px solid var(--glassB); box-shadow: 0 16px 50px rgba(0,0,0,.22); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+            <b style="font-size: 15px">Mantenimiento · reparto <span class="nb s">7</span></b>
+            <div class="seg" style="height: 32px"><button style="font-size: 13px">Igual cada mes</button><button class="on" style="font-size: 13px">A mano</button></div>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; font-size: 13px">
+              <span>Ene $400</span><span>Feb $400</span><span class="lk" style="font-weight: 600">Mar $540</span>
+              <span>Abr $400</span><span>May $400</span><span>Jun $400</span>
+              <span>Jul $400</span><span>Ago $400</span><span>Sep $400</span>
+              <span>Oct $400</span><span>Nov $400</span><span>Dic $400</span>
+            </div>
+            <span class="av" style="font-size: 13px">Suman $4,940: faltan $100 para el año.</span>
+            <div style="display: flex; gap: 6px"><button class="btn tint" style="height: 34px; font-size: 13px; flex: 1; padding: 0 8px">Dejar el año en $4,940</button><button class="btn sec" style="height: 34px; font-size: 13px; padding: 0 10px">Repartir</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes ngrid">
+    <div class="note"><span class="nb">1</span><p><b>Cuatro tarjetas, no carrusel.</b> <span class="q">ReportesView</span> dice que el carrusel de Cartas se copia «si algún día son cinco o más»: con cuatro, se apilan más bajas (sin «Vista previa PDF» dentro; está en la pulsación larga y en el detalle). Tonos nuevos: verde azulado para Fondos y azul para Presupuesto. Sin fondos, la tercera no sale.</p></div>
+    <div class="note"><span class="nb">2</span><p><b>«Exportar para QuickBooks…»</b> va como fila debajo de las tarjetas, no como quinta tarjeta: no es un reporte, es una acción. Solo administrador y tesorero; abre Q5 o Q1 como hoja.</p></div>
+    <div class="note"><span class="nb">3</span><p><b>Detalle de Saldos por fondo</b>: periodo en la barra como en el Estado financiero del teléfono, Mes/Año arriba, el aviso de pendientes, cuatro cifras y una fila por fondo con su saldo anterior, lo que entró y lo que salió debajo. El ⋯ trae «Vista previa PDF» y «Compartir».</p></div>
+    <div class="note"><span class="nb">4</span><p><b>F11, paso 1</b>: «Fondo» es un campo más de «Qué columna es cuál», opcional, después de Categoría. Se propone solo si la cabecera dice Fund, Fondo o Class, y la fila lo dice.</p></div>
+    <div class="note"><span class="nb">5</span><p><b>F11, paso 2</b>: «Fondos que Tamio no tiene» va después de «Categorías que Tamio no tiene», con la misma fila: nombre, cuántas filas y un menú (crear libre, crear restringido, usar uno que existe). Si se crea restringido, la fila lo dice con el candado.</p></div>
+    <div class="note"><span class="nb">6</span><p><b>P3 en el iPad apaisado</b>: una tabla para el dedo, con filas de 54 pt y el monto de 2027 como campo grande. Las dos columnas de 2026 son de referencia, en gris. Tocar el campo abre el teclado numérico del sistema; tocar «Reparto» abre el popover de los meses.</p></div>
+    <div class="note"><span class="nb">7</span><p><b>Popover del reparto</b>: «Igual cada mes / A mano» y los doce meses tocables; si no suman el año, el mismo aviso y las mismas dos salidas que en el iPhone. En vertical o en ventana estrecha, el iPad usa la lista del iPhone.</p></div>
+    <div class="note"><span class="nb">8</span><p><b>Aprobar…</b> en la barra solo para el administrador (decisión 3.b); al tesorero le sale apagado. Abre P4 como hoja de formulario.</p></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":3100,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
