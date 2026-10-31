@@ -10,6 +10,13 @@ El encargo de diseño, con la lista de pantallas para Claude Design, está en
 llegue su handoff** (ver la memoria «el handoff manda en el diseño»): el plan de
 datos y de servidor sí se puede adelantar.
 
+> **31-oct, tarde: llegó el diseño** — el lienzo «Tamio · Fondos, presupuesto y
+> QuickBooks» (https://claude.ai/artifact/Ee8Q9mCXJeYqLYZ4QNh4xU): las 25 pantallas,
+> las reglas al pie de cada tablero y los textos en español e inglés. Supuso las
+> decisiones recomendadas (1.a–3.d). Lo que trajo de nuevo ya está metido abajo,
+> marcado **(diseño)**. Lo que se le devuelve —tres errores y las pantallas que
+> faltan en el Mac y el iPad— está en `docs/DEVOLUCION-DISENO-FONDOS.md`.
+
 ## Lo que hay hoy (31-oct, comprobado en el código)
 
 - **Fondos: no existen.** «Fondo de construcción» solo puede ser una categoría
@@ -59,18 +66,25 @@ Reportes sale igual que hoy.
 
 ### Datos (servidor: migración que pega Iván)
 - Tabla `fondos`: `uid, church_id, nombre, restringido bool, proposito text,
-  saldo_inicial bigint (centavos), categorias text[]` (las categorías cuyo dinero
-  va a este fondo por omisión), `orden, activo, deleted, updated_at`. RLS como
+  saldo_inicial bigint (centavos), orden, activo, deleted, updated_at`. RLS como
   `categorias_custom`: la ve toda la iglesia, la escriben administrador y tesorero.
   Los tres disparadores de siempre (`updated_at`, solo lectura, borrado).
+- Tabla `fondo_categorias`: `uid, church_id, categoria` (codificada como
+  `transactions.categoria`), `fondo, deleted, updated_at`, con **índice único
+  `(church_id, categoria)` entre las vivas**: **una categoría lleva dinero a un
+  solo fondo (diseño)**; elegirla en otro fondo la cambia de fondo. Va en tabla
+  aparte y no como lista dentro de `fondos`, porque una lista no impide que la
+  misma categoría quede en dos.
 - Columna `transactions.fondo text`: el `uid` del fondo; **null = Fondo general**.
   Lo de antes, lo del web y lo de las versiones viejas cae en el General sin hacer
   nada.
 - Columna `movimientos_recurrentes.fondo text`, para que los recurrentes la hereden.
 - Tabla `traspasos_fondo`: `uid, church_id, fecha, de_fondo, a_fondo` (null =
-  General), `monto, motivo, acta_uid` (opcional), `registrado_por, deleted,
-  updated_at`. Un traspaso no es un movimiento: no cambia el saldo total ni sale
-  en ingresos y gastos.
+  General), `monto, motivo, acta_uid` (opcional), `registrado_por, created_at,
+  deleted, updated_at`. Un traspaso no es un movimiento: no cambia el saldo total
+  ni sale en ingresos y gastos, ni en el Estado financiero ni en el presupuesto.
+  **Quién y cuándo salen de esta fila**, no de `transaction_historial`, que solo
+  apunta movimientos (el diseño lo pedía de allí: corregido).
 - **La apertura del General** = `iglesias.saldo_inicial` − la suma de las aperturas
   de los demás. Así `saldo_inicial` sigue siendo el total, Reportes no cambia y
   «deshacer una importación» (que ajusta `saldo_inicial`) sigue cuadrando.
@@ -79,8 +93,16 @@ Reportes sale igual que hoy.
   `BorradoMasivo.entidades`.
 
 ### Reglas
-- **Al registrar un ingreso**, el fondo sale de su categoría (`fondos.categorias`)
-  y, si ninguna lo dice, del General. Se puede cambiar.
+- **El saldo de un fondo cuenta solo lo aprobado**, como Reportes: así la suma de
+  los fondos es siempre el «Saldo de tesorería» del Estado financiero (diseño:
+  arriba el total, al pie «Suma de los fondos» con su check).
+- **Dónde:** Ajustes › Fondos y Ajustes › QuickBooks en `SeccionAjustes`, en el
+  grupo GENERAL después de Categorías (el diseño decía IGLESIA, pero Categorías está
+  en GENERAL). Tesorería › Fondos y Presupuesto en la barra lateral del iPad y del
+  Mac y como mosaicos en el iPhone; Fondos solo si hay un fondo además del General.
+- **Al registrar un ingreso**, el fondo sale de su categoría (`fondo_categorias`)
+  y, si ninguna lo dice, del General. Se puede cambiar; una vez cambiado a mano, ya
+  no se mueve al cambiar la categoría (diseño).
 - **Al registrar un gasto**, el General por omisión. Se puede cambiar.
 - **Un restringido no debería quedar en negativo**: se avisa al guardar y en Por
   revisar («Fondo restringido en negativo»). Avisar, no impedir (decisión 1.b).
@@ -92,7 +114,14 @@ Reportes sale igual que hoy.
 - **Reportes:** reporte nuevo «Saldos por fondo» (apertura, entradas, salidas,
   traspasos y saldo final por fondo, mensual y anual) y en el Estado financiero
   una sección por fondo. PDF de los dos.
-- Borrar un fondo con movimientos no se puede: se archiva.
+- **Borrar o archivar (diseño):** sin movimientos, se borra. Con movimientos, solo
+  se archiva, y solo con el saldo en $0.00. Un archivado no sale al capturar, pero
+  sigue en los reportes de los periodos en que tuvo movimientos, con «(archivado)».
+  El Fondo general no se borra, ni se archiva, ni se renombra.
+- **El aviso de Por revisar es uno por fondo**, no por gasto, y se va solo cuando
+  el fondo vuelve a $0.00 o más (diseño, F10).
+- **Importar:** la columna se propone sola si la cabecera dice Fund, Fondo o Class;
+  los fondos nuevos se crean como libres salvo que se elija restringido (diseño, F11).
 
 ### Decisiones para Iván
 - **1.a ¿Quién crea y borra fondos?** Recomiendo: administrador y tesorero, como
@@ -104,6 +133,15 @@ Reportes sale igual que hoy.
   de un fondo**: es lo que entregan las iglesias de EE. UU.
 - **1.d ¿Los traspasos se pueden ligar a un acta?** Recomiendo que sea opcional:
   ya existe Secretaría, y el auditor pide «¿quién lo autorizó?».
+- **1.e ¿Constancias anuales en el Mac? (nueva, la trae el diseño en F9).** Hoy el
+  Mac no hace constancias; el diseño las dibujó en tanda para todo el año desde
+  Aportantes y Archivo, y recomienda que sí («en enero las constancias salen en
+  tanda y eso se hace en el Mac»). Es una función entera nueva, aparte de los
+  fondos. Recomiendo **sí, pero como trabajo propio después de los fondos**.
+- **1.f ¿Deshacer una importación borra los fondos que creó? (nueva, F11).** El
+  diseño dice que sí, si se quedaron sin movimientos. Con las categorías decidimos lo
+  contrario el 31-oct (se quedan). Recomiendo **lo mismo que las categorías: se
+  quedan**, por coherencia y porque alguien pudo usarlos después.
 
 ### Cómo se verifica
 Unitarias del saldo por fondo (apertura derivada del General, traspasos que no
@@ -140,6 +178,15 @@ escribir nada. **No es una conexión directa** (eso es la fase B, abajo).
   - traspaso entre fondos: el mismo monto en la misma cuenta, de una Class a otra.
 - **Dos formas** (decisión 2.a): **resumen mensual** (un asiento por mes: total por
   categoría y fondo) o **detalle** (un asiento por movimiento, con folio y concepto).
+- **Número de asiento:** `TAMIO-2026-10` en el resumen. En el detalle, **con el
+  tipo**: `TAMIO-I-1043` / `TAMIO-G-521`. Ingresos y gastos llevan contadores de folio
+  separados, y QuickBooks junta en un asiento los renglones con el mismo número: el
+  `TAMIO-<folio>` del diseño juntaba el ingreso 521 con el gasto 521.
+- **Sin cuenta asignada**, el renglón va a «Uncategorized Income» o «Uncategorized
+  Expense», que existen en todo QuickBooks Online, y el archivo sube igual (diseño).
+  Ningún aviso impide exportar.
+- Nombre del archivo: `tamio-quickbooks-2026-10.csv` (o `…-2026-07-a-2026-10.csv`).
+  Va acompañado del PDF «Cómo subirlo a QuickBooks» (Q4), en inglés por omisión.
 - Si pasa de 1,000 renglones, se parte en varios archivos por mes.
 - **Sin nombres de aportantes** (decisión 2.b): las constancias siguen en Tamio.
 
@@ -151,12 +198,22 @@ escribir nada. **No es una conexión directa** (eso es la fase B, abajo).
 - Fondo → Class.
 - Viene relleno con sugerencias en inglés: el contador solo corrige lo que no le cuadra.
 - Servidor: tabla `quickbooks_mapeo` (`uid, church_id, tipo ('categoria'|'metodo'|'fondo'),
-  origen, cuenta_qb, deleted, updated_at`), para que lo que configura uno lo vea el Mac
-  y el iPhone.
+  origen, cuenta_qb, sugerida bool, deleted, updated_at`), para que lo que configura uno
+  lo vea el Mac y el iPhone. `sugerida` da el estado «Sugerida / Cambiada» del diseño, y
+  «Restaurar las sugerencias» solo toca las que siguen sugeridas.
+- **«Separar fondos con Class» (diseño):** un interruptor por iglesia, encendido por
+  omisión, porque las clases solo existen en QuickBooks Online Plus y Advanced.
+  Columna `iglesias.qb_separar_fondos boolean default true`. Apagado, el archivo va
+  sin Class y Q1 avisa que QuickBooks no separará los fondos.
+- La cuenta de QuickBooks se escribe a mano (el plan de cuentas es del contador); las
+  subcuentas, con dos puntos (`Cuenta:Subcuenta`), como pide QuickBooks.
 
 ### Lo que se exportó
 - Tabla `exportaciones_contables` (`uid, church_id, desde, hasta, forma, movimientos,
-  creada_por, created_at`). La lista dice qué meses ya se mandaron.
+  asientos, creada_por, created_at, cambios_vistos_en timestamptz`). La lista dice qué
+  meses ya se mandaron. `cambios_vistos_en` es el «Ya se corrigió en QuickBooks» del
+  diseño: los cambios anteriores a esa hora dejan de avisar, y uno nuevo vuelve a
+  encender la pastilla.
 - **Aviso si algo cambió después de exportar**: con `transaction_historial` se sabe qué
   movimientos de un mes ya exportado se editaron o borraron después, y se lista para el
   contador. Como QuickBooks no deshace importaciones, esto es lo que evita que los
@@ -199,7 +256,10 @@ va contra lo real. Lo aprueba la junta o la asamblea, y Tamio ya tiene el tipo d
 
 ### Datos
 - Tabla `presupuestos`: `uid, church_id, anio, estado ('borrador'|'aprobado'),
-  aprobado_en, acta_uid, notas, deleted, updated_at`. Uno por año.
+  aprobado_en, acta_uid, notas, aprobado_lineas jsonb, deleted, updated_at`. Uno por
+  año. **`aprobado_lineas` es la copia de las líneas al aprobarse (diseño):** mientras
+  un presupuesto reabierto se edita, P1, los avisos y el PDF comparan contra esa copia,
+  no contra el borrador a medias. Sin ella, reabrir y editar borraba lo aprobado.
 - Tabla `presupuesto_lineas`: `uid, presupuesto_uid, tipo, categoria` (codificada como
   `transactions.categoria`: clave del catálogo o nombre propio), `fondo` (null = sin
   fondo), `monto_anual` (centavos), `meses bigint[12]` (null = repartido igual),
@@ -211,7 +271,15 @@ va contra lo real. Lo aprueba la junta o la asamblea, y Tamio ya tiene el tipo d
 - **Crear:** en blanco o **copiando el año pasado** (lo presupuestado o lo real), con
   un ajuste de ±% para todo.
 - **Por mes:** repartido igual o a mano (la renta es igual cada mes; la conferencia,
-  en junio).
+  en junio). Repartido igual, los centavos que sobran van a diciembre; a mano, si los
+  meses no suman el año, se avisa y se ofrece dejar el año en la suma o repartir la
+  diferencia (diseño).
+- **«Lo real» al copiar el año pasado** es lo aprobado de ese año; si el año no ha
+  cerrado, proyectado al año entero (lo que va ÷ la parte del año que ha pasado).
+- **Colores (diseño):** verde va bien; naranja cuando pasó del 90 % y va por delante
+  del año; rojo y «Se pasó $X» cuando lo real supera lo presupuestado. En ingresos,
+  pasar es bueno: verde y «Por encima». Lo gastado en una categoría sin línea sale con
+  «Sin presupuesto» y suma al total. Una línea sin fondo cuenta en el General.
 - **Ver:** mes, acumulado del año o año completo. Diferencia en dinero y en %, y
   marca lo que se pasó.
 - **Aprobar** cambia el estado a «Aprobado» y lo puede ligar a su acta. Después de
