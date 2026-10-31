@@ -86,7 +86,8 @@ final class RevisarViewModel {
             if let antes = await repo.estado(de: r.id) { paraDeshacer = [(r.id, antes)] }
             if kind == .aprobar { await repo.aprobar(id: r.id) } else { await repo.devolver(id: r.id) }
         case .restaurar: await repo.reactivarMiembro(id: r.id)
-        case .editar, .irAlCorte, .adjuntar: return   // los resuelve otra pantalla o `adjuntar`
+        case .editar, .irAlCorte, .adjuntar, .traspaso, .cambiarFondo:
+            return   // los resuelve otra pantalla o `adjuntar`
         }
         await cargar()
         if seleccionId == r.id || seleccion == nil { seleccionId = sig ?? visibles.first?.id }
@@ -190,7 +191,7 @@ final class RevisarViewModel {
                        "«\(r.concepto)» was returned to the treasurer and no longer counts this month.")
         case .restaurar:
             return L.t("«\(r.concepto)» volvió al padrón.", "«\(r.concepto)» is back in the directory.")
-        case .editar, .irAlCorte, .adjuntar:
+        case .editar, .irAlCorte, .adjuntar, .traspaso, .cambiarFondo:
             return ""
         }
     }

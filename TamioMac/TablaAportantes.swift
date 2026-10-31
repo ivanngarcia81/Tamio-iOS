@@ -1306,6 +1306,9 @@ private struct HojaImportarMovimientosMac: View {
     @State private var ordenElegido: OrdenDeFecha?
     @State private var tipoPorOmision: TipoMovimiento?
     @State private var equivalencias: [String: String] = [:]
+    /// F11: los fondos del archivo que la iglesia no tiene y qué hacer con cada uno.
+    @State private var fondosDelArchivo: [ImportadorMovimientos.FondoNuevo] = []
+    @State private var decisionesFondo: [String: ImportadorMovimientos.DecisionFondo] = [:]
     @State private var ajustarApertura = true
     @State private var resumenHecho = ""
 
@@ -1330,13 +1333,21 @@ private struct HojaImportarMovimientosMac: View {
 
     private func reanalizar(categorias: Bool = true) {
         let mapeado = CSVLector.aplicar(mapeo, a: documento, campos: campos)
-        func analizar(_ eq: [String: String]) -> ImportadorMovimientos.Analisis {
+        let fondos = FondosViewModel.compartido
+        func analizar(_ eq: [String: String],
+                      _ df: [String: ImportadorMovimientos.DecisionFondo] = [:]) -> ImportadorMovimientos.Analisis {
             ImportadorMovimientos.analizar(mapeado, existentes: existentes, aportantes: vm.items,
                                            orden: ordenElegido, tipoPorOmision: tipoPorOmision,
-                                           equivalencias: eq, autor: sesion?.perfil.firma ?? "")
+                                           equivalencias: eq, fondos: fondos.fondos, decisionesFondo: df,
+                                           fondoDeCategoria: fondos.fondoPorOmision,
+                                           autor: sesion?.perfil.firma ?? "")
         }
-        if categorias { categoriasDelArchivo = analizar([:]).categoriasNuevas }
-        analisis = analizar(equivalencias)
+        if categorias {
+            let base = analizar([:])
+            categoriasDelArchivo = base.categoriasNuevas
+            fondosDelArchivo = base.fondosNuevos
+        }
+        analisis = analizar(equivalencias, decisionesFondo)
     }
 
     var body: some View {
@@ -1392,6 +1403,8 @@ private struct HojaImportarMovimientosMac: View {
         .onChange(of: ordenElegido) { reanalizar() }
         .onChange(of: tipoPorOmision) { reanalizar() }
         .onChange(of: equivalencias) { reanalizar(categorias: false) }
+        .onChange(of: decisionesFondo) { reanalizar(categorias: false) }
+        .task { await FondosViewModel.compartido.cargar() }
     }
 
     private var cabecera: some View {
@@ -1556,6 +1569,7 @@ private struct HojaImportarMovimientosMac: View {
                     }
                 }
             }
+            if !fondosDelArchivo.isEmpty { seccionFondos }
             if let nueva = aperturaPropuesta {
                 let actual = ConfiguracionIglesiaViewModel.compartido.config.saldoInicial
                 SeccionHoja(titulo: L.t("SALDO DE APERTURA", "OPENING BALANCE"),
@@ -1732,6 +1746,47 @@ private struct HojaImportarMovimientosMac: View {
         }
     }
 
+    /// **«Fondos que Tamio no tiene»** (F11 nota 4), gemela de la de categorías.
+    private var seccionFondos: some View {
+        let fondos = FondosViewModel.compartido
+        return SeccionHoja(titulo: L.t("FONDOS QUE TAMIO NO TIENE", "FUNDS TAMIO DOESN’T HAVE"),
+                           nota: L.t("Los que dejes en «Crear» se añaden a los fondos de la iglesia. Las filas sin fondo van al de su categoría o al General.",
+                                     "Those left on “Create” are added to the church’s funds. Rows without a fund go to their category’s fund or the general fund.")) {
+            ForEach(fondosDelArchivo) { f in
+                let porOmision: ImportadorMovimientos.DecisionFondo = f.propuesto.map { .usar($0) } ?? .crear(restringido: false)
+                ArmazonFila {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(f.nombre).font(.system(size: 12.5))
+                            Text(f.filas == 1 ? L.t("1 fila", "1 row") : L.t("\(f.filas) filas", "\(f.filas) rows"))
+                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                        }
+                        .frame(width: 200, alignment: .leading)
+                        Picker("", selection: Binding(get: { decisionesFondo[f.id] ?? porOmision },
+                                                      set: { decisionesFondo[f.id] = $0 })) {
+                            Text(L.t("Crear «\(f.nombre)» · libre", "Create “\(f.nombre)” · unrestricted"))
+                                .tag(ImportadorMovimientos.DecisionFondo.crear(restringido: false))
+                            Text(L.t("Crear «\(f.nombre)» · restringido", "Create “\(f.nombre)” · restricted"))
+                                .tag(ImportadorMovimientos.DecisionFondo.crear(restringido: true))
+                            Divider()
+                            Text(L.t("Usar «\(fondos.general)»", "Use “\(fondos.general)”"))
+                                .tag(ImportadorMovimientos.DecisionFondo.usar(nil))
+                            ForEach(fondos.activos) { e in
+                                Text(L.t("Usar «\(e.nombre)»", "Use “\(e.nombre)”")).tag(ImportadorMovimientos.DecisionFondo.usar(e.id))
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(minWidth: 190, maxWidth: 260, alignment: .leading)
+                        if f.propuesto != nil && decisionesFondo[f.id] == nil {
+                            Text(L.t("propuesto", "suggested")).font(.system(size: 11)).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+        }
+    }
+
     private func importar() {
         guard let a = analisis, !nuevos.isEmpty else { return }
         let lista = nuevos, n = lista.count
@@ -1744,7 +1799,8 @@ private struct HojaImportarMovimientosMac: View {
         fase = .importando(hechas: 0, de: n)
         Task { @MainActor in
             _ = try? await Importaciones.importar(
-                lista, categoriasNuevas: a.categoriasNuevas, archivo: archivo,
+                lista, categoriasNuevas: a.categoriasNuevas, fondosNuevos: a.fondosNuevos,
+                decisionesFondo: decisionesFondo, archivo: archivo,
                 autor: sesion?.perfil.firma ?? "", autorId: sesion?.perfil.id ?? "",
                 ajustarApertura: apertura) { k in fase = .importando(hechas: k, de: n) }
             await MotorSincronizacion.compartido.sincronizar()

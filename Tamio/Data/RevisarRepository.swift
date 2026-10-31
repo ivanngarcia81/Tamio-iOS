@@ -49,9 +49,15 @@ struct RevisarCalculado: RevisarRepository {
         let cortes = ((await pendientes) ?? []) + ((await depositados) ?? [])
         let sinFirma = cortes.filter { $0.dobleFirmaPedida && !$0.tieneSegundaFirma }
 
-        return CalculadoraRevisiones.calcular(movimientos: movs,
-                                              archivados: (await bajas) ?? [],
-                                              cortesSinFirma: sinFirma)
+        let fondos = repositorioFondos()
+        let avisosFondo = CalculadoraFondos.avisos(
+            fondos: (try? await fondos.fondos()) ?? [], movimientos: movs,
+            traspasos: (try? await fondos.traspasos()) ?? [],
+            aperturaIglesia: await MainActor.run { ConfiguracionIglesiaViewModel.compartido.config.saldoInicial })
+
+        return avisosFondo + CalculadoraRevisiones.calcular(movimientos: movs,
+                                                            archivados: (await bajas) ?? [],
+                                                            cortesSinFirma: sinFirma)
     }
 
     /// **Cada acción escribe en el dato, y el aviso desaparece porque deja de

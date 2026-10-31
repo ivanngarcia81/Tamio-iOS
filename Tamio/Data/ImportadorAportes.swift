@@ -322,6 +322,10 @@ enum ImportadorMovimientos {
         /// con su tipo y cuántas filas las usan. Se pueden emparejar con una
         /// existente (`equivalencias`) o se crean como propias al importar.
         let categoriasNuevas: [CategoriaNueva]
+        /// Fondos del archivo que Tamio no tiene (F11), con el que se les
+        /// parece si hay uno. Los movimientos de un fondo que se va a crear
+        /// llevan `fondo = "nuevo:<clave>"` hasta que `importar` lo crea.
+        var fondosNuevos: [FondoNuevo] = []
 
         var aImportar: [Movimiento] {
             filas.compactMap { $0.destino == .nuevo ? $0.movimiento : nil }
@@ -337,6 +341,38 @@ enum ImportadorMovimientos {
         /// apertura (Ajustes › Iglesia) para avisar del dinero contado dos veces.
         var primeraFecha: Date? { aImportar.map(\.fecha).min() }
         var ultimaFecha: Date? { aImportar.map(\.fecha).max() }
+    }
+
+    /// Un fondo del archivo que la iglesia no tiene (F11 nota 4).
+    struct FondoNuevo: Identifiable, Hashable {
+        let nombre: String
+        let filas: Int
+        /// El fondo de la iglesia que se le parece («Missions» → Misiones).
+        let propuesto: String?
+        var id: String { CSVLector.normalizar(nombre) }
+        /// Lo que lleva el movimiento mientras el fondo no existe.
+        var marca: String { "nuevo:" + id }
+    }
+
+    /// Qué hacer con un fondo que Tamio no tiene: crearlo, libre o
+    /// restringido, o usar uno que ya existe (`nil` = el General).
+    enum DecisionFondo: Hashable {
+        case crear(restringido: Bool)
+        case usar(String?)
+    }
+
+    /// **El que se parece**, para proponerlo: el mismo nombre sin acentos ni
+    /// mayúsculas, o que empiecen igual (cinco letras: «Missions» y
+    /// «Misiones» no; «Mision» y «Misiones» sí). Sin parecido, se propone
+    /// crearlo.
+    static func fondoParecido(_ nombre: String, en fondos: [Fondo]) -> Fondo? {
+        let n = CSVLector.normalizar(nombre)
+        if let igual = fondos.first(where: { CSVLector.normalizar($0.nombre) == n }) { return igual }
+        guard n.count >= 5 else { return nil }
+        return fondos.first { f in
+            let o = CSVLector.normalizar(f.nombre)
+            return o.count >= 5 && (o.hasPrefix(String(n.prefix(5))) || n.hasPrefix(String(o.prefix(5))))
+        }
     }
 
     struct CategoriaNueva: Identifiable, Hashable {
@@ -381,7 +417,11 @@ enum ImportadorMovimientos {
                        "donante", "giver", "proveedor", "vendor", "member", "miembro", "person",
                        "persona_aportante_o_pagado_a", "person_giver_or_paid_to"]),
          .init("notas", L.t("Notas", "Notes"),
-               alias: ["notes", "nota", "observaciones", "comentarios", "comments"])]
+               alias: ["notes", "nota", "observaciones", "comentarios", "comments"]),
+         // F11: opcional, después de Categoría en la hoja. «Class» es como
+         // QuickBooks llama a los fondos.
+         .init("fondo", L.t("Fondo", "Fund"),
+               alias: ["fund", "fondos", "funds", "class", "clase_de_fondo", "fund_name", "nombre_del_fondo"])]
     }
 
     /// **Recibe el documento ya mapeado** (`CSVLector.aplicar`), como los otros
@@ -407,6 +447,9 @@ enum ImportadorMovimientos {
                          orden elegido: OrdenDeFecha? = nil,
                          tipoPorOmision: TipoMovimiento? = nil,
                          equivalencias: [String: String] = [:],
+                         fondos: [Fondo] = [],
+                         decisionesFondo: [String: DecisionFondo] = [:],
+                         fondoDeCategoria: (String) -> String? = { _ in nil },
                          autor: String = "") -> Analisis {
         let hayMonto = doc.filas.contains { !doc.valor($0, "monto").isEmpty }
         let hayEntradasSalidas = doc.filas.contains {
@@ -427,6 +470,7 @@ enum ImportadorMovimientos {
         var yaEstan = Set(existentes.map { huella($0) })
         var analizadas: [FilaAnalizada] = []
         var nuevas: [String: (nombre: String, tipo: TipoMovimiento, filas: Int)] = [:]
+        var fondosNuevos: [String: (nombre: String, filas: Int)] = [:]
 
         for (i, fila) in doc.filas.enumerated() {
             let linea = i + 2
@@ -490,7 +534,7 @@ enum ImportadorMovimientos {
             let subcategoria = doc.valor(fila, "subcategoria")
             let notas = doc.valor(fila, "notas")
 
-            let m = Movimiento(
+            var m = Movimiento(
                 id: UUID().uuidString, tipo: tipo, categoria: categoria,
                 persona: persona.isEmpty ? nil : (ficha?.nombre ?? persona),
                 folio: "", metodo: Catalogos.metodoGuardable(doc.valor(fila, "metodo")), monto: centavos, hora: "",
@@ -511,6 +555,25 @@ enum ImportadorMovimientos {
                 subcategoria: subcategoria.isEmpty ? nil : subcategoria,
                 aportanteNombre: tipo == .ingreso && ficha == nil && !persona.isEmpty ? persona : nil)
 
+            // 5. El fondo (F11 nota 3): el del archivo, o el de su categoría,
+            // o el General. Uno que la iglesia no tiene se decide arriba.
+            let fondoArchivo = doc.valor(fila, "fondo")
+            if fondoArchivo.isEmpty {
+                m.fondo = categoria.isEmpty ? nil : fondoDeCategoria(categoria)
+            } else {
+                let k = CSVLector.normalizar(fondoArchivo)
+                if let igual = fondos.first(where: { CSVLector.normalizar($0.nombre) == k }) {
+                    m.fondo = igual.id
+                } else {
+                    fondosNuevos[k, default: (fondoArchivo, 0)].filas += 1
+                    switch decisionesFondo[k] ?? fondoParecido(fondoArchivo, en: fondos).map({ .usar($0.id) })
+                            ?? .crear(restringido: false) {
+                    case .usar(let id): m.fondo = id
+                    case .crear: m.fondo = "nuevo:" + k
+                    }
+                }
+            }
+
             let marca = huella(m)
             let destino: Destino = yaEstan.contains(marca) ? .duplicado : .nuevo
             if destino == .nuevo { yaEstan.insert(marca) }
@@ -528,6 +591,11 @@ enum ImportadorMovimientos {
                 .map { CategoriaNueva(nombre: $0.nombre, tipo: $0.tipo, filas: $0.filas) }
                 // Las empatadas, por nombre: sin desempate mandaba el orden
                 // del diccionario y la lista saltaba en cada análisis.
+                .sorted { $0.filas != $1.filas ? $0.filas > $1.filas
+                                               : $0.nombre.localizedStandardCompare($1.nombre) == .orderedAscending },
+            fondosNuevos: fondosNuevos.values
+                .map { FondoNuevo(nombre: $0.nombre, filas: $0.filas,
+                                  propuesto: fondoParecido($0.nombre, en: fondos)?.id) }
                 .sorted { $0.filas != $1.filas ? $0.filas > $1.filas
                                                : $0.nombre.localizedStandardCompare($1.nombre) == .orderedAscending })
     }

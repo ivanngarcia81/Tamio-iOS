@@ -338,4 +338,36 @@ final class ImportarMovimientosTests: XCTestCase {
         XCTAssertEqual(mezcla.filter { $0.tipo == .duplicado }.count, 1,
                        "### lo capturado a mano encima de lo importado sí puede ser un duplicado")
     }
+
+    // MARK: - La columna Fondo (F11)
+
+    /// «Fund» se reconoce sola; el fondo que la iglesia ya tiene se usa, uno
+    /// que se le parece se propone, uno nuevo se crea libre por omisión, y una
+    /// fila sin fondo toma el de su categoría.
+    func testLaColumnaFondo() throws {
+        let d = doc(["Date", "Amount", "Category", "Fund"], [
+            ["01/13/2025", "100", "Ofrenda", "Misiones"],
+            ["01/14/2025", "200", "Ofrenda", "Misiones Mundiales"],
+            ["01/15/2025", "300", "Ofrenda", "Youth Camp"],
+            ["01/16/2025", "-40", "Renta", ""],
+        ])
+        let mis = Fondo(id: "mis", nombre: "Misiones", restringido: true)
+        let tem = Fondo(id: "tem", nombre: "Construcción")
+        let a = ImportadorMovimientos.analizar(d, existentes: [], aportantes: [], fondos: [mis, tem],
+                                               fondoDeCategoria: { $0 == "renta" ? "tem" : nil }, autor: "Prueba")
+        XCTAssertEqual(a.nuevos, 4, "### errores: \(a.errores.map { "\($0.linea) \($0.destino)" })")
+        let porMonto = Dictionary(uniqueKeysWithValues: a.aImportar.map { ($0.monto, $0.fondo) })
+        XCTAssertEqual(porMonto[100_00], "mis", "### el mismo nombre es el mismo fondo")
+        XCTAssertEqual(porMonto[200_00], "mis", "### «Misiones Mundiales» se parece a Misiones: se propone usarlo")
+        XCTAssertEqual(porMonto[300_00], "nuevo:youth_camp", "### uno que no existe queda marcado para crearse")
+        XCTAssertEqual(porMonto[40_00], "tem", "### sin fondo en el archivo, el de su categoría")
+        XCTAssertEqual(Set(a.fondosNuevos.map(\.nombre)), ["Misiones Mundiales", "Youth Camp"])
+        XCTAssertEqual(a.fondosNuevos.first { $0.nombre == "Misiones Mundiales" }?.propuesto, "mis")
+
+        let crear = ImportadorMovimientos.analizar(d, existentes: [], aportantes: [], fondos: [mis, tem],
+                                                   decisionesFondo: ["misiones_mundiales": .crear(restringido: true)],
+                                                   autor: "Prueba")
+        XCTAssertEqual(crear.aImportar.first { $0.monto == 200_00 }?.fondo, "nuevo:misiones_mundiales",
+                       "### elegir «Crear» gana a la propuesta")
+    }
 }

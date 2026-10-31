@@ -5,8 +5,18 @@ import Observation
 final class ReportesViewModel {
     private let repo: ReportesRepository
 
-    let tipos: [ReporteTipo]
+    private let base: [ReporteTipo]
     var seleccionId: String
+
+    /// **«Fondos» es un tipo más, después de Anual** (F8 nota 1), y solo si la
+    /// iglesia separa fondos: sin ellos, Reportes sale igual que antes.
+    private(set) var conFondos = false
+    /// El reporte de fondos, del mes elegido o del año elegido.
+    var fondosAnual = false
+    var tipos: [ReporteTipo] {
+        base + (conFondos ? [ReporteTipo(id: "fondos", titulo: L.t("Saldos por fondo", "Fund balances"),
+                                         subtitulo: L.t("Cada fondo y su saldo", "Each fund and its balance"))] : [])
+    }
 
     /// **Los periodos salen de los datos**, así que ya no se pueden saber al
     /// construir el ViewModel: se cargan con el resto. Antes eran los seis
@@ -31,8 +41,8 @@ final class ReportesViewModel {
 
     init(repo: ReportesRepository = repositorioReportes()) {
         self.repo = repo
-        self.tipos = repo.tipos()
-        self.seleccionId = tipos.first?.id ?? "estado"
+        self.base = repo.tipos()
+        self.seleccionId = base.first?.id ?? "estado"
     }
 
     var seleccion: ReporteTipo? { tipos.first { $0.id == seleccionId } }
@@ -71,6 +81,10 @@ final class ReportesViewModel {
         anios = await repo.anios()
         if anioSel.isEmpty || !anios.contains(anioSel) { anioSel = anios.first ?? "" }
         anual = await repo.anual(anio: anioSel)
+
+        await FondosViewModel.compartido.cargarSaldos()
+        conFondos = FondosViewModel.compartido.hayFondos
+        if !conFondos && seleccionId == "fondos" { seleccionId = base.first?.id ?? "estado" }
 
         cargando = false
     }

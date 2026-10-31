@@ -96,6 +96,16 @@ final class FondosUITests: XCTestCase {
             XCTFail("### la hoja no se cerró al guardar")
             return
         }
+        // F10: Por revisar trae un aviso del fondo, con sus dos acciones.
+        app.tabBars.buttons["Por revisar"].tap(); sleep(3)
+        foto("fondos-7b-porrevisar")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Misiones está en")).firstMatch
+                        .waitForExistence(timeout: 5), "### Por revisar no avisa del fondo en negativo")
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Misiones está en")).firstMatch.tap(); sleep(2)
+        foto("fondos-7c-aviso")
+        XCTAssertTrue(boton("Cambiar el fondo del gasto").exists, "### el aviso no ofrece cambiar el fondo del gasto")
+        if app.navigationBars.buttons.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap(); sleep(1) }
+
         app.tabBars.buttons["Tesorería"].tap(); sleep(2)
         let mosaico = boton("Fondos")
         bajarHasta(mosaico)
@@ -125,6 +135,32 @@ final class FondosUITests: XCTestCase {
         bajarHasta(tarjeta)
         foto("fondos-13-inicio")
         XCTAssertTrue(tarjeta.exists, "### Inicio sin la tarjeta de Fondos")
+
+        // F12: el filtro por fondo en la hoja de filtros, y su píldora con ×.
+        // Dos toques: el primero cambia de pestaña y el segundo vuelve al hub.
+        app.tabBars.buttons["Tesorería"].tap(); sleep(1)
+        app.tabBars.buttons["Tesorería"].tap(); sleep(2)
+        boton("Movimientos").tap(); sleep(2)
+        app.buttons["Gastos"].firstMatch.tap(); sleep(1)
+        boton("Periodo y filtros").tap(); sleep(2)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Misiones")).firstMatch.tap(); sleep(1)
+        foto("fondos-14-filtros")
+        app.buttons["Listo"].tap(); sleep(2)
+        foto("fondos-15-filtrado")
+        XCTAssertTrue(boton("Fondo: Misiones").exists, "### no sale la píldora del fondo filtrado")
+
+        // F8: «Saldos por fondo» en Reportes, en pantalla y su PDF.
+        app.tabBars.buttons["Tesorería"].tap(); sleep(1)
+        app.tabBars.buttons["Tesorería"].tap(); sleep(2)
+        boton("Reportes").tap(); sleep(3)
+        foto("fondos-16-reportes")
+        let saldos = app.staticTexts["Saldos por fondo"].firstMatch
+        bajarHasta(saldos)
+        XCTAssertTrue(saldos.exists, "### Reportes sin «Saldos por fondo»")
+        saldos.tap(); sleep(3)
+        foto("fondos-17-saldos")
+        app.buttons["Vista previa PDF"].firstMatch.tap(); sleep(4)
+        foto("fondos-18-pdf")
     }
 
     /// El iPad: Configuración › Fondos en el panel, «+» abre la hoja y tocar el

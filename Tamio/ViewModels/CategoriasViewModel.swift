@@ -211,6 +211,28 @@ struct SaldoFondo: Identifiable, Equatable {
     var restringidoEnNegativo: Bool { (fondo?.restringido ?? false) && final < 0 }
 }
 
+/// **El reporte «Saldos por fondo»** (F8): por fondo, lo que tenía al empezar
+/// el periodo, lo que entró, salió y se traspasó, y el saldo final. La suma de
+/// los finales es el «Saldo de tesorería» del Estado financiero del periodo.
+struct ReporteFondos {
+    /// «Octubre 2026» · «2026».
+    let periodo: String
+    let anual: Bool
+    let desde: Date
+    /// El General primero. Un archivado sale solo si tuvo saldo o movimiento.
+    let saldos: [SaldoFondo]
+    let traspasos: [TraspasoFondo]
+    /// Movimientos del periodo que esperan visto bueno y no cuentan.
+    let pendientes: Int
+
+    var anterior: Centavos { saldos.reduce(0) { $0 + $1.anterior } }
+    var entradas: Centavos { saldos.reduce(0) { $0 + $1.entradas } }
+    var salidas: Centavos { saldos.reduce(0) { $0 + $1.salidas } }
+    var final: Centavos { saldos.reduce(0) { $0 + $1.final } }
+    var restringidos: [SaldoFondo] { saldos.filter { $0.fondo?.restringido ?? false } }
+    var traspasado: Centavos { traspasos.reduce(0) { $0 + $1.monto } }
+}
+
 /// Una fila de la lista de un fondo (F5): un movimiento, o un traspaso que
 /// entra o sale. El traspaso tiene su propia forma porque no es ingreso ni gasto.
 enum RenglonFondo: Identifiable {
@@ -324,6 +346,46 @@ enum CalculadoraFondos {
                 return nil
             }
         return (movs + tras).sorted { $0.fecha > $1.fecha }
+    }
+
+    /// **Los avisos de Por revisar** (F10): uno por cada restringido que hoy
+    /// está por debajo de $0.00, con el último gasto aprobado que lo tocó. Se
+    /// calcula, no se guarda: cuando el fondo vuelve a $0.00, por un traspaso,
+    /// un ingreso o un gasto cambiado de fondo, el aviso deja de salir.
+    static func avisos(fondos: [Fondo], movimientos: [Movimiento], traspasos: [TraspasoFondo],
+                       aperturaIglesia: Centavos) -> [Revision] {
+        saldos(fondos: fondos, movimientos: movimientos, traspasos: traspasos,
+               aperturaIglesia: aperturaIglesia, hasta: .distantFuture)
+            .filter(\.restringidoEnNegativo)
+            .compactMap { s -> Revision? in
+                guard let f = s.fondo else { return nil }
+                let ultimo = movimientos
+                    .filter { $0.fondo == f.id && $0.tipo == .gasto && $0.estadoRevision == .aprobado }
+                    .max { $0.fecha < $1.fecha }
+                let dia = L.formateador(L.t("d MMM", "MMM d")).string(from: ultimo?.fecha ?? Date())
+                    .replacingOccurrences(of: ".", with: "")
+                let quien = ultimo.map { $0.nota.flatMap { $0.isEmpty ? nil : $0 } ?? $0.titular }
+                let porque = ultimo.map { m in
+                    L.t("Lo dejó así «\(quien ?? "")», \(Money.fmt(m.monto)), el \(dia). ",
+                        "It got here with «\(quien ?? "")», \(Money.fmt(m.monto)), on \(dia). ")
+                } ?? ""
+                return Revision(
+                    id: "f-\(f.id)-negativo", tipo: .fondoNegativo,
+                    concepto: L.t("\(f.nombre) está en \(Money.saldo(s.final))", "\(f.nombre) is at \(Money.saldo(s.final))"),
+                    detalleLista: f.nombre,
+                    descripcion: porque + L.t("Es restringido: lo que falta no debería salir de otro fondo sin acuerdo.",
+                                              "It’s restricted: what’s missing shouldn’t come from another fund without agreement."),
+                    seccionTitulo: L.t("FONDO", "FUND"),
+                    campos: [CampoRevision(label: L.t("Fondo", "Fund"), valor: f.nombre),
+                             CampoRevision(label: L.t("Saldo hoy", "Balance today"), valor: Money.saldo(s.final), resalte: .rojo),
+                             CampoRevision(label: L.t("Falta", "Short by"), valor: Money.fmt(-s.final))]
+                        + (ultimo.map { [CampoRevision(label: L.t("Último gasto", "Last expense"),
+                                                       valor: "\(quien ?? "") · \(Money.fmt($0.monto))")] } ?? []),
+                    acciones: [AccionRevision(label: L.t("Hacer traspaso", "Make a transfer"), kind: .traspaso, prominente: true)]
+                        + (ultimo == nil ? [] : [AccionRevision(label: L.t("Cambiar el fondo del gasto", "Change the expense’s fund"),
+                                                                kind: .cambiarFondo)]),
+                    fondoId: f.id, faltante: -s.final, movimientoId: ultimo?.id)
+            }
     }
 
     /// **De qué fondo es un movimiento nuevo de esta categoría** (decisión
@@ -527,6 +589,33 @@ final class FondosViewModel {
     func renglones(fondo: String?, desde: Date, hasta: Date) -> [RenglonFondo] {
         CalculadoraFondos.renglones(fondo: fondo, fondos: fondos, movimientos: movimientos,
                                     traspasos: traspasos, desde: desde, hasta: hasta)
+    }
+
+    /// El reporte de un periodo `[desde, hasta)` (F8). Un fondo archivado que
+    /// no tuvo saldo ni movimiento en él no sale (F8 nota 8).
+    func reporte(desde: Date, hasta: Date, etiqueta: String, anual: Bool) -> ReporteFondos {
+        let saldos = periodo(desde: desde, hasta: hasta).filter { s in
+            guard let f = s.fondo, !f.activo else { return true }
+            return s.anterior != 0 || s.entradas != 0 || s.salidas != 0 || s.traspasos != 0
+        }
+        let pendientes = movimientos.filter {
+            $0.estadoRevision == .pendiente && $0.fecha >= desde && $0.fecha < hasta
+        }.count
+        return ReporteFondos(periodo: etiqueta, anual: anual, desde: desde, saldos: saldos,
+                             traspasos: traspasos.filter { $0.fecha >= desde && $0.fecha < hasta }
+                                .sorted { $0.fecha < $1.fecha },
+                             pendientes: pendientes)
+    }
+
+    /// El reporte del mes de `clave` («2026-10») o del año («2026»).
+    func reporte(clave: String, anual: Bool) -> ReporteFondos? {
+        let cal = Calendar.current
+        let desde: Date?
+        if anual { desde = Int(clave).flatMap { cal.date(from: DateComponents(year: $0)) } }
+        else { desde = Fechas.inicioDeMesDeClave(clave) }
+        guard let desde, let hasta = cal.date(byAdding: anual ? .year : .month, value: 1, to: desde) else { return nil }
+        return reporte(desde: desde, hasta: hasta,
+                       etiqueta: anual ? clave : Fechas.periodoLegible(clave), anual: anual)
     }
 
     func cargarActas() async {

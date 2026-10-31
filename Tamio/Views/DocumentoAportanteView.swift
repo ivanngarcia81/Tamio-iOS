@@ -128,7 +128,8 @@ struct DocumentoAportanteView: View {
         .onChange(of: anio) { _, _ in regenerar() }
         .onChange(of: desde) { _, _ in regenerar() }
         .onChange(of: hasta) { _, _ in regenerar() }
-        .task { await cfg.cargar(); regenerar() }
+        // Los fondos, para el desglose de la constancia (F9).
+        .task { await cfg.cargar(); await FondosViewModel.compartido.cargar(); regenerar() }
         .hojaDocumento()
     }
 

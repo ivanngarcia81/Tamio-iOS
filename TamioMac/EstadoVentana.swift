@@ -53,6 +53,9 @@ final class EstadoVentana {
     /// con `pidiendoAlta`.
     var traspasoPedido: PedidoTraspaso?
     var traspasoABorrar: TraspasoFondo?
+    /// «Cambiar el fondo del gasto» (F10): la ventana lleva a Gastos con ese
+    /// gasto elegido y su menú Fondo en el inspector.
+    var abrirGasto: Movimiento?
 
     /// **Lo que pide un botón del inspector a la pantalla que se ve** (handoff
     /// 9, 8g–8m: «Pedir firmas…», «Asignar equipo», «Vista previa PDF»). Por

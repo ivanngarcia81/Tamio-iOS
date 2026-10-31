@@ -14,6 +14,9 @@ import SwiftUI
 enum RevisionTipo: String, CaseIterable, Identifiable {
     case vistoBueno, sinComprobante, duplicado, categoriaVacia
     case sinVincular, faltaFirma, archivado
+    /// Un fondo restringido por debajo de $0.00 (F10): uno por fondo, no por
+    /// gasto, y se va solo cuando vuelve a $0.00 o más.
+    case fondoNegativo
     var id: String { rawValue }
 
     var etiqueta: String {
@@ -25,6 +28,7 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .sinVincular: return L.t("Aportante sin vincular", "Unlinked giver")
         case .faltaFirma: return L.t("Falta la segunda firma", "Second signature missing")
         case .archivado: return L.t("Miembro archivado", "Archived member")
+        case .fondoNegativo: return L.t("Fondo restringido en negativo", "Restricted fund below zero")
         }
     }
 
@@ -37,6 +41,7 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .sinVincular:       return L.t("Sin aportante", "No giver")
         case .faltaFirma:        return L.t("Falta firma", "Missing signature")
         case .archivado:         return L.t("Archivado", "Archived")
+        case .fondoNegativo:     return L.t("Fondo en negativo", "Fund below zero")
         }
     }
 
@@ -48,6 +53,7 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .sinVincular: return "M"
         case .faltaFirma: return "F"
         case .archivado: return "A"
+        case .fondoNegativo: return "$"
         }
     }
 
@@ -79,6 +85,9 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .archivado:
             return uno ? L.t("1 miembro archivado", "1 archived member")
                        : L.t("\(n) miembros archivados", "\(n) archived members")
+        case .fondoNegativo:
+            return uno ? L.t("1 fondo en negativo", "1 fund below zero")
+                       : L.t("\(n) fondos en negativo", "\(n) funds below zero")
         }
     }
 
@@ -115,6 +124,10 @@ enum AccionKind: Equatable {
     case adjuntar
     /// Reactiva a un aportante dado de baja.
     case restaurar
+    /// F10: abre el traspaso con este fondo en «A» y lo que falta.
+    case traspaso
+    /// F10: abre el gasto que lo dejó así, con su fondo a la mano.
+    case cambiarFondo
 }
 
 /// Un botón de acción del detalle ("Aprobar", "Editar", "Adjuntar comprobante"…).
@@ -182,6 +195,12 @@ struct Revision: Identifiable {
     /// Mensaje del toast al resolver con la acción primaria (kind .resolver).
     var toastResuelto: String = ""
 
+    /// El aviso de fondo (F10): cuál, cuánto le falta para volver a $0.00 y
+    /// el gasto que lo dejó así.
+    var fondoId: String? = nil
+    var faltante: Centavos = 0
+    var movimientoId: String? = nil
+
     var editable: Bool { editImporte != nil }
 }
 
@@ -221,6 +240,7 @@ extension Revision: Equatable {
             && l.editMemberUid == r.editMemberUid
             && l.editNota == r.editNota && l.editFecha == r.editFecha
             && l.toastResuelto == r.toastResuelto
+            && l.fondoId == r.fondoId && l.faltante == r.faltante && l.movimientoId == r.movimientoId
     }
 }
 

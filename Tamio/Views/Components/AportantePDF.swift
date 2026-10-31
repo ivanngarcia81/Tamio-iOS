@@ -64,6 +64,7 @@ struct ReporteAportesHojaPDF: HojaPaginadaPDF {
 
     private var total: Centavos { aportes.reduce(0) { $0 + $1.monto } }
 
+
     private func armar() -> ArmadoHoja {
         var h = ArmadoHoja()
         // El logo a la izquierda del membrete y no encima: estos tres
@@ -152,6 +153,49 @@ struct ConstanciaHojaPDF: View {
 
     private var total: Centavos { aportes.reduce(0) { $0 + $1.monto } }
 
+    /// Lo dado a cada fondo, el General primero. Un fondo que este aparato no
+    /// conoce cuenta en el General, como en los saldos.
+    private var porFondo: [(fondo: Fondo?, monto: Centavos)] {
+        let fondos = FondosViewModel.compartido.fondos
+        let grupos = Dictionary(grouping: aportes) { a in a.fondo.flatMap { id in fondos.first { $0.id == id }?.id } ?? "" }
+        return grupos.map { (k, v) in (fondos.first { $0.id == k }, v.reduce(0) { $0 + $1.monto }) }
+            .sorted { ($0.fondo == nil ? 0 : 1, $1.monto) < ($1.fondo == nil ? 0 : 1, $0.monto) }
+    }
+
+    private var seccionPorFondo: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L.t("Por fondo", "By fund")).font(.headline)
+            VStack(spacing: 0) {
+                HStack {
+                    Text(L.t("FONDO", "FUND")).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(L.t("TIPO", "TYPE")).frame(width: 120, alignment: .leading)
+                    Text(L.t("IMPORTE", "AMOUNT")).frame(width: 140, alignment: .trailing)
+                }
+                .font(.caption2.weight(.semibold)).foregroundStyle(.secondary).padding(.bottom, 6)
+                Divider()
+                ForEach(Array(porFondo.enumerated()), id: \.offset) { _, f in
+                    HStack {
+                        Text(f.fondo?.nombre ?? L.t("Fondo general", "General fund"))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(f.fondo.map { $0.restringido ? L.t("Restringido", "Restricted") : L.t("Libre", "Unrestricted") } ?? "—")
+                            .foregroundStyle(.secondary).frame(width: 120, alignment: .leading)
+                        Text(Money.fmt(f.monto)).cifraDeColumna().frame(width: 140, alignment: .trailing)
+                    }
+                    .font(.subheadline).monospacedDigit().padding(.vertical, 6)
+                    Divider()
+                }
+                HStack {
+                    Text(L.t("Total", "Total")).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(Money.fmt(total)).fontWeight(.semibold).cifraDeColumna().frame(width: 140, alignment: .trailing)
+                }
+                .font(.subheadline).monospacedDigit().padding(.vertical, 6)
+            }
+            Text(L.t("El desglose por fondo es informativo: el total aportado es el mismo.",
+                     "The breakdown by fund is for information: the total given is the same."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
     /// Suma por concepto: es el desglose que suele pedirse, más útil que
     /// cincuenta renglones sueltos.
     private var porConcepto: [(concepto: String, monto: Centavos)] {
@@ -227,6 +271,10 @@ struct ConstanciaHojaPDF: View {
             }
             .padding(Esp.tarjeta)
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(.secondary.opacity(0.3)))
+
+            // **F9: por fondo, solo si dio a más de uno.** Con uno solo la
+            // constancia queda como siempre; los conceptos y el total no cambian.
+            if porFondo.count > 1 { seccionPorFondo }
 
             FirmasPDF(iglesia: iglesia)
             PieInstitucionalPDF(iglesia: iglesia)

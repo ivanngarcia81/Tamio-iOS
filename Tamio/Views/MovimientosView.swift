@@ -189,7 +189,7 @@ struct MovimientosView: View {
                 .navigationBarTitleDisplayMode(.inline)
         } else {
             columnas
-                .encabezadoNav(tituloBarra, nil)
+                .encabezadoNav(tituloBarra, fondoFiltrado)
                 .navigationBarTitleDisplayMode(.large)
         }
     }
@@ -513,6 +513,11 @@ struct MovimientosView: View {
         vm.tipo == .ingreso ? L.t("Ingresos", "Income") : L.t("Gastos", "Expenses")
     }
 
+    /// El fondo filtrado, para decirlo en la barra (F12 nota 6).
+    private var fondoFiltrado: String? {
+        vm.filtroFondo.map { $0.isEmpty ? fondos.general : fondos.nombre($0) }
+    }
+
     // MARK: - Columna maestra
 
     /// **Capas, no hermanos.** La cabecera y el pie eran hermanos de la lista
@@ -777,6 +782,30 @@ struct MovimientosView: View {
             }
             .padding(.horizontal, Esp.pantalla).padding(.vertical, Esp.chip)
 
+        } else if let nombre = fondoFiltrado {
+            // **El fondo filtrado, a la vista y con su ×** (F12 nota 6): en el
+            // teléfono la barra no tiene sitio para decirlo, y una lista
+            // recortada por fondo sin que se vea por qué se lee como datos que
+            // faltan.
+            HStack {
+                Button { vm.filtroFondo = nil } label: {
+                    HStack(spacing: 6) {
+                        if vm.filtroFondo.flatMap(fondos.fondo)?.restringido == true {
+                            Image(systemName: "lock.fill").font(.caption2)
+                        }
+                        Text(nombre).lineLimit(1)
+                        Image(systemName: "xmark").font(.caption2.weight(.bold))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Paleta.sobreRelleno)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Paleta.brand, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L.t("Fondo: \(nombre). Quitar el filtro", "Fund: \(nombre). Remove filter"))
+                Spacer()
+            }
+            .padding(.horizontal, Esp.pantalla).padding(.vertical, Esp.chip)
         }
     }
 
@@ -838,6 +867,7 @@ struct MovimientosView: View {
     private var filtrosActivos: Int {
         (mesDistintoDelActual ? 1 : 0)
         + (vm.filtroCategoria != nil ? 1 : 0)
+        + (vm.filtroFondo != nil ? 1 : 0)
         + ((vm.tipo == .ingreso ? vm.soloSinDepositar : vm.soloPendientes) ? 1 : 0)
     }
 
@@ -948,6 +978,20 @@ struct MovimientosView: View {
                         filaFiltro(Self.todosLosMeses, marcada: vm.mes == nil) { vm.mes = nil }
                     }
                 }
+                // **El fondo, antes de la categoría** (F12), una sola elección.
+                // Sin fondos en la iglesia, la sección no sale.
+                if fondos.hayFondos {
+                    Section(L.t("FONDO", "FUND")) {
+                        filaFiltro(L.t("Todos los fondos", "All funds"), marcada: vm.filtroFondo == nil) {
+                            vm.filtroFondo = nil
+                        }
+                        filaFiltro(fondos.general, marcada: vm.filtroFondo == "") { vm.filtroFondo = "" }
+                        ForEach(fondos.fondos) { f in
+                            filaFiltro(f.activo ? f.nombre : L.t("\(f.nombre) (archivado)", "\(f.nombre) (archived)"),
+                                       marcada: vm.filtroFondo == f.id) { vm.filtroFondo = f.id }
+                        }
+                    }
+                }
                 Section(L.t("CATEGORÍA", "CATEGORY")) {
                     ForEach(vm.categoriasChip, id: \.self) { c in
                         // `.buttonStyle(.plain)`: sin él el estilo automático del
@@ -1005,6 +1049,7 @@ struct MovimientosView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(L.t("Limpiar", "Clear")) {
                         vm.filtroCategoria = nil
+                        vm.filtroFondo = nil
                         vm.soloSinDepositar = false
                         vm.soloPendientes = false
                     }
@@ -1036,6 +1081,7 @@ struct MovimientosView: View {
     /// las categorías y el interruptor de estado.
     private var filasFiltros: Int {
         1 + (compacto ? vm.mesesDisponibles.count + 1 : 0) + vm.categoriasChip.count + 1
+            + (fondos.hayFondos ? fondos.fondos.count + 2 : 0)
     }
 
     /// El selector de mes, **con el mes escrito y su chevron**. El chevron es

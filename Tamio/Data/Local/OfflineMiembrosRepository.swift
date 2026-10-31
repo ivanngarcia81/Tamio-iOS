@@ -39,7 +39,8 @@ struct OfflineMiembrosRepository: MiembrosRepository {
                            monto: m.monto,
                            // Como lo enseña Ingresos: «P-» mientras el
                            // servidor no ha dado el folio de verdad.
-                           folio: m.folioProvisional ? "P-\(m.folio)" : m.folio))
+                           folio: m.folioProvisional ? "P-\(m.folio)" : m.folio,
+                           fondo: m.fondo))
             }
 
             let todos = filas.map { $0.aportante(aportes: porMiembro[$0.id] ?? []) }

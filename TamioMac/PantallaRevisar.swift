@@ -15,6 +15,7 @@ struct PantallaRevisar: View {
     /// pantalla todavía no alimenta el inspector» (18-oct). Sin elegir nada
     /// cuenta el primero, como en Actas.
     @Binding var seleccion: String?
+    @Environment(EstadoVentana.self) private var estado
     private var elegido: String? {
         vm.visibles.contains { $0.id == seleccion } ? seleccion : vm.visibles.first?.id
     }
@@ -133,11 +134,13 @@ struct PantallaRevisar: View {
             // y "Restaurar" abren otras pantallas que el Mac aún no enlaza: un
             // botón que no hace nada promete una decisión que no se toma.
             // Decidido por Iván el 23-sep.
-            let botones = r.acciones.filter { $0.kind == .aprobar || $0.kind == .devolver }
+            // F10: el aviso de fondo trae las suyas, que abren el traspaso o
+            // el gasto (F10 nota 2).
+            let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo].contains($0.kind) }
             if !botones.isEmpty || !r.detalleLista.isEmpty {
                 HStack(spacing: 8) {
                     ForEach(botones) { ac in
-                        if ac.kind == .aprobar {
+                        if ac.kind == .aprobar || ac.kind == .traspaso {
                             Button { resolver(r, ac.kind) } label: {
                                 Text(ac.label).etiquetaSobreRelleno()
                             }
@@ -204,9 +207,24 @@ struct PantallaRevisar: View {
     /// que dispare la sincronización, y sin esto el visto bueno se quedaba en
     /// la cola hasta el próximo arranque, igual que le pasaba a Membresía.
     private func resolver(_ r: Revision, _ kind: AccionKind) {
+        if kind == .traspaso || kind == .cambiarFondo {
+            if SoloLectura.activo { SoloLectura.avisar(); return }
+            Self.abrir(r, kind, en: estado)
+            return
+        }
         Task {
             await vm.resolver(r, kind: kind)
             await MotorSincronizacion.compartido.sincronizar()
+        }
+    }
+
+    /// Las dos del aviso de fondo: el traspaso con este fondo en «A» y lo que
+    /// falta, o el gasto que lo dejó así. Las usa también el inspector.
+    static func abrir(_ r: Revision, _ kind: AccionKind, en estado: EstadoVentana) {
+        if kind == .traspaso {
+            estado.traspasoPedido = PedidoTraspaso(a: r.fondoId, monto: r.faltante)
+        } else if let id = r.movimientoId {
+            Task { estado.abrirGasto = try? await repositorioMovimientos().porId(id) }
         }
     }
 

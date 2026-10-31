@@ -12,6 +12,7 @@ import Charts
 /// Depósitos, y los controles del reporte suben a la barra.
 struct ReportesView: View {
     @State private var vm = ReportesViewModel()
+    @State private var fondos = FondosViewModel.compartido
     @State private var mostrarPDF = false
     /// El reporte abierto en el teléfono (empujado en la pila).
     @State private var abierto: ReporteTipo?
@@ -119,6 +120,8 @@ struct ReportesView: View {
         .sheet(isPresented: $mostrarPDF) {
             if vm.seleccionId == "anual", let a = vm.anual {
                 ReporteAnualPDFSheet(a: a)
+            } else if vm.seleccionId == "fondos", let r = reporteFondos {
+                SaldosFondoPDFSheet(r: r)
             } else if let e = vm.estado {
                 ReportePDFSheet(e: e)
             }
@@ -295,7 +298,12 @@ struct ReportesView: View {
     }
 
     private func hayHoja(_ t: ReporteTipo) -> Bool {
-        t.id == "anual" ? vm.anual != nil : vm.estado != nil
+        t.id == "anual" ? vm.anual != nil : t.id == "fondos" ? reporteFondos != nil : vm.estado != nil
+    }
+
+    /// El de fondos, del mes o del año elegido (F8).
+    private var reporteFondos: ReporteFondos? {
+        fondos.reporte(clave: vm.fondosAnual ? vm.anioSel : vm.periodoSel, anual: vm.fondosAnual)
     }
 
     /// La hoja del PDF encogida al ancho del teléfono, que es exactamente lo
@@ -308,7 +316,10 @@ struct ReportesView: View {
         if t.id == "anual", let a = vm.anual {
             HojaCartaEscalada { ReporteAnualHojaPDF(a: a).pagina(0) }
                 .frame(width: 320)
-        } else if t.id != "anual", let e = vm.estado {
+        } else if t.id == "fondos", let r = reporteFondos {
+            HojaCartaEscalada { SaldosFondoHojaPDF(r: r, folioActa: fondos.folioActa).pagina(0) }
+                .frame(width: 320)
+        } else if t.id == "estado", let e = vm.estado {
             HojaCartaEscalada { ReporteHojaPDF(e: e).pagina(0) }
                 .frame(width: 320)
         } else {
@@ -340,11 +351,11 @@ struct ReportesView: View {
     /// Cartas. Lo que no se reconozca cae en el verde de marca y el icono de
     /// estado, que es el reporte por omisión del view model.
     private func color(de t: ReporteTipo) -> Color {
-        t.id == "anual" ? Paleta.morado : Paleta.brand
+        t.id == "anual" ? Paleta.morado : t.id == "fondos" ? Paleta.placaTeal : Paleta.brand
     }
 
     private func icono(de t: ReporteTipo) -> String {
-        t.id == "anual" ? "calendar" : "chart.bar.doc.horizontal"
+        t.id == "anual" ? "calendar" : t.id == "fondos" ? "chart.pie" : "chart.bar.doc.horizontal"
     }
 
     // MARK: - Lista de reportes
@@ -434,7 +445,18 @@ struct ReportesView: View {
     private var barraCompacta: some ToolbarContent {
         // El anual se filtra por AÑO y no admite categoría: enseñar ahí un
         // filtro que no hace nada es peor que no enseñarlo.
-        if vm.esAnual {
+        if vm.seleccionId == "fondos" {
+            if let r = reporteFondos {
+                ToolbarItem(placement: .topBarTrailing) {
+                    menuFondos { chipFiltro(r.periodo) }
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    accionCompartir(resumenFondos(r))
+                    accionPDF
+                }
+            }
+        } else if vm.esAnual {
             if vm.anual != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     menuAnio { chipFiltro(vm.anioSel) }
@@ -519,6 +541,172 @@ struct ReportesView: View {
         } label: { etiqueta() }
     }
 
+    // MARK: - Saldos por fondo (F8)
+
+    /// Mes o año, y cuál: el periodo es el del resto de Reportes (F8 nota 1).
+    private func menuFondos<E: View>(@ViewBuilder etiqueta: () -> E) -> some View {
+        Menu {
+            Picker(L.t("Periodo", "Period"), selection: $vm.fondosAnual) {
+                Text(L.t("Mes", "Month")).tag(false)
+                Text(L.t("Año", "Year")).tag(true)
+            }
+            if vm.fondosAnual {
+                Section(L.t("Año", "Year")) {
+                    ForEach(vm.anios, id: \.self) { a in
+                        Button { Task { await vm.seleccionarAnio(a) } } label: {
+                            if a == vm.anioSel { Label(a, systemImage: "checkmark") } else { Text(a) }
+                        }
+                    }
+                }
+            } else {
+                Section(L.t("Mes", "Month")) {
+                    ForEach(vm.periodos) { p in
+                        Button { Task { await vm.seleccionarPeriodo(p.clave) } } label: {
+                            if p.clave == vm.periodoSel { Label(p.etiqueta, systemImage: "checkmark") }
+                            else { Text(p.etiqueta) }
+                        }
+                    }
+                }
+            }
+        } label: { etiqueta() }
+    }
+
+    private func resumenFondos(_ r: ReporteFondos) -> String {
+        ([L.t("Saldos por fondo — \(r.periodo)", "Fund balances — \(r.periodo)")]
+         + r.saldos.map { "\($0.fondo?.nombre ?? fondos.general): \(Money.saldo($0.final)) \(Money.codigo)" }
+         + [L.t("Saldo de tesorería: \(Money.saldo(r.final)) \(Money.codigo)",
+                "Treasury balance: \(Money.saldo(r.final)) \(Money.codigo)")])
+            .joined(separator: "\n")
+    }
+
+    private func pantallaFondos(_ r: ReporteFondos, titulo: String? = nil, empujado: Bool = false) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                if let titulo { Text(titulo).font(.title2.weight(.bold)) }
+                if !empujado {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) {
+                            selectorReporte
+                            menuFondos { chipFiltro(r.periodo) }.buttonStyle(.glass)
+                            Spacer()
+                            accionesFondos(r)
+                        }
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 10) { selectorReporte; menuFondos { chipFiltro(r.periodo) }.buttonStyle(.glass); Spacer() }
+                            HStack(spacing: 10) { Spacer(); accionesFondos(r) }
+                        }
+                    }
+                }
+                if r.pendientes > 0 {
+                    HStack(spacing: Esp.hueco) {
+                        Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Paleta.Estado.pendiente.color)
+                        Text(r.pendientes == 1
+                             ? L.t("1 movimiento del periodo espera visto bueno y no está en estas cifras.",
+                                   "1 transaction in the period is awaiting approval and isn't in these figures.")
+                             : L.t("\(r.pendientes) movimientos del periodo esperan visto bueno y no están en estas cifras.",
+                                   "\(r.pendientes) transactions in the period are awaiting approval and aren't in these figures."))
+                            .font(.footnote)
+                        Spacer()
+                    }
+                    .padding(Esp.chip)
+                    .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { chipsFondos(r) }
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) { chipsFondos(r) }
+                }
+                tablaFondos(r)
+                if !r.traspasos.isEmpty { traspasosDelPeriodo(r) }
+            }
+            .padding(compacto ? Esp.pantalla : Esp.panel)
+        }
+        .background(Color(.systemGroupedBackground))
+        .scrollEdgeEffectStyle(.soft, for: .all)
+        .sheet(isPresented: $mostrarPDF) { SaldosFondoPDFSheet(r: r) }
+    }
+
+    @ViewBuilder
+    private func accionesFondos(_ r: ReporteFondos) -> some View {
+        ShareLink(item: resumenFondos(r)) {
+            Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up")
+        }
+        .buttonStyle(.glass).tint(Color.secondary)
+        Button { mostrarPDF = true } label: {
+            Label(L.t("Vista previa PDF", "PDF preview"), systemImage: "doc.text").fontWeight(.semibold)
+        }
+        .buttonStyle(.glass).tint(Paleta.brand)
+    }
+
+    @ViewBuilder
+    private func chipsFondos(_ r: ReporteFondos) -> some View {
+        chipKPI(r.anual ? L.t("Al 1 de enero", "As of January 1") : L.t("Saldo anterior", "Previous balance"),
+                r.anterior, Paleta.pizarra, delta: nil, invert: false, sufijo: "")
+        chipKPI(L.t("Entradas", "In"), r.entradas, Paleta.brand, delta: nil, invert: false, sufijo: "")
+        chipKPI(L.t("Salidas", "Out"), r.salidas, Paleta.negativo, delta: nil, invert: false, sufijo: "")
+        chipKPI(L.t("Saldo de tesorería", "Treasury balance"), r.final, Paleta.placaTeal, delta: nil, invert: false,
+                sufijo: "", nota: L.t("Igual al Estado financiero", "Same as the financial statement"))
+    }
+
+    /// Una fila por fondo: su saldo anterior, lo que entró y salió debajo, y
+    /// el final; al pie, el «Saldo de tesorería». Las filas no se tocan: el
+    /// reporte lo lee también la secretaria (F8 nota 5).
+    private func tablaFondos(_ r: ReporteFondos) -> some View {
+        VStack(spacing: 0) {
+            ForEach(r.saldos) { s in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(s.fondo.map { $0.activo ? $0.nombre : L.t("\($0.nombre) (archivado)", "\($0.nombre) (archived)") }
+                                 ?? fondos.general).font(.body.weight(.medium))
+                            if let f = s.fondo { PastillaFondo(restringido: f.restringido) }
+                        }
+                        Text(L.t("Antes \(Money.saldo(s.anterior))", "Before \(Money.saldo(s.anterior))")
+                             + (entroYSalio(s).isEmpty ? "" : " · " + entroYSalio(s)))
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    Spacer(minLength: 8)
+                    Text(Money.saldo(s.final)).font(.body.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(s.final < 0 ? Paleta.negativo : .primary)
+                }
+                .padding(.vertical, 10)
+                Divider()
+            }
+            HStack {
+                Text(L.t("Saldo de tesorería", "Treasury balance")).font(.body.weight(.bold))
+                Spacer()
+                Text(Money.saldo(r.final)).font(.body.weight(.bold)).monospacedDigit()
+            }
+            .padding(.vertical, 10)
+        }
+        .padding(.horizontal, Esp.tarjeta)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func traspasosDelPeriodo(_ r: ReporteFondos) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TituloSeccion(texto: L.t("TRASPASOS DEL PERIODO", "TRANSFERS IN THE PERIOD"))
+            VStack(spacing: 0) {
+                ForEach(r.traspasos) { t in
+                    HStack(spacing: 12) {
+                        IconoTraspaso()
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(fondos.nombre(t.de)) → \(fondos.nombre(t.a))")
+                            Text([Fechas.corta(t.fecha), t.motivo, fondos.folioActa(t.acta)].compactMap { $0 }
+                                    .joined(separator: " · "))
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer()
+                        Text(Money.fmt(t.monto)).font(.body.weight(.semibold)).monospacedDigit()
+                    }
+                    .padding(.vertical, 10)
+                    if t.id != r.traspasos.last?.id { Divider() }
+                }
+            }
+            .padding(.horizontal, Esp.tarjeta)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+
     // MARK: - Vista previa
 
     /// La columna derecha del iPad: el reporte que marque la selección.
@@ -542,6 +730,8 @@ struct ReportesView: View {
             estadoFinanciero(e, titulo: titulo, empujado: empujado)
         } else if t.id == "anual", let a = vm.anual {
             reporteAnual(a, titulo: titulo, empujado: empujado)
+        } else if t.id == "fondos", let r = reporteFondos {
+            pantallaFondos(r, titulo: titulo, empujado: empujado)
         } else if vm.cargando {
             // **Aquí ponía "Próximamente · Este reporte llega en un próximo
             // slice".** Los tipos de reporte son dos, "estado" y "anual", y los

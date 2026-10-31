@@ -17,6 +17,10 @@ struct RevisarView: View {
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     @State private var abierto: Revision?
     @State private var editando: Revision?
+    /// F10: el traspaso que pide el aviso de fondo, y el gasto que se abre
+    /// para cambiarle el fondo.
+    @State private var traspaso: PedidoTraspaso?
+    @State private var cambiandoFondo: Movimiento?
     /// La bandeja del iPad ancho (handoff 7, 4m): Pendientes o Archivados.
     /// Archivado es lo que ya no pide nada —`Revision.archivado`—, que hoy son
     /// los miembros dados de baja.
@@ -109,6 +113,17 @@ struct RevisarView: View {
                     await vm.editar(id: a.id, concepto: concepto, importe: importe,
                                     categoria: categoria, metodo: metodo,
                                     aportante: aportante, aportanteUid: uid, fecha: fecha)
+                    await subir()
+                }
+            }
+        }
+        .sheet(item: $traspaso, onDismiss: { Task { await vm.cargar() } }) { p in HojaTraspasoIOS(pedido: p) }
+        .sheet(item: $cambiandoFondo) { m in
+            NuevoMovimientoView(tipo: m.tipo, folio: m.folio, existente: m) { nuevo in
+                Task {
+                    try? await repositorioMovimientos().actualizar(nuevo)
+                    await fondos.cargarSaldos()
+                    await vm.cargar()
                     await subir()
                 }
             }
@@ -629,6 +644,13 @@ struct RevisarView: View {
             adjuntando = a
         case .aprobar, .devolver, .restaurar:
             Task { await vm.resolver(a, kind: ac.kind); await subir() }
+        case .traspaso:
+            if SoloLectura.activo { SoloLectura.avisar(); return }
+            traspaso = PedidoTraspaso(a: a.fondoId, monto: a.faltante)
+        case .cambiarFondo:
+            if SoloLectura.activo { SoloLectura.avisar(); return }
+            guard let id = a.movimientoId else { return }
+            Task { cambiandoFondo = try? await repositorioMovimientos().porId(id) }
         }
     }
 
@@ -1126,6 +1148,8 @@ extension RevisarView {
         case .devolver:  return "arrow.uturn.left"
         case .restaurar: return "arrow.uturn.backward"
         case .irAlCorte: return "chevron.right"
+        case .traspaso:  return "arrow.left.arrow.right"
+        case .cambiarFondo: return "chart.pie"
         }
     }
 

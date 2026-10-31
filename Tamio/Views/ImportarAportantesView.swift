@@ -423,6 +423,10 @@ private struct HojaImportarIOS: View {
     @State private var ordenElegido: OrdenDeFecha?
     @State private var tipoPorOmision: TipoMovimiento?
     @State private var equivalencias: [String: String] = [:]
+    /// F11: los fondos del archivo que la iglesia no tiene, y qué hacer con
+    /// cada uno. Como las categorías, la lista no encoge mientras se elige.
+    @State private var fondosDelArchivo: [ImportadorMovimientos.FondoNuevo] = []
+    @State private var decisionesFondo: [String: ImportadorMovimientos.DecisionFondo] = [:]
     @State private var ajustarApertura = true
     @State private var ingresosAlImportar: (Int, Centavos) = (0, 0)
     @State private var gastosAlImportar: (Int, Centavos) = (0, 0)
@@ -450,13 +454,21 @@ private struct HojaImportarIOS: View {
 
     private func reanalizar(categorias: Bool = true) {
         guard esMovimientos else { return }
-        func analizar(_ eq: [String: String]) -> ImportadorMovimientos.Analisis {
+        let fondos = FondosViewModel.compartido
+        func analizar(_ eq: [String: String],
+                      _ df: [String: ImportadorMovimientos.DecisionFondo] = [:]) -> ImportadorMovimientos.Analisis {
             ImportadorMovimientos.analizar(mapeado, existentes: existentes, aportantes: vm.items,
                                            orden: ordenElegido, tipoPorOmision: tipoPorOmision,
-                                           equivalencias: eq, autor: sesion?.perfil.firma ?? "")
+                                           equivalencias: eq, fondos: fondos.fondos, decisionesFondo: df,
+                                           fondoDeCategoria: fondos.fondoPorOmision,
+                                           autor: sesion?.perfil.firma ?? "")
         }
-        if categorias { categoriasDelArchivo = analizar([:]).categoriasNuevas }
-        analisisMov = analizar(equivalencias)
+        if categorias {
+            let base = analizar([:])
+            categoriasDelArchivo = base.categoriasNuevas
+            fondosDelArchivo = base.fondosNuevos
+        }
+        analisisMov = analizar(equivalencias, decisionesFondo)
     }
 
     private var movimientosNuevos: [Movimiento] { analisisMov?.aImportar ?? [] }
@@ -596,6 +608,8 @@ private struct HojaImportarIOS: View {
         .onChange(of: ordenElegido) { reanalizar() }
         .onChange(of: tipoPorOmision) { reanalizar() }
         .onChange(of: equivalencias) { reanalizar(categorias: false) }
+        .onChange(of: decisionesFondo) { reanalizar(categorias: false) }
+        .task { await FondosViewModel.compartido.cargar() }
     }
 
     @ToolbarContentBuilder
@@ -952,6 +966,7 @@ private struct HojaImportarIOS: View {
             let cuantasSinTipo = a.errores.filter { $0.destino == .error(sinTipo) }.count
             if cuantasSinTipo > 0 || tipoPorOmision != nil { seccionSinTipo(cuantasSinTipo) }
             if !categoriasDelArchivo.isEmpty { seccionCategorias }
+            if !fondosDelArchivo.isEmpty { seccionFondos }
             if let nueva = aperturaPropuesta { seccionApertura(nueva) }
         }
     }
@@ -1017,6 +1032,50 @@ private struct HojaImportarIOS: View {
         } footer: {
             Text(L.t("Las que dejes en «Crear» se añaden a las categorías de la iglesia.",
                      "Those left on “Create” are added to the church’s categories."))
+        }
+    }
+
+    /// **Cada fondo que Tamio no tiene** (F11 nota 4): crearlo libre o
+    /// restringido, o usar uno que ya existe. Se propone el que se parece; si
+    /// no hay, crearlo libre.
+    private var seccionFondos: some View {
+        let fondos = FondosViewModel.compartido
+        return Section {
+            ForEach(fondosDelArchivo) { f in
+                let porOmision: ImportadorMovimientos.DecisionFondo = f.propuesto.map { .usar($0) } ?? .crear(restringido: false)
+                Picker(selection: Binding(
+                    get: { decisionesFondo[f.id] ?? porOmision },
+                    set: { decisionesFondo[f.id] = $0 })) {
+                    Text(L.t("Crear «\(f.nombre)» · libre", "Create “\(f.nombre)” · unrestricted"))
+                        .tag(ImportadorMovimientos.DecisionFondo.crear(restringido: false))
+                    Label(L.t("Crear «\(f.nombre)» · restringido", "Create “\(f.nombre)” · restricted"), systemImage: "lock.fill")
+                        .tag(ImportadorMovimientos.DecisionFondo.crear(restringido: true))
+                    Divider()
+                    Text(L.t("Usar «\(fondos.general)»", "Use “\(fondos.general)”"))
+                        .tag(ImportadorMovimientos.DecisionFondo.usar(nil))
+                    ForEach(fondos.activos) { e in
+                        Text(L.t("Usar «\(e.nombre)»", "Use “\(e.nombre)”")).tag(ImportadorMovimientos.DecisionFondo.usar(e.id))
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 4) {
+                            Text(f.nombre)
+                            if decisionesFondo[f.id] == .crear(restringido: true) {
+                                Image(systemName: "lock.fill").font(.caption).foregroundStyle(Paleta.morado)
+                            }
+                        }
+                        Text((f.filas == 1 ? L.t("1 fila", "1 row") : L.t("\(f.filas) filas", "\(f.filas) rows"))
+                             + (f.propuesto != nil && decisionesFondo[f.id] == nil ? L.t(" · propuesto", " · suggested") : ""))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+        } header: {
+            Text(L.t("Fondos que Tamio no tiene", "Funds Tamio doesn’t have")).textCase(nil)
+        } footer: {
+            Text(L.t("Los que dejes en «Crear» se añaden a los fondos de la iglesia. Las filas sin fondo van al de su categoría o al General.",
+                     "Those left on “Create” are added to the church’s funds. Rows without a fund go to their category’s fund or the general fund."))
         }
     }
 
@@ -1369,6 +1428,7 @@ private struct HojaImportarIOS: View {
         let lote = analisisAportes?.porAportante ?? [:]
         let movimientos = movimientosNuevos
         let nuevas = analisisMov?.categoriasNuevas ?? []
+        let fondosNuevos = analisisMov?.fondosNuevos ?? []
         let apertura = ajustarApertura ? aperturaPropuesta : nil
         let suma: ([Movimiento]) -> Centavos = { $0.reduce(0) { $0 + $1.monto } }
         let ing = movimientos.filter { $0.tipo == .ingreso }, gas = movimientos.filter { $0.tipo == .gasto }
@@ -1378,7 +1438,8 @@ private struct HojaImportarIOS: View {
         Task { @MainActor in
             if esMovimientos {
                 _ = try? await Importaciones.importar(
-                    movimientos, categoriasNuevas: nuevas, archivo: archivo,
+                    movimientos, categoriasNuevas: nuevas, fondosNuevos: fondosNuevos,
+                    decisionesFondo: decisionesFondo, archivo: archivo,
                     autor: sesion?.perfil.firma ?? "", autorId: sesion?.perfil.id ?? "",
                     ajustarApertura: apertura) { k in paso = .importando(hechas: k, de: n) }
             } else if esPersonas {

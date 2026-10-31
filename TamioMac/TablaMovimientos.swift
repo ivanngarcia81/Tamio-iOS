@@ -463,7 +463,6 @@ struct PantallaFondosMac: View {
         .sheet(isPresented: $estado.pidiendoAlta) {
             HojaTraspasoMac(pedido: PedidoTraspaso(a: abierto?.id ?? seleccion.flatMap { $0.isEmpty ? nil : $0 }))
         }
-        .sheet(item: $estado.traspasoPedido) { HojaTraspasoMac(pedido: $0) }
         .confirmationDialog(L.t("¿Eliminar este traspaso?", "Delete this transfer?"),
                             isPresented: Binding(get: { estado.traspasoABorrar != nil },
                                                  set: { if !$0 { estado.traspasoABorrar = nil } }),

@@ -22,8 +22,15 @@ struct PantallaReportes: View {
     @State private var anclaCompartir = AnclaCompartir()
     @State private var conciliaciones: [BancoRepository.Conciliacion] = []
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var fondos = FondosViewModel.compartido
 
     private static let minimoContenido: CGFloat = 560
+
+    private var esFondos: Bool { vm.seleccionId == "fondos" }
+    /// «Saldos por fondo» del mes o del año elegido (F8).
+    private var reporteFondos: ReporteFondos? {
+        fondos.reporte(clave: vm.fondosAnual ? vm.anioSel : vm.periodoSel, anual: vm.fondosAnual)
+    }
 
     var body: some View {
         // **Las pestañas arriba y no una lista al lado** (handoff 9, 8d):
@@ -64,14 +71,29 @@ struct PantallaReportes: View {
             // imprime); `compositingGroup` para que sombree el papel entero y
             // no cada texto por separado.
             ScrollView {
-                let h = hoja
                 VStack(spacing: 20) {
-                    ForEach(0..<h.numeroDePaginas, id: \.self) { i in
-                        h.pagina(i).compositingGroup()
-                            .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+                    if esFondos, let r = reporteFondos {
+                        let h = SaldosFondoHojaPDF(r: r, folioActa: fondos.folioActa)
+                        ForEach(0..<h.numeroDePaginas, id: \.self) { i in
+                            h.pagina(i).compositingGroup()
+                                .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+                        }
+                    } else {
+                        let h = hoja
+                        ForEach(0..<h.numeroDePaginas, id: \.self) { i in
+                            h.pagina(i).compositingGroup()
+                                .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+                        }
                     }
                 }
                 .padding(28)
+            }
+                .background(Color.suelo)
+        } else if esFondos {
+            ScrollView {
+                if let r = reporteFondos {
+                    resumenFondos(r).padding(.leading, 22).padding(.trailing, 20).padding(.top, 6).padding(.bottom, 20)
+                }
             }
                 .background(Color.suelo)
         } else {
@@ -98,7 +120,26 @@ struct PantallaReportes: View {
             // texto porque una maqueta no navega; aquí los periodos y los años
             // salen de los datos (`repo.periodos()`, `repo.anios()`), así que
             // elegir uno recarga el reporte.
-            if vm.esAnual {
+            if esFondos {
+                // Mes o año, y cuál; sin el selector de categoría (F8, nota 1
+                // del Mac).
+                Picker("", selection: Binding(get: { vm.fondosAnual }, set: { vm.fondosAnual = $0 })) {
+                    Text(L.t("Mes", "Month")).tag(false)
+                    Text(L.t("Año", "Year")).tag(true)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                if vm.fondosAnual {
+                    Picker("", selection: Binding(get: { vm.anioSel }, set: { a in Task { await vm.seleccionarAnio(a) } })) {
+                        ForEach(vm.anios, id: \.self) { Text($0).tag($0) }
+                    }
+                    .labelsHidden().frame(maxWidth: 220)
+                } else {
+                    Picker("", selection: Binding(get: { vm.periodoSel }, set: { c in Task { await vm.seleccionarPeriodo(c) } })) {
+                        ForEach(vm.periodos) { Text($0.etiqueta).tag($0.clave) }
+                    }
+                    .labelsHidden().frame(maxWidth: 220)
+                }
+            } else if vm.esAnual {
                 Picker("", selection: Binding(
                     get: { vm.anioSel },
                     set: { a in Task { await vm.seleccionarAnio(a) } }
@@ -177,7 +218,8 @@ struct PantallaReportes: View {
             .font(.system(size: 12))
             // Sin datos no hay hoja que imprimir: un PDF con el membrete y
             // nada debajo parecería un reporte de un mes en ceros.
-            .disabled(vm.cargando || vm.sinDatos || (vm.esAnual ? vm.anual == nil : vm.estado == nil))
+            .disabled(vm.cargando || vm.sinDatos
+                      || (esFondos ? reporteFondos == nil : vm.esAnual ? vm.anual == nil : vm.estado == nil))
             .background(VistaAncla(ancla: anclaCompartir))
         }
         .padding(.leading, 22).padding(.trailing, 20)
@@ -200,11 +242,18 @@ struct PantallaReportes: View {
     private func compartirPDF() {
         // La clave del periodo y no el mes escrito, como en el iPhone: el
         // nombre del archivo ordena bien y no cambia con el idioma.
-        let nombre = vm.esAnual
+        let nombre = esFondos
+            ? "Saldos-por-fondo-\(vm.fondosAnual ? vm.anioSel : vm.periodoSel)"
+            : vm.esAnual
             ? "Reporte-anual-\(vm.anioSel)"
             : "Estado-financiero-\(vm.estado?.periodo.clave ?? vm.periodoSel)"
-        guard let url = PDFExport.render(hoja, nombre: nombre),
-              let vista = anclaCompartir.vista else { return }
+        let url: URL?
+        if esFondos, let r = reporteFondos {
+            url = PDFExport.render(SaldosFondoHojaPDF(r: r, folioActa: fondos.folioActa), nombre: nombre)
+        } else {
+            url = PDFExport.render(hoja, nombre: nombre)
+        }
+        guard let url, let vista = anclaCompartir.vista else { return }
         NSSharingServicePicker(items: [url])
             .show(relativeTo: vista.bounds, of: vista, preferredEdge: .minY)
     }
@@ -563,12 +612,114 @@ struct PantallaReportes: View {
                                             tinta: Paleta.negativo)
                          })
             }
+            // F8 nota 4: el saldo de tesorería repartido por fondo.
+            if fondos.hayFondos, let r = fondos.reporte(clave: e.periodo.clave, anual: false) {
+                h.bloque(L.t("Por fondo", "By fund"),
+                         r.saldos.map { RenglonInforme($0.fondo?.nombre ?? fondos.general, Money.saldo($0.final)) }
+                         + [RenglonInforme(L.t("Traspasos del periodo: \(r.traspasos.count)",
+                                               "Transfers in the period: \(r.traspasos.count)"),
+                                           Money.fmt(r.traspasado))])
+            }
             // **Las firmas al pie**, las mismas del PDF del iPhone
             // (`FirmasPDF`): el texto de Acceso promete «firma del tesorero»
             // y el papel del Mac salía sin raya donde firmar (QA, 3-oct).
             h.firmas()
         }
         return h.hoja()
+    }
+
+    // MARK: - Saldos por fondo (F8)
+
+    /// El resumen en pantalla con las piezas de Reportes: el aviso de
+    /// pendientes, las cuatro cifras y las tablas (F8, nota 2 del Mac).
+    private func resumenFondos(_ r: ReporteFondos) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if r.pendientes > 0 {
+                Label(r.pendientes == 1
+                      ? L.t("No incluye 1 movimiento del periodo que espera visto bueno.",
+                            "Excludes 1 transaction from the period awaiting approval.")
+                      : L.t("No incluye \(r.pendientes) movimientos del periodo que esperan visto bueno.",
+                            "Excludes \(r.pendientes) transactions from the period awaiting approval."),
+                      systemImage: "exclamationmark.circle.fill")
+                    .font(.system(size: 12.5)).foregroundStyle(Paleta.aviso)
+                    .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            FranjaKPIMac(kpis: [
+                KPIMac(rotulo: r.anual ? L.t("Al 1 de enero", "As of January 1") : L.t("Saldo anterior", "Previous balance"),
+                       valor: Money.saldo(r.anterior)),
+                KPIMac(rotulo: L.t("Entradas", "In"), valor: Money.fmt(r.entradas), color: Paleta.brand),
+                KPIMac(rotulo: L.t("Salidas", "Out"), valor: Money.fmt(r.salidas)),
+                KPIMac(rotulo: L.t("Saldo de tesorería", "Treasury balance"), valor: Money.saldo(r.final),
+                       detalle: L.t("Igual al Estado financiero", "Same as the financial statement")),
+            ])
+            panel(L.t("Por fondo", "By fund")) {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text(L.t("Fondo", "Fund")).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(r.anual ? L.t("Al 1 de enero", "As of Jan 1") : L.t("Saldo anterior", "Previous"))
+                            .frame(width: 110, alignment: .trailing)
+                        Text(L.t("Entradas", "In")).frame(width: 100, alignment: .trailing)
+                        Text(L.t("Salidas", "Out")).frame(width: 100, alignment: .trailing)
+                        Text(L.t("Traspasos", "Transfers")).frame(width: 100, alignment: .trailing)
+                        Text(L.t("Saldo final", "Ending")).frame(width: 110, alignment: .trailing)
+                    }
+                    .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary).padding(.vertical, 6)
+                    Divider()
+                    ForEach(r.saldos) { s in
+                        HStack {
+                            HStack(spacing: 6) {
+                                Text(s.fondo.map { $0.activo ? $0.nombre : L.t("\($0.nombre) (archivado)", "\($0.nombre) (archived)") }
+                                     ?? fondos.general).lineLimit(1)
+                                if s.fondo?.restringido == true {
+                                    Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Paleta.morado)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(Money.saldo(s.anterior)).frame(width: 110, alignment: .trailing)
+                            Text(Money.fmt(s.entradas)).frame(width: 100, alignment: .trailing)
+                            Text(Money.fmt(s.salidas)).frame(width: 100, alignment: .trailing)
+                            Text(s.traspasos == 0 ? "—" : (s.traspasos > 0 ? "+" : "−") + Money.fmt(abs(s.traspasos)))
+                                .foregroundStyle(.secondary).frame(width: 100, alignment: .trailing)
+                            Text(Money.saldo(s.final)).fontWeight(.semibold)
+                                .foregroundStyle(s.final < 0 ? Paleta.negativo : .primary)
+                                .frame(width: 110, alignment: .trailing)
+                        }
+                        .font(.system(size: 13)).monospacedDigit().padding(.vertical, 7)
+                        Divider()
+                    }
+                    HStack {
+                        Text(L.t("Saldo de tesorería", "Treasury balance")).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(Money.saldo(r.anterior)).frame(width: 110, alignment: .trailing)
+                        Text(Money.fmt(r.entradas)).frame(width: 100, alignment: .trailing)
+                        Text(Money.fmt(r.salidas)).frame(width: 100, alignment: .trailing)
+                        Text(Money.fmt(0)).frame(width: 100, alignment: .trailing)
+                        Text(Money.saldo(r.final)).frame(width: 110, alignment: .trailing)
+                    }
+                    .font(.system(size: 13, weight: .bold)).monospacedDigit().padding(.vertical, 7)
+                }
+            }
+            if !r.traspasos.isEmpty {
+                panel(L.t("Traspasos del periodo", "Transfers in the period")) {
+                    VStack(spacing: 0) {
+                        ForEach(r.traspasos) { t in
+                            HStack(spacing: 10) {
+                                IconoTraspaso(lado: 24)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("\(fondos.nombre(t.de)) → \(fondos.nombre(t.a))").font(.system(size: 13))
+                                    Text([Fechas.corta(t.fecha), t.motivo, fondos.folioActa(t.acta)].compactMap { $0 }
+                                            .joined(separator: " · "))
+                                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(Money.fmt(t.monto)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                            }
+                            .padding(.vertical, 7)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Piezas

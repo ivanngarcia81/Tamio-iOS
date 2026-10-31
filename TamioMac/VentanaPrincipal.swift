@@ -145,6 +145,22 @@ struct VentanaPrincipal: View {
         )) {
             InspectorTamio(seccion: estado.seccion, ficha: ficha)
         }
+        // **La hoja de traspaso, de la ventana**: la piden Fondos, su
+        // inspector y el aviso F10 de Por revisar.
+        .sheet(item: $estado.traspasoPedido, onDismiss: {
+            Task { await registroDeRevisiones.cargar() }
+        }) { HojaTraspasoMac(pedido: $0) }
+        // «Cambiar el fondo del gasto»: a Gastos, en su mes, con el gasto
+        // elegido y el inspector abierto, que trae el menú Fondo.
+        .onChange(of: estado.abrirGasto?.id) {
+            guard let m = estado.abrirGasto else { return }
+            estado.periodo = .mes
+            estado.ancla = m.fecha
+            estado.seccion = m.tipo == .ingreso ? .ingresos : .gastos
+            if m.tipo == .ingreso { selIngresos = [m.id] } else { selGastos = [m.id] }
+            estado.inspectorAbierto = true
+            estado.abrirGasto = nil
+        }
         .onChange(of: intervalo, initial: true) { _, i in
             ingresos.intervalo = i
             gastos.intervalo = i
@@ -405,7 +421,8 @@ struct VentanaPrincipal: View {
     /// (`campos`, y en un duplicado el otro movimiento) y las dos decisiones
     /// que el Mac ya toma en la tarjeta, Aprobar y Devolver.
     private func fichaDeRevision(_ r: Revision) -> FichaInspector {
-        let botones = r.acciones.filter { $0.kind == .aprobar || $0.kind == .devolver }
+        let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo].contains($0.kind) }
+        let escribe = Permisos.vigentes(sesion).escribe
         let tinta: (CampoRevision) -> Color? = {
             $0.resalte == .verde ? Paleta.brand : $0.resalte == .rojo ? Paleta.negativo : nil
         }
@@ -424,7 +441,10 @@ struct VentanaPrincipal: View {
             campos2: r.camposSecundarios.map { ($0.label, $0.valor) },
             nota: r.notaPie,
             acciones: botones.map { ac in
-                AccionInspector(titulo: ac.label, principal: ac.kind == .aprobar) {
+                let deFondo = ac.kind == .traspaso || ac.kind == .cambiarFondo
+                return AccionInspector(titulo: ac.label, principal: ac.kind == .aprobar || ac.kind == .traspaso,
+                                       activa: !deFondo || escribe) {
+                    if deFondo { PantallaRevisar.abrir(r, ac.kind, en: estado); return }
                     Task {
                         await registroDeRevisiones.resolver(r, kind: ac.kind)
                         await MotorSincronizacion.compartido.sincronizar()
@@ -743,6 +763,32 @@ struct VentanaPrincipal: View {
         }
 
         // El filtro del Registro por área va encima de su tabla (8m), no aquí.
+
+        // **«Fondo: Todos»** a la izquierda del +, en Ingresos y Gastos (F12
+        // nota 7), solo si la iglesia separa fondos. Los totales de arriba
+        // salen de `itemsFiltrados`, así que siguen al filtro solos.
+        if let vm = vmActual, fondos.hayFondos {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Picker("", selection: Binding(get: { vm.filtroFondo }, set: { vm.filtroFondo = $0 })) {
+                        Text(L.t("Todos", "All")).tag(String?.none)
+                        Text(fondos.general).tag(Optional(""))
+                        ForEach(fondos.fondos) { f in
+                            if f.restringido {
+                                Label(f.nombre, systemImage: "lock.fill").tag(Optional(f.id))
+                            } else {
+                                Text(f.nombre).tag(Optional(f.id))
+                            }
+                        }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Text(L.t("Fondo: ", "Fund: ")
+                         + (vm.filtroFondo.map { $0.isEmpty ? fondos.general : fondos.nombre($0) } ?? L.t("Todos", "All")))
+                }
+                .help(L.t("Filtrar por fondo", "Filter by fund"))
+            }
+        }
 
         ToolbarItem(placement: .primaryAction) {
             Button {

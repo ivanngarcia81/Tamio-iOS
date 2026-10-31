@@ -153,6 +153,25 @@ final class FondosTests: XCTestCase {
         XCTAssertEqual(g.map(\.monto), [-500_00, 5_00], "### en el General, el traspaso sale")
     }
 
+    /// F10: un aviso por restringido en negativo, no por gasto, con lo que le
+    /// falta y el último gasto que lo tocó; un libre en negativo no avisa, y
+    /// con un traspaso que lo devuelve a $0.00 el aviso se va.
+    func testElAvisoDeFondoEnNegativo() {
+        let g1 = mov(.gasto, 1_000_00, dia(2026, 10, 1), fondo: "mis")
+        let g2 = mov(.gasto, 400_00, dia(2026, 10, 5), fondo: "mis")
+        let libre = mov(.gasto, 9_000_00, dia(2026, 10, 5), fondo: "tem")
+        let a = CalculadoraFondos.avisos(fondos: [misiones, templo], movimientos: [g1, g2, libre],
+                                         traspasos: [], aperturaIglesia: 20_000_00)
+        XCTAssertEqual(a.count, 1, "### uno por fondo restringido, ninguno por el libre")
+        XCTAssertEqual(a.first?.tipo, .fondoNegativo)
+        XCTAssertEqual(a.first?.faltante, 150_00)
+        XCTAssertEqual(a.first?.movimientoId, g2.id, "### el último gasto que lo dejó así")
+        let repuesto = CalculadoraFondos.avisos(fondos: [misiones, templo], movimientos: [g1, g2, libre],
+                                                traspasos: [TraspasoFondo(fecha: dia(2026, 10, 6), de: nil, a: "mis", monto: 150_00)],
+                                                aperturaIglesia: 20_000_00)
+        XCTAssertTrue(repuesto.isEmpty, "### en $0.00 el aviso se va solo")
+    }
+
     /// El `uid` de la ligadura es la categoría: una por categoría y por iglesia.
     func testLaLigaduraEsUnaPorCategoria() {
         XCTAssertEqual(FondoCategoria.id(categoria: "misiones", iglesia: "abc"), "abc:misiones")

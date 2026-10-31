@@ -14,6 +14,9 @@ struct Aporte: Identifiable, Equatable {
     /// que no vienen de un movimiento (la maqueta, el importador antes de
     /// guardar).
     var folio: String = ""
+    /// El fondo del ingreso (null = el General): la constancia lo desglosa si
+    /// la persona dio a más de uno en el año (F9).
+    var fondo: String? = nil
 }
 
 /// Cada cuánto se espera que aporte una persona.

@@ -805,3 +805,228 @@ extension HojaPaginadaPDF {
         .frame(width: PDFExport.anchoCarta)
     }
 }
+
+// MARK: - Saldos por fondo (F8)
+
+/// **La hoja de «Saldos por fondo»** (F8 nota 3): el membrete de los reportes,
+/// la tabla por fondo cerrando en el «Saldo de tesorería», los restringidos
+/// aparte —es lo que pregunta un auditor— y los traspasos con su acta. Firmas
+/// al pie, como el Estado financiero. Vive aquí y no con los reportes del
+/// iPhone porque el Mac la imprime igual.
+struct SaldosFondoHojaPDF: HojaPaginadaPDF {
+    let r: ReporteFondos
+    let repartida: HojaRepartida
+
+    init(r: ReporteFondos, folioActa: (String?) -> String? = { _ in nil },
+         iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config) {
+        self.r = r
+        self.repartida = Self.armar(r, folioActa, iglesia).repartir()
+    }
+
+    var body: some View { juntas }
+
+    /// Medido en la vista previa: con 78 y el tipo a 66, a «Fondo» le quedaban
+    /// 36 puntos y salía «Fon…»; con 66, «$53,383…». A 72 caben las cifras de
+    /// cinco dígitos sueltas pero no las de la fila del total, en negrita. A 76
+    /// todas iguales caben, y el nombre del fondo baja a dos renglones si no
+    /// cabe en uno.
+    private static let ancho: CGFloat = 76
+
+    private static func armar(_ r: ReporteFondos, _ folioActa: (String?) -> String?,
+                              _ iglesia: ConfiguracionIglesia) -> ArmadoHoja {
+        var h = ArmadoHoja()
+        let general = L.t("Fondo general", "General fund")
+        func nombre(_ s: SaldoFondo) -> String {
+            guard let f = s.fondo else { return general }
+            return f.activo ? f.nombre : L.t("\(f.nombre) (archivado)", "\(f.nombre) (archived)")
+        }
+        func tipo(_ s: SaldoFondo) -> String {
+            guard let f = s.fondo else { return "—" }
+            return f.restringido ? L.t("Restringido", "Restricted") : L.t("Libre", "Unrestricted")
+        }
+        func signo(_ c: Centavos) -> String { c == 0 ? "—" : (c > 0 ? "+" : "−") + Money.fmt(abs(c)) }
+
+        h.poner(HStack(alignment: .top, spacing: 14) {
+            LogoMembrete()
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L.t("Saldos por fondo", "Fund balances")).font(.system(.title, design: .serif).weight(.bold))
+                Text(r.periodo).font(.headline).foregroundStyle(.secondary)
+                if !iglesia.membrete.isEmpty {
+                    Text(iglesia.membrete).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }, margen: 0)
+        h.poner(Divider())
+
+        let alEmpezar = r.anual ? L.t("AL 1 DE ENERO", "AS OF JAN 1") : L.t("SALDO ANTERIOR", "PREVIOUS")
+        h.cabecera(VStack(spacing: 0) {
+            HStack(spacing: 3) {
+                Text(L.t("FONDO", "FUND")).frame(maxWidth: .infinity, alignment: .leading)
+                Text(L.t("TIPO", "TYPE")).frame(width: 70, alignment: .leading)
+                Text(alEmpezar).frame(width: ancho, alignment: .trailing)
+                Text(L.t("ENTRADAS", "IN")).frame(width: ancho, alignment: .trailing)
+                Text(L.t("SALIDAS", "OUT")).frame(width: ancho, alignment: .trailing)
+                Text(L.t("TRASPASOS", "TRANSFERS")).frame(width: ancho, alignment: .trailing)
+                Text(L.t("SALDO FINAL", "ENDING")).frame(width: ancho, alignment: .trailing)
+            }
+            .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            .padding(.bottom, 6)
+            Divider()
+        }, de: "fondos")
+        for s in r.saldos {
+            h.poner(VStack(spacing: 0) {
+                HStack(spacing: 3) {
+                    Text(nombre(s)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(tipo(s)).lineLimit(1).foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
+                    Text(Money.saldo(s.anterior)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
+                    Text(Money.fmt(s.entradas)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
+                    Text(Money.fmt(s.salidas)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
+                    Text(signo(s.traspasos)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
+                    Text(Money.saldo(s.final)).fontWeight(.semibold)
+                        .foregroundStyle(s.final < 0 ? Paleta.negativo : .primary)
+                        .cifraEnHoja().frame(width: ancho, alignment: .trailing)
+                }
+                .font(.caption).monospacedDigit()
+                .padding(.vertical, 6)
+                Divider()
+            }, margen: 0, tabla: "fondos")
+        }
+        h.poner(HStack(spacing: 3) {
+            Text(L.t("Saldo de tesorería", "Treasury balance")).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+            Text("").frame(width: 70)
+            Text(Money.saldo(r.anterior)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
+            Text(Money.fmt(r.entradas)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
+            Text(Money.fmt(r.salidas)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
+            Text(Money.fmt(0)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
+            Text(Money.saldo(r.final)).cifraEnHoja().frame(width: ancho, alignment: .trailing)
+        }
+        .font(.caption.weight(.bold)).monospacedDigit()
+        .padding(.vertical, 7), margen: 0, tabla: "fondos")
+
+        var nota = L.t("Libre: apartado por decisión de la junta. Restringido: el donante indicó para qué se usa. Los traspasos mueven dinero entre fondos; no son ingresos ni gastos y suman $0.00.",
+                       "Unrestricted: set aside by the board. Restricted: the donor said what it’s for. Transfers move money between funds; they aren’t income or expenses and add up to $0.00.")
+        if r.pendientes > 0 {
+            nota += " " + (r.pendientes == 1
+                ? L.t("No incluye 1 movimiento del periodo que espera visto bueno.",
+                      "Excludes 1 transaction from the period awaiting approval.")
+                : L.t("No incluye \(r.pendientes) movimientos del periodo que esperan visto bueno.",
+                      "Excludes \(r.pendientes) transactions from the period awaiting approval."))
+        }
+        h.poner(Text(nota).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true),
+                margen: 10)
+
+        if !r.restringidos.isEmpty {
+            h.poner(Text(L.t("Fondos restringidos", "Restricted funds")).font(.headline), arrastra: true)
+            h.cabecera(VStack(spacing: 0) {
+                HStack {
+                    Text(L.t("FONDO", "FUND")).frame(width: 150, alignment: .leading)
+                    Text(L.t("PARA QUÉ", "PURPOSE")).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(L.t("SALDO FINAL", "ENDING")).frame(width: 100, alignment: .trailing)
+                }
+                .font(.caption2.weight(.semibold)).foregroundStyle(.secondary).padding(.bottom, 6)
+                Divider()
+            }, de: "restringidos", margen: 8)
+            for s in r.restringidos {
+                h.poner(VStack(spacing: 0) {
+                    HStack {
+                        Text(nombre(s)).lineLimit(1).frame(width: 150, alignment: .leading)
+                        Text(s.fondo?.proposito ?? "—").lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(Money.saldo(s.final)).foregroundStyle(s.final < 0 ? Paleta.negativo : .primary)
+                            .cifraEnHoja().frame(width: 100, alignment: .trailing)
+                    }
+                    .font(.caption).monospacedDigit().padding(.vertical, 6)
+                    Divider()
+                }, margen: 0, tabla: "restringidos")
+            }
+            h.poner(HStack {
+                Text(L.t("Total restringido", "Total restricted")).frame(maxWidth: .infinity, alignment: .leading)
+                Text(Money.saldo(r.restringidos.reduce(0) { $0 + $1.final })).cifraEnHoja()
+                    .frame(width: 100, alignment: .trailing)
+            }
+            .font(.caption.weight(.bold)).monospacedDigit().padding(.vertical, 7), margen: 0, tabla: "restringidos")
+        }
+
+        h.poner(Text(L.t("Traspasos del periodo", "Transfers in the period")).font(.headline), arrastra: true)
+        if r.traspasos.isEmpty {
+            h.poner(Text(L.t("Ninguno.", "None.")).font(.caption).foregroundStyle(.secondary), margen: 8)
+        } else {
+            let fecha = L.formateador(L.t("d MMM", "MMM d"))
+            h.cabecera(VStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    Text(L.t("FECHA", "DATE")).frame(width: 50, alignment: .leading)
+                    Text(L.t("DE", "FROM")).frame(width: 100, alignment: .leading)
+                    Text(L.t("A", "TO")).frame(width: 100, alignment: .leading)
+                    Text(L.t("MOTIVO", "REASON")).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(L.t("ACTA", "MINUTES")).frame(width: 90, alignment: .leading)
+                    Text(L.t("IMPORTE", "AMOUNT")).frame(width: 80, alignment: .trailing)
+                }
+                .font(.caption2.weight(.semibold)).foregroundStyle(.secondary).padding(.bottom, 6)
+                Divider()
+            }, de: "traspasos", margen: 8)
+            let fondos = r.saldos.compactMap(\.fondo)
+            func n(_ id: String?) -> String { id.flatMap { i in fondos.first { $0.id == i }?.nombre } ?? general }
+            for t in r.traspasos {
+                h.poner(VStack(spacing: 0) {
+                    HStack(spacing: 6) {
+                        Text(fecha.string(from: t.fecha).replacingOccurrences(of: ".", with: ""))
+                            .frame(width: 50, alignment: .leading)
+                        Text(n(t.de)).lineLimit(1).frame(width: 100, alignment: .leading)
+                        Text(n(t.a)).lineLimit(1).frame(width: 100, alignment: .leading)
+                        Text(t.motivo ?? "—").lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(folioActa(t.acta) ?? "—").lineLimit(1).frame(width: 90, alignment: .leading)
+                        Text(Money.fmt(t.monto)).cifraEnHoja().frame(width: 80, alignment: .trailing)
+                    }
+                    .font(.caption).monospacedDigit().padding(.vertical, 6)
+                    Divider()
+                }, margen: 0, tabla: "traspasos")
+            }
+        }
+
+        h.poner(FirmasPDF(iglesia: iglesia))
+        h.poner(PieInstitucionalPDF(iglesia: iglesia))
+        return h
+    }
+}
+
+extension View {
+    /// Una cifra en columna fija no se parte en dos renglones (ver
+    /// `cifraDeColumna` en los reportes del iPhone; esta hoja la imprime
+    /// también el Mac).
+    func cifraEnHoja() -> some View { lineLimit(1) }
+}
+
+/// **«Por fondo» dentro del Estado financiero** (F8 nota 4): después del saldo
+/// de tesorería, cada fondo con su tipo y su saldo final, y una línea con los
+/// traspasos del periodo. Sin fondos creados no se pone. La usan la hoja del
+/// iPhone y la del Mac.
+struct SeccionPorFondoPDF: View {
+    let r: ReporteFondos
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L.t("Por fondo", "By fund")).font(.headline)
+            VStack(spacing: 0) {
+                ForEach(r.saldos) { s in
+                    HStack {
+                        Text(s.fondo?.nombre ?? L.t("Fondo general", "General fund"))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(s.fondo.map { $0.restringido ? L.t("Restringido", "Restricted") : L.t("Libre", "Unrestricted") } ?? "—")
+                            .foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
+                        Text(Money.saldo(s.final)).foregroundStyle(s.final < 0 ? Paleta.negativo : .primary)
+                            .cifraEnHoja().frame(width: 130, alignment: .trailing)
+                    }
+                    .font(.subheadline).monospacedDigit().padding(.vertical, 6)
+                    Divider()
+                }
+                HStack {
+                    Text(L.t("Traspasos del periodo: \(r.traspasos.count), \(Money.fmt(r.traspasado))",
+                             "Transfers in the period: \(r.traspasos.count), \(Money.fmt(r.traspasado))"))
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .padding(.top, 6)
+            }
+        }
+    }
+}

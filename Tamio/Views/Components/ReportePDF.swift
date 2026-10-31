@@ -172,6 +172,12 @@ struct ReporteHojaPDF: HojaPaginadaPDF {
                       color: e.saldoFinal < 0 ? Paleta.negativo : Paleta.brand)
         })
 
+        // F8 nota 4: el saldo de tesorería repartido por fondo.
+        if FondosViewModel.compartido.hayFondos,
+           let r = FondosViewModel.compartido.reporte(clave: e.periodo.clave, anual: false) {
+            h.poner(SeccionPorFondoPDF(r: r))
+        }
+
         // Depósitos bancarios del periodo.
         if !e.depositos.isEmpty {
             h.poner(titulo(L.t("Depósitos bancarios", "Bank deposits")), arrastra: true)
@@ -604,6 +610,46 @@ struct ReporteAnualPDFSheet: View {
             let h = ReporteAnualHojaPDF(a: a)
             hoja = h
             pdfURL = PDFExport.render(h, nombre: "Reporte-anual-\(a.anio)")
+        }
+        .hojaDocumento()
+    }
+}
+
+/// Hoja modal de vista previa de «Saldos por fondo» (F8).
+struct SaldosFondoPDFSheet: View {
+    let r: ReporteFondos
+    @Environment(\.dismiss) private var dismiss
+    @State private var hoja: SaldosFondoHojaPDF?
+    @State private var pdfURL: URL?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if let hoja { PaginasPrevia(hoja: hoja) }
+            }
+            .background(Color(.systemGroupedBackground))
+            .scrollEdgeEffectStyle(.soft, for: .all)
+            .navigationTitle(L.t("Vista previa PDF", "PDF preview"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.t("Cerrar", "Close")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if let pdfURL {
+                        ShareLink(item: pdfURL) {
+                            Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up")
+                        }
+                        .tint(Paleta.brand)
+                    }
+                }
+            }
+        }
+        .onAppear {
+            let h = SaldosFondoHojaPDF(r: r, folioActa: FondosViewModel.compartido.folioActa)
+            hoja = h
+            pdfURL = PDFExport.render(h, nombre: L.t("Saldos-por-fondo-", "Fund-balances-")
+                                      + r.periodo.replacingOccurrences(of: " ", with: "-"))
         }
         .hojaDocumento()
     }

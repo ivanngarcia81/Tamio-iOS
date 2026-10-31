@@ -31,6 +31,9 @@ final class MovimientosViewModel {
     // Filtros de la lista.
     var busqueda = ""
     var filtroCategoria: String? = nil
+    /// **El fondo** (F12): nil = todos, "" = el Fondo general, si no el `id`.
+    /// No se borra al cambiar de tipo: un fondo es de ingresos y de gastos.
+    var filtroFondo: String? = nil
     /// Estado propio del ingreso: aún no entró en un corte.
     var soloSinDepositar = false
     /// Estado propio del gasto: se marcó para que alguien lo revise.
@@ -196,6 +199,7 @@ final class MovimientosViewModel {
         items.filter { m in
             enPeriodo(m)
             && (filtroCategoria == nil || m.categoria == filtroCategoria)
+            && (filtroFondo == nil || (m.fondo ?? "") == filtroFondo)
             && (!soloSinDepositar || m.sinDepositar)
             && (!soloPendientes || m.marcadoPendiente)
             && (busqueda.isEmpty
@@ -349,6 +353,8 @@ enum Importaciones {
     @discardableResult
     static func importar(_ movimientos: [Movimiento],
                          categoriasNuevas: [ImportadorMovimientos.CategoriaNueva],
+                         fondosNuevos: [ImportadorMovimientos.FondoNuevo] = [],
+                         decisionesFondo: [String: ImportadorMovimientos.DecisionFondo] = [:],
                          archivo: String, autor: String, autorId: String,
                          ajustarApertura: Centavos? = nil,
                          progreso: ((Int) -> Void)? = nil) async throws -> ImportacionFila {
@@ -365,6 +371,25 @@ enum Importaciones {
 
         for c in categoriasNuevas {
             await CategoriasViewModel.compartido.crear(nombre: c.nombre, tipo: c.tipo)
+        }
+
+        // **Los fondos que el archivo trae y la iglesia no tiene** (F11): los
+        // que quedaron en «Crear» se crean aquí, y sus movimientos pasan de la
+        // marca `nuevo:` al id de verdad. Deshacer la importación los deja,
+        // como a las categorías (decisión 1.f).
+        var fondosCreados: [String: String] = [:]
+        let fondos = FondosViewModel.compartido
+        for f in fondosNuevos {
+            guard case .crear(let restringido) = decisionesFondo[f.id]
+                    ?? f.propuesto.map({ .usar($0) }) ?? .crear(restringido: false) else { continue }
+            let nuevo = Fondo(nombre: f.nombre, restringido: restringido, orden: fondos.fondos.count + fondosCreados.count)
+            try? await fondos.guardar(nuevo)
+            fondosCreados[f.marca] = nuevo.id
+        }
+        let movimientos = movimientos.map { m -> Movimiento in
+            var m = m
+            if let marca = m.fondo, marca.hasPrefix("nuevo:") { m.fondo = fondosCreados[marca] }
+            return m
         }
 
         let repo = repositorioMovimientos()
