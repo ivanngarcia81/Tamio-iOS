@@ -45,6 +45,9 @@ datos y de servidor sí se puede adelantar.
 1. **Fondos.** Es lo más estructural: toca cada movimiento. El presupuesto puede
    ir por fondo y QuickBooks recibe el fondo como «Class»; si se hace al final,
    hay que volver a abrir las otras dos.
+   - **Después, las constancias anuales en el Mac** (decisión 1.e): en tanda para
+     todo el año desde Aportantes y Archivo, con el desglose por fondo de F9. Hoy el
+     Mac no hace constancias.
 2. **Exportar a QuickBooks.** Es lo que deja a una iglesia con contador quedarse
    en Tamio, o sea, ventas. Y es lo más acotado: no cambia cómo se captura nada.
 3. **Presupuesto.** Va solo, encima de categorías y fondos ya hechos.
@@ -103,7 +106,8 @@ Reportes sale igual que hoy.
 - **Al registrar un ingreso**, el fondo sale de su categoría (`fondo_categorias`)
   y, si ninguna lo dice, del General. Se puede cambiar; una vez cambiado a mano, ya
   no se mueve al cambiar la categoría (diseño).
-- **Al registrar un gasto**, el General por omisión. Se puede cambiar.
+- **Al registrar un gasto**, el General por omisión, aunque su categoría esté
+  ligada a un fondo (decisión 1.g). Se puede cambiar.
 - **Un restringido no debería quedar en negativo**: se avisa al guardar y en Por
   revisar («Fondo restringido en negativo»). Avisar, no impedir (decisión 1.b).
 - **Importar movimientos (CSV):** columna opcional «Fondo»; los fondos que Tamio no
@@ -137,11 +141,25 @@ Reportes sale igual que hoy.
   Mac no hace constancias; el diseño las dibujó en tanda para todo el año desde
   Aportantes y Archivo, y recomienda que sí («en enero las constancias salen en
   tanda y eso se hace en el Mac»). Es una función entera nueva, aparte de los
-  fondos. Recomiendo **sí, pero como trabajo propio después de los fondos**.
+  fondos. **DECIDIDO por Iván el 31-oct: sí, como trabajo propio después de los
+  fondos** (va en «El orden», abajo de 1). El dibujo de F9 en el Mac es la forma.
 - **1.f ¿Deshacer una importación borra los fondos que creó? (nueva, F11).** El
   diseño dice que sí, si se quedaron sin movimientos. Con las categorías decidimos lo
-  contrario el 31-oct (se quedan). Recomiendo **lo mismo que las categorías: se
-  quedan**, por coherencia y porque alguien pudo usarlos después.
+  contrario el 31-oct (se quedan). **DECIDIDO por Iván el 31-oct: se quedan, como
+  las categorías**, por coherencia y porque alguien pudo usarlos después. La nota 5
+  de F10–F12 del lienzo ya lo dice así.
+- **1.g ¿De qué fondo sale un gasto si no se elige? (nueva, la trae el diseño).**
+  Arriba dice «el General por omisión», pero el diseño (F2 y F3) toma el fondo de la
+  categoría también en los gastos: «Ayuda social» → Benevolencia es lo que dispara el
+  aviso de F3. Recomiendo: **el General, salvo que la categoría del gasto esté ligada
+  a un fondo** en `fondo_categorias`. Así los restringidos gastan de lo suyo sin
+  elegirlo cada vez. **DECIDIDO por Iván el 31-oct: del General**, siempre, aunque
+  la categoría esté ligada a un fondo; quien captura lo cambia si hace falta. El
+  ligado de F2 solo decide el fondo de los **ingresos**. Para el diseño, dos
+  retoques al implementar: el texto de F2 pasa a «Un ingreso de estas categorías
+  entra a este fondo sin preguntar» (decía «ingreso o gasto»), y en F3 el gasto de
+  «Ayuda social» sale en el General hasta que se elige Benevolencia; el aviso de
+  restringido en negativo sale igual al elegirlo.
 
 ### Cómo se verifica
 Unitarias del saldo por fondo (apertura derivada del General, traspasos que no
