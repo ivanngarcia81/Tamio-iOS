@@ -6,6 +6,10 @@ import SwiftUI
 /// (GRDB) solo cambia la implementación sin tocar esta vista.
 struct MovimientosView: View {
     @State private var vm: MovimientosViewModel
+    @State private var fondos = FondosViewModel.compartido
+    /// El aviso de restringido en negativo tras cambiar el fondo desde el ⋯,
+    /// con el movimiento como estaba para «Deshacer» (F3 nota 6).
+    @State private var avisoFondo: (texto: String, antes: Movimiento)?
     @State private var abierto: Movimiento?
     @State private var hoja: HojaMov?
     @State private var mostrarFiltros = false
@@ -128,6 +132,17 @@ struct MovimientosView: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(errorComprobante ?? "")
+            }
+            .alert(L.t("Fondo restringido en negativo", "Restricted fund below zero"),
+                   isPresented: Binding(get: { avisoFondo != nil }, set: { if !$0 { avisoFondo = nil } })) {
+                Button(L.t("Deshacer", "Undo")) {
+                    if let antes = avisoFondo?.antes {
+                        Task { await vm.actualizar(antes); await fondos.cargarSaldos() }
+                    }
+                }
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(avisoFondo?.texto ?? "")
             }
     }
 
@@ -462,6 +477,21 @@ struct MovimientosView: View {
     }
 
     /// Marcar o desmarcar un gasto para revisar, desde el ⋯ de su tarjeta.
+    /// Cambia el fondo al momento. Si deja un restringido en negativo, lo dice
+    /// con «Deshacer» en vez de impedirlo (F3 nota 6).
+    private func cambiarFondo(_ m: Movimiento, a nuevo: String?) {
+        guard nuevo != m.fondo else { return }
+        var actualizado = m
+        actualizado.fondo = nuevo
+        Task {
+            await fondos.cargarSaldos()
+            let aviso = fondos.avisoRestringido(fondo: nuevo, tipo: m.tipo, monto: m.monto, original: m)
+            await vm.actualizar(actualizado)
+            await fondos.cargarSaldos()
+            if let aviso { avisoFondo = (aviso, m) }
+        }
+    }
+
     private func alternarPendiente(_ m: Movimiento) {
         var actualizado = m
         actualizado.marcadoPendiente.toggle()
@@ -1184,6 +1214,25 @@ struct MovimientosView: View {
         if m.comprobante == nil {
             Button { comprobantePara = m } label: {
                 Label(L.t("Adjuntar comprobante", "Attach receipt"), systemImage: "paperclip")
+            }
+        }
+        // F3 nota 6: el fondo, con el actual marcado y candado en los
+        // restringidos. Solo si la iglesia separa fondos.
+        if fondos.hayFondos {
+            Menu {
+                Picker(L.t("Fondo", "Fund"), selection: Binding(get: { m.fondo ?? "" },
+                                                                 set: { cambiarFondo(m, a: $0.isEmpty ? nil : $0) })) {
+                    Text(L.t("Fondo general", "General fund")).tag("")
+                    ForEach(fondos.activos + fondos.fondos.filter { !$0.activo && $0.id == m.fondo }) { f in
+                        if f.restringido {
+                            Label(f.nombre, systemImage: "lock.fill").tag(f.id)
+                        } else {
+                            Text(f.nombre).tag(f.id)
+                        }
+                    }
+                }
+            } label: {
+                Label(L.t("Fondo", "Fund"), systemImage: "banknote")
             }
         }
         if !m.esIngreso {

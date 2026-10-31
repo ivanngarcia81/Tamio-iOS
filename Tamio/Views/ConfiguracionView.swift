@@ -1994,7 +1994,7 @@ struct ListaFondosIOS: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(L.t("Saldo de tesorería", "Treasury balance"))
                             .font(.subheadline).foregroundStyle(.secondary)
-                        Text(Money.fmt(vm.saldoTesoreria))
+                        Text(Money.saldo(vm.saldoTesoreria))
                             .font(.title.weight(.bold)).monospacedDigit()
                             .foregroundStyle(vm.saldoTesoreria < 0 ? Paleta.negativo : .primary)
                         Text(activos.count == 1 ? L.t("Repartido en 1 fondo", "Split across 1 fund")
@@ -2013,8 +2013,8 @@ struct ListaFondosIOS: View {
                     if let f = s.fondo {
                         Section {
                             Label {
-                                Text(L.t("**\(f.nombre) está en \(Money.fmt(s.final)).** Es restringido: el dinero de otro fondo no debería cubrirlo.",
-                                         "**\(f.nombre) is at \(Money.fmt(s.final)).** It’s restricted: money from another fund shouldn’t cover it."))
+                                Text(L.t("**\(f.nombre) está en \(Money.saldo(s.final)).** Es restringido: el dinero de otro fondo no debería cubrirlo.",
+                                         "**\(f.nombre) is at \(Money.saldo(s.final)).** It’s restricted: money from another fund shouldn’t cover it."))
                                     .font(.subheadline)
                             } icon: {
                                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paleta.aviso)
@@ -2101,7 +2101,7 @@ struct ListaFondosIOS: View {
     }
 
     private func cifra(_ c: Centavos) -> some View {
-        Text(Money.fmt(c)).monospacedDigit()
+        Text(Money.saldo(c)).monospacedDigit()
             .foregroundStyle(c < 0 ? Paleta.negativo : .primary)
     }
 
@@ -2222,8 +2222,8 @@ struct FichaFondoIOS: View {
                     }
                 } footer: {
                     if usos > 0 && original.activo {
-                        Text(L.t("Tiene \(usos) movimientos: no se borra, se archiva. Para archivarlo, el saldo tiene que quedar en $0.00; hoy tiene \(Money.fmt(saldoHoy)).",
-                                 "It has \(usos) transactions, so it can’t be deleted, only archived. To archive it, its balance must be $0.00; today it’s \(Money.fmt(saldoHoy))."))
+                        Text(L.t("Tiene \(usos) movimientos: no se borra, se archiva. Para archivarlo, el saldo tiene que quedar en $0.00; hoy tiene \(Money.saldo(saldoHoy)).",
+                                 "It has \(usos) transactions, so it can’t be deleted, only archived. To archive it, its balance must be $0.00; today it’s \(Money.saldo(saldoHoy))."))
                     }
                 }
             }
@@ -2414,6 +2414,63 @@ private struct SeccionFondos: View {
                 FichaFondoIOS(original: nil, puedeEscribir: puedeEscribir) { creando = false }
             }
             .presentationSizing(.form)
+        }
+    }
+}
+
+// MARK: - El fondo al capturar (F3)
+
+/// **La fila «Fondo» de la hoja de alta, la ficha y los recurrentes**, justo
+/// debajo de Categoría y solo si la iglesia separa fondos (F3 nota 1). Viene
+/// elegida por la categoría y lo dice («Por la categoría»); tocarla la fija.
+/// En un gasto que deja un restringido por debajo de $0.00, el aviso con el
+/// saldo que quedaría: avisa, no bloquea (nota 2).
+struct FilaFondoIOS: View {
+    @Binding var fondo: String?
+    /// La persona eligió a mano: ya no se mueve al cambiar la categoría.
+    @Binding var tocado: Bool
+    let tipo: TipoMovimiento
+    let monto: Centavos
+    /// El movimiento que se edita, si es una edición: su importe ya cuenta en
+    /// el saldo de hoy y no se resta dos veces.
+    var original: Movimiento? = nil
+
+    @State private var vm = FondosViewModel.compartido
+
+    /// Los activos y, si el que lleva es uno archivado, ese también: si no,
+    /// el selector lo enseñaría vacío.
+    private var opciones: [Fondo] {
+        vm.activos + vm.fondos.filter { !$0.activo && $0.id == fondo }
+    }
+
+    var body: some View {
+        Picker(selection: Binding(get: { fondo ?? "" },
+                                  set: { fondo = $0.isEmpty ? nil : $0; tocado = true })) {
+            Text(L.t("Fondo general", "General fund")).tag("")
+            ForEach(opciones) { f in
+                // El candado en los restringidos (F3 nota 6): no depende del color.
+                if f.restringido {
+                    Label(f.nombre, systemImage: "lock.fill").tag(f.id)
+                } else {
+                    Text(f.nombre).tag(f.id)
+                }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L.t("Fondo", "Fund"))
+                if !tocado && fondo != nil {
+                    Text(L.t("Por la categoría", "From the category"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .pickerStyle(.menu)
+        if let aviso = vm.avisoRestringido(fondo: fondo, tipo: tipo, monto: monto, original: original) {
+            Label {
+                Text(aviso).font(.footnote)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paleta.aviso)
+            }
         }
     }
 }

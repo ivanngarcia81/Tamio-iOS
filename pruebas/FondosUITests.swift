@@ -67,6 +67,22 @@ final class FondosUITests: XCTestCase {
         foto("fondos-5-ficha")
         XCTAssertTrue(app.staticTexts["Categorías que le llevan dinero"].exists
                       || app.staticTexts["CATEGORÍAS QUE LE LLEVAN DINERO"].exists)
+
+        // F3: un gasto de Misiones toma ese fondo solo, y uno de $2,000 deja
+        // el restringido de $1,250 en −$750: avisa, no bloquea.
+        app.tabBars.buttons["Inicio"].tap(); sleep(2)
+        app.buttons["Nuevo"].firstMatch.tap(); sleep(2)
+        app.buttons["Gasto"].firstMatch.tap(); sleep(1)
+        app.typeText("2000")
+        let categoria = boton("Categoría")
+        XCTAssertTrue(categoria.waitForExistence(timeout: 5))
+        categoria.tap(); sleep(2)
+        foto("fondos-6a-categorias")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Misiones")).firstMatch.tap(); sleep(2)
+        foto("fondos-6-gasto")
+        XCTAssertTrue(app.staticTexts["Por la categoría"].exists, "### el fondo no vino de la categoría")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "queda en")).firstMatch.exists,
+                      "### no avisa del restringido en negativo")
     }
 
     /// El iPad: Configuración › Fondos en el panel, «+» abre la hoja y tocar el

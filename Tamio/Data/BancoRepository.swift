@@ -733,6 +733,8 @@ enum BancoRepository {
             pagadoA: gasto ? p.descripcion : nil)
         m.estadoRevision = .pendiente
         m.incluidoEnCorte = false
+        // El fondo de la categoría sugerida, como al capturar (F3 nota 4).
+        m.fondo = await MainActor.run { FondosViewModel.compartido.fondoPorOmision(categoria: categoria) }
         try await crearYEmparejar(m, con: linea)
     }
 
@@ -752,7 +754,7 @@ enum BancoRepository {
         // de zona la movería al anterior.
         let dia = (Fechas.diaDeCalendario(linea.fecha) ?? Date()).addingTimeInterval(12 * 3600)
         let categoria = (BancoCategoria.info("BANK_FEES")?.tamio ?? .varios).rawValue
-        let m = Movimiento(
+        var m = Movimiento(
             id: UUID().uuidString, tipo: .gasto, categoria: categoria, persona: quien, folio: "",
             metodo: L.t("Domiciliado", "Direct debit"), monto: comision, hora: "12:00", fecha: dia,
             registradoPor: autor, miembro: nil, categoriaCompleta: categoria,
@@ -761,6 +763,7 @@ enum BancoRepository {
                                    detalle: L.t("Comisión de la pareja con \(a.titulo)",
                                                 "Fee from the match with \(a.titulo)"))],
             pagadoA: quien)
+        m.fondo = await MainActor.run { FondosViewModel.compartido.fondoPorOmision(categoria: categoria) }
         try await repositorioMovimientos().crear(m)
         try await subir(m.id)
         try await emparejar(linea, con: a, comision: m.id)

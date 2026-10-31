@@ -23,6 +23,7 @@ struct RevisarView: View {
     @State private var verArchivados = false
     /// El movimiento de cada asunto, para la cabecera y «Antes de aprobar».
     @State private var movimientos: [String: Movimiento] = [:]
+    @State private var fondos = FondosViewModel.compartido
     /// La línea del banco de cada asunto: la del movimiento o, en un ingreso
     /// en efectivo, la del depósito de su corte.
     @State private var lineas: [String: BancoLineaFila] = [:]
@@ -118,6 +119,7 @@ struct RevisarView: View {
             }
         }
         .task { await vm.cargar() }
+        .task { await fondos.cargar() }
         // Por CONTENIDO y no por id: editar el importe o adjuntar el
         // comprobante no cambia el id del asunto, y la ficha se quedaba vieja.
         .task(id: vm.todos) { await cargarMovimientos() }
@@ -404,9 +406,16 @@ struct RevisarView: View {
             let tercero: DatoFranja = m.esIngreso
                 ? .init(rotulo: L.t("Banco", "Bank"), valor: lineas[a.id].map { Fechas.diaLegibleCorto($0.fecha) } ?? L.t("Aún no", "Not yet"))
                 : .init(rotulo: L.t("Recibo", "Receipt"), valor: m.comprobante == nil ? L.t("Falta", "Missing") : L.t("Adjunto", "Attached"))
-            return [.init(rotulo: L.t("Categoría", "Category"), valor: cat.isEmpty ? "—" : cat),
+            var datos: [DatoFranja] = [.init(rotulo: L.t("Categoría", "Category"), valor: cat.isEmpty ? "—" : cat),
                     .init(rotulo: L.t("Tipo", "Type"), valor: m.esIngreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense")),
                     tercero]
+            // F3 nota 3: con fondos, la franja pasa a cuatro datos. Se cambia
+            // desde el ⋯ de la tarjeta, y cambiarlo no aprueba el movimiento.
+            if fondos.hayFondos {
+                datos.insert(.init(rotulo: L.t("Fondo", "Fund"),
+                                   valor: fondos.fondo(m.fondo)?.nombre ?? L.t("General", "General")), at: 1)
+            }
+            return datos
         }()
         let detalle: String? = {
             guard let m else { return a.detalleLista.isEmpty ? nil : a.detalleLista }

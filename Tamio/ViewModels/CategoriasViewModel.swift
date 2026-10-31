@@ -335,6 +335,22 @@ final class FondosViewModel {
     func saldo(_ id: String?) -> SaldoFondo? { saldos.first { $0.id == (id ?? "") } }
     var saldoTesoreria: Centavos { saldos.reduce(0) { $0 + $1.final } }
 
+    /// **El aviso de restringido en negativo al capturar** (F3 nota 2), o nil
+    /// si no toca: solo gastos, solo restringidos, solo si quedaría por debajo
+    /// de $0.00. Al editar, el importe de antes ya cuenta en el saldo y no se
+    /// resta dos veces. Avisa, no bloquea.
+    func avisoRestringido(fondo: String?, tipo: TipoMovimiento, monto: Centavos,
+                          original: Movimiento? = nil) -> String? {
+        guard tipo == .gasto, monto > 0, let id = fondo, let f = self.fondo(id), f.restringido,
+              let s = saldo(id) else { return nil }
+        var base = s.final
+        if let o = original, o.fondo == id, o.tipo == .gasto, o.estadoRevision == .aprobado { base += o.monto }
+        let queda = base - monto
+        guard queda < 0 else { return nil }
+        return L.t("Con este gasto, \(f.nombre) queda en \(Money.saldo(queda)). Es un fondo restringido. Puedes guardarlo igual.",
+                   "This expense leaves \(f.nombre) at \(Money.saldo(queda)). It’s a restricted fund. You can still save it.")
+    }
+
     /// El fondo al que hoy va esta categoría, si va a alguno.
     func fondoDe(categoria: String) -> String? {
         let clave = Catalogos.categoriaGuardable(categoria)

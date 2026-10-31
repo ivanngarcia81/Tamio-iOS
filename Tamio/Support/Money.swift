@@ -31,6 +31,14 @@ enum Money {
         return moneda.simbolo + cuerpo
     }
 
+    /// **Un saldo que puede ser negativo**, con el signo delante del símbolo:
+    /// «−$750.00» y no el «$-750.00» de `fmt` (diseño de fondos, F1 y F3). Se
+    /// usa donde se lee un saldo; los campos que se editan siguen con `fmt`,
+    /// que es lo que `desdeTexto` vuelve a leer.
+    static func saldo(_ cents: Centavos) -> String {
+        cents < 0 ? "−" + fmt(-cents) : fmt(cents)
+    }
+
     /// Importe con la dirección del dinero al frente: "+$1,200.00" para un
     /// ingreso, "−$3,410.50" para un gasto. En una tesorería la dirección es lo
     /// primero que se escanea, así que va en TODAS las listas y detalles, no

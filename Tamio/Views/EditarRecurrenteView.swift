@@ -21,6 +21,10 @@ struct EditarRecurrenteView: View {
     @State private var importe: String
     @State private var dia: Int
     @State private var confirmarParada = false
+    /// El fondo que heredan los meses que se generen (F3 nota 7). Cambiarlo no
+    /// toca los ya creados.
+    @State private var fondo: String?
+    @State private var fondos = FondosViewModel.compartido
 
     init(recurrente: MovimientoRecurrente,
          onGuardar: @escaping (MovimientoRecurrente) -> Void,
@@ -31,6 +35,7 @@ struct EditarRecurrenteView: View {
         _concepto = State(initialValue: recurrente.nota ?? "")
         _importe = State(initialValue: NuevoMovimientoView.aTexto(recurrente.monto))
         _dia = State(initialValue: recurrente.dia)
+        _fondo = State(initialValue: recurrente.fondo)
     }
 
     /// Se enciende al intentar guardar, no al abrir.
@@ -66,6 +71,11 @@ struct EditarRecurrenteView: View {
                 Section {
                     LabeledContent(L.t("Categoría", "Category"),
                                    value: recurrente.categoriaCompleta)
+                    if fondos.hayFondos {
+                        // Sin aviso de negativo (monto 0): la serie es de los
+                        // meses que vienen, no de hoy.
+                        FilaFondoIOS(fondo: $fondo, tocado: .constant(true), tipo: recurrente.tipo, monto: 0)
+                    }
                     LabeledContent(L.t("Método", "Method"), value: recurrente.metodo)
                     if let pagadoA = recurrente.pagadoA, !pagadoA.isEmpty {
                         LabeledContent(L.t("Pagado a", "Paid to"), value: pagadoA)
@@ -116,6 +126,7 @@ struct EditarRecurrenteView: View {
         }
         // Se rellena y se guarda: familia formulario, como las otras veinte.
         .hojaFormulario()
+        .task { await fondos.cargar() }
     }
 
     private func guardar() {
@@ -124,6 +135,7 @@ struct EditarRecurrenteView: View {
         editado.nota = concepto.isEmpty ? nil : concepto
         editado.monto = monto
         editado.dia = dia
+        if fondos.hayFondos { editado.fondo = fondo }
         onGuardar(editado)
         dismiss()
     }

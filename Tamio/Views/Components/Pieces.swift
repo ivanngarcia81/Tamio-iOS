@@ -972,11 +972,22 @@ struct TarjetaLista<Icono: View, Acciones: View>: View {
                 // —«Transferencia SPEI», «Promedio por aporte»—, tres columnas
                 // iguales donde el rótulo y el valor bajan de renglón por sus
                 // espacios en vez de cortarse.
-                ViewThatFits(in: .horizontal) {
-                    filaFranja(ajustada: true)
-                    filaFranja(ajustada: false)
+                // **Cuatro datos, dos por fila** (Por revisar con fondos, F3
+                // nota 3): cuatro columnas no caben en un teléfono.
+                if franja.count == 4 {
+                    VStack(spacing: 10) {
+                        filaFranja(Array(franja.prefix(2)), ajustada: false)
+                        Rectangle().fill(c.raya).frame(height: 1)
+                        filaFranja(Array(franja.suffix(2)), ajustada: false)
+                    }
+                    .padding(.vertical, 12)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        filaFranja(franja, ajustada: true)
+                        filaFranja(franja, ajustada: false)
+                    }
+                    .padding(.vertical, 12)
                 }
-                .padding(.vertical, 12)
             }
         }
         .padding(.horizontal, 20)
@@ -988,10 +999,10 @@ struct TarjetaLista<Icono: View, Acciones: View>: View {
     /// **Alineados por el valor, no por el rótulo.** «Faltas seguidas» o
     /// «Promedio por aporte» ocupan dos renglones, y arriba alineados dejaban
     /// su valor más abajo que los otros.
-    private func filaFranja(ajustada: Bool) -> some View {
+    private func filaFranja(_ datos: [DatoFranja], ajustada: Bool) -> some View {
         let c = coloresFranja
         return HStack(alignment: .lastTextBaseline, spacing: ajustada ? 0 : 12) {
-            ForEach(Array(franja.enumerated()), id: \.offset) { i, d in
+            ForEach(Array(datos.enumerated()), id: \.offset) { i, d in
                 if i > 0 {
                     if ajustada { Spacer(minLength: 10) }
                     Rectangle().fill(c.raya).frame(width: 1, height: 36)

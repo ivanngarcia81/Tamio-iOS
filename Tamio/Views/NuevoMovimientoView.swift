@@ -29,6 +29,11 @@ struct NuevoMovimientoView: View {
     /// existía en Supabase y se conservaba al editar, pero la hoja nunca la
     /// pedía: no había forma de capturarla.
     @State private var subcategoria: String
+    /// De qué fondo es; nil = el General (F3). Viene de la categoría hasta que
+    /// alguien lo elige a mano (`fondoTocado`).
+    @State private var fondo: String?
+    @State private var fondoTocado: Bool
+    @State private var fondos = FondosViewModel.compartido
     @State private var fecha: Date
     @State private var metodo: String
     @State private var concepto: String
@@ -95,8 +100,13 @@ struct NuevoMovimientoView: View {
         // aviso. **Los paréntesis importan**: sin ellos el `.map` se aplica al
         // `String` —recorriendo sus CARACTERES— y no al opcional.
         let heredada = (existente?.categoria).map(Catalogos.categoriaGuardable)
-        _categoria = State(initialValue: heredada
-                           ?? (t == .ingreso ? (Catalogos.clavesDeCategoria(t).first ?? "") : ""))
+        let catInicial = heredada ?? (t == .ingreso ? (Catalogos.clavesDeCategoria(t).first ?? "") : "")
+        _categoria = State(initialValue: catInicial)
+        // Editar no mueve el fondo de un movimiento que ya tiene uno: cuenta
+        // como elegido.
+        _fondo = State(initialValue: existente.map { $0.fondo }
+                       ?? FondosViewModel.compartido.fondoPorOmision(categoria: catInicial))
+        _fondoTocado = State(initialValue: existente != nil)
         _subcategoria = State(initialValue: existente?.subcategoria ?? "")
         _fecha = State(initialValue: existente?.fecha ?? Date())
         _metodo = State(initialValue: existente?.metodo ?? (Catalogos.metodos.first ?? ""))
@@ -117,6 +127,8 @@ struct NuevoMovimientoView: View {
             // La que propone la categoría de Plaid; sin propuesta, vacía y
             // pedida en naranja: aquí no vale la primera del catálogo.
             _categoria = State(initialValue: b.categoria)
+            // «Crear gasto» propone el fondo de la categoría sugerida (F3 nota 4).
+            _fondo = State(initialValue: FondosViewModel.compartido.fondoPorOmision(categoria: b.categoria))
             _metodo = State(initialValue: b.metodo)
             _pagadoA = State(initialValue: t == .gasto ? b.descripcion : "")
             _concepto = State(initialValue: t == .ingreso ? b.descripcion : "")
@@ -309,6 +321,9 @@ struct NuevoMovimientoView: View {
             .onChange(of: tipo) { _, nuevo in
                 categoria = nuevo == .ingreso ? (Catalogos.clavesDeCategoria(nuevo).first ?? "") : ""
             }
+            .onChange(of: categoria) { _, nueva in
+                if !fondoTocado { fondo = fondos.fondoPorOmision(categoria: nueva) }
+            }
             .onChange(of: aportante) { _, _ in
                 if sinAportante { darConstanciaAnual = false }
             }
@@ -354,6 +369,7 @@ struct NuevoMovimientoView: View {
         // Desde el banco el importe ya viene puesto: el teclado taparía la
         // mitad de la hoja para no escribir nada.
         .onAppear { if !editando && desdeBanco == nil { importeEnfocado = true } }
+        .task { await fondos.cargarSaldos() }
         .task {
             // Si falla, el selector se queda con "Sin asignar" y la opción de
             // escribir el nombre a mano, que sigue sirviendo sin red.
@@ -367,6 +383,10 @@ struct NuevoMovimientoView: View {
     private var seccionDetalle: some View {
         Section(header: Text(L.t("DETALLE", "DETAILS"))) {
             pickerCategoria
+            if fondos.hayFondos {
+                FilaFondoIOS(fondo: $fondo, tocado: $fondoTocado, tipo: tipo,
+                             monto: montoTecleado ?? 0, original: existente)
+            }
             TextField(L.t("Subcategoría · opcional", "Subcategory · optional"), text: $subcategoria)
                     // Rótulo largo: como etiqueta a la izquierda se
                     // recortaba ("Place of issue · opti…"), así que se
@@ -686,7 +706,11 @@ struct NuevoMovimientoView: View {
             // viejo apuntando a otra persona sería peor que no tenerlo.
             memberUid: memberUidElegido,
             subcategoria: subcategoriaLimpia,
-            aportanteNombre: aportanteNombreElegido
+            aportanteNombre: aportanteNombreElegido,
+            // El fondo sí se edita: va lo que diga la fila. Si la fila no sale
+            // (la iglesia no separa fondos), se conserva el que tuviera.
+            importacion: existente?.importacion,
+            fondo: fondos.hayFondos ? fondo : existente?.fondo
         )
     }
 
@@ -732,6 +756,8 @@ struct NuevoMovimientoView: View {
         // Reinicia el formulario sin cerrar la hoja
         importe = ""
         categoria = tipo == .ingreso ? (Catalogos.clavesDeCategoria(tipo).first ?? "") : ""
+        fondoTocado = false
+        fondo = fondos.fondoPorOmision(categoria: categoria)
         subcategoria = ""
         fecha = Date()
         metodo = "Efectivo"

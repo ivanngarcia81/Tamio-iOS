@@ -42,6 +42,15 @@ struct MovimientoDetalle: View {
     /// Lo que el servidor apuntó de este movimiento (altas, ediciones,
     /// aprobaciones…), ya bajado a la base.
     @State private var eventos: [EventoMovimiento] = []
+    @State private var fondos = FondosViewModel.compartido
+
+    /// «Fondo general» o el nombre del fondo, con «(restringido)» si lo es.
+    /// Solo sale si la iglesia separa fondos (F3 nota 9).
+    private var nombreFondo: String? {
+        guard fondos.hayFondos else { return nil }
+        guard let f = fondos.fondo(m.fondo) else { return L.t("Fondo general", "General fund") }
+        return f.restringido ? L.t("\(f.nombre) (restringido)", "\(f.nombre) (restricted)") : f.nombre
+    }
     /// En iPad el detalle es una COLUMNA, no la pantalla: una barra inferior
     /// propia ahí quedaría bajo la columna de la lista y compartiendo borde con
     /// ella. Las acciones se quedan donde están. Es la misma frontera que en
@@ -66,6 +75,7 @@ struct MovimientoDetalle: View {
         .scrollEdgeEffectStyle(.soft, for: .all)
         .toolbar { barra }
         .task(id: m) { cargarRecorrido() }
+        .task { await fondos.cargar() }
         // Una edición se apunta en el servidor y baja en la vuelta siguiente:
         // sin esto, la ficha abierta no la enseñaba hasta volver a entrar.
         .onChange(of: MotorSincronizacion.compartido.ultimaSincronizacion) { cargarRecorrido() }
@@ -307,6 +317,10 @@ struct MovimientoDetalle: View {
                          value: m.categoriaCompleta.components(separatedBy: " · ").enumerated()
                             .map { $0.offset == 0 ? Catalogos.etiquetaDeCategoria($0.element) : $0.element }
                             .joined(separator: " · "))
+                if let nombreFondo {
+                    Divider()
+                    FieldRow(label: L.t("Fondo", "Fund"), value: nombreFondo)
+                }
                 if m.repiteMensual {
                     Divider()
                     FieldRow(label: L.t("Periodicidad", "Recurrence"),
@@ -621,6 +635,7 @@ extension MovimientoDetalle {
         ]
         // Lo que el diseño no pinta y la columna guarda, entra igual.
         if let rfc = m.rfc, !rfc.isEmpty { datos.append((L.t("ID fiscal", "Tax ID"), rfc, false)) }
+        if let nombreFondo { datos.append((L.t("Fondo", "Fund"), nombreFondo, false)) }
         return datos
     }
 

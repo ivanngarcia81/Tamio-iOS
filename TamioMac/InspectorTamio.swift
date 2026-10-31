@@ -131,6 +131,9 @@ struct InspectorTamio: View {
         .tarjetaMac(14)
         .padding(.top, 14)
 
+        // F3 nota 5: el fondo, debajo de lo de arriba, y se cambia aquí mismo.
+        FondoInspectorMac(m: m).padding(.top, 10)
+
         // M4: con qué línea del banco casa, o que todavía no llega.
         VistoEnBancoMac(id: m.id).padding(.top, 14)
 
@@ -722,5 +725,60 @@ private struct HistorialMovimientoMac: View {
     private var linea: BancoLineaFila? {
         guard Permisos.vigentes(sesion).veBanco else { return nil }
         return marcas.vistos[m.id] ?? corte?.depositoId.flatMap { marcas.vistos[$0] }
+    }
+}
+
+// MARK: - El fondo de un movimiento (F3)
+
+/// **El menú «Fondo» de la ficha del inspector** (F3 nota 5). Cambiarlo guarda
+/// el movimiento: es la forma de arreglar un restringido en negativo sin abrir
+/// nada más (F10). Solo sale si la iglesia separa fondos; en solo lectura, el
+/// menú apagado.
+private struct FondoInspectorMac: View {
+    let m: Movimiento
+    @Environment(EstadoVentana.self) private var estado
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var fondos = FondosViewModel.compartido
+    @State private var fondo: String?
+    @State private var tocado = true
+    @State private var listo = false
+
+    var body: some View {
+        if fondos.hayFondos {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    Text(L.t("Fondo", "Fund"))
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
+                        .frame(minWidth: 104, alignment: .leading)
+                    SelectorFondoMac(fondo: $fondo, tocado: $tocado)
+                        .disabled(!Permisos.vigentes(sesion).escribe)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 6)
+                .tarjetaMac(14)
+                if let aviso = fondos.avisoRestringido(fondo: fondo, tipo: m.tipo, monto: m.monto, original: m) {
+                    Label(aviso, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11.5)).foregroundStyle(Paleta.aviso)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .task(id: m.id) {
+                listo = false
+                fondo = m.fondo
+                await fondos.cargarSaldos()
+                listo = true
+            }
+            .onChange(of: fondo) { _, nuevo in
+                guard listo, nuevo != m.fondo else { return }
+                var cambiado = m
+                cambiado.fondo = nuevo
+                Task {
+                    try? await repositorioMovimientos().actualizar(cambiado)
+                    estado.recargar()
+                    await fondos.cargarSaldos()
+                    await MotorSincronizacion.compartido.sincronizar()
+                }
+            }
+        }
     }
 }

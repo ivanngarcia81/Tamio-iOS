@@ -14,6 +14,7 @@ struct TablaMovimientos: View {
     @Binding var seleccion: Set<Movimiento.ID>
     /// «Visto en el banco» (M4): la columna Banco, solo con un banco conectado.
     @State private var marcas = MarcasBancoMac.compartido
+    @State private var fondos = FondosViewModel.compartido
 
     /// **Quién puede borrar, y por qué se pregunta.** El permiso vive en
     /// Supabase con un disparador que deshace la baja de un tesorero sin él;
@@ -51,6 +52,7 @@ struct TablaMovimientos: View {
     var body: some View {
         VStack(spacing: 14) {
             FranjaKPIMac(kpis: kpis)
+                .task(id: estado.recarga) { await fondos.cargar() }
             ViewThatFits(in: .horizontal) {
                 tabla(estrecha: false)
                     .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
@@ -135,6 +137,24 @@ struct TablaMovimientos: View {
                     Text(Catalogos.etiquetaDeMetodo(m.metodo)).font(.system(size: 13))
                 }
                 .width(min: 88, ideal: 120, max: 160)
+            }
+
+            // F3 nota 5: el fondo, con el General en gris. Solo si la iglesia
+            // separa fondos, y se suelta en la ventana estrecha como el método.
+            if !estrecha && fondos.hayFondos {
+                TableColumn(L.t("Fondo", "Fund")) { m in
+                    if let f = fondos.fondo(m.fondo) {
+                        HStack(spacing: 4) {
+                            if f.restringido { Image(systemName: "lock.fill").font(.system(size: 10)) }
+                            Text(f.nombre)
+                        }
+                        .font(.system(size: 13))
+                        .foregroundStyle(f.restringido ? Paleta.morado : .primary)
+                    } else {
+                        Text(L.t("General", "General")).font(.system(size: 13)).foregroundStyle(.secondary)
+                    }
+                }
+                .width(min: 80, ideal: 110, max: 160)
             }
 
             TableColumn(L.t("Estado", "Status"), value: \.ordenDeEstado) { m in

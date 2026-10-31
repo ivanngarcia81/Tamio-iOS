@@ -1955,8 +1955,8 @@ struct SeccionFondosMac: View {
                 ForEach(vm.saldos.filter(\.restringidoEnNegativo)) { s in
                     if let f = s.fondo {
                         Label {
-                            Text(L.t("**\(f.nombre) está en \(Money.fmt(s.final)).** Es restringido: el dinero de otro fondo no debería cubrirlo.",
-                                     "**\(f.nombre) is at \(Money.fmt(s.final)).** It’s restricted: money from another fund shouldn’t cover it."))
+                            Text(L.t("**\(f.nombre) está en \(Money.saldo(s.final)).** Es restringido: el dinero de otro fondo no debería cubrirlo.",
+                                     "**\(f.nombre) is at \(Money.saldo(s.final)).** It’s restricted: money from another fund shouldn’t cover it."))
                                 .font(.system(size: 12.5))
                         } icon: {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paleta.aviso)
@@ -2027,7 +2027,7 @@ struct SeccionFondosMac: View {
     }
 
     private func cifra(_ c: Centavos, negrita: Bool = false) -> some View {
-        Text(Money.fmt(c)).font(.system(size: 14.5, weight: negrita ? .semibold : .regular)).monospacedDigit()
+        Text(Money.saldo(c)).font(.system(size: 14.5, weight: negrita ? .semibold : .regular)).monospacedDigit()
             .foregroundStyle(c < 0 ? Paleta.negativo : .primary)
     }
 
@@ -2187,8 +2187,8 @@ struct FichaFondoMac: View {
                 }
                 .disabled(!puedeEscribir)
                 if usos > 0 && f.activo && saldoHoy != 0 {
-                    Text(L.t("Para archivar, el saldo tiene que quedar en $0.00. Hoy tiene \(Money.fmt(saldoHoy)).",
-                             "To archive it, its balance must be $0.00. Today it’s \(Money.fmt(saldoHoy))."))
+                    Text(L.t("Para archivar, el saldo tiene que quedar en $0.00. Hoy tiene \(Money.saldo(saldoHoy)).",
+                             "To archive it, its balance must be $0.00. Today it’s \(Money.saldo(saldoHoy))."))
                         .font(.system(size: 11.5)).foregroundStyle(.secondary)
                 }
             }
@@ -2258,5 +2258,37 @@ struct FichaFondoMac: View {
         f.activo = !si
         let fondo = f, marcadas = categorias
         Task { try? await vm.guardar(fondo, categorias: marcadas); cerrar() }
+    }
+}
+
+/// **El menú «Fondo» del Mac** (captura rápida, inspector y recurrentes): el
+/// General y los fondos activos, con candado en los restringidos; elegir uno a
+/// mano lo fija y ya no se mueve con la categoría (F3 nota 1). Si el que lleva
+/// está archivado, también sale, para no enseñarlo vacío.
+struct SelectorFondoMac: View {
+    @Binding var fondo: String?
+    @Binding var tocado: Bool
+    @State private var vm = FondosViewModel.compartido
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Picker("", selection: Binding(get: { fondo ?? "" },
+                                          set: { fondo = $0.isEmpty ? nil : $0; tocado = true })) {
+                Text(L.t("Fondo general", "General fund")).tag("")
+                ForEach(vm.activos + vm.fondos.filter { !$0.activo && $0.id == fondo }) { f in
+                    if f.restringido {
+                        Label(f.nombre, systemImage: "lock.fill").tag(f.id)
+                    } else {
+                        Text(f.nombre).tag(f.id)
+                    }
+                }
+            }
+            .labelsHidden()
+            .accessibilityLabel(L.t("Fondo", "Fund"))
+            if !tocado && fondo != nil {
+                Text(L.t("Por la categoría", "From the category"))
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+        }
     }
 }

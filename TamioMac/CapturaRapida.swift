@@ -24,6 +24,11 @@ struct CapturaRapida: View {
     @State private var tipo: Tipo = .ingreso
     @State private var importe = ""
     @State private var categoria = ""
+    /// De qué fondo es; nil = el General. Viene de la categoría hasta que se
+    /// elige a mano (F3 nota 1).
+    @State private var fondo: String?
+    @State private var fondoTocado = false
+    @State private var fondos = FondosViewModel.compartido
     @State private var metodo = Catalogos.metodos.first ?? ""
     @State private var quien = ""
     @State private var nota = ""
@@ -86,6 +91,9 @@ struct CapturaRapida: View {
             .labelsHidden()
             .frame(width: 210)
             .onChange(of: tipo) { alCambiarDeTipo() }
+            .onChange(of: categoria) { _, nueva in
+                if !fondoTocado { fondo = fondos.fondoPorOmision(categoria: nueva) }
+            }
 
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
                 GridRow {
@@ -126,6 +134,23 @@ struct CapturaRapida: View {
                                                : L.t("A quién se le pagó", "Who was paid")))
                             .textFieldStyle(.roundedBorder)
                             .focused($foco, equals: .quien)
+                    }
+                }
+                if fondos.hayFondos {
+                    GridRow {
+                        campo(L.t("Fondo", "Fund")) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                SelectorFondoMac(fondo: $fondo, tocado: $fondoTocado)
+                                if let aviso = fondos.avisoRestringido(fondo: fondo, tipo: tipo.movimiento,
+                                                                       monto: centavos ?? 0) {
+                                    Label(aviso, systemImage: "exclamationmark.triangle.fill")
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(Paleta.aviso)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
                     }
                 }
                 GridRow {
@@ -228,6 +253,7 @@ struct CapturaRapida: View {
             guardadas = 0
             fallo = nil
             await categorias.cargar()
+            await fondos.cargarSaldos()
             await aportantes.cargar()
             alCambiarDeTipo()
             aplicarPlantilla()
@@ -347,7 +373,8 @@ struct CapturaRapida: View {
                            detalle: L.t("Ahora · \(Dispositivo.nombre)",
                                         "Just now · \(Dispositivo.nombre)"))
             ],
-            pagadoA: tipo == .gasto ? (limpio.isEmpty ? nil : limpio) : nil
+            pagadoA: tipo == .gasto ? (limpio.isEmpty ? nil : limpio) : nil,
+            fondo: fondos.hayFondos ? fondo : nil
         )
 
         Task {
@@ -359,6 +386,10 @@ struct CapturaRapida: View {
                 return
             }
             guardadas += 1
+            // El siguiente apunte vuelve a tomar el fondo de su categoría.
+            fondoTocado = false
+            fondo = fondos.fondoPorOmision(categoria: categoria)
+            await fondos.cargarSaldos()
             // Que la ventana de atrás relea: la creación escribe en la base y
             // las tablas ya cargadas no se enteran solas.
             estado.recargar()

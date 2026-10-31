@@ -289,7 +289,7 @@ struct BancoDetalleLinea: View {
                 (L.t("Categoría", "Category"), categoria.isEmpty ? "—" : Catalogos.etiquetaDeCategoria(categoria)),
                 (L.t("Método", "Method"), Catalogos.etiquetaDeMetodo(p.metodo)),
                 ("Folio", folioSugerido.isEmpty ? "—" : folioSugerido),
-            ])
+            ] + filaFondo(categoria))
             botones {
                 // Sin categoría no se crea de un toque: la hoja la pide.
                 if categoria.isEmpty {
@@ -656,6 +656,15 @@ struct BancoDetalleLinea: View {
 
     private func crearYEmparejar(_ m: Movimiento) async {
         await hacer { try await BancoRepository.crearYEmparejar(m, con: linea) }
+    }
+
+    /// F3 nota 4: el fondo que tomará, el de la categoría sugerida. Para
+    /// cambiarlo, «Cambiar datos antes». Solo si la iglesia separa fondos.
+    private func filaFondo(_ categoria: String) -> [(String, String)] {
+        let fondos = FondosViewModel.compartido
+        guard fondos.hayFondos else { return [] }
+        let id = fondos.fondoPorOmision(categoria: categoria)
+        return [(L.t("Fondo", "Fund"), fondos.fondo(id)?.nombre ?? L.t("Fondo general", "General fund"))]
     }
 
     private func crearDirecto(_ categoria: String) async {
