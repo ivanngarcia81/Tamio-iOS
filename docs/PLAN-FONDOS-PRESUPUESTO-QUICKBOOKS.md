@@ -106,8 +106,9 @@ Reportes sale igual que hoy.
 - **Al registrar un ingreso**, el fondo sale de su categoría (`fondo_categorias`)
   y, si ninguna lo dice, del General. Se puede cambiar; una vez cambiado a mano, ya
   no se mueve al cambiar la categoría (diseño).
-- **Al registrar un gasto**, el General por omisión, aunque su categoría esté
-  ligada a un fondo (decisión 1.g). Se puede cambiar.
+- **Al registrar un gasto**, el fondo de su categoría si está ligada a uno
+  (`fondo_categorias`) y, si no, el General (decisión 1.g). Se puede cambiar, igual
+  que en los ingresos.
 - **Un restringido no debería quedar en negativo**: se avisa al guardar y en Por
   revisar («Fondo restringido en negativo»). Avisar, no impedir (decisión 1.b).
 - **Importar movimientos (CSV):** columna opcional «Fondo»; los fondos que Tamio no
@@ -153,13 +154,10 @@ Reportes sale igual que hoy.
   categoría también en los gastos: «Ayuda social» → Benevolencia es lo que dispara el
   aviso de F3. Recomiendo: **el General, salvo que la categoría del gasto esté ligada
   a un fondo** en `fondo_categorias`. Así los restringidos gastan de lo suyo sin
-  elegirlo cada vez. **DECIDIDO por Iván el 31-oct: del General**, siempre, aunque
-  la categoría esté ligada a un fondo; quien captura lo cambia si hace falta. El
-  ligado de F2 solo decide el fondo de los **ingresos**. Para el diseño, dos
-  retoques al implementar: el texto de F2 pasa a «Un ingreso de estas categorías
-  entra a este fondo sin preguntar» (decía «ingreso o gasto»), y en F3 el gasto de
-  «Ayuda social» sale en el General hasta que se elige Benevolencia; el aviso de
-  restringido en negativo sale igual al elegirlo.
+  elegirlo cada vez. **DECIDIDO por Iván el 31-oct: lo recomendado** (primero dijo
+  «siempre del General» y lo corrigió el mismo día). El lienzo ya lo dibuja así: el
+  texto de F2 («Un ingreso o gasto de estas categorías…») y el ejemplo de F3 («Ayuda
+  social» → Benevolencia) se quedan como están.
 
 ### Cómo se verifica
 Unitarias del saldo por fondo (apertura derivada del General, traspasos que no
