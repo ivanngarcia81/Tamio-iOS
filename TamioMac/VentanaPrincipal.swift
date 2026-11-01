@@ -31,7 +31,6 @@ struct VentanaPrincipal: View {
     @State private var agenda = AgendaViewModel()
     @State private var reportes = ReportesViewModel()
     @State private var reporteEnHoja = false
-    @State private var seccionAjustes: SeccionAjustes = .cuenta
     @State private var selActa: String?
     @State private var selIngresos: Set<Movimiento.ID> = []
     @State private var selGastos: Set<Movimiento.ID> = []
@@ -155,7 +154,7 @@ struct VentanaPrincipal: View {
         .sheet(isPresented: $estado.pidiendoExportarQB) { HojaExportarQBMac() }
         .onChange(of: estado.ajustePedido) {
             guard let s = estado.ajustePedido else { return }
-            seccionAjustes = s
+            estado.seccionAjustes = s
             estado.ajustePedido = nil
         }
         // «Cambiar el fondo del gasto»: a Gastos, en su mes, con el gasto
@@ -270,7 +269,8 @@ struct VentanaPrincipal: View {
         case .reportes:
             PantallaReportes(vm: reportes, verHoja: $reporteEnHoja)
         case .config:
-            PantallaConfiguracion(seccion: $seccionAjustes)
+            PantallaConfiguracion(seccion: Binding(get: { estado.seccionAjustes },
+                                                   set: { estado.seccionAjustes = $0 }))
         default:
             PantallaPorEscribir(seccion: estado.seccion)
         }
@@ -351,7 +351,7 @@ struct VentanaPrincipal: View {
         case .config:
             return .resumen(.init(
                 antetitulo: L.t("CONFIGURACIÓN", "SETTINGS"),
-                titulo: seccionAjustes.titulo,
+                titulo: estado.seccionAjustes.titulo,
                 // Literal del handoff: "Settings are edited in the panel on
                 // the left".
                 subtitulo: L.t("Se edita en el panel de la izquierda",
@@ -1119,7 +1119,7 @@ struct VentanaPrincipal: View {
                                          "\(n) \(c) · \(borradores) in draft")
         }
         if estado.seccion == .config {
-            return seccionAjustes.titulo
+            return estado.seccionAjustes.titulo
         }
         return ""
     }

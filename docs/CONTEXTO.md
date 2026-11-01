@@ -70,9 +70,17 @@ de §0.-62), y «Si» a arreglar el editor del presupuesto con letra AX y commit
   `-ApplePersistenceIgnoreState YES`: sin él, al relanzar macOS restauraba la app sin ventana.
 - **Visto** (maqueta, oculta): las 18 secciones en «Muy grande», y Inicio, Ingresos, Fondos, Depósitos,
   Membresía, Registro y Por revisar en «Normal»; Inicio e Ingresos en «Pequeño»; Ingresos en «Grande».
-- **Sin ver**: cambiar el tamaño con la app abierta (desde Configuración), las hojas del Mac y la captura
-  rápida con letra grande. Membresía se desplaza de lado también en «Normal» (de antes); el Registro, solo
-  en «Muy grande» y poco.
+- **Visto en vivo** (Iván: «hazlo tú»), con la Debug al frente y Accesibilidad: Configuración ›
+  Preferencias › Tamaño del texto, Normal → Muy grande → Pequeño → Normal; la ventana cambia al momento y
+  no se cierra. Salió un fallo y se arregló: la ventana se rehace con el `.id` y Configuración volvía a
+  «Cuenta» (ahora `EstadoVentana.seccionAjustes`, que sobrevive; con el idioma pasaba lo mismo). La captura
+  rápida (Archivo › Nuevo movimiento…) también crece. **Ojo: la Debug comparte preferencias con la app
+  de Iván** (mismo bundle id): el selector GUARDA. Se dejó en «Normal», que es lo que tenía, comprobado
+  relanzando.
+- **Encontrado, de antes y NO tocado**: al abrir la captura rápida aparece una ventana emergente vacía
+  (capa 101, 226×110, una tabla de una columna sin filas) encima del Importe, también en «Normal».
+- Membresía se desplaza de lado también en «Normal» (de antes); el Registro, solo en «Muy grande» y poco.
+  Las hojas dentro de la ventana con letra grande no se miraron una por una.
 
 ### Queda
 - ~~Arreglar la prueba de la Agenda~~ HECHO el mismo día: abre el 23 desde «Mes» y al volver pasa a

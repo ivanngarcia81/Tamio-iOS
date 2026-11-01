@@ -30,6 +30,12 @@ final class EstadoVentana {
         return .inicio
     }()
 
+    /// **La página de Configuración, aquí y no en la ventana.** Cambiar el
+    /// tamaño de letra (o el idioma) reconstruye la ventana con `.id`, y con un
+    /// `@State` de la ventana se volvía a «Cuenta»: elegías «Muy grande» en
+    /// Preferencias y Preferencias desaparecía.
+    var seccionAjustes: SeccionAjustes = .cuenta
+
     /// **La bienvenida a la vista.** Aquí y no en la raíz porque la vuelve a
     /// abrir un menú —Ayuda › Bienvenida a Tamio, como en el handoff—, y la
     /// barra de menús no alcanza el estado privado de una vista. Arranca de la

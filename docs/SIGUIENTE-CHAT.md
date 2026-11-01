@@ -20,7 +20,8 @@ sigamos».
 > `TamioApp.swift`) y el editor del presupuesto se apila con letra AX. Visto en simuladores (iPhone e
 > iPad), no en los aparatos. El (a) de abajo, HECHO. **«Tamaño del texto» del Mac, de verdad**: escala
 > letra, marcos, controles, columnas y ventana (`Letra` en `TamioMacApp.swift`), visto con capturas
-> en las 18 secciones; falta verlo cambiando el tamaño con la app abierta. La prueba de la Agenda que dependía del día 23, arreglada. Todo hasta `3a80fdf`
+> en las 18 secciones y cambiándolo en vivo. La Debug del Mac comparte preferencias con la app de Iván:
+> lo que se cambie en su Configuración se GUARDA. La prueba de la Agenda que dependía del día 23, arreglada. Todo hasta `3a80fdf`
 > EMPUJADO (el repaso `7c648a2` también). Detalle en §0.-63.
 >
 > **Al 1-nov: el presupuesto P1–P8 en el iPhone, el iPad y el Mac.** Servidor `6de736a`
