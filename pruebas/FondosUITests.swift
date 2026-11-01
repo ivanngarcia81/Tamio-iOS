@@ -242,4 +242,39 @@ final class FondosUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["FONDO"].exists || app.staticTexts["Fondo"].exists,
                       "### la hoja de filtros del iPad sin la sección Fondo")
     }
+
+    /// **QuickBooks en el iPhone** (Q5 → Q2 → Q1), con la maqueta: la primera
+    /// vez lleva al mapeo, el mapeo viene con sugerencias, y la hoja enseña lo
+    /// que va en el archivo y lo comparte con su PDF.
+    func testExportarParaQuickBooks() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        app.launchArguments += ["-modoRevision", "YES", "-bloqueo.biometrico", "NO",
+                                "-prefs.idioma", "espanol", "-prefs.tema", "claro"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Tesorería"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Tesorería"].tap(); sleep(2)
+        boton("Reportes").tap(); sleep(3)
+        let fila = boton("Exportar para QuickBooks")
+        bajarHasta(fila)
+        XCTAssertTrue(fila.exists, "### Reportes sin «Exportar para QuickBooks…»")
+        fila.tap(); sleep(2)
+        foto("qb-1-primera-vez")
+        let preparar = boton("Preparar el mapeo")
+        XCTAssertTrue(preparar.waitForExistence(timeout: 5), "### la primera vez no lleva al mapeo (Q5)")
+        preparar.tap(); sleep(3)
+        foto("qb-2-mapeo")
+        XCTAssertTrue(app.staticTexts["Tithes"].exists || app.staticTexts["Diezmo"].exists, "### el mapeo no salió")
+        app.swipeUp(velocity: .slow); sleep(1)
+        foto("qb-3-mapeo-abajo")
+        app.navigationBars.buttons.firstMatch.tap(); sleep(2)
+        foto("qb-4-exportar")
+        XCTAssertTrue(app.staticTexts["Va en el archivo"].exists || app.staticTexts["VA EN EL ARCHIVO"].exists,
+                      "### la hoja no enseña lo que va en el archivo")
+        app.buttons["Detalle"].firstMatch.tap(); sleep(1)
+        foto("qb-5-detalle")
+        let exportar = boton("Exportar y compartir")
+        bajarHasta(exportar)
+        exportar.tap(); sleep(4)
+        foto("qb-6-compartir")
+    }
 }

@@ -95,6 +95,11 @@ struct ComandosTamio: Commands {
             Divider()
             // **Las constancias, en tanda** (decisión 1.e): en enero se sacan
             // todas de una vez, y eso se hace en el Mac.
+            // QuickBooks: administrador y tesorero (decisión 2.c).
+            Button(L.t("Exportar para QuickBooks…", "Export for QuickBooks…")) {
+                estado.pidiendoExportarQB = true
+            }
+            .disabled(!Permisos.vigentes(sesion).ve(.tesoreria))
             Button(L.t("Constancias anuales…", "Annual giving statements…")) {
                 estado.seccion = .miembros
                 estado.pidiendoConstancias = true

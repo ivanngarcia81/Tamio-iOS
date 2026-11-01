@@ -161,7 +161,7 @@ enum FormaExportacion: String, CaseIterable, Identifiable {
 
 /// **Un archivo que se mandó a QuickBooks** (Q3). Con él se sabe qué meses ya
 /// se exportaron y qué cambió después.
-struct ExportacionContable: Identifiable, Equatable {
+struct ExportacionContable: Identifiable, Hashable {
     let id: String
     /// `"YYYY-MM-DD"`: el primer y el último día.
     let desde: String

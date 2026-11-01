@@ -234,7 +234,7 @@ struct PantallaConfiguracion: View {
     /// Las secciones de los dos grupos, las mismas que enseña la barra.
     private var seccionesIglesia: [SeccionAjustes] { [.iglesia, .institucion, .tesorero, .acceso] }
     private var seccionesGenerales: [SeccionAjustes] {
-        [.categorias, .fondos, .banco, .datos, .preferencias].filter { Permisos.vigentes(sesion).veAjuste($0) }
+        [.categorias, .fondos, .quickbooks, .banco, .datos, .preferencias].filter { Permisos.vigentes(sesion).veAjuste($0) }
     }
 
     /// **El riel de 60 pt del handoff 8**: el botón que abre la lista, y cada
@@ -400,6 +400,7 @@ struct PantallaConfiguracion: View {
         case .acceso:       seccionAcceso
         case .categorias:   seccionCategorias
         case .fondos:       SeccionFondosMac()
+        case .quickbooks:   SeccionQuickBooksMac()
         // Conecta por el navegador (M2): ver `SeccionBancoMac`.
         case .banco:        SeccionBancoMac()
         case .datos:        seccionDatos
@@ -2294,5 +2295,496 @@ struct SelectorFondoMac: View {
                     .font(.system(size: 11.5)).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+
+// MARK: - Configuración › QuickBooks (Q2 · Q3) y la hoja de exportar (Q1 · Q5)
+
+/// **El mapeo en el Mac** (Q2): tabla agrupada con la cuenta editable en cada
+/// fila (Tab baja a la siguiente), el estado a la derecha y «Falta» en naranja
+/// con su triángulo. Mapeo y Exportaciones arriba, «Solo lo que falta» y
+/// «Exportar…».
+struct SeccionQuickBooksMac: View {
+    enum Pestana: Hashable { case mapeo, exportaciones }
+
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = QuickBooksViewModel.compartido
+    @State private var pestana: Pestana = .mapeo
+    @State private var soloFaltan = false
+    @State private var exportando = false
+    @State private var abierta: ExportacionContable?
+    @State private var preguntandoRestaurar = false
+
+    private var puedeEscribir: Bool { Permisos.vigentes(sesion).escribe }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Picker("", selection: $pestana) {
+                    Text(L.t("Mapeo", "Mapping")).tag(Pestana.mapeo)
+                    Text(L.t("Exportaciones", "Exports")).tag(Pestana.exportaciones)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Spacer()
+                if pestana == .mapeo {
+                    Toggle(L.t("Solo lo que falta · \(vm.faltan)", "Only what’s missing · \(vm.faltan)"), isOn: $soloFaltan)
+                        .toggleStyle(.button)
+                }
+                Button { exportando = true } label: { Label(L.t("Exportar…", "Export…"), systemImage: "arrow.up.doc") }
+            }
+            if pestana == .mapeo { mapeo } else { exportaciones }
+        }
+        .task { await vm.cargar() }
+        .sheet(isPresented: $exportando) { HojaExportarQBMac() }
+        .sheet(item: $abierta) { e in CambiosQBMac(exportacion: e) }
+        .confirmationDialog(L.t("¿Restaurar las sugerencias?", "Restore the suggestions?"), isPresented: $preguntandoRestaurar) {
+            Button(L.t("Restaurar", "Restore")) { Task { await vm.restaurar() } }
+        } message: {
+            Text(L.t("Solo cambian las que siguen sugeridas. Las que alguien cambió a mano se quedan.",
+                     "Only the ones still suggested change. Those someone changed by hand stay."))
+        }
+    }
+
+    @ViewBuilder
+    private var mapeo: some View {
+        if !vm.configurado {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L.t("Tamio trae sugerencias en inglés para cada categoría, método de pago y fondo. Prepáralas y revisa solo lo que no le cuadre al contador.",
+                         "Tamio brings suggestions in English for each category, payment method and fund. Prepare them and review only what doesn’t fit the accountant."))
+                    .font(.system(size: 12.5)).foregroundStyle(.secondary)
+                Button(L.t("Preparar el mapeo", "Prepare the mapping")) { Task { await vm.preparar() } }
+                    .buttonStyle(.borderedProminent).tint(Paleta.brand).disabled(!puedeEscribir)
+            }
+        } else {
+            Text(L.t("A qué cuenta de QuickBooks Online va cada cosa de Tamio. Vale para toda la iglesia. Escribe la cuenta como en el plan de cuentas del contador; Tab pasa a la siguiente.",
+                     "Which QuickBooks Online account each thing in Tamio goes to. It’s for the whole church. Type the account as in the accountant’s chart of accounts; Tab moves to the next one."))
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+            VStack(spacing: 0) {
+                HStack {
+                    Text(L.t("En Tamio", "In Tamio")).frame(width: 220, alignment: .leading)
+                    Text(L.t("Cuenta o Class de QuickBooks", "QuickBooks account or class")).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(L.t("Estado", "Status")).frame(width: 90, alignment: .leading)
+                }
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                ForEach(GrupoMapeoQB.allCases) { g in grupo(g) }
+            }
+            .tarjetaMac(12)
+            if puedeEscribir {
+                Button(L.t("Restaurar las sugerencias…", "Restore the suggestions…")) { preguntandoRestaurar = true }
+                    .buttonStyle(.link)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func grupo(_ g: GrupoMapeoQB) -> some View {
+        let todas = vm.filas.filter { $0.grupo == g }
+        let filas = soloFaltan ? todas.filter(\.falta) : todas
+        HStack {
+            Text(g.titulo.uppercased()).font(.system(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+            Spacer()
+            if g == .fondos {
+                Toggle(L.t("Separar fondos con Class", "Separate funds with Class"),
+                       isOn: Binding(get: { vm.separarFondos }, set: { v in Task { await vm.fijarSepararFondos(v) } }))
+                    .toggleStyle(.checkbox).font(.system(size: 11))
+                    .disabled(!puedeEscribir)
+                    .help(L.t("Las clases solo existen en QuickBooks Online Plus y Advanced.",
+                              "Classes exist only in QuickBooks Online Plus and Advanced."))
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(Color.primary.opacity(0.04))
+        if soloFaltan && filas.isEmpty {
+            Label(L.t("Las \(todas.count) tienen cuenta", "All \(todas.count) have an account"), systemImage: "checkmark")
+                .font(.system(size: 12.5)).foregroundStyle(.secondary)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+        } else if g != .fondos || vm.separarFondos {
+            ForEach(filas) { f in FilaMapeoMac(fila: f, puedeEscribir: puedeEscribir) }
+        }
+    }
+
+    @ViewBuilder
+    private var exportaciones: some View {
+        if vm.exportaciones.isEmpty {
+            Text(L.t("Todavía no se ha exportado nada.", "Nothing has been exported yet."))
+                .font(.system(size: 12.5)).foregroundStyle(.secondary)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(vm.exportaciones) { e in
+                    Button { abierta = e } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(QuickBooksAjustesMac.periodo(e)).font(.system(size: 13, weight: .semibold))
+                                Text([e.forma.etiqueta, e.asientos == 1 ? L.t("1 asiento", "1 entry") : L.t("\(e.asientos) asientos", "\(e.asientos) entries"),
+                                      e.creadaPor, e.creadaEn.flatMap(Fechas.desdeISO).map { Fechas.corta($0) }]
+                                        .compactMap { $0 }.joined(separator: " · "))
+                                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if let n = vm.cambios[e.id]?.count, n > 0 {
+                                PildoraMac(texto: n == 1 ? L.t("1 cambió", "1 changed") : L.t("\(n) cambiaron", "\(n) changed"),
+                                           tono: .aviso, chica: true)
+                            }
+                            Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Divider()
+                }
+            }
+            .tarjetaMac(12)
+        }
+    }
+}
+
+enum QuickBooksAjustesMac {
+    static func periodo(_ e: ExportacionContable) -> String {
+        let d = String(e.desde.prefix(7)), h = String(e.hasta.prefix(7))
+        return d == h ? Fechas.periodoLegible(d) : "\(Fechas.periodoLegible(d)) – \(Fechas.periodoLegible(h))"
+    }
+}
+
+/// Una fila editable del mapeo: guarda al pulsar Intro o al salir del campo.
+private struct FilaMapeoMac: View {
+    let fila: FilaMapeoQB
+    let puedeEscribir: Bool
+    @State private var vm = QuickBooksViewModel.compartido
+    @State private var texto = ""
+    @FocusState private var enfocado: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(fila.etiqueta).font(.system(size: 13)).foregroundStyle(fila.archivada ? .secondary : .primary)
+                .frame(width: 210, alignment: .leading)
+            Group {
+                if puedeEscribir {
+                    TextField("", text: $texto,
+                              prompt: Text(fila.tipo == .fondo ? L.t("Escribe la Class…", "Type the class…")
+                                                               : L.t("Escribe la cuenta…", "Type the account…")))
+                        .textFieldStyle(.roundedBorder)
+                        .focused($enfocado)
+                        .onSubmit { guardar() }
+                        .onChange(of: enfocado) { _, ahora in if !ahora { guardar() } }
+                        .textInputSuggestions {
+                            ForEach(vm.cuentasUsadas.filter { texto.isEmpty || $0.localizedCaseInsensitiveContains(texto) }.prefix(8), id: \.self) {
+                                Text($0).textInputCompletion($0)
+                            }
+                        }
+                } else {
+                    Text(fila.cuenta.isEmpty ? "—" : fila.cuenta).font(.system(size: 13))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if fila.falta {
+                    Label(L.t("Falta", "Missing"), systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(Paleta.aviso)
+                } else {
+                    Text(fila.estado).foregroundStyle(.secondary)
+                }
+            }
+            .font(.system(size: 12)).frame(width: 90, alignment: .leading)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 5)
+        .background(enfocado ? Paleta.brandFill : .clear)
+        .onAppear { texto = fila.cuenta }
+        .onChange(of: fila.cuenta) { _, c in if !enfocado { texto = c } }
+    }
+
+    private func guardar() {
+        let limpio = texto.trimmingCharacters(in: .whitespaces)
+        guard limpio != fila.cuenta else { return }
+        Task { await vm.guardar(fila, cuenta: limpio) }
+    }
+}
+
+/// Lo que cambió después de una exportación (Q3), en hoja.
+private struct CambiosQBMac: View {
+    let exportacion: ExportacionContable
+    @Environment(\.dismiss) private var cerrar
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = QuickBooksViewModel.compartido
+
+    var body: some View {
+        let lista = vm.cambios[exportacion.id] ?? []
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(QuickBooksAjustesMac.periodo(exportacion)).font(.system(size: 15, weight: .bold))
+                Spacer()
+                Button(L.t("Cerrar", "Close")) { cerrar() }.keyboardShortcut(.cancelAction)
+            }
+            Text([exportacion.forma.etiqueta, exportacion.archivo, exportacion.creadaPor].compactMap { $0 }.joined(separator: " · "))
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+            Divider()
+            if lista.isEmpty {
+                Text(L.t("Nada cambió después de exportarlo.", "Nothing changed after it was exported."))
+                    .foregroundStyle(.secondary)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(lista) { c in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text((c.tipo == .ingreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense"))
+                                     + " \(c.folio) · \(Catalogos.etiquetaDeCategoria(c.categoria))").font(.system(size: 13, weight: .semibold))
+                                Text(c.evento.texto + (c.evento.cuando.map { " · " + Fechas.corta($0) } ?? ""))
+                                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                                if let d = c.evento.detalle { Text(d).font(.system(size: 11.5)).foregroundStyle(.secondary) }
+                            }
+                        }
+                    }
+                }
+                .frame(maxHeight: 320)
+                HStack {
+                    Button(L.t("Mandar la lista al contador…", "Send the list to the accountant…")) {
+                        NSSharingService(named: .composeEmail)?.perform(withItems: [vm.textoCambios(exportacion)])
+                    }
+                    Spacer()
+                    Button(L.t("Ya se corrigió en QuickBooks", "Already fixed in QuickBooks")) {
+                        Task { await vm.marcarVistos(exportacion); cerrar() }
+                    }
+                    .buttonStyle(.borderedProminent).tint(Paleta.brand)
+                    .disabled(!Permisos.vigentes(sesion).escribe)
+                }
+            }
+        }
+        .padding(20)
+        .frame(width: 520)
+    }
+}
+
+/// **«Exportar para QuickBooks» en el Mac** (Q1 · Q5): periodo, forma, la
+/// vista previa del asiento que cuadra, los avisos, «Correo al contador…» y
+/// «Guardar en el Mac…». La primera vez, Q5 lleva al mapeo.
+struct HojaExportarQBMac: View {
+    @Environment(\.dismiss) private var cerrar
+    @Environment(EstadoVentana.self) private var estado
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = QuickBooksViewModel.compartido
+    @State private var desde = ""
+    @State private var hasta = ""
+    @State private var forma: FormaExportacion = .resumen
+    @State private var hecho: String?
+
+    private var vista: VistaPreviaQB? {
+        guard !desde.isEmpty, !hasta.isEmpty else { return nil }
+        return vm.vistaPrevia(desde: min(desde, hasta), hasta: max(desde, hasta), forma: forma)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if vm.configurado { exportar } else { primeraVez }
+        }
+        .frame(width: 640)
+        .task {
+            // Con lo ya cargado primero: releer tarda y la hoja salía con el
+            // periodo en blanco un par de segundos.
+            if desde.isEmpty, let m = vm.meses.first { desde = m; hasta = m }
+            await vm.cargar()
+            if desde.isEmpty { desde = vm.meses.first ?? Fechas.claveMes(Date()); hasta = desde }
+        }
+    }
+
+    private var primeraVez: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "arrow.up.doc").font(.system(size: 30)).foregroundStyle(.secondary).padding(.top, 24)
+            Text(L.t("Primero, a qué cuenta va cada cosa", "First, which account each thing goes to"))
+                .font(.system(size: 15, weight: .bold))
+            Text(L.t("Tu contador lleva las cuentas en QuickBooks Online. Dile a Tamio a qué cuenta de QuickBooks va cada categoría, cada método de pago y cada fondo. Se hace una vez y vale para toda la iglesia.",
+                     "Your accountant keeps the books in QuickBooks Online. Tell Tamio which QuickBooks account each category, payment method and fund goes to. You do it once and it works for the whole church."))
+                .font(.system(size: 12.5)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text(L.t("Ya viene relleno con sugerencias en inglés. Solo revisa.", "It comes filled in with suggestions in English. Just review."))
+                .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            notaConexion
+            HStack {
+                Spacer()
+                Button(L.t("Cancelar", "Cancel")) { cerrar() }.keyboardShortcut(.cancelAction)
+                Button(L.t("Preparar el mapeo…", "Prepare the mapping…")) {
+                    Task {
+                        await vm.preparar()
+                        cerrar()
+                        estado.seccion = .config
+                        estado.ajustePedido = .quickbooks
+                    }
+                }
+                .buttonStyle(.borderedProminent).tint(Paleta.brand)
+                .disabled(!Permisos.vigentes(sesion).escribe)
+            }
+            .padding(.top, 6)
+        }
+        .padding(22)
+    }
+
+    private var notaConexion: some View {
+        Label {
+            Text(L.t("No es una conexión. Tamio prepara un archivo y tú se lo mandas al contador. Tamio no entra en su cuenta de QuickBooks.",
+                     "It isn’t a connection. Tamio prepares a file and you send it to your accountant. Tamio doesn’t sign in to their QuickBooks account."))
+        } icon: { Image(systemName: "info.circle") }
+        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    }
+
+    private var exportar: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L.t("Exportar para QuickBooks", "Export for QuickBooks")).font(.system(size: 14, weight: .bold))
+                    Text(L.t("Un archivo CSV de asientos (Journal entries) para QuickBooks Online. Tamio no entra en la cuenta del contador.",
+                             "A CSV file of journal entries for QuickBooks Online. Tamio doesn’t sign in to the accountant’s account."))
+                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button(L.t("Mapeo…", "Mapping…")) {
+                    cerrar(); estado.seccion = .config; estado.ajustePedido = .quickbooks
+                }
+                .buttonStyle(.link)
+            }
+            HStack(spacing: 8) {
+                Text(L.t("Periodo", "Period")).foregroundStyle(.secondary).frame(width: 70, alignment: .trailing)
+                Picker("", selection: $desde) { ForEach(vm.meses, id: \.self) { Text(Fechas.periodoLegible($0)).tag($0) } }
+                    .labelsHidden().frame(width: 160)
+                Text(L.t("a", "to"))
+                Picker("", selection: $hasta) { ForEach(vm.meses, id: \.self) { Text(Fechas.periodoLegible($0)).tag($0) } }
+                    .labelsHidden().frame(width: 160)
+            }
+            .font(.system(size: 12.5))
+            HStack(spacing: 8) {
+                Text(L.t("Forma", "Format")).foregroundStyle(.secondary).frame(width: 70, alignment: .trailing)
+                Picker("", selection: $forma) {
+                    Text(L.t("Resumen mensual", "Monthly summary")).tag(FormaExportacion.resumen)
+                    Text(L.t("Detalle (un asiento por movimiento)", "Detail (one entry per transaction)")).tag(FormaExportacion.detalle)
+                }
+                .pickerStyle(.radioGroup).horizontalRadioGroupLayout().labelsHidden()
+            }
+            .font(.system(size: 12.5))
+            if let v = vista {
+                previa(v)
+                avisos(v)
+            }
+            if let hecho {
+                Label(hecho, systemImage: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(Paleta.brand)
+            }
+            HStack {
+                Button(L.t("Cancelar", "Cancel")) { cerrar() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button { Task { await correo() } } label: { Label(L.t("Correo al contador…", "Email the accountant…"), systemImage: "envelope") }
+                    .disabled(vista?.lineas.isEmpty ?? true)
+                Button(vista?.antes.isEmpty == false ? L.t("Exportar otra vez…", "Export again…") : L.t("Guardar en el Mac…", "Save to Mac…")) {
+                    Task { await guardarEnElMac() }
+                }
+                .buttonStyle(.borderedProminent).tint(Paleta.brand)
+                .keyboardShortcut(.defaultAction)
+                .disabled(vista?.lineas.isEmpty ?? true)
+            }
+        }
+        .padding(20)
+    }
+
+    /// La vista previa del asiento (solo el Mac, Q1 nota 7): las primeras
+    /// líneas y al pie que débitos y créditos cuadran.
+    private func previa(_ v: VistaPreviaQB) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Journal No.").frame(width: 120, alignment: .leading)
+                Text("Account").frame(maxWidth: .infinity, alignment: .leading)
+                Text("Class").frame(width: 110, alignment: .leading)
+                Text("Debits").frame(width: 90, alignment: .trailing)
+                Text("Credits").frame(width: 90, alignment: .trailing)
+            }
+            .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.secondary).padding(.vertical, 6)
+            Divider()
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(Array(v.lineas.prefix(40).enumerated()), id: \.offset) { _, l in
+                        HStack {
+                            Text(l.asiento).frame(width: 120, alignment: .leading)
+                            Text(l.cuenta).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(l.clase.isEmpty ? "—" : l.clase).lineLimit(1).frame(width: 110, alignment: .leading)
+                            Text(l.debito == 0 ? "" : Money.fmt(l.debito)).frame(width: 90, alignment: .trailing)
+                            Text(l.credito == 0 ? "" : Money.fmt(l.credito)).frame(width: 90, alignment: .trailing)
+                        }
+                        .font(.system(size: 11.5)).monospacedDigit().padding(.vertical, 4)
+                    }
+                    if v.lineas.count > 40 {
+                        Text(L.t("\(v.lineas.count - 40) líneas más…", "\(v.lineas.count - 40) more lines…"))
+                            .font(.system(size: 11)).foregroundStyle(.secondary).padding(.vertical, 4)
+                    }
+                }
+            }
+            .frame(maxHeight: 220)
+            Divider()
+            HStack {
+                Text(v.debitos == v.creditos ? L.t("Cuadra: débitos = créditos", "Balances: debits = credits")
+                                             : L.t("No cuadra", "Doesn’t balance"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(Money.fmt(v.debitos)).frame(width: 90, alignment: .trailing)
+                Text(Money.fmt(v.creditos)).frame(width: 90, alignment: .trailing)
+            }
+            .font(.system(size: 11.5, weight: .bold)).monospacedDigit().padding(.vertical, 6)
+        }
+        .padding(.horizontal, 10)
+        .tarjetaMac(10)
+    }
+
+    @ViewBuilder
+    private func avisos(_ v: VistaPreviaQB) -> some View {
+        let lineas: [String] = [
+            v.antes.first.map { e in
+                L.t("\(QuickBooksAjustesMac.periodo(e)) ya se exportó\(e.creadaPor.map { " (\($0))" } ?? ""). Si el contador lo sube otra vez, QuickBooks lo duplica.",
+                    "\(QuickBooksAjustesMac.periodo(e)) was already exported\(e.creadaPor.map { " (\($0))" } ?? ""). If the accountant uploads it again, QuickBooks duplicates it.")
+            },
+            v.cambios > 1 ? L.t("\(v.cambios) movimientos de esos meses cambiaron después.", "\(v.cambios) transactions in those months changed afterwards.") : nil,
+            v.pendientes.cuantos == 1 ? L.t("1 pendiente no va (\(Money.fmt(v.pendientes.suma))).",
+                                            "1 pending doesn’t go (\(Money.fmt(v.pendientes.suma)))." )
+                : v.pendientes.cuantos > 1 ? L.t("\(v.pendientes.cuantos) pendientes no van (\(Money.fmt(v.pendientes.suma))).",
+                                                 "\(v.pendientes.cuantos) pending don’t go (\(Money.fmt(v.pendientes.suma)))." ) : nil,
+            v.cambios == 1 ? L.t("1 movimiento de esos meses cambió después.", "1 transaction in those months changed afterwards.") : nil,
+            v.sinCuenta.isEmpty ? nil : L.t("Sin cuenta: \(v.sinCuenta.joined(separator: ", ")). Irán a «Uncategorized».",
+                                            "No account: \(v.sinCuenta.joined(separator: ", ")). They’ll go to “Uncategorized”."),
+            !v.separarFondos && FondosViewModel.compartido.hayFondos
+                ? L.t("Sin Class, QuickBooks no separa los fondos.", "Without Class, QuickBooks doesn’t separate the funds.") : nil,
+        ].compactMap { $0 }
+        if !lineas.isEmpty {
+            Label(lineas.joined(separator: " "), systemImage: "exclamationmark.triangle")
+                .font(.system(size: 12)).foregroundStyle(Paleta.aviso)
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+    }
+
+    private func archivos() async -> [URL]? {
+        guard let v = vista, let csv = try? await vm.exportar(v, autor: sesion?.perfil.firma ?? "") else { return nil }
+        return csv + vm.comoSubirlo(v)
+    }
+
+    private func guardarEnElMac() async {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = L.t("Guardar aquí", "Save here")
+        panel.message = L.t("Elige la carpeta para el archivo de QuickBooks", "Choose the folder for the QuickBooks file")
+        guard panel.runModal() == .OK, let carpeta = panel.url, let urls = await archivos() else { return }
+        var escritos: [URL] = []
+        for u in urls {
+            let destino = carpeta.appendingPathComponent(u.lastPathComponent)
+            try? FileManager.default.removeItem(at: destino)
+            if (try? FileManager.default.copyItem(at: u, to: destino)) != nil { escritos.append(destino) }
+        }
+        NSWorkspace.shared.activateFileViewerSelecting(escritos)
+        hecho = L.t("Guardado y apuntado en Exportaciones.", "Saved and logged in Exports.")
+    }
+
+    private func correo() async {
+        guard let urls = await archivos() else { return }
+        let servicio = NSSharingService(named: .composeEmail)
+        servicio?.subject = L.t("Archivo para QuickBooks", "File for QuickBooks")
+        servicio?.perform(withItems: urls)
+        hecho = L.t("Listo para el correo y apuntado en Exportaciones.", "Ready to email and logged in Exports.")
     }
 }

@@ -150,6 +150,12 @@ struct VentanaPrincipal: View {
         .sheet(item: $estado.traspasoPedido, onDismiss: {
             Task { await registroDeRevisiones.cargar() }
         }) { HojaTraspasoMac(pedido: $0) }
+        .sheet(isPresented: $estado.pidiendoExportarQB) { HojaExportarQBMac() }
+        .onChange(of: estado.ajustePedido) {
+            guard let s = estado.ajustePedido else { return }
+            seccionAjustes = s
+            estado.ajustePedido = nil
+        }
         // «Cambiar el fondo del gasto»: a Gastos, en su mes, con el gasto
         // elegido y el inspector abierto, que trae el menú Fondo.
         .onChange(of: estado.abrirGasto?.id) {

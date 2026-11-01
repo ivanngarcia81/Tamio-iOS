@@ -23,6 +23,7 @@ struct PantallaReportes: View {
     @State private var conciliaciones: [BancoRepository.Conciliacion] = []
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     @State private var fondos = FondosViewModel.compartido
+    @Environment(EstadoVentana.self) private var estado
 
     private static let minimoContenido: CGFloat = 560
 
@@ -194,6 +195,17 @@ struct PantallaReportes: View {
                 // cambiar de tamaño. Medido con `set size` en las quince
                 // secciones: Reportes era la única que no cabía.
                 .frame(maxWidth: 220)
+            }
+            // QuickBooks: no es un reporte sino una acción, y es de Tesorería
+            // (decisión 2.c): la secretaria no lo ve.
+            if Permisos.vigentes(sesion).ve(.tesoreria) {
+                Button { estado.pidiendoExportarQB = true } label: {
+                    Label(L.t("Exportar para QuickBooks…", "Export for QuickBooks…"), systemImage: "arrow.up.doc")
+                }
+                .labelStyle(.iconOnly)
+                .help(L.t("Exportar para QuickBooks…", "Export for QuickBooks…"))
+                .buttonStyle(.bordered)
+                .font(.system(size: 12))
             }
             Button(verHoja ? L.t("Resumen en pantalla", "On-screen summary")
                            : L.t("Vista previa PDF", "PDF preview")) {

@@ -139,6 +139,9 @@ struct Permisos {
         // Los fondos son dinero de Tesorería: solo administrador y tesorero
         // (diseño, F1 · F2 nota 1). La secretaria los ve en Reportes.
         case .fondos:     return ve(.tesoreria)
+        // QuickBooks es Tesorería (decisión 2.c): la secretaria no lo ve, y el
+        // servidor tampoco le da el mapeo ni las exportaciones.
+        case .quickbooks: return ve(.tesoreria)
         case .zona:       return rol == .administrador
         // La casa fija de «Trae tus datos», en los tres aparatos: importar
         // crea fichas en masa, así que es de quien puede darlas de alta.

@@ -1184,3 +1184,101 @@ struct ConstanciaHojaPDF: View {
         .environment(\.colorScheme, .light)
     }
 }
+
+// MARK: - Cómo subirlo a QuickBooks (Q4)
+
+/// **La hoja para el contador** (Q4): los pasos de la ayuda de Intuit para
+/// importar asientos de diario, con los nombres reales del archivo —cuentas,
+/// clases, renglones y la suma de débitos y créditos—. En inglés por omisión
+/// (es para el contador); `ingles: false` la da en español.
+struct ComoSubirloQBHojaPDF: HojaPaginadaPDF {
+    let v: VistaPreviaQB
+    let ingles: Bool
+    let repartida: HojaRepartida
+
+    init(v: VistaPreviaQB, ingles: Bool = true,
+         iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config) {
+        self.v = v
+        self.ingles = ingles
+        self.repartida = Self.armar(v, ingles, iglesia).repartir()
+    }
+
+    var body: some View { juntas }
+
+    private static func armar(_ v: VistaPreviaQB, _ ingles: Bool, _ iglesia: ConfiguracionIglesia) -> ArmadoHoja {
+        func t(_ es: String, _ en: String) -> String { ingles ? en : es }
+        // Sin «Generado por Tamio» ni el número de página, que salen en el
+        // idioma de la app: esta hoja va en el del contador.
+        var h = ArmadoHoja(marca: false)
+        let cuentas = Array(Set(v.lineas.map(\.cuenta))).sorted()
+        let clases = Array(Set(v.lineas.map(\.clase).filter { !$0.isEmpty })).sorted()
+        // El mes en el idioma de la hoja, no en el de la app.
+        func mes(_ clave: String) -> String {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: ingles ? "en_US" : "es_MX")
+            f.dateFormat = "LLLL yyyy"
+            return Fechas.inicioDeMesDeClave(clave).map { f.string(from: $0).capitalized } ?? clave
+        }
+        let periodo = v.desde == v.hasta ? mes(v.desde) : "\(mes(v.desde)) – \(mes(v.hasta))"
+
+        h.poner(HStack(alignment: .top, spacing: 14) {
+            LogoMembrete()
+            VStack(alignment: .leading, spacing: 4) {
+                Text(t("Cómo subirlo a QuickBooks", "How to upload it to QuickBooks"))
+                    .font(.system(.title, design: .serif).weight(.bold))
+                Text("\(iglesia.nombre) · \(periodo)").font(.headline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }, margen: 0)
+        h.poner(Divider())
+
+        h.poner(VStack(alignment: .leading, spacing: 6) {
+            Text(t("El archivo", "The file")).font(.headline)
+            Text(v.archivos.map(\.nombre).joined(separator: "\n")).font(.subheadline.monospaced())
+            Text(t("\(v.lineas.count) renglones en \(v.asientos == 1 ? "1 asiento" : "\(v.asientos) asientos") de diario. Débitos \(Money.fmt(v.debitos)) = créditos \(Money.fmt(v.creditos)).",
+                   "\(v.lineas.count) lines in \(v.asientos == 1 ? "1 journal entry" : "\(v.asientos) journal entries"). Debits \(Money.fmt(v.debitos)) = credits \(Money.fmt(v.creditos))."))
+                .font(.subheadline)
+            Text(t("Lo preparó Tamio con los movimientos aprobados. Tamio no entra en su cuenta de QuickBooks.",
+                   "Prepared by Tamio from approved transactions. Tamio does not sign in to your QuickBooks account."))
+                .font(.caption).foregroundStyle(.secondary)
+            if !v.separarFondos {
+                Text(t("Este archivo no separa los fondos (sin Class).", "This file does not separate funds (no Class)."))
+                    .font(.caption.weight(.semibold))
+            }
+        })
+
+        var pasos: [String] = []
+        if v.separarFondos && !clases.isEmpty {
+            pasos.append(t("Encienda el seguimiento de clases: Configuración › Cuenta y ajustes › Avanzado › Categorías › Seguimiento de clases. Las clases solo existen en QuickBooks Online Plus y Advanced. Cree las clases de la lista de abajo si no existen.",
+                           "Turn on class tracking: Settings › Account and settings › Advanced › Categories › Track classes. Classes exist only in QuickBooks Online Plus and Advanced. Create the classes listed below if they don’t exist."))
+        }
+        pasos.append(t("Revise que todas las cuentas de la lista de abajo existan en su plan de cuentas, escritas igual. Una subcuenta va como Cuenta:Subcuenta.",
+                       "Make sure every account listed below exists in your chart of accounts, spelled the same. A sub-account is written Account:Sub-account."))
+        pasos.append(t("Si usa números de cuenta, apáguelos mientras importa: Configuración › Cuenta y ajustes › Avanzado › Plan de cuentas.",
+                       "If you use account numbers, turn them off while importing: Settings › Account and settings › Advanced › Chart of accounts."))
+        pasos.append(t("Vaya a Configuración › Importar datos › Asientos de diario, elija el archivo y empareje las columnas: Journal No., Journal Date, Account Name, Debits, Credits, Description, Name y Class.",
+                       "Go to Settings › Import data › Journal entries, choose the file and map the columns: Journal No., Journal Date, Account Name, Debits, Credits, Description, Name and Class."))
+        pasos.append(t("Revise e importe. Una importación no se puede deshacer. Si QuickBooks avisa de un número de asiento repetido, ese mes ya se importó: no lo suba otra vez.",
+                       "Review and import. An import can’t be undone. If QuickBooks warns about a duplicate journal number, that month was already imported: don’t upload it again."))
+        h.poner(Text(t("Los pasos", "The steps")).font(.headline), arrastra: true)
+        for (i, p) in pasos.enumerated() {
+            h.poner(HStack(alignment: .top, spacing: 10) {
+                Text("\(i + 1)").font(.subheadline.weight(.bold)).frame(width: 18, alignment: .leading)
+                Text(p).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            }, margen: 8)
+        }
+
+        h.poner(Text(t("Cuentas que usa el archivo", "Accounts used in the file")).font(.headline), arrastra: true)
+        // En dos columnas: una por renglón llenaba la hoja con la lista.
+        let mitad = (cuentas.count + 1) / 2
+        h.poner(HStack(alignment: .top, spacing: 24) {
+            Text(cuentas.prefix(mitad).joined(separator: "\n")).frame(maxWidth: .infinity, alignment: .leading)
+            Text(cuentas.dropFirst(mitad).joined(separator: "\n")).frame(maxWidth: .infinity, alignment: .leading)
+        }.font(.subheadline), margen: 8)
+        if v.separarFondos && !clases.isEmpty {
+            h.poner(Text(t("Clases (fondos)", "Classes (funds)")).font(.headline), arrastra: true)
+            h.poner(Text(clases.joined(separator: "\n")).font(.subheadline), margen: 8)
+        }
+        return h
+    }
+}

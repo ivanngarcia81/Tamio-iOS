@@ -109,6 +109,11 @@ final class EstadoVentana {
     /// «Constancias anuales…» (decisión 1.e): la piden la barra de Aportantes
     /// y el menú Archivo; la hoja cuelga de Aportantes.
     var pidiendoConstancias = false
+    /// «Exportar para QuickBooks…» (Q1): lo piden Reportes y Archivo; la hoja
+    /// cuelga de la ventana.
+    var pidiendoExportarQB = false
+    /// Abrir Configuración en una sección concreta (el «Mapeo…» de Q1).
+    var ajustePedido: SeccionAjustes?
     /// Y para «Importar movimientos…» (docs/PLAN-IMPORTAR-MOVIMIENTOS.md).
     var pidiendoImportarMovimientos = false
 

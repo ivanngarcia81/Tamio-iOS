@@ -46,6 +46,7 @@ struct IPhoneAjustesView: View {
                 // no entra a Tesorería.
                 if permisos.veAjuste(.categorias) { filaNav(.categorias) }
                 if permisos.veAjuste(.fondos) { filaNav(.fondos) }
+                if permisos.veAjuste(.quickbooks) { filaNav(.quickbooks) }
                 // Solo iglesias en dólares (Plaid). La ruta ya existía y no
                 // tenía fila: en el teléfono no se llegaba a conectar el banco
                 // más que desde el mosaico de Tesorería.
@@ -185,6 +186,8 @@ struct IPhoneAjustesView: View {
             AjustesCategoriasView()
         case .fondos:
             AjustesFondosView()
+        case .quickbooks:
+            QuickBooksAjustesIOS()
         // La misma vista: en el teléfono pinta su diseño propio (1b–1d).
         case .banco:
             SeccionBanco()

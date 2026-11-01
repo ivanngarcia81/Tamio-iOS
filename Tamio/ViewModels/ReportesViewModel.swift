@@ -382,7 +382,7 @@ enum GrupoMapeoQB: CaseIterable, Identifiable {
 
 /// **Una fila del mapeo** (Q2): lo de Tamio a la izquierda, la cuenta o Class
 /// de QuickBooks a la derecha, y su estado.
-struct FilaMapeoQB: Identifiable, Equatable {
+struct FilaMapeoQB: Identifiable, Hashable {
     let tipo: TipoMapeoQB
     let origen: String
     let etiqueta: String
@@ -610,6 +610,37 @@ final class QuickBooksViewModel {
             creadaPor: autor.isEmpty ? nil : autor, creadaEn: Fechas.iso()))
         await cargar()
         return urls
+    }
+
+    /// **El PDF para el contador** (Q4): en inglés siempre y, si la app está
+    /// en español, también en español (Q3 · Q4 nota 5).
+    func comoSubirlo(_ v: VistaPreviaQB) -> [URL] {
+        var urls: [URL] = []
+        if let en = PDFExport.render(ComoSubirloQBHojaPDF(v: v, ingles: true), nombre: "how-to-upload-to-quickbooks") {
+            urls.append(en)
+        }
+        if L.esEspanol, let es = PDFExport.render(ComoSubirloQBHojaPDF(v: v, ingles: false),
+                                                  nombre: "como-subirlo-a-quickbooks") {
+            urls.append(es)
+        }
+        return urls
+    }
+
+    /// La lista de cambios para el contador (Q3 nota 3), en texto.
+    func textoCambios(_ e: ExportacionContable) -> String {
+        let lista = cambios[e.id] ?? []
+        let periodo = String(e.desde.prefix(7)) == String(e.hasta.prefix(7))
+            ? Fechas.periodoLegible(String(e.desde.prefix(7)))
+            : "\(Fechas.periodoLegible(String(e.desde.prefix(7)))) – \(Fechas.periodoLegible(String(e.hasta.prefix(7))))"
+        return ([L.t("Cambios en \(periodo) después de exportarlo a QuickBooks:",
+                     "Changes in \(periodo) after it was exported to QuickBooks:")]
+                + lista.map { c in
+                    let quien = (c.tipo == .ingreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense"))
+                        + " \(c.folio) · \(Catalogos.etiquetaDeCategoria(c.categoria))"
+                    let cuando = c.evento.cuando.map { Fechas.corta($0) } ?? ""
+                    return "• \(quien): \(c.evento.texto)\(cuando.isEmpty ? "" : " · \(cuando)")"
+                        + (c.evento.detalle.map { "\n  " + $0.replacingOccurrences(of: "\n", with: "\n  ") } ?? "")
+                }).joined(separator: "\n")
     }
 
     /// «Ya se corrigió en QuickBooks» (Q3 nota 3).

@@ -13,6 +13,8 @@ import Charts
 struct ReportesView: View {
     @State private var vm = ReportesViewModel()
     @State private var fondos = FondosViewModel.compartido
+    /// «Exportar para QuickBooks…» (Q1): administrador y tesorero (decisión 2.c).
+    @State private var exportandoQB = false
     @State private var mostrarPDF = false
     /// El reporte abierto en el teléfono (empujado en la pila).
     @State private var abierto: ReporteTipo?
@@ -51,6 +53,19 @@ struct ReportesView: View {
             .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
                 bancoYLibros = BancoRepository.conciliaciones()
             }
+            .toolbar {
+                // En el iPad, en la barra; en el teléfono, una fila bajo las
+                // tarjetas (no es un reporte, es una acción).
+                if !esTelefono && Permisos.vigentes(sesion).ve(.tesoreria) {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { exportandoQB = true } label: {
+                            Label(L.t("Exportar para QuickBooks…", "Export for QuickBooks…"), systemImage: "arrow.up.doc")
+                                .labelStyle(.titleAndIcon)
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $exportandoQB) { HojaExportarQBIOS() }
     }
 
     @ViewBuilder
@@ -106,6 +121,19 @@ struct ReportesView: View {
             Spacer(minLength: 12)
             ForEach(vm.tipos) { t in
                 tarjetaReporte(t)
+            }
+            if Permisos.vigentes(sesion).ve(.tesoreria) {
+                Button { exportandoQB = true } label: {
+                    HStack {
+                        Label(L.t("Exportar para QuickBooks…", "Export for QuickBooks…"), systemImage: "arrow.up.doc")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .padding(Esp.tarjeta)
+                    .background(Color(.secondarySystemGroupedBackground),
+                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
             }
             Spacer(minLength: 12)
         }

@@ -26,7 +26,7 @@ import SwiftUI
 /// siempre. Son cromo de lista al estilo de los Ajustes de iOS, no color de
 /// marca: el verde de Tamio sigue reservado a lo seleccionado y a las cifras.
 enum SeccionAjustes: String, CaseIterable, Identifiable, Hashable {
-    case cuenta, iglesia, institucion, tesorero, acceso, categorias, fondos, banco, datos, preferencias, zona
+    case cuenta, iglesia, institucion, tesorero, acceso, categorias, fondos, quickbooks, banco, datos, preferencias, zona
 
     var id: String { rawValue }
 
@@ -39,6 +39,7 @@ enum SeccionAjustes: String, CaseIterable, Identifiable, Hashable {
         case .acceso:       return L.t("Acceso y áreas", "Access & areas")
         case .categorias:   return L.t("Categorías", "Categories")
         case .fondos:       return L.t("Fondos", "Funds")
+        case .quickbooks:   return "QuickBooks"
         case .banco:        return L.t("Banco", "Bank")
         case .datos:        return L.t("Datos", "Data")
         case .preferencias: return L.t("Preferencias", "Preferences")
@@ -62,6 +63,7 @@ enum SeccionAjustes: String, CaseIterable, Identifiable, Hashable {
         // Dinero apartado: los billetes, no la cuenta del banco (que ya es
         // `building.columns` en Banco).
         case .fondos:       return "banknote.fill"
+        case .quickbooks:   return "arrow.up.doc.fill"
         case .banco:        return "building.columns.fill"
         // Traer datos de fuera: la bandeja con la flecha que entra.
         case .datos:        return "tray.and.arrow.down.fill"
@@ -102,6 +104,7 @@ enum SeccionAjustes: String, CaseIterable, Identifiable, Hashable {
         // El índigo de Institución, ya medido a 5:1: distinto de sus vecinas
         // (Categorías naranja, Banco gris) sin pedir un color nuevo sin medir.
         case .fondos:       return Paleta.placa(claro: 0x6155F5, oscuroSistema: .systemIndigo)
+        case .quickbooks:   return Paleta.placa(claro: 0x217F39, oscuroSistema: .systemGreen)
         // Placa gris como Datos (handoff del iPhone, 1): el banco es una
         // herramienta, no un área de la iglesia.
         case .banco:        return Paleta.placa(claro: 0x6F6F73, oscuroSistema: .systemGray)
@@ -137,6 +140,9 @@ enum SeccionAjustes: String, CaseIterable, Identifiable, Hashable {
         case .fondos:
             return L.t("Dinero apartado para algo: construcción, misiones, ayuda. Los fondos reparten el saldo de la iglesia, no lo multiplican.",
                        "Money set aside for a purpose: building, missions, benevolence. Funds split the church’s balance; they don’t add to it.")
+        case .quickbooks:
+            return L.t("A qué cuenta de QuickBooks Online va cada categoría, método de pago y fondo, y lo que ya se exportó. Tamio prepara el archivo; no entra en la cuenta del contador.",
+                       "Which QuickBooks Online account each category, payment method and fund goes to, and what was already exported. Tamio prepares the file; it doesn’t sign in to the accountant’s account.")
         case .banco:
             return L.t("La cuenta de la iglesia conectada por Plaid, en solo lectura, para comparar los libros con el banco.",
                        "The church account connected through Plaid, read-only, to compare the books with the bank.")

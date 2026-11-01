@@ -19,3 +19,21 @@ struct CompartirArchivo: UIViewControllerRepresentable {
 extension URL: @retroactive Identifiable {
     public var id: String { absoluteString }
 }
+
+/// Varios archivos de una vez: el CSV para QuickBooks y, al lado, el PDF de
+/// cómo subirlo (Q1 nota 6).
+struct CompartirArchivos: UIViewControllerRepresentable {
+    let urls: [URL]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: urls, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
+/// Lo que se comparte, con identidad para `.sheet(item:)`.
+struct PaqueteCompartir: Identifiable {
+    let id = UUID()
+    let urls: [URL]
+}
