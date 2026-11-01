@@ -251,9 +251,12 @@ hace ahora.
 ### Decisiones para Iván
 - **2.a ¿Resumen mensual o detalle por omisión?** Recomiendo **resumen mensual**: es
   lo que el contador de una iglesia suele querer, no choca con el límite de 1,000
-  renglones y no expone datos de nadie. El detalle queda como opción.
-- **2.b ¿Nombres de aportantes en el archivo?** Recomiendo **no**.
-- **2.c ¿También la secretaria?** Recomiendo **no**: es Tesorería.
+  renglones y no expone datos de nadie. El detalle queda como opción. **DECIDIDO por Iván
+  el 31-oct: lo recomendado.**
+- **2.b ¿Nombres de aportantes en el archivo?** Recomiendo **no**. **DECIDIDO el 31-oct: no.**
+- **2.c ¿También la secretaria?** Recomiendo **no**: es Tesorería. **DECIDIDO el 31-oct: no**
+  (tampoco lee el mapeo ni las exportaciones: la migración `20261101_exportar_a_quickbooks.sql`
+  se lo cierra en el servidor).
 
 ### Cómo se verifica
 Con una **compañía sandbox de QuickBooks Online** (cuenta gratis de Intuit Developer):

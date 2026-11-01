@@ -232,6 +232,7 @@ final class MotorSincronizacion {
         await paso(L.t("Categorías", "Categories")) { try await self.bajarCategorias() }
         await paso(L.t("Importaciones", "Imports")) { try await self.bajarImportaciones() }
         await paso(L.t("Fondos", "Funds")) { try await self.bajarFondos() }
+        await paso("QuickBooks") { try await self.bajarQuickBooks() }
         // Las definiciones recurrentes, ANTES de que la app las
         // materialice: si otro aparato creó la renta, este tiene que
         // conocerla para no volver a registrarla por su cuenta.
@@ -466,6 +467,14 @@ final class MotorSincronizacion {
         }
         if op.entidad == "traspasoFondo" {
             try await subirTraspasoFondo(op)
+            return
+        }
+        if op.entidad == "mapeoQB" {
+            try await subirMapeoQB(op)
+            return
+        }
+        if op.entidad == "exportacionContable" {
+            try await subirExportacionContable(op)
             return
         }
         guard let fila = try await cola.read({ db in
@@ -2231,6 +2240,7 @@ final class MotorSincronizacion {
             let subEstado: String?
             let subVence: String?
             let bancoHabilitado: Bool?
+            let qbSepararFondos: Bool?
             enum CodingKeys: String, CodingKey {
                 case nombre, direccion, ciudad, estado, pais, telefono, correo, moneda
                 case codigoPostal      = "codigo_postal"
@@ -2255,6 +2265,7 @@ final class MotorSincronizacion {
                 case subEstado             = "sub_estado"
                 case subVence              = "sub_vence"
                 case bancoHabilitado       = "banco_habilitado"
+                case qbSepararFondos       = "qb_separar_fondos"
             }
         }
 
@@ -2320,6 +2331,7 @@ final class MotorSincronizacion {
         c.subEstado = r.subEstado ?? ""
         c.subVence = r.subVence ?? ""
         c.bancoHabilitado = r.bancoHabilitado ?? false
+        c.qbSepararFondos = r.qbSepararFondos ?? true
 
         // Copia inmutable antes de entrar al closure: capturar la `var` es un
         // error en Swift 6, no solo un aviso.
@@ -3364,6 +3376,133 @@ final class MotorSincronizacion {
                     actualizadoEn: r.updatedAt, borrado: r.deleted ?? false)
                 t.fecha = String((r.fecha ?? "").prefix(10))
                 try t.save(db)
+            })
+        }
+    }
+
+    // MARK: - QuickBooks
+
+    private struct MapeoQBRemoto: Encodable {
+        let uid: String
+        let churchId: String
+        let tipo: String
+        let origen: String
+        let cuentaQb: String
+        let sugerida: Bool
+        let deleted: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case uid, tipo, origen, sugerida, deleted
+            case churchId = "church_id"
+            case cuentaQb = "cuenta_qb"
+        }
+    }
+
+    /// El `uid` es la cosa (`quickbooks_mapeo_uid_es_la_cosa`): se rehace con
+    /// la iglesia de AHORA, como el de `fondo_categorias`.
+    private func subirMapeoQB(_ op: OperacionPendiente) async throws {
+        guard let f = try await cola.read({ db in try MapeoQBFila.fetchOne(db, key: op.registroId) }),
+              let tipo = TipoMapeoQB(rawValue: f.tipo) else { return }
+        try await supabase.from("quickbooks_mapeo").upsert(
+            MapeoQBRemoto(uid: MapeoQB.uid(tipo: tipo, origen: f.origen, iglesia: churchIdActivo),
+                          churchId: churchIdActivo, tipo: f.tipo, origen: f.origen,
+                          cuentaQb: f.cuenta, sugerida: f.sugerida, deleted: f.borrado),
+            onConflict: "uid").execute()
+    }
+
+    private struct ExportacionContableRemota: Encodable {
+        let uid: String
+        let churchId: String
+        let desde: String
+        let hasta: String
+        let forma: String
+        let movimientos: Int
+        let asientos: Int
+        @NuloExplicito var archivo: String?
+        @NuloExplicito var creadaPor: String?
+        @NuloExplicito var cambiosVistosEn: String?
+        let deleted: Bool
+
+        // Sin `creada_por_id` ni `created_at`: los pone el servidor.
+        enum CodingKeys: String, CodingKey {
+            case uid, desde, hasta, forma, movimientos, asientos, archivo, deleted
+            case churchId        = "church_id"
+            case creadaPor       = "creada_por"
+            case cambiosVistosEn = "cambios_vistos_en"
+        }
+    }
+
+    private func subirExportacionContable(_ op: OperacionPendiente) async throws {
+        guard let e = try await cola.read({ db in try ExportacionContableFila.fetchOne(db, key: op.registroId) })
+        else { return }
+        try await supabase.from("exportaciones_contables").upsert(
+            ExportacionContableRemota(uid: e.id, churchId: churchIdActivo, desde: e.desde, hasta: e.hasta,
+                                      forma: e.forma, movimientos: e.movimientos, asientos: e.asientos,
+                                      archivo: e.archivo, creadaPor: e.creadaPor,
+                                      cambiosVistosEn: e.cambiosVistosEn, deleted: e.borrado),
+            onConflict: "uid").execute()
+    }
+
+    private struct MapeoQBLeido: Decodable {
+        let uid: String
+        let tipo: String?
+        let origen: String?
+        let cuentaQb: String?
+        let sugerida: Bool?
+        let updatedAt: String?
+        let deleted: Bool?
+
+        enum CodingKeys: String, CodingKey {
+            case uid, tipo, origen, sugerida, deleted
+            case cuentaQb  = "cuenta_qb"
+            case updatedAt = "updated_at"
+        }
+    }
+
+    private struct ExportacionContableLeida: Decodable {
+        let uid: String
+        let desde: String?
+        let hasta: String?
+        let forma: String?
+        let movimientos: Int?
+        let asientos: Int?
+        let archivo: String?
+        let creadaPor: String?
+        let creadaPorId: String?
+        let cambiosVistosEn: String?
+        let createdAt: String?
+        let updatedAt: String?
+        let deleted: Bool?
+
+        enum CodingKeys: String, CodingKey {
+            case uid, desde, hasta, forma, movimientos, asientos, archivo, deleted
+            case creadaPor       = "creada_por"
+            case creadaPorId     = "creada_por_id"
+            case cambiosVistosEn = "cambios_vistos_en"
+            case createdAt       = "created_at"
+            case updatedAt       = "updated_at"
+        }
+    }
+
+    /// El mapeo y lo exportado, con su cursor cada uno. A la secretaria el
+    /// servidor no le da filas (decisión 2.c): baja cero y no pasa nada.
+    private func bajarQuickBooks() async throws {
+        try await bajarPaginas("mapeoQB", tabla: "quickbooks_mapeo") { (r: MapeoQBLeido) in
+            (r.uid, r.updatedAt, { db in
+                try MapeoQBFila(id: r.uid, tipo: r.tipo ?? "", origen: r.origen ?? "", cuenta: r.cuentaQb ?? "",
+                                sugerida: r.sugerida ?? true, actualizadoEn: r.updatedAt,
+                                borrado: r.deleted ?? false).save(db)
+            })
+        }
+        try await bajarPaginas("exportacionContable", tabla: "exportaciones_contables") { (r: ExportacionContableLeida) in
+            (r.uid, r.updatedAt, { db in
+                try ExportacionContableFila(
+                    ExportacionContable(id: r.uid, desde: r.desde ?? "", hasta: r.hasta ?? "",
+                                        forma: FormaExportacion(rawValue: r.forma ?? "") ?? .resumen,
+                                        movimientos: r.movimientos ?? 0, asientos: r.asientos ?? 0,
+                                        archivo: r.archivo, creadaPor: r.creadaPor, creadaPorId: r.creadaPorId,
+                                        creadaEn: r.createdAt, cambiosVistosEn: r.cambiosVistosEn),
+                    actualizadoEn: r.updatedAt, borrado: r.deleted ?? false).save(db)
             })
         }
     }

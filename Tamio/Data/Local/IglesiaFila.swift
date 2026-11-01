@@ -36,6 +36,7 @@ struct IglesiaFila: Codable, FetchableRecord, PersistableRecord {
     var subEstado: String
     var subVence: String
     var bancoHabilitado: Bool
+    var qbSepararFondos: Bool
     var actualizadoEn: String?
     /// **La ficha tal como la tiene el servidor**, en JSON: la última que bajó o
     /// que se subió bien. Contra ella se ve qué campos cambió este aparato, y
@@ -75,6 +76,7 @@ struct IglesiaFila: Codable, FetchableRecord, PersistableRecord {
         subEstado = c.subEstado
         subVence = c.subVence
         bancoHabilitado = c.bancoHabilitado
+        qbSepararFondos = c.qbSepararFondos
         self.actualizadoEn = actualizadoEn
         self.base = base
     }
@@ -96,7 +98,8 @@ struct IglesiaFila: Codable, FetchableRecord, PersistableRecord {
             tesoreroVePadron: tesoreroVePadron,
             tesoreroPuedeEliminar: tesoreroPuedeEliminar,
             plan: plan, subEstado: subEstado, subVence: subVence,
-            bancoHabilitado: bancoHabilitado
+            bancoHabilitado: bancoHabilitado,
+            qbSepararFondos: qbSepararFondos
         )
     }
 }
@@ -162,6 +165,7 @@ enum CamposIglesia {
             "secretario_nombre": .texto(c.secretarioNombre),
             "secretario_cargo": .texto(oNulo(c.secretarioCargo)),
             "imprimir_firmas": .booleano(c.imprimirFirmas),
+            "qb_separar_fondos": .booleano(c.qbSepararFondos),
         ]
     }
 

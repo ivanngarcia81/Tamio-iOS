@@ -177,3 +177,124 @@ final class FondosTests: XCTestCase {
         XCTAssertEqual(FondoCategoria.id(categoria: "misiones", iglesia: "abc"), "abc:misiones")
     }
 }
+
+/// **El CSV para QuickBooks** (plan §2, Q1). Lo que el contador sube y no se
+/// puede deshacer: cada asiento cuadra, nada se queda sin cuenta y ningún
+/// asiento se parte entre dos archivos.
+final class ExportarQuickBooksTests: XCTestCase {
+
+    private let cal = Calendar.current
+    private func dia(_ y: Int, _ m: Int, _ d: Int) -> Date {
+        cal.date(from: DateComponents(year: y, month: m, day: d))!
+    }
+
+    private func mov(_ tipo: TipoMovimiento, _ monto: Centavos, _ fecha: Date, folio: String,
+                     categoria: String, metodo: String = "Efectivo", fondo: String? = nil,
+                     estado: EstadoRevision = .aprobado) -> Movimiento {
+        var m = Movimiento(id: UUID().uuidString, tipo: tipo, categoria: categoria, persona: "María", folio: folio,
+                           metodo: metodo, monto: monto, hora: "10:00", fecha: fecha,
+                           registradoPor: "Prueba", miembro: nil, categoriaCompleta: categoria, nota: nil,
+                           sinDepositar: false, comprobante: nil, auditoria: [], estadoRevision: estado)
+        m.fondo = fondo
+        return m
+    }
+
+    /// El mapeo de las sugerencias, menos «Eventos», que se deja sin cuenta.
+    private func cuenta(_ t: TipoMapeoQB, _ o: String) -> String {
+        o == "ingreso:eventos" ? "" : ExportadorQuickBooks.sugerencia(t, origen: o)
+    }
+
+    private func lineas(_ movs: [Movimiento], _ tras: [TraspasoFondo] = [], forma: FormaExportacion,
+                        separar: Bool = true) -> [LineaQB] {
+        ExportadorQuickBooks.lineas(movimientos: movs, traspasos: tras, forma: forma, cuenta: cuenta,
+                                    clase: { $0 == "mis" ? "Missions Fund" : "General Fund" },
+                                    nombreFondo: { $0 == "mis" ? "Misiones" : "Fondo general" },
+                                    separarFondos: separar)
+    }
+
+    private func cuadra(_ l: [LineaQB]) -> Bool {
+        Dictionary(grouping: l, by: \.asiento).values.allSatisfy { a in
+            a.reduce(0) { $0 + $1.debito } == a.reduce(0) { $0 + $1.credito }
+        }
+    }
+
+    private var octubre: [Movimiento] {
+        [mov(.ingreso, 1_200_00, dia(2026, 10, 4), folio: "1043", categoria: "diezmo"),
+         mov(.ingreso, 300_00, dia(2026, 10, 5), folio: "1044", categoria: "ofrenda", metodo: "Cheque 88"),
+         mov(.ingreso, 620_00, dia(2026, 10, 6), folio: "1045", categoria: "misiones", fondo: "mis"),
+         mov(.ingreso, 50_00, dia(2026, 10, 7), folio: "1046", categoria: "eventos"),
+         mov(.gasto, 400_00, dia(2026, 10, 8), folio: "521", categoria: "renta", metodo: "Transferencia"),
+         mov(.gasto, 99_00, dia(2026, 10, 9), folio: "522", categoria: "renta", estado: .pendiente)]
+    }
+
+    /// Resumen: un asiento por mes que cuadra, solo con lo aprobado, y los
+    /// renglones suman por cuenta y Class.
+    func testElResumenMensualCuadra() {
+        let l = lineas(octubre, forma: .resumen)
+        XCTAssertEqual(Set(l.map(\.asiento)), ["TAMIO-2026-10"])
+        XCTAssertTrue(cuadra(l), "### débitos ≠ créditos")
+        XCTAssertEqual(l.reduce(0) { $0 + $1.debito }, 1_200_00 + 300_00 + 620_00 + 50_00 + 400_00,
+                       "### lo pendiente no va")
+        XCTAssertEqual(l.first { $0.cuenta == "Tithes" }?.credito, 1_200_00)
+        XCTAssertEqual(l.first { $0.cuenta == "Missions Income" }?.clase, "Missions Fund")
+        XCTAssertEqual(l.first { $0.cuenta == ExportadorQuickBooks.sinCuentaIngreso }?.credito, 50_00,
+                       "### sin cuenta va a Uncategorized Income")
+        XCTAssertEqual(l.filter { $0.cuenta == "Undeposited Funds" && $0.clase == "General Fund" }
+                        .reduce(0) { $0 + $1.debito }, 1_250_00, "### el efectivo del General, sumado")
+    }
+
+    /// Detalle: un asiento por movimiento con el tipo en el número, para que
+    /// el ingreso 521 y el gasto 521 no se junten.
+    func testElDetalleNumeraConElTipo() {
+        let l = lineas(octubre + [mov(.ingreso, 10_00, dia(2026, 10, 10), folio: "521", categoria: "diezmo")],
+                       forma: .detalle)
+        XCTAssertTrue(cuadra(l))
+        XCTAssertTrue(l.contains { $0.asiento == "TAMIO-I-521" })
+        XCTAssertTrue(l.contains { $0.asiento == "TAMIO-G-521" })
+        XCTAssertEqual(Dictionary(grouping: l, by: \.asiento)["TAMIO-G-521"]?.count, 2)
+        XCTAssertFalse(l.contains { $0.descripcion.contains("María") }, "### sin nombres (decisión 2.b)")
+    }
+
+    /// Un traspaso entre fondos: la misma cuenta, de una Class a otra. Sin
+    /// Class no sale, y ningún renglón lleva Class.
+    func testElTraspasoYSinClass() {
+        let t = TraspasoFondo(fecha: dia(2026, 10, 15), de: nil, a: "mis", monto: 500_00)
+        let con = lineas([], [t], forma: .resumen)
+        XCTAssertEqual(con.count, 2)
+        XCTAssertTrue(cuadra(con))
+        XCTAssertEqual(Set(con.map(\.cuenta)), ["Checking"])
+        XCTAssertEqual(con.first { $0.debito > 0 }?.clase, "Missions Fund")
+        let sin = lineas(octubre, [t], forma: .resumen, separar: false)
+        XCTAssertTrue(sin.allSatisfy { $0.clase.isEmpty })
+        XCTAssertFalse(sin.contains { $0.descripcion.contains("Transfer") })
+        XCTAssertTrue(cuadra(sin))
+    }
+
+    /// Más de 1,000 renglones: un archivo por mes, ninguno pasa del límite y
+    /// ningún asiento queda en dos archivos.
+    func testElCorteNoParteUnAsiento() {
+        var movs: [Movimiento] = []
+        for i in 0..<700 { movs.append(mov(.ingreso, 1_00, dia(2026, 9, 1 + i % 28), folio: "\(i)", categoria: "diezmo")) }
+        for i in 0..<700 { movs.append(mov(.gasto, 1_00, dia(2026, 10, 1 + i % 28), folio: "\(i)", categoria: "renta")) }
+        let a = ExportadorQuickBooks.archivos(lineas(movs, forma: .detalle), desde: "2026-09", hasta: "2026-10")
+        XCTAssertTrue(a.allSatisfy { $0.lineas.count <= ExportadorQuickBooks.limite })
+        XCTAssertEqual(a.reduce(0) { $0 + $1.lineas.count }, 2_800)
+        var visto: [String: String] = [:]
+        for f in a { for l in f.lineas {
+            if let otro = visto[l.asiento] { XCTAssertEqual(otro, f.nombre, "### \(l.asiento) en dos archivos") }
+            visto[l.asiento] = f.nombre
+        } }
+        XCTAssertEqual(ExportadorQuickBooks.archivos(lineas(octubre, forma: .resumen), desde: "2026-10",
+                                                     hasta: "2026-10").map(\.nombre), ["tamio-quickbooks-2026-10.csv"])
+    }
+
+    /// El CSV: la cabecera de QuickBooks, fechas MM/dd/yyyy, cifras sin
+    /// símbolo y comillas donde hay coma.
+    func testElCSV() {
+        let l = [LineaQB(asiento: "TAMIO-2026-10", fecha: dia(2026, 10, 31), cuenta: "Repairs, Maintenance",
+                         debito: 1_234_56, credito: 0, descripcion: "Tamio", clase: "General Fund")]
+        let csv = ExportadorQuickBooks.csv(l)
+        XCTAssertTrue(csv.hasPrefix("Journal No.,Journal Date,Account Name,Debits,Credits,Description,Name,Class\r\n"))
+        XCTAssertTrue(csv.contains("TAMIO-2026-10,10/31/2026,\"Repairs, Maintenance\",1234.56,,Tamio,,General Fund"))
+    }
+}

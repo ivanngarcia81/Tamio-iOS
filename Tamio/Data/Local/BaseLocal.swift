@@ -1209,6 +1209,39 @@ final class BaseLocal {
             }
         }
 
+        // **Exportar a QuickBooks** (`public.quickbooks_mapeo`,
+        // `exportaciones_contables` y `iglesias.qb_separar_fondos`, 1-nov).
+        // Suben y bajan como los fondos.
+        m.registerMigration("v36_quickbooks") { db in
+            try db.alter(table: "iglesia") { t in
+                t.add(column: "qbSepararFondos", .boolean).notNull().defaults(to: true)
+            }
+            try db.create(table: "quickbooksMapeo") { t in
+                t.primaryKey("id", .text)
+                t.column("tipo", .text).notNull()
+                t.column("origen", .text).notNull()
+                t.column("cuenta", .text).notNull().defaults(to: "")
+                t.column("sugerida", .boolean).notNull().defaults(to: true)
+                t.column("actualizadoEn", .text)
+                t.column("borrado", .boolean).notNull().defaults(to: false)
+            }
+            try db.create(table: "exportacionContable") { t in
+                t.primaryKey("id", .text)
+                t.column("desde", .text).notNull()
+                t.column("hasta", .text).notNull()
+                t.column("forma", .text).notNull().defaults(to: "resumen")
+                t.column("movimientos", .integer).notNull().defaults(to: 0)
+                t.column("asientos", .integer).notNull().defaults(to: 0)
+                t.column("archivo", .text)
+                t.column("creadaPor", .text)
+                t.column("creadaPorId", .text)
+                t.column("creadaEn", .text)
+                t.column("cambiosVistosEn", .text)
+                t.column("actualizadoEn", .text)
+                t.column("borrado", .boolean).notNull().defaults(to: false)
+            }
+        }
+
         return m
     }
 

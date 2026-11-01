@@ -139,3 +139,484 @@ final class ReportesViewModel {
         ].joined(separator: "\n")
     }
 }
+
+// MARK: - Exportar a QuickBooks (Q1)
+
+/// Un renglón del CSV de asientos de diario de QuickBooks Online.
+struct LineaQB: Equatable {
+    let asiento: String
+    let fecha: Date
+    let cuenta: String
+    let debito: Centavos
+    let credito: Centavos
+    let descripcion: String
+    /// La Class: el fondo. Vacía sin «Separar fondos con Class».
+    let clase: String
+}
+
+/// Un archivo listo para el contador.
+struct ArchivoQB: Identifiable {
+    let nombre: String
+    let lineas: [LineaQB]
+    var id: String { nombre }
+    var asientos: Int { Set(lineas.map(\.asiento)).count }
+    var csv: String { ExportadorQuickBooks.csv(lineas) }
+}
+
+/// **El CSV de asientos de diario que sube el contador** (plan §2). Puro: lo
+/// prueban las unitarias sin base.
+///
+/// - Solo lo aprobado, como Reportes.
+/// - Ingreso: cargo a la cuenta de su método (banco, caja) y abono a la de su
+///   categoría. Gasto: cargo a la de su categoría y abono a la de su método. El
+///   fondo va de Class en los dos renglones.
+/// - Traspaso entre fondos: el mismo monto en la cuenta del banco, de una Class
+///   a otra. Sin Class no se exporta: no movería nada.
+/// - Sin cuenta, «Uncategorized Income / Expense / Asset», que existen en todo
+///   QuickBooks Online: el archivo sube igual (diseño, Q1 nota 5).
+/// - Más de 1,000 renglones: un archivo por mes, y nunca se parte un asiento.
+enum ExportadorQuickBooks {
+    static let sinCuentaIngreso = "Uncategorized Income"
+    static let sinCuentaGasto = "Uncategorized Expense"
+    static let sinCuentaPago = "Uncategorized Asset"
+    static let limite = 1000
+
+    /// El `origen` de una categoría: con su tipo delante, porque «misiones» y
+    /// «otro» existen como ingreso y como gasto, y van a cuentas distintas.
+    static func origen(categoria: String, tipo: TipoMovimiento) -> String {
+        "\(tipo == .ingreso ? "ingreso" : "gasto"):\(Catalogos.categoriaGuardable(categoria))"
+    }
+
+    /// El `origen` de un método: su clave, u «otro».
+    static func origen(metodo: String) -> String {
+        Catalogos.clave(deMetodo: metodo)?.rawValue ?? "otro"
+    }
+
+    /// **Las sugerencias, en inglés** (Q2 nota 4): las cuentas que trae casi
+    /// cualquier plan de cuentas de una iglesia en QuickBooks Online. Una
+    /// categoría propia no tiene sugerencia: nace como «Falta».
+    static func sugerencia(_ tipo: TipoMapeoQB, origen: String, fondo: Fondo? = nil) -> String {
+        switch tipo {
+        case .metodo:
+            switch origen {
+            case "efectivo": return "Undeposited Funds"
+            case "tarjeta":  return "Credit Card"
+            default:         return "Checking"
+            }
+        case .fondo:
+            return fondo?.nombre ?? "General Fund"
+        case .categoria:
+            let ingresos: [String: String] = [
+                "diezmo": "Tithes", "ofrenda": "Offerings", "misiones": "Missions Income",
+                "eventos": "Event Income", "donativo": "Donations", "otro": "Other Income",
+            ]
+            let gastos: [String: String] = [
+                "compensacion": "Salaries & Wages", "pastores": "Pastoral Compensation",
+                "musicos": "Contract Labor", "suministros": "Supplies",
+                "mobiliario": "Furniture & Equipment", "limpieza": "Janitorial",
+                "utilidades": "Utilities", "mantenimiento": "Repairs & Maintenance",
+                "alimentos": "Meals", "tecnologia": "Software & Technology", "misiones": "Missions",
+                "ayudas": "Benevolence", "ayudaSocial": "Benevolence", "transporte": "Travel",
+                "publicidad": "Advertising & Marketing", "renta": "Rent or Lease",
+                "seguros": "Insurance", "varios": "Miscellaneous", "otro": "Other Expenses",
+            ]
+            let partes = origen.split(separator: ":", maxSplits: 1).map(String.init)
+            guard partes.count == 2 else { return "" }
+            return (partes[0] == "ingreso" ? ingresos : gastos)[partes[1]] ?? ""
+        }
+    }
+
+    /// Las cuentas a usar: `cuenta(tipo, origen)` da la del mapeo ("" si
+    /// falta); `clase(fondo)` la Class, o "" sin «Separar fondos».
+    static func lineas(movimientos: [Movimiento], traspasos: [TraspasoFondo], forma: FormaExportacion,
+                       cuenta: (TipoMapeoQB, String) -> String, clase: (String?) -> String,
+                       nombreFondo: (String?) -> String, separarFondos: Bool,
+                       cal: Calendar = .current) -> [LineaQB] {
+        let aprobados = movimientos.filter { $0.estadoRevision == .aprobado }
+            .sorted { ($0.fecha, $0.folio) < ($1.fecha, $1.folio) }
+        func cuentaCategoria(_ m: Movimiento) -> String {
+            let c = cuenta(.categoria, origen(categoria: m.categoria, tipo: m.tipo))
+            return c.isEmpty ? (m.tipo == .ingreso ? sinCuentaIngreso : sinCuentaGasto) : c
+        }
+        func cuentaPago(_ metodo: String) -> String {
+            let c = cuenta(.metodo, origen(metodo: metodo))
+            return c.isEmpty ? sinCuentaPago : c
+        }
+        func cl(_ fondo: String?) -> String { separarFondos ? clase(fondo) : "" }
+        let banco = cuentaPago(Catalogos.etiqueta(deMetodo: .transferencia))
+
+        switch forma {
+        case .detalle:
+            var out: [LineaQB] = []
+            for m in aprobados {
+                let asiento = "TAMIO-\(m.tipo == .ingreso ? "I" : "G")-\(m.folio)"
+                let desc = ["Folio \(m.folio)", Catalogos.etiquetaDeCategoria(m.categoria),
+                            m.nota.flatMap { $0.isEmpty ? nil : $0 }].compactMap { $0 }.joined(separator: " · ")
+                let pago = LineaQB(asiento: asiento, fecha: m.fecha, cuenta: cuentaPago(m.metodo),
+                                   debito: m.tipo == .ingreso ? m.monto : 0, credito: m.tipo == .gasto ? m.monto : 0,
+                                   descripcion: desc, clase: cl(m.fondo))
+                let cat = LineaQB(asiento: asiento, fecha: m.fecha, cuenta: cuentaCategoria(m),
+                                  debito: m.tipo == .gasto ? m.monto : 0, credito: m.tipo == .ingreso ? m.monto : 0,
+                                  descripcion: desc, clase: cl(m.fondo))
+                out += m.tipo == .ingreso ? [pago, cat] : [cat, pago]
+            }
+            if separarFondos {
+                for t in traspasos.sorted(by: { $0.fecha < $1.fecha }) {
+                    let asiento = "TAMIO-T-\(Fechas.claveDia(t.fecha))-\(t.id.prefix(4))"
+                    let desc = "Transfer \(nombreFondo(t.de)) → \(nombreFondo(t.a))"
+                    out += [LineaQB(asiento: asiento, fecha: t.fecha, cuenta: banco, debito: t.monto, credito: 0,
+                                    descripcion: desc, clase: clase(t.a)),
+                            LineaQB(asiento: asiento, fecha: t.fecha, cuenta: banco, debito: 0, credito: t.monto,
+                                    descripcion: desc, clase: clase(t.de))]
+                }
+            }
+            return out
+
+        case .resumen:
+            // Un asiento por mes: los renglones suman por cuenta y Class, y el
+            // asiento lleva fecha del último día del mes.
+            struct Llave: Hashable { let cuenta: String; let clase: String; let debe: Bool }
+            var porMes: [String: (fecha: Date, sumas: [Llave: Centavos], orden: [Llave])] = [:]
+            func sumar(_ mes: String, _ fin: Date, _ k: Llave, _ c: Centavos) {
+                var e = porMes[mes] ?? (fin, [:], [])
+                if e.sumas[k] == nil { e.orden.append(k) }
+                e.sumas[k, default: 0] += c
+                porMes[mes] = e
+            }
+            func finDeMes(_ d: Date) -> Date {
+                let inicio = cal.date(from: cal.dateComponents([.year, .month], from: d)) ?? d
+                return cal.date(byAdding: DateComponents(month: 1, day: -1), to: inicio) ?? d
+            }
+            for m in aprobados {
+                let mes = Fechas.claveMes(m.fecha), fin = finDeMes(m.fecha)
+                if m.tipo == .ingreso {
+                    sumar(mes, fin, Llave(cuenta: cuentaPago(m.metodo), clase: cl(m.fondo), debe: true), m.monto)
+                    sumar(mes, fin, Llave(cuenta: cuentaCategoria(m), clase: cl(m.fondo), debe: false), m.monto)
+                } else {
+                    sumar(mes, fin, Llave(cuenta: cuentaCategoria(m), clase: cl(m.fondo), debe: true), m.monto)
+                    sumar(mes, fin, Llave(cuenta: cuentaPago(m.metodo), clase: cl(m.fondo), debe: false), m.monto)
+                }
+            }
+            if separarFondos {
+                for t in traspasos {
+                    let mes = Fechas.claveMes(t.fecha), fin = finDeMes(t.fecha)
+                    sumar(mes, fin, Llave(cuenta: banco, clase: clase(t.a), debe: true), t.monto)
+                    sumar(mes, fin, Llave(cuenta: banco, clase: clase(t.de), debe: false), t.monto)
+                }
+            }
+            return porMes.keys.sorted().flatMap { mes -> [LineaQB] in
+                let e = porMes[mes]!
+                let asiento = "TAMIO-\(mes)"
+                let desc = "Tamio \(Fechas.periodoLegible(mes))"
+                // Primero los cargos y luego los abonos, como un asiento en papel.
+                return (e.orden.filter(\.debe) + e.orden.filter { !$0.debe }).map { k in
+                    LineaQB(asiento: asiento, fecha: e.fecha, cuenta: k.cuenta,
+                            debito: k.debe ? e.sumas[k]! : 0, credito: k.debe ? 0 : e.sumas[k]!,
+                            descripcion: desc, clase: k.clase)
+                }
+            }
+        }
+    }
+
+    /// **Los archivos**: uno solo si cabe; si no, uno por mes; y si un mes
+    /// solo no cabe, en trozos que nunca parten un asiento.
+    static func archivos(_ lineas: [LineaQB], desde: String, hasta: String) -> [ArchivoQB] {
+        let base = desde == hasta ? "tamio-quickbooks-\(desde)" : "tamio-quickbooks-\(desde)-a-\(hasta)"
+        guard lineas.count > limite else { return [ArchivoQB(nombre: base + ".csv", lineas: lineas)] }
+        var out: [ArchivoQB] = []
+        let porMes = Dictionary(grouping: lineas) { Fechas.claveMes($0.fecha) }
+        for mes in porMes.keys.sorted() {
+            var trozo: [LineaQB] = [], n = 1
+            var asientos: [[LineaQB]] = []
+            for l in porMes[mes]! {
+                if asientos.last?.first?.asiento == l.asiento { asientos[asientos.count - 1].append(l) }
+                else { asientos.append([l]) }
+            }
+            for a in asientos {
+                if trozo.count + a.count > limite, !trozo.isEmpty {
+                    out.append(ArchivoQB(nombre: "tamio-quickbooks-\(mes)-\(n).csv", lineas: trozo))
+                    trozo = []; n += 1
+                }
+                trozo += a
+            }
+            out.append(ArchivoQB(nombre: n == 1 ? "tamio-quickbooks-\(mes).csv" : "tamio-quickbooks-\(mes)-\(n).csv",
+                                 lineas: trozo))
+        }
+        return out
+    }
+
+    /// El CSV que pide QuickBooks Online (Settings › Import data › Journal
+    /// entries). Las fechas en MM/dd/yyyy y las cifras sin símbolo.
+    static func csv(_ lineas: [LineaQB]) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "MM/dd/yyyy"
+        func cifra(_ c: Centavos) -> String {
+            c == 0 ? "" : String(format: "%d.%02d", c / 100, c % 100)
+        }
+        func campo(_ s: String) -> String {
+            s.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" })
+                ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
+        }
+        let cabecera = "Journal No.,Journal Date,Account Name,Debits,Credits,Description,Name,Class"
+        return ([cabecera] + lineas.map { l in
+            [l.asiento, f.string(from: l.fecha), l.cuenta, cifra(l.debito), cifra(l.credito),
+             l.descripcion, "", l.clase].map(campo).joined(separator: ",")
+        }).joined(separator: "\r\n") + "\r\n"
+    }
+}
+
+/// Los grupos de Q2, en su orden.
+enum GrupoMapeoQB: CaseIterable, Identifiable {
+    case ingresos, gastos, metodos, fondos
+    var id: Self { self }
+    var titulo: String {
+        switch self {
+        case .ingresos: return L.t("Categorías · ingresos", "Categories · income")
+        case .gastos:   return L.t("Categorías · gastos", "Categories · expenses")
+        case .metodos:  return L.t("Métodos de pago", "Payment methods")
+        case .fondos:   return L.t("Fondos · Class", "Funds · Class")
+        }
+    }
+}
+
+/// **Una fila del mapeo** (Q2): lo de Tamio a la izquierda, la cuenta o Class
+/// de QuickBooks a la derecha, y su estado.
+struct FilaMapeoQB: Identifiable, Equatable {
+    let tipo: TipoMapeoQB
+    let origen: String
+    let etiqueta: String
+    let grupo: GrupoMapeoQB
+    var cuenta: String
+    var sugerida: Bool
+    let sugerencia: String
+    /// Una categoría o un fondo archivado: en gris, al final de su grupo.
+    var archivada = false
+    var id: String { "\(tipo.rawValue):\(origen)" }
+    var falta: Bool { cuenta.trimmingCharacters(in: .whitespaces).isEmpty }
+    var estado: String {
+        falta ? L.t("Falta", "Missing") : sugerida ? L.t("Sugerida", "Suggested") : L.t("Cambiada", "Changed")
+    }
+}
+
+/// **Lo que va en el archivo** de un periodo (Q1), antes de exportarlo.
+struct VistaPreviaQB {
+    /// `"YYYY-MM"`.
+    let desde: String
+    let hasta: String
+    let forma: FormaExportacion
+    let lineas: [LineaQB]
+    let archivos: [ArchivoQB]
+    let ingresos: Centavos
+    let gastos: Centavos
+    let movimientos: Int
+    let pendientes: (cuantos: Int, suma: Centavos)
+    /// Categorías y métodos del periodo que no tienen cuenta: irán a
+    /// «Uncategorized» (Q1 nota 5).
+    let sinCuenta: [String]
+    /// Exportaciones anteriores que tocan alguno de estos meses (Q1 nota 4).
+    let antes: [ExportacionContable]
+    /// Cuántos movimientos de esos meses cambiaron después de exportarlos.
+    let cambios: Int
+    let separarFondos: Bool
+
+    var asientos: Int { Set(lineas.map(\.asiento)).count }
+    var debitos: Centavos { lineas.reduce(0) { $0 + $1.debito } }
+    var creditos: Centavos { lineas.reduce(0) { $0 + $1.credito } }
+}
+
+/// **El mapeo, lo exportado y la hoja de exportar** (Q1–Q5), compartido por
+/// los tres aparatos como los fondos: lo que se mapea en el Mac vale en el iPhone.
+@MainActor
+@Observable
+final class QuickBooksViewModel {
+    static let compartido = QuickBooksViewModel()
+
+    private(set) var guardado: [MapeoQB] = []
+    private(set) var exportaciones: [ExportacionContable] = []
+    /// Los cambios después de cada exportación, aún sin «Ya se corrigió».
+    private(set) var cambios: [String: [CambioDespues]] = [:]
+    /// Los meses con movimientos, el más reciente primero (`"YYYY-MM"`).
+    private(set) var meses: [String] = []
+    private var todos: [Movimiento] = []
+
+    private let repo = repositorioQuickBooks()
+    private var fondos: FondosViewModel { .compartido }
+    private var cfg: ConfiguracionIglesiaViewModel { .compartido }
+
+    private init() {}
+
+    /// La primera vez no hay nada guardado: la hoja de exportar lleva al mapeo (Q5).
+    var configurado: Bool { !guardado.isEmpty }
+    var separarFondos: Bool { cfg.config.qbSepararFondos }
+
+    func cargar() async {
+        guardado = (try? await repo.mapeo()) ?? []
+        exportaciones = (try? await repo.exportaciones()) ?? []
+        await fondos.cargar()
+        let movs = repositorioMovimientos()
+        todos = ((try? await movs.lista(tipo: .ingreso)) ?? []) + ((try? await movs.lista(tipo: .gasto)) ?? [])
+        meses = Set(todos.map { Fechas.claveMes($0.fecha) }).sorted(by: >)
+        var c: [String: [CambioDespues]] = [:]
+        for e in exportaciones {
+            guard let (d, h) = rango(e.desde, e.hasta) else { continue }
+            let desde = [e.creadaEn, e.cambiosVistosEn].compactMap { $0 }.max() ?? e.creadaEn ?? ""
+            let lista = await repo.cambiosDespues(desde: d, hasta: h, despuesDe: desde)
+            if !lista.isEmpty { c[e.id] = lista }
+        }
+        cambios = c
+    }
+
+    // MARK: Q2 · el mapeo
+
+    /// Todas las filas: las categorías del catálogo y de la iglesia, los
+    /// métodos y los fondos, con lo guardado encima de la sugerencia.
+    var filas: [FilaMapeoQB] {
+        let porId = Dictionary(guardado.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        func fila(_ tipo: TipoMapeoQB, _ origen: String, _ etiqueta: String, _ grupo: GrupoMapeoQB,
+                  fondo: Fondo? = nil, archivada: Bool = false) -> FilaMapeoQB {
+            let sug = ExportadorQuickBooks.sugerencia(tipo, origen: origen, fondo: fondo)
+            let g = porId["\(tipo.rawValue):\(origen)"]
+            return FilaMapeoQB(tipo: tipo, origen: origen, etiqueta: etiqueta, grupo: grupo,
+                               cuenta: g?.cuenta ?? "", sugerida: g?.sugerida ?? true, sugerencia: sug,
+                               archivada: archivada)
+        }
+        var out: [FilaMapeoQB] = []
+        for (tipo, grupo) in [(TipoMovimiento.ingreso, GrupoMapeoQB.ingresos), (.gasto, .gastos)] {
+            for clave in Catalogos.clavesDeCategoria(tipo) {
+                out.append(fila(.categoria, ExportadorQuickBooks.origen(categoria: clave, tipo: tipo),
+                                Catalogos.etiquetaDeCategoria(clave), grupo))
+            }
+        }
+        for clave in ["efectivo", "cheque", "transferencia", "tarjeta", "domiciliado"] {
+            let etiqueta = Catalogos.MetodoClave(rawValue: clave).map(Catalogos.etiqueta(deMetodo:)) ?? clave
+            out.append(fila(.metodo, clave, etiqueta, .metodos))
+        }
+        out.append(fila(.metodo, "otro", L.t("Otro método", "Other method"), .metodos))
+        out.append(fila(.fondo, "", fondos.general, .fondos))
+        for f in fondos.fondos.sorted(by: { ($0.activo ? 0 : 1, $0.orden) < ($1.activo ? 0 : 1, $1.orden) }) {
+            out.append(fila(.fondo, f.id, f.nombre, .fondos, fondo: f, archivada: !f.activo))
+        }
+        return out
+    }
+
+    /// Lo que falta: categorías y métodos sin cuenta y, con Class, fondos sin Class.
+    var faltan: Int {
+        filas.filter { $0.falta && !$0.archivada && ($0.tipo != .fondo || separarFondos) }.count
+    }
+
+    /// Las cuentas ya usadas, para elegir de un toque (Q2 nota 3).
+    var cuentasUsadas: [String] {
+        Array(Set(guardado.filter { $0.tipo != .fondo }.map(\.cuenta).filter { !$0.isEmpty })).sorted()
+    }
+
+    /// «Preparar el mapeo» (Q5): guarda las sugerencias de todo lo que aún no
+    /// tiene fila. Lo que no tiene sugerencia queda vacío: «Falta».
+    func preparar() async {
+        let nuevas = filas.filter { f in !guardado.contains { $0.id == f.id } }
+            .map { MapeoQB(tipo: $0.tipo, origen: $0.origen, cuenta: $0.sugerencia, sugerida: true) }
+        try? await repo.guardar(nuevas)
+        await cargar()
+    }
+
+    func guardar(_ f: FilaMapeoQB, cuenta: String) async {
+        let limpia = cuenta.trimmingCharacters(in: .whitespaces)
+        try? await repo.guardar([MapeoQB(tipo: f.tipo, origen: f.origen, cuenta: limpia,
+                                         sugerida: limpia == f.sugerencia)])
+        await cargar()
+    }
+
+    /// «Restaurar las sugerencias» (Q2 nota 4): solo las que siguen sugeridas,
+    /// más las que no tienen fila. Las cambiadas a mano se quedan.
+    func restaurar() async {
+        let lista = filas.filter(\.sugerida)
+            .map { MapeoQB(tipo: $0.tipo, origen: $0.origen, cuenta: $0.sugerencia, sugerida: true) }
+        try? await repo.guardar(lista)
+        await cargar()
+    }
+
+    func fijarSepararFondos(_ v: Bool) async {
+        cfg.config.qbSepararFondos = v
+        await cfg.guardarYa()
+    }
+
+    // MARK: Q1 · exportar
+
+    private func rango(_ desde: String, _ hasta: String) -> (Date, Date)? {
+        let d = Fechas.inicioDeMesDeClave(String(desde.prefix(7))) ?? Fechas.inicioDeDiaDeClave(desde)
+        guard let d, let inicioH = Fechas.inicioDeMesDeClave(String(hasta.prefix(7))),
+              let h = Calendar.current.date(byAdding: .month, value: 1, to: inicioH) else { return nil }
+        return (d, h)
+    }
+
+    func cuenta(_ tipo: TipoMapeoQB, _ origen: String) -> String {
+        guardado.first { $0.tipo == tipo && $0.origen == origen }?.cuenta ?? ""
+    }
+
+    /// La Class de un fondo: la del mapeo o, si falta, su nombre.
+    func clase(_ fondo: String?) -> String {
+        let c = cuenta(.fondo, fondo ?? "")
+        return c.isEmpty ? (fondo.flatMap(fondos.fondo)?.nombre ?? "General Fund") : c
+    }
+
+    func vistaPrevia(desde: String, hasta: String, forma: FormaExportacion) -> VistaPreviaQB? {
+        guard let (d, h) = rango(desde, hasta) else { return nil }
+        let delPeriodo = todos.filter { $0.fecha >= d && $0.fecha < h }
+        let aprobados = delPeriodo.filter { $0.estadoRevision == .aprobado }
+        let pendientes = delPeriodo.filter { $0.estadoRevision == .pendiente }
+        let lineas = ExportadorQuickBooks.lineas(
+            movimientos: aprobados, traspasos: fondos.traspasos.filter { $0.fecha >= d && $0.fecha < h },
+            forma: forma, cuenta: cuenta, clase: clase, nombreFondo: fondos.nombre, separarFondos: separarFondos)
+        var sinCuenta: [String] = []
+        for m in aprobados {
+            let cat = ExportadorQuickBooks.origen(categoria: m.categoria, tipo: m.tipo)
+            if cuenta(.categoria, cat).isEmpty { sinCuenta.append(Catalogos.etiquetaDeCategoria(m.categoria)) }
+            if cuenta(.metodo, ExportadorQuickBooks.origen(metodo: m.metodo)).isEmpty {
+                sinCuenta.append(Catalogos.etiquetaDeMetodo(m.metodo))
+            }
+        }
+        let antes = exportaciones.filter { e in
+            String(e.desde.prefix(7)) <= hasta && String(e.hasta.prefix(7)) >= desde
+        }
+        return VistaPreviaQB(
+            desde: desde, hasta: hasta, forma: forma, lineas: lineas,
+            archivos: ExportadorQuickBooks.archivos(lineas, desde: desde, hasta: hasta),
+            ingresos: aprobados.filter { $0.tipo == .ingreso }.reduce(0) { $0 + $1.monto },
+            gastos: aprobados.filter { $0.tipo == .gasto }.reduce(0) { $0 + $1.monto },
+            movimientos: aprobados.count,
+            pendientes: (pendientes.count, pendientes.reduce(0) { $0 + $1.monto }),
+            sinCuenta: Array(Set(sinCuenta)).sorted(),
+            antes: antes, cambios: antes.reduce(0) { $0 + (cambios[$1.id]?.count ?? 0) },
+            separarFondos: separarFondos)
+    }
+
+    /// **Escribe los archivos y lo apunta en Q3.** Devuelve los CSV en una
+    /// carpeta temporal, para la hoja de compartir o el panel de guardar.
+    func exportar(_ v: VistaPreviaQB, autor: String) async throws -> [URL] {
+        let carpeta = FileManager.default.temporaryDirectory.appendingPathComponent("quickbooks-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        var urls: [URL] = []
+        for a in v.archivos {
+            let url = carpeta.appendingPathComponent(a.nombre)
+            try a.csv.write(to: url, atomically: true, encoding: .utf8)
+            urls.append(url)
+        }
+        let fin = Fechas.inicioDeMesDeClave(v.hasta)
+            .flatMap { Calendar.current.date(byAdding: DateComponents(month: 1, day: -1), to: $0) }
+        try await repo.guardar(ExportacionContable(
+            id: UUID().uuidString, desde: v.desde + "-01", hasta: fin.map { Fechas.claveDia($0) } ?? v.hasta,
+            forma: v.forma, movimientos: v.movimientos, asientos: v.asientos,
+            archivo: v.archivos.map(\.nombre).joined(separator: ", "),
+            creadaPor: autor.isEmpty ? nil : autor, creadaEn: Fechas.iso()))
+        await cargar()
+        return urls
+    }
+
+    /// «Ya se corrigió en QuickBooks» (Q3 nota 3).
+    func marcarVistos(_ e: ExportacionContable) async {
+        var e = e
+        e.cambiosVistosEn = Fechas.iso()
+        try? await repo.guardar(e)
+        await cargar()
+    }
+}

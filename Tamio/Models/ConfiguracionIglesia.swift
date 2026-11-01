@@ -119,6 +119,10 @@ struct ConfiguracionIglesia: Equatable {
     /// iglesias de prueba; se enciende desde el servidor, sin sacar versión.
     /// Como el plan, solo baja: el disparador lo congela si sube del cliente.
     var bancoHabilitado: Bool = false
+    /// **«Separar fondos con Class»** al exportar para QuickBooks (Q2). Las
+    /// clases solo existen en QuickBooks Online Plus y Advanced: apagado, el
+    /// archivo va sin Class. Sube y baja como la ficha (`iglesias.qb_separar_fondos`).
+    var qbSepararFondos: Bool = true
 
     /// El plan, listo para enseñar. Vacío se lee "—" y no "Completo": no saber
     /// qué plan tiene una iglesia no es lo mismo que darle el mejor.

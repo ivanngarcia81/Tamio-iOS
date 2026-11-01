@@ -46,6 +46,8 @@ enum BorradoMasivo {
         "fondo":                "fondo",
         "fondoCategoria":       "fondoCategoria",
         "traspasoFondo":        "traspasoFondo",
+        "quickbooksMapeo":      "mapeoQB",
+        "exportacionContable":  "exportacionContable",
     ]
 
     /// Tablas que se borran pero no viajan: hoy nadie las sube. Están aquí

@@ -122,3 +122,58 @@ struct ReporteAnual {
     /// Movimientos del año que esperan visto bueno y no cuentan.
     let pendientes: Int
 }
+
+// MARK: - Exportar a QuickBooks (Q1–Q5)
+
+/// Qué cosa de Tamio se mapea a QuickBooks.
+enum TipoMapeoQB: String, CaseIterable {
+    case categoria, metodo, fondo
+}
+
+/// **A qué cuenta (o Class) de QuickBooks va una cosa de Tamio** (Q2). `origen`
+/// es la clave de la categoría (como `transactions.categoria`), la del método
+/// (`Catalogos.MetodoClave`, u «otro»), o el uid del fondo ("" el General).
+/// `cuenta` vacía = sin asignar: el renglón va a «Uncategorized».
+struct MapeoQB: Identifiable, Equatable {
+    let tipo: TipoMapeoQB
+    let origen: String
+    var cuenta: String
+    /// La puso Tamio y nadie la cambió (Q2: «Sugerida» / «Cambiada»).
+    var sugerida: Bool
+
+    var id: String { "\(tipo.rawValue):\(origen)" }
+
+    /// El `uid` del servidor ES la cosa (`quickbooks_mapeo_uid_es_la_cosa`):
+    /// una fila por categoría, método o fondo, y la cola nunca se atasca.
+    static func uid(tipo: TipoMapeoQB, origen: String, iglesia: String) -> String {
+        "\(iglesia):\(tipo.rawValue):\(origen)"
+    }
+}
+
+/// Resumen mensual (decisión 2.a) o un asiento por movimiento.
+enum FormaExportacion: String, CaseIterable, Identifiable {
+    case resumen, detalle
+    var id: String { rawValue }
+    var etiqueta: String {
+        self == .resumen ? L.t("Resumen mensual", "Monthly summary") : L.t("Detalle", "Detail")
+    }
+}
+
+/// **Un archivo que se mandó a QuickBooks** (Q3). Con él se sabe qué meses ya
+/// se exportaron y qué cambió después.
+struct ExportacionContable: Identifiable, Equatable {
+    let id: String
+    /// `"YYYY-MM-DD"`: el primer y el último día.
+    let desde: String
+    let hasta: String
+    let forma: FormaExportacion
+    let movimientos: Int
+    let asientos: Int
+    var archivo: String?
+    var creadaPor: String?
+    var creadaPorId: String?
+    /// ISO 8601; lo pone el servidor.
+    var creadaEn: String?
+    /// «Ya se corrigió en QuickBooks»: los cambios anteriores dejan de avisar.
+    var cambiosVistosEn: String?
+}

@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 
 protocol ReportesRepository {
     func tipos() -> [ReporteTipo]
@@ -277,3 +278,164 @@ enum CalculadoraReportes {
 /// sale de ellos igual que en producción. Es lo mismo que ya se hizo con la
 /// bandeja "Por revisar".
 func repositorioReportes() -> ReportesRepository { ReportesCalculados() }
+
+// MARK: - Exportar a QuickBooks
+
+/// El mapeo tal como vive en SQLite (`v36_quickbooks`). El `id` es el `uid`
+/// del servidor (`MapeoQB.uid`): una fila por categoría, método o fondo.
+struct MapeoQBFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "quickbooksMapeo"
+
+    var id: String
+    var tipo: String
+    var origen: String
+    var cuenta: String
+    var sugerida: Bool
+    var actualizadoEn: String?
+    var borrado: Bool
+
+    var mapeo: MapeoQB? {
+        TipoMapeoQB(rawValue: tipo).map { MapeoQB(tipo: $0, origen: origen, cuenta: cuenta, sugerida: sugerida) }
+    }
+}
+
+/// Una exportación. Espejo de `public.exportaciones_contables`.
+struct ExportacionContableFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "exportacionContable"
+
+    var id: String
+    var desde: String
+    var hasta: String
+    var forma: String
+    var movimientos: Int
+    var asientos: Int
+    var archivo: String?
+    var creadaPor: String?
+    var creadaPorId: String?
+    var creadaEn: String?
+    var cambiosVistosEn: String?
+    var actualizadoEn: String?
+    var borrado: Bool
+
+    init(_ e: ExportacionContable, actualizadoEn: String? = nil, borrado: Bool = false) {
+        id = e.id; desde = e.desde; hasta = e.hasta; forma = e.forma.rawValue
+        movimientos = e.movimientos; asientos = e.asientos; archivo = e.archivo
+        creadaPor = e.creadaPor; creadaPorId = e.creadaPorId; creadaEn = e.creadaEn
+        cambiosVistosEn = e.cambiosVistosEn
+        self.actualizadoEn = actualizadoEn
+        self.borrado = borrado
+    }
+
+    var exportacion: ExportacionContable {
+        ExportacionContable(id: id, desde: desde, hasta: hasta, forma: FormaExportacion(rawValue: forma) ?? .resumen,
+                            movimientos: movimientos, asientos: asientos, archivo: archivo,
+                            creadaPor: creadaPor, creadaPorId: creadaPorId, creadaEn: creadaEn,
+                            cambiosVistosEn: cambiosVistosEn)
+    }
+}
+
+/// Frontera de datos del mapeo y de lo exportado.
+protocol QuickBooksRepository {
+    func mapeo() async throws -> [MapeoQB]
+    func guardar(_ m: [MapeoQB]) async throws
+    func exportaciones() async throws -> [ExportacionContable]
+    func guardar(_ e: ExportacionContable) async throws
+    /// **Lo que cambió después de exportar** (Q3): los eventos del historial
+    /// de los movimientos de `[desde, hasta)` posteriores a `despuesDe` (ISO).
+    func cambiosDespues(desde: Date, hasta: Date, despuesDe: String) async -> [CambioDespues]
+}
+
+/// Un cambio a un movimiento de un mes que ya se exportó.
+struct CambioDespues: Identifiable, Equatable {
+    let id: String
+    let folio: String
+    let tipo: TipoMovimiento
+    let categoria: String
+    let evento: EventoMovimiento
+}
+
+/// Guarda en el aparato y encola, como los fondos.
+struct OfflineQuickBooksRepository: QuickBooksRepository {
+    private var cola: DatabaseQueue { BaseLocal.compartida.cola }
+
+    func mapeo() async throws -> [MapeoQB] {
+        try await cola.read { db in
+            try MapeoQBFila.filter(Column("borrado") == false).fetchAll(db).compactMap(\.mapeo)
+        }
+    }
+
+    func guardar(_ lista: [MapeoQB]) async throws {
+        let iglesia = churchIdActivo
+        try await cola.write { db in
+            for m in lista {
+                let id = MapeoQB.uid(tipo: m.tipo, origen: m.origen, iglesia: iglesia)
+                let previa = try MapeoQBFila.fetchOne(db, key: id)
+                try MapeoQBFila(id: id, tipo: m.tipo.rawValue, origen: m.origen, cuenta: m.cuenta,
+                                sugerida: m.sugerida, actualizadoEn: previa?.actualizadoEn, borrado: false).save(db)
+                try OfflineMovimientosRepository.encolarOtra(db, entidad: "mapeoQB", id: id,
+                                                             operacion: previa == nil ? .crear : .actualizar)
+            }
+        }
+    }
+
+    func exportaciones() async throws -> [ExportacionContable] {
+        try await cola.read { db in
+            try ExportacionContableFila.filter(Column("borrado") == false)
+                .order(Column("desde").desc).fetchAll(db).map(\.exportacion)
+        }
+    }
+
+    func cambiosDespues(desde: Date, hasta: Date, despuesDe: String) async -> [CambioDespues] {
+        // Las ediciones, bajas y vistos buenos: lo que mueve cifras ya subidas.
+        let acciones = ["editado", "eliminado", "aprobado", "devuelto", "restaurado"]
+        return (try? await cola.read { db in
+            let filas = try Row.fetchAll(db, sql: """
+                select h.id, h.accion, h.cambios, h.quien, h.cuando, m.folio, m.tipo, m.categoria
+                from movimientoHistorial h join movimiento m on m.id = h.movimientoId
+                where m.fecha >= ? and m.fecha < ? and h.cuando > ?
+                  and h.accion in (\(acciones.map { _ in "?" }.joined(separator: ",")))
+                order by h.cuando desc
+                """, arguments: StatementArguments([desde.timeIntervalSince1970, hasta.timeIntervalSince1970,
+                                                    despuesDe] as [DatabaseValueConvertible] + acciones))
+            return filas.map { r in
+                CambioDespues(id: r["id"], folio: r["folio"],
+                              tipo: (r["tipo"] as String) == "ingreso" ? .ingreso : .gasto, categoria: r["categoria"],
+                              evento: EventoMovimiento(accion: r["accion"],
+                                                       cambios: EventoMovimiento.cambios(deJSON: r["cambios"]),
+                                                       quien: r["quien"], cuando: EventoMovimiento.fecha(r["cuando"])))
+            }
+        }) ?? []
+    }
+
+    func guardar(_ e: ExportacionContable) async throws {
+        try await cola.write { db in
+            let vivo = try ExportacionContableFila.fetchOne(db, key: e.id)
+            var fila = ExportacionContableFila(e, actualizadoEn: vivo?.actualizadoEn)
+            // Quién y cuándo los pone el servidor y no cambian.
+            fila.creadaPorId = vivo?.creadaPorId ?? fila.creadaPorId
+            fila.creadaEn = vivo?.creadaEn ?? fila.creadaEn
+            try fila.save(db)
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "exportacionContable", id: e.id,
+                                                         operacion: vivo == nil ? .crear : .actualizar)
+        }
+    }
+}
+
+/// En la maqueta, en memoria y sin mapeo: así se ve la primera vez (Q5).
+struct MockQuickBooksRepository: QuickBooksRepository {
+    private static var filas: [String: MapeoQB] = [:]
+    private static var hechas: [ExportacionContable] = []
+
+    func mapeo() async throws -> [MapeoQB] { Array(Self.filas.values) }
+    func guardar(_ lista: [MapeoQB]) async throws { for m in lista { Self.filas[m.id] = m } }
+    func exportaciones() async throws -> [ExportacionContable] { Self.hechas.sorted { $0.desde > $1.desde } }
+    func guardar(_ e: ExportacionContable) async throws {
+        Self.hechas.removeAll { $0.id == e.id }
+        Self.hechas.append(e)
+    }
+    func cambiosDespues(desde: Date, hasta: Date, despuesDe: String) async -> [CambioDespues] { [] }
+}
+
+func repositorioQuickBooks() -> QuickBooksRepository {
+    ModoRevision.sinLogin ? MockQuickBooksRepository() : OfflineQuickBooksRepository()
+}
