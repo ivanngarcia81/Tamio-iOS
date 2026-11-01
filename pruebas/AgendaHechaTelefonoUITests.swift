@@ -98,7 +98,11 @@ final class AgendaHechaTelefonoUITests: XCTestCase {
 
     func testSemanaYLetraMuyGrande() {
         abrirAgenda(["-prefs.tamano", "muyGrande"])
-        botones("Semana").firstMatch.tap()
+        // El 23 se abre desde el MES, que siempre lo tiene, y al volver se pasa
+        // a Semana, que enseña la semana del día elegido. Buscarlo en Semana
+        // solo funcionaba la semana del 23: el 1-nov la semana era del 1 al 7
+        // y la prueba salía roja sin que la app hubiera cambiado.
+        botones("Mes").firstMatch.tap()
         sleep(2)
         // Un día con actividades: en la maqueta, el 23 tiene dos. Tocarlo
         // abre el día entero, con la tarjeta grande.
@@ -109,6 +113,8 @@ final class AgendaHechaTelefonoUITests: XCTestCase {
                              "### el día abierto no tiene círculos")
         // De vuelta, la semana enseña ese día con las tarjetas compactas.
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        sleep(2)
+        botones("Semana").firstMatch.tap()
         sleep(2)
         foto("agenda-semana-muygrande")
         XCTAssertGreaterThan(botones("Marcar como hecha").count + botones("Desmarcar").count, 0,
