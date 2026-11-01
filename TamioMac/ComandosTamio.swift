@@ -92,6 +92,15 @@ struct ComandosTamio: Commands {
                 estado.pidiendoImportarMovimientos = true
             }
             .disabled(!Importaciones.puedeImportar(Permisos.vigentes(sesion)))
+            Divider()
+            // **Las constancias, en tanda** (decisión 1.e): en enero se sacan
+            // todas de una vez, y eso se hace en el Mac.
+            Button(L.t("Constancias anuales…", "Annual giving statements…")) {
+                estado.seccion = .miembros
+                estado.pidiendoConstancias = true
+            }
+            .disabled(!Permisos.vigentes(sesion).ve(.tesoreria))
+            Divider()
             Button(L.t("Descargar las plantillas…", "Download the templates…")) {
                 PlantillaImportar.guardarAmbas()
             }

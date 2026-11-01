@@ -1035,3 +1035,152 @@ struct SeccionPorFondoPDF: View {
         }
     }
 }
+
+// MARK: - Constancia anual (fiscal)
+
+/// Comprobante de lo aportado en un año. A diferencia del reporte, este sí
+/// lleva identificación fiscal de la iglesia y firmas: es el documento que el
+/// aportante puede presentar para deducir.
+struct ConstanciaHojaPDF: View {
+    let aportante: Aportante
+    let aportes: [Aporte]
+    let anio: Int
+    let iglesia: ConfiguracionIglesia
+    /// Con fondos, el desglose sale si la persona dio a más de uno (F9). El
+    /// Mac deja quitarlo para la tanda entera.
+    var desglosar = true
+
+    private var total: Centavos { aportes.reduce(0) { $0 + $1.monto } }
+
+    /// Lo dado a cada fondo, el General primero. Un fondo que este aparato no
+    /// conoce cuenta en el General, como en los saldos.
+    private var porFondo: [(fondo: Fondo?, monto: Centavos)] {
+        let fondos = FondosViewModel.compartido.fondos
+        let grupos = Dictionary(grouping: aportes) { a in a.fondo.flatMap { id in fondos.first { $0.id == id }?.id } ?? "" }
+        return grupos.map { (k, v) in (fondos.first { $0.id == k }, v.reduce(0) { $0 + $1.monto }) }
+            .sorted { ($0.fondo == nil ? 0 : 1, $1.monto) < ($1.fondo == nil ? 0 : 1, $0.monto) }
+    }
+
+    private var seccionPorFondo: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L.t("Por fondo", "By fund")).font(.headline)
+            VStack(spacing: 0) {
+                HStack {
+                    Text(L.t("FONDO", "FUND")).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(L.t("TIPO", "TYPE")).frame(width: 120, alignment: .leading)
+                    Text(L.t("IMPORTE", "AMOUNT")).frame(width: 140, alignment: .trailing)
+                }
+                .font(.caption2.weight(.semibold)).foregroundStyle(.secondary).padding(.bottom, 6)
+                Divider()
+                ForEach(Array(porFondo.enumerated()), id: \.offset) { _, f in
+                    HStack {
+                        Text(f.fondo?.nombre ?? L.t("Fondo general", "General fund"))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(f.fondo.map { $0.restringido ? L.t("Restringido", "Restricted") : L.t("Libre", "Unrestricted") } ?? "—")
+                            .foregroundStyle(.secondary).frame(width: 120, alignment: .leading)
+                        Text(Money.fmt(f.monto)).cifraEnHoja().frame(width: 140, alignment: .trailing)
+                    }
+                    .font(.subheadline).monospacedDigit().padding(.vertical, 6)
+                    Divider()
+                }
+                HStack {
+                    Text(L.t("Total", "Total")).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(Money.fmt(total)).fontWeight(.semibold).cifraEnHoja().frame(width: 140, alignment: .trailing)
+                }
+                .font(.subheadline).monospacedDigit().padding(.vertical, 6)
+            }
+            Text(L.t("El desglose por fondo es informativo: el total aportado es el mismo.",
+                     "The breakdown by fund is for information: the total given is the same."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    /// Suma por concepto: es el desglose que suele pedirse, más útil que
+    /// cincuenta renglones sueltos.
+    private var porConcepto: [(concepto: String, monto: Centavos)] {
+        Dictionary(grouping: aportes, by: \.concepto)
+            .map { ($0.key, $0.value.reduce(0) { $0 + $1.monto }) }
+            .sorted { $0.monto > $1.monto }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            // **La constancia también.** Este encabezado se escribe con
+            // `iglesia.nombre` y no con `membrete`, así que no aparecía al
+            // buscar los membretes — y es el documento que la gente lleva a
+            // hacer su declaración: el que más falta le hace el logo.
+            HStack(alignment: .top, spacing: 14) {
+                LogoMembrete()
+                VStack(alignment: .leading, spacing: 4) {
+                    if !iglesia.nombre.isEmpty {
+                        Text(iglesia.nombre)
+                            .font(.system(.title2, design: .serif).weight(.bold))
+                    }
+                    if !iglesia.ubicacionLegible.isEmpty {
+                        Text(iglesia.ubicacionLegible).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if !iglesia.idFiscal.isEmpty {
+                        Text(L.t("ID fiscal: \(iglesia.idFiscal)", "Tax ID: \(iglesia.idFiscal)"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            Divider()
+
+            Text(L.t("Constancia de aportaciones \(String(anio))",
+                     "\(String(anio)) giving statement"))
+                .font(.system(.title3, design: .serif).weight(.bold))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(aportante.nombre).font(.headline)
+                if !aportante.idFiscal.isEmpty {
+                    Text(L.t("ID fiscal: \(aportante.idFiscal)", "Tax ID: \(aportante.idFiscal)"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if !aportante.direccion.isEmpty {
+                    Text(aportante.direccion).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
+            Text(L.t("Se hace constar que la persona arriba señalada realizó durante el año \(String(anio)) las aportaciones voluntarias que se detallan a continuación.",
+                     "This certifies that the person named above made the following voluntary contributions during \(String(anio))."))
+                .font(.subheadline)
+
+            VStack(spacing: 0) {
+                ForEach(Array(porConcepto.enumerated()), id: \.offset) { i, fila in
+                    HStack {
+                        Text(fila.concepto).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(Money.fmt(fila.monto)).cifraEnHoja().frame(width: 140, alignment: .trailing)
+                    }
+                    .font(.subheadline).monospacedDigit()
+                    .padding(.vertical, 8)
+                    if i < porConcepto.count - 1 { Divider() }
+                }
+            }
+
+            HStack {
+                Text(L.t("Total aportado en \(String(anio))", "Total given in \(String(anio))"))
+                    .font(.body.weight(.semibold))
+                Spacer()
+                Text(Money.fmt(total))
+                    .font(.title3.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(Paleta.brand)
+            }
+            .padding(Esp.tarjeta)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.secondary.opacity(0.3)))
+
+            // **F9: por fondo, solo si dio a más de uno.** Con uno solo la
+            // constancia queda como siempre; los conceptos y el total no cambian.
+            if desglosar && porFondo.count > 1 { seccionPorFondo }
+
+            FirmasPDF(iglesia: iglesia)
+            PieInstitucionalPDF(iglesia: iglesia)
+        }
+        .padding(Esp.hoja)
+        .frame(width: PDFExport.anchoCarta, alignment: .leading)
+        .background(.white)
+        .environment(\.colorScheme, .light)
+    }
+}

@@ -764,6 +764,17 @@ struct VentanaPrincipal: View {
 
         // El filtro del Registro por área va encima de su tabla (8m), no aquí.
 
+        // «Constancias anuales…» en la barra de Aportantes (decisión 1.e).
+        if estado.seccion == .miembros {
+            ToolbarItem(placement: .primaryAction) {
+                Button { estado.pidiendoConstancias = true } label: {
+                    Label(L.t("Constancias anuales…", "Annual statements…"), systemImage: "doc.text.below.ecg")
+                        .labelStyle(.titleAndIcon)
+                }
+                .help(L.t("Las constancias del año, para todos o para los elegidos", "The year’s statements, for everyone or the selected"))
+            }
+        }
+
         // **«Fondo: Todos»** a la izquierda del +, en Ingresos y Gastos (F12
         // nota 7), solo si la iglesia separa fondos. Los totales de arriba
         // salen de `itemsFiltrados`, así que siguen al filtro solos.

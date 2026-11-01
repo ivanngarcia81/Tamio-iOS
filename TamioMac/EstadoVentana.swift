@@ -106,6 +106,9 @@ final class EstadoVentana {
     var pidiendoImportarAportantes = false
     /// Lo mismo para «Importar aportes…».
     var pidiendoImportarAportes = false
+    /// «Constancias anuales…» (decisión 1.e): la piden la barra de Aportantes
+    /// y el menú Archivo; la hoja cuelga de Aportantes.
+    var pidiendoConstancias = false
     /// Y para «Importar movimientos…» (docs/PLAN-IMPORTAR-MOVIMIENTOS.md).
     var pidiendoImportarMovimientos = false
 

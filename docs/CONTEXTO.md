@@ -92,8 +92,20 @@ diseño (`docs/diseno-fondos/`, artifact Ee8Q9mCXJeYqLYZ4QNh4xU) y su respuesta;
 - **No visto**: la constancia con desglose, la hoja de importar con fondos (en ninguno), oscuro,
   letra grande.
 
+### Constancias anuales en el Mac (decisión 1.e)
+- `ConstanciaHojaPDF` pasó a `Support/PiezasPDF.swift` (la compilan los dos targets), con
+  `desglosar` para quitar el desglose por fondo en la tanda.
+- Aportantes del Mac: «Constancias anuales…» en la barra y en Archivo (`estado.pidiendoConstancias`).
+  `HojaConstanciasMac`: año, todos los que aportaron o los elegidos en la tabla, «Desglosar cuando dio a
+  más de un fondo · N personas» (solo con fondos), un PDF por persona en una carpeta o uno solo (una
+  constancia por página carta), y el aviso de los que no tienen dirección. Al terminar enseña el
+  resultado en Finder.
+- Visto en el Mac (maqueta): la hoja, «Un solo PDF» (9 páginas, una por aportante, revisadas) y «Un PDF
+  por persona» (9 archivos con el nombre de cada uno). **No visto**: el desglose por fondo dentro de una
+  constancia (la maqueta no tiene aportes a dos fondos).
+
 ### Queda
-- Ver en pantalla lo de arriba que no se vio. Después: constancias en el Mac (1.e), QuickBooks, presupuesto.
+- Ver en pantalla lo de arriba que no se vio. Después: QuickBooks, presupuesto.
 - La sincronización de fondos y traspasos contra la Iglesia de prueba.
 
 ---

@@ -41,6 +41,10 @@ struct TablaAportantes: View {
             Spacer(minLength: 0)
         }
         .margenPantallaMac()
+        .sheet(isPresented: Binding(get: { estado.pidiendoConstancias },
+                                    set: { estado.pidiendoConstancias = $0 })) {
+            HojaConstanciasMac(aportantes: vm.items, elegidos: seleccion, anioInicial: anio)
+        }
     }
 
     /// Lo aportado en el año, cuántos aportaron y cómo suelen hacerlo (8c).
@@ -1817,4 +1821,173 @@ extension Aportante {
     /// ordenado como fecha cero los pondría arriba, que es justo al revés de
     /// lo que se busca al ordenar por esta columna.
     var ordenUltimoAporte: Date { ultimoAporte ?? .distantPast }
+}
+
+
+// MARK: - Constancias anuales en tanda (decisión 1.e)
+
+/// **Las constancias del año, de una vez** (F9 en el Mac): para todos los que
+/// aportaron o para los elegidos en la tabla, con el desglose por fondo cuando
+/// la persona dio a más de uno, en un PDF por persona dentro de una carpeta o
+/// en uno solo. Es la misma hoja que la del iPhone (`ConstanciaHojaPDF`).
+struct HojaConstanciasMac: View {
+    let aportantes: [Aportante]
+    let elegidos: Set<Aportante.ID>
+    let anioInicial: Int
+
+    @Environment(\.dismiss) private var cerrar
+    @State private var cfg = ConfiguracionIglesiaViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
+    @State private var anio = 0
+    @State private var soloElegidos = false
+    @State private var desglosar = true
+    @State private var unoPorPersona = true
+    @State private var intento = false
+
+    private var anios: [Int] {
+        Set(aportantes.flatMap { $0.aportes.map { Fechas.anio(de: $0.fecha) } }).sorted(by: >)
+    }
+    private var conAportes: [Aportante] {
+        aportantes.filter { $0.total(anio: anio) > 0 }
+            .sorted { $0.nombre.localizedCaseInsensitiveCompare($1.nombre) == .orderedAscending }
+    }
+    private var destinatarios: [Aportante] {
+        soloElegidos ? conAportes.filter { elegidos.contains($0.id) } : conAportes
+    }
+    /// Cuántos dieron a más de un fondo en el año: a esos les sale el desglose.
+    private var conVariosFondos: Int {
+        let conocidos = Set(fondos.fondos.map(\.id))
+        return destinatarios.filter { a in
+            Set(a.aportes(anio: anio).map { f in f.fondo.flatMap { conocidos.contains($0) ? $0 : nil } ?? "" }).count > 1
+        }.count
+    }
+    private var sinDireccion: Int { destinatarios.filter { $0.direccion.isEmpty }.count }
+
+    var body: some View {
+        HojaMac(titulo: L.t("Constancias anuales", "Annual giving statements"),
+                rotuloGuardar: destinatarios.count == 1 ? L.t("Generar 1 constancia", "Generate 1 statement")
+                                                        : L.t("Generar \(destinatarios.count) constancias", "Generate \(destinatarios.count) statements"),
+                faltan: destinatarios.isEmpty ? [L.t("alguien que haya aportado en \(String(anio))", "someone who gave in \(String(anio))")] : [],
+                intentoGuardar: intento, alGuardar: generar) {
+            SeccionHoja(titulo: L.t("CONSTANCIAS", "STATEMENTS")) {
+                ArmazonFila {
+                    HStack(spacing: 12) {
+                        RotuloFila(texto: L.t("Año", "Year"))
+                        Picker("", selection: $anio) {
+                            ForEach(anios, id: \.self) { Text(String($0)).tag($0) }
+                        }
+                        .labelsHidden().frame(width: 120)
+                        Spacer(minLength: 0)
+                    }
+                }
+                ArmazonFila(alto: 64) {
+                    HStack(alignment: .top, spacing: 12) {
+                        RotuloFila(texto: L.t("Para", "For"))
+                        Picker("", selection: $soloElegidos) {
+                            Text(L.t("Todos los que aportaron en \(String(anio)) · \(conAportes.count)",
+                                     "Everyone who gave in \(String(anio)) · \(conAportes.count)")).tag(false)
+                            Text(L.t("Los aportantes elegidos en la tabla · \(conAportes.filter { elegidos.contains($0.id) }.count)",
+                                     "The contributors selected in the table · \(conAportes.filter { elegidos.contains($0.id) }.count)")).tag(true)
+                        }
+                        .pickerStyle(.radioGroup).labelsHidden()
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 8)
+                }
+                if fondos.hayFondos {
+                    ArmazonFila {
+                        HStack(spacing: 12) {
+                            RotuloFila(texto: L.t("Por fondo", "By fund"))
+                            Toggle(L.t("Desglosar cuando dio a más de un fondo · \(conVariosFondos) personas",
+                                       "Break down when they gave to more than one fund · \(conVariosFondos) people"),
+                                   isOn: $desglosar)
+                                .toggleStyle(.checkbox)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+                ArmazonFila {
+                    HStack(spacing: 12) {
+                        RotuloFila(texto: L.t("Salida", "Output"))
+                        Picker("", selection: $unoPorPersona) {
+                            Text(L.t("Un PDF por persona, en una carpeta", "One PDF per person, in a folder")).tag(true)
+                            Text(L.t("Un solo PDF", "A single PDF")).tag(false)
+                        }
+                        .pickerStyle(.radioGroup).horizontalRadioGroupLayout().labelsHidden()
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            if sinDireccion > 0 {
+                Label(sinDireccion == 1
+                      ? L.t("1 aportante no tiene dirección: su constancia sale sin ella.",
+                            "1 contributor has no address: their statement goes out without it.")
+                      : L.t("\(sinDireccion) aportantes no tienen dirección: su constancia sale sin ella.",
+                            "\(sinDireccion) contributors have no address: their statements go out without it."),
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12)).foregroundStyle(Paleta.aviso)
+                    .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+        }
+        .onAppear {
+            anio = anios.contains(anioInicial) ? anioInicial : (anios.first ?? anioInicial)
+            soloElegidos = !elegidos.isEmpty && conAportes.contains { elegidos.contains($0.id) }
+        }
+        .task { await fondos.cargar() }
+    }
+
+    private func hoja(_ a: Aportante) -> some View {
+        ConstanciaHojaPDF(aportante: a, aportes: a.aportes(anio: anio).sorted { $0.fecha > $1.fecha },
+                          anio: anio, iglesia: cfg.config, desglosar: desglosar)
+    }
+
+    private func nombreDeArchivo(_ a: Aportante) -> String {
+        let limpio = a.nombre.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>")).joined(separator: "-")
+        return L.t("Constancia-\(String(anio))-\(limpio)", "Statement-\(String(anio))-\(limpio)")
+    }
+
+    /// Pide dónde y escribe. Devuelve si se hizo: cancelar el panel deja la
+    /// hoja abierta.
+    private func generar() -> Bool {
+        intento = true
+        let lista = destinatarios
+        guard !lista.isEmpty else { return false }
+        if unoPorPersona {
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
+            panel.canCreateDirectories = true
+            panel.prompt = L.t("Guardar aquí", "Save here")
+            panel.message = L.t("Elige la carpeta para las \(lista.count) constancias de \(String(anio))",
+                                "Choose the folder for the \(lista.count) statements for \(String(anio))")
+            guard panel.runModal() == .OK, let carpeta = panel.url else { return false }
+            var escritos: [URL] = []
+            for a in lista {
+                guard let tmp = PDFExport.render(hoja(a), nombre: nombreDeArchivo(a)) else { continue }
+                let destino = carpeta.appendingPathComponent(tmp.lastPathComponent)
+                try? FileManager.default.removeItem(at: destino)
+                if (try? FileManager.default.copyItem(at: tmp, to: destino)) != nil { escritos.append(destino) }
+            }
+            NSWorkspace.shared.activateFileViewerSelecting(escritos.isEmpty ? [carpeta] : escritos)
+        } else {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = L.t("Constancias-\(String(anio)).pdf", "Statements-\(String(anio)).pdf")
+            panel.allowedContentTypes = [.pdf]
+            guard panel.runModal() == .OK, let url = panel.url else { return false }
+            // **Una constancia por página carta exacta**: `PDFExport` corta
+            // cada 792 puntos, y si una se pasara de su página la siguiente
+            // empezaría a media hoja.
+            let todas = VStack(spacing: 0) {
+                ForEach(lista) { a in
+                    hoja(a).frame(width: PDFExport.anchoCarta, height: PDFExport.altoCarta, alignment: .top).clipped()
+                }
+            }
+            guard let tmp = PDFExport.render(todas, nombre: "Constancias-\(String(anio))") else { return false }
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.copyItem(at: tmp, to: url)
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        }
+        return true
+    }
 }
