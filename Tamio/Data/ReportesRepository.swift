@@ -586,9 +586,50 @@ struct OfflinePresupuestoRepository: PresupuestoRepository {
 }
 
 /// En la maqueta, en memoria y sin presupuesto: así se ve el año vacío (P5).
+///
+/// Con `-modoRevision.presupuesto anterior` arranca con el del año pasado
+/// aprobado (para «Copiar de…»), y con `aprobado` también con el de este año,
+/// sacado de lo real de la maqueta y con un gasto que se pasa. Es lo que
+/// necesitan el tesorero y la secretaría para ver algo: ninguno de los dos
+/// puede aprobar.
 struct MockPresupuestoRepository: PresupuestoRepository {
-    private static var hechos: [String: Presupuesto] = [:]
-    private static var renglones: [String: (String, LineaPresupuesto)] = [:]
+    private static var hechos: [String: Presupuesto] = semilla.hechos
+    private static var renglones: [String: (String, LineaPresupuesto)] = semilla.renglones
+
+    private static let semilla: (hechos: [String: Presupuesto], renglones: [String: (String, LineaPresupuesto)]) = {
+        let pedido = UserDefaults.standard.string(forKey: "modoRevision.presupuesto") ?? ""
+        guard pedido == "anterior" || pedido == "aprobado" else { return ([:], [:]) }
+        let cal = Calendar.current
+        let anio = cal.component(.year, from: Date())
+        // Lo real de este año por categoría, de la semilla de movimientos.
+        var real: [String: (TipoMovimiento, Centavos)] = [:]
+        for m in MockMovimientosRepository.todos where cal.component(.year, from: m.fecha) == anio {
+            let cat = Catalogos.categoriaGuardable(m.categoria)
+            real["\(m.tipo)|\(cat)", default: (m.tipo, 0)].1 += m.monto
+        }
+        let ordenadas = real.sorted { $0.key < $1.key }
+        var hechos: [String: Presupuesto] = [:]
+        var renglones: [String: (String, LineaPresupuesto)] = [:]
+        func armar(_ a: Int, factor: Double, pasado: Bool) {
+            let id = Presupuesto.uid(anio: a, iglesia: churchIdActivo)
+            var lineas: [LineaPresupuesto] = []
+            var gastoPasado = false
+            for (n, (clave, v)) in ordenadas.enumerated() {
+                let cat = String(clave.split(separator: "|", maxSplits: 1)[1])
+                // El primer gasto se queda corto a propósito: que haya un «se pasó».
+                let corto = pasado && v.0 == .gasto && !gastoPasado
+                if corto { gastoPasado = true }
+                let anual = Centavos(Double(v.1) * (corto ? 0.6 : factor) / 100) * 100
+                lineas.append(LineaPresupuesto(tipo: v.0, categoria: cat, montoAnual: max(anual, 10_000), orden: n))
+            }
+            for l in lineas { renglones[l.id] = (id, l) }
+            hechos[id] = Presupuesto(id: id, anio: a, estado: .aprobado, aprobadoEn: "\(a)-01-15",
+                                     acta: nil, aprobadoPor: "Iván García", notas: nil, aprobadoLineas: lineas)
+        }
+        armar(anio - 1, factor: 1.1, pasado: false)
+        if pedido == "aprobado" { armar(anio, factor: 1.4, pasado: true) }
+        return (hechos, renglones)
+    }()
     private static var vistos: Set<String> = []
 
     func presupuestos() async throws -> [Presupuesto] { Self.hechos.values.sorted { $0.anio > $1.anio } }

@@ -417,4 +417,126 @@ final class FondosUITests: XCTestCase {
         boton("Presupuesto contra lo real").tap(); sleep(3)
         foto("pres-ipad-9-reporte")
     }
+
+    // MARK: - Presupuesto: lo que quedó sin ver (oscuro, letra grande, reabrir, roles)
+
+    /// Con `-modoRevision.presupuesto aprobado` la maqueta trae el de este año
+    /// aprobado (y el del pasado); con `anterior`, solo el del pasado.
+    private func lanzarConPresupuesto(_ semilla: String, rol: String = "administrador",
+                                      tema: String = "claro", tamano: String = "normal") {
+        app.launchArguments += ["-modoRevision", "YES", "-bloqueo.biometrico", "NO",
+                                "-prefs.idioma", "espanol", "-prefs.tema", tema, "-prefs.tamano", tamano,
+                                "-modoRevision.presupuesto", semilla, "-modoRevision.rol", rol]
+        app.launch()
+    }
+
+    private func abrirPresupuestoDesdeTesoreria() {
+        XCTAssertTrue(app.tabBars.buttons["Tesorería"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Tesorería"].tap(); sleep(2)
+        let mosaico = boton("Presupuesto")
+        bajarHasta(mosaico)
+        XCTAssertTrue(mosaico.exists, "### el hub sin el mosaico «Presupuesto»")
+        mosaico.tap(); sleep(3)
+    }
+
+    /// Oscuro y letra «Muy grande», y de paso reabrir y volver a aprobar.
+    func testPresupuestoOscuroLetraGrandeYReabrir() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        lanzarConPresupuesto("aprobado", tema: "oscuro", tamano: "muyGrande")
+        abrirPresupuestoDesdeTesoreria()
+        foto("rev-1-p1-anio")
+        app.segmentedControls.firstMatch.buttons.element(boundBy: 0).tap(); sleep(2)
+        foto("rev-2-p1-mes")
+        app.swipeUp(velocity: .slow); sleep(1)
+        foto("rev-3-p1-mes-abajo")
+        app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast); sleep(1)
+        app.segmentedControls.firstMatch.buttons.element(boundBy: 2).tap(); sleep(2)
+        let fila = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " de $")).firstMatch
+        if fila.waitForExistence(timeout: 3) { fila.tap(); sleep(2); foto("rev-4-detalle"); app.navigationBars.buttons.firstMatch.tap(); sleep(2) }
+
+        // Reabrir: el ⋯ ya no ofrece Editar, ofrece Reabrir…
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        foto("rev-5-menu-aprobado")
+        XCTAssertFalse(boton("Editar").exists, "### aprobado y el ⋯ sigue ofreciendo Editar")
+        boton("Reabrir").tap(); sleep(1)
+        foto("rev-6-confirmar-reabrir")
+        app.buttons.matching(NSPredicate(format: "label == %@", "Reabrir")).firstMatch.tap(); sleep(3)
+        foto("rev-7-reabierto")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "reabierto")).firstMatch.exists,
+                      "### después de reabrir el subtítulo no dice «Reabierto»")
+
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        boton("Editar").tap(); sleep(3)
+        foto("rev-8-editor")
+        let primera = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "$")).element(boundBy: 1)
+        if primera.exists { primera.tap(); sleep(2); foto("rev-9-reparto"); app.navigationBars.buttons.firstMatch.tap(); sleep(1) }
+        app.buttons["Cerrar"].firstMatch.tap(); sleep(2)
+
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        boton("Aprobar").tap(); sleep(2)
+        foto("rev-10-aprobar")
+        let aprobar = app.buttons.matching(NSPredicate(format: "label == %@", "Aprobar")).firstMatch
+        bajarHasta(aprobar)
+        aprobar.tap(); sleep(3)
+        foto("rev-11-aprobado-otra-vez")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Aprobado")).firstMatch.exists,
+                      "### no volvió a quedar «Aprobado»")
+
+        app.tabBars.buttons["Inicio"].tap(); sleep(3)
+        let tarjeta = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Gastos del año")).firstMatch
+        bajarHasta(tarjeta, veces: 4)
+        foto("rev-12-inicio")
+        app.tabBars.buttons["Tesorería"].tap(); sleep(1)
+        app.tabBars.buttons["Tesorería"].tap(); sleep(2)
+        boton("Reportes").tap(); sleep(3)
+        let carta = boton("Presupuesto contra lo real")
+        bajarHasta(carta)
+        carta.tap(); sleep(3)
+        foto("rev-13-reporte")
+    }
+
+    /// El tesorero arma y edita, pero no aprueba. Y «Copiar de» el año pasado.
+    func testPresupuestoComoTesorero() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        lanzarConPresupuesto("anterior", rol: "tesorero")
+        abrirPresupuestoDesdeTesoreria()
+        foto("tes-1-vacio")
+        let copiar = boton("Copiar de")
+        XCTAssertTrue(copiar.waitForExistence(timeout: 5), "### P5 sin «Copiar de…» habiendo presupuesto del año pasado")
+        copiar.tap(); sleep(2)
+        foto("tes-2-copiar")
+        try? app.debugDescription.write(toFile: "/tmp/pres-arbol-copiar.txt", atomically: true, encoding: .utf8)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Copiar")).firstMatch.tap(); sleep(3)
+        foto("tes-3-editor-copiado")
+        app.buttons["Cerrar"].firstMatch.tap(); sleep(2)
+        foto("tes-4-borrador")
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        foto("tes-5-menu")
+        let aprobarMenu = boton("Aprobar")
+        XCTAssertTrue(aprobarMenu.exists, "### el ⋯ del tesorero sin «Aprobar…» (debe verse apagado)")
+        XCTAssertFalse(aprobarMenu.isEnabled, "### el tesorero puede pulsar «Aprobar…»")
+    }
+
+    /// La secretaría: sin Tesorería, ve el presupuesto aprobado en Reportes.
+    func testPresupuestoComoSecretaria() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        lanzarConPresupuesto("aprobado", rol: "secretaria")
+        XCTAssertTrue(app.tabBars.buttons["Reportes"].waitForExistence(timeout: 30), "### la secretaria sin pestaña Reportes")
+        XCTAssertFalse(app.tabBars.buttons["Tesorería"].exists, "### la secretaria ve Tesorería")
+        app.tabBars.buttons["Reportes"].tap(); sleep(3)
+        foto("sec-1-reportes")
+        let carta = boton("Presupuesto contra lo real")
+        bajarHasta(carta)
+        XCTAssertTrue(carta.exists, "### la secretaria no ve «Presupuesto contra lo real»")
+        carta.tap(); sleep(3)
+        foto("sec-2-reporte")
+        app.swipeUp(velocity: .slow); sleep(1)
+        foto("sec-3-reporte-abajo")
+        XCTAssertFalse(boton("Editar").exists, "### la secretaria ve «Editar»")
+        if app.buttons["Más"].exists {
+            app.buttons["Más"].firstMatch.tap(); sleep(1)
+            foto("sec-4-menu")
+            XCTAssertFalse(boton("Reabrir").exists || boton("Aprobar").exists, "### la secretaria ve Aprobar/Reabrir")
+        }
+    }
 }

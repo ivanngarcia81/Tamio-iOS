@@ -59,13 +59,38 @@ con las pantallas P1–P8.
   nada de esto, y con clics de verdad no (6 idas y vueltas Gastos ↔ Reportes y Presupuesto ↔ Reportes).
   Para cambiar de sección, clics.
 
+### Repaso del mismo día (lo que quedó sin ver)
+- **Dos interruptores nuevos de la maqueta (DEBUG):** `-modoRevision.rol tesorero|secretaria` entra con
+  ese rol, y `-modoRevision.presupuesto anterior|aprobado` siembra el presupuesto del año pasado
+  aprobado (para «Copiar de…») y, con `aprobado`, también el de este año sacado de lo real de la
+  semilla, con un gasto (Mantenimiento) que se pasa. Hacían falta: el tesorero no aprueba y la
+  secretaria no edita, así que sin semilla no veían nada. Los botones de aprobar ya no dicen
+  `|| ModoRevision.sinLogin` (en la maqueta todos eran administradores); el perfil de la maqueta ya es
+  administrador por omisión.
+- **Visto en el iPhone** (`FondosUITests`: `testPresupuestoOscuroLetraGrandeYReabrir`,
+  `…ComoTesorero`, `…ComoSecretaria`, verdes; y las dos de antes siguen verdes en iPhone e iPad):
+  oscuro con «Muy grande»; reabrir → editar → aprobar otra vez; el tesorero copia de 2025 y ve
+  «Aprobar…» apagado; la secretaria, sin Tesorería, ve el presupuesto en Reportes con solo «Ver PDF».
+- **Visto en el Mac** (a mano, maqueta): oscuro (Inicio y Presupuesto), reabrir → editar → aprobar,
+  tesorero con «Reabrir…» apagado, secretaria con solo Reportes › Presupuesto.
+- **Arreglado:** con letra grande la fila de P1 cortaba «Fondo de constr…» (ahora las cifras bajan,
+  `ViewThatFits`); en el inspector del Mac, «real / presupuesto» se partía en dos renglones (ahora una
+  cifra por fila, y el mes a mes sin centavos); de un INGRESO decía «Ningún mes se pasó» y «queda»
+  (ahora los doce meses y «faltan», sin el botón «Ver los 12»); y al editar uno reabierto el inspector
+  decía «Borrador».
+- **Encontrado y NO tocado — toda la app:** las HOJAS no toman el tamaño de letra propio de Tamio
+  (`prefs.tamano`): con «Muy grande» la pantalla crece y el editor o «Aprobar» salen en tamaño normal.
+  Visto comparando capturas, sin buscar aún la causa (sospecha: `TamanoTexto` pone `.dynamicTypeSize`
+  en la raíz y las hojas no lo heredan). Sería de todas las hojas, no solo del presupuesto.
+
 ### Queda
-- **No visto**: oscuro y letra grande; el presupuesto sincronizado contra el servidor (tablas de v37);
-  reabrir y volver a aprobar en pantalla; «Copiar de 2025…» (la maqueta no tiene 2025); con fondos
-  creados (grupos por fondo, la columna Fondo del editor); el rol tesorero (Aprobar apagado) y la
-  secretaria en Reportes.
+- **No visto**: el presupuesto sincronizado contra el servidor (tablas de v37); con fondos creados
+  (grupos por fondo, la columna Fondo del editor).
 - «Redondear a $10» del popover de copiar y el «Deshacer» de la copia (P3) no están.
 - Lo de §0.-61 sigue: el sandbox de QuickBooks.
+- Menudencias del Mac vistas en el repaso, sin tocar: la fecha de Inicio sale en inglés («Sunday,
+  November 1»); el editor de un presupuesto reabierto ofrece «Copiar de 2025…»; la hoja de aprobar
+  tiene a la vez «Cerrar» y «Cancelar».
 
 ---
 

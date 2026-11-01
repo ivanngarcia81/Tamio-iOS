@@ -992,7 +992,7 @@ struct PresupuestoIOS: View {
     /// Lo que se puede enseñar en solo lectura: lo aprobado, también mientras
     /// se reabre (se enseña la copia aprobada).
     private var hayAprobado: Bool { vm.aprobado || vm.reabierto }
-    private var esAdmin: Bool { sesion?.perfil.rol == .administrador || ModoRevision.sinLogin }
+    private var esAdmin: Bool { (sesion?.perfil.rol ?? .administrador) == .administrador }
 
     var body: some View {
         Group {
@@ -1214,20 +1214,31 @@ struct PresupuestoIOS: View {
         }
     }
 
+    private func cifras(_ f: FilaPresupuesto) -> Text {
+        if f.estado == .sinPresupuesto {
+            return Text(Money.fmt(f.real)).font(.subheadline.weight(.semibold)).monospacedDigit()
+        }
+        return Text(Money.fmt(f.real)).font(.subheadline.weight(.semibold)).monospacedDigit()
+            + Text(L.t(" de \(Money.fmt(f.presupuestado))", " of \(Money.fmt(f.presupuestado))"))
+                .font(.subheadline).foregroundStyle(.secondary)
+    }
+
     private func filaBoton(_ f: FilaPresupuesto, fraccion: Double?) -> some View {
         Button {
             if clase == .regular && !embebido { elegida = f } else { abierta = f }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(Catalogos.etiquetaDeCategoria(f.categoria)).lineLimit(1)
-                    Spacer()
-                    if f.estado == .sinPresupuesto {
-                        Text(Money.fmt(f.real)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                    } else {
-                        Text(Money.fmt(f.real)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                        + Text(L.t(" de \(Money.fmt(f.presupuestado))", " of \(Money.fmt(f.presupuestado))"))
-                            .font(.subheadline).foregroundStyle(.secondary)
+                // Con letra grande, nombre y cifras no caben en una línea: antes
+                // que cortar «Fondo de constr…», las cifras bajan debajo.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(Catalogos.etiquetaDeCategoria(f.categoria)).lineLimit(1)
+                        Spacer()
+                        cifras(f)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Catalogos.etiquetaDeCategoria(f.categoria))
+                        cifras(f)
                     }
                 }
                 if f.estado != .sinPresupuesto {
@@ -1708,7 +1719,7 @@ struct AprobarPresupuestoIOS: View {
     @State private var error: String?
 
     private var actas: [Acta] { fondos.actas.filter { $0.tipo == .presupuesto } }
-    private var esAdmin: Bool { sesion?.perfil.rol == .administrador || ModoRevision.sinLogin }
+    private var esAdmin: Bool { (sesion?.perfil.rol ?? .administrador) == .administrador }
 
     var body: some View {
         NavigationStack {
@@ -1873,7 +1884,7 @@ struct EditorPresupuestoIPad: View {
     @State private var copiando = false
     @State private var aprobando = false
 
-    private var esAdmin: Bool { sesion?.perfil.rol == .administrador || ModoRevision.sinLogin }
+    private var esAdmin: Bool { (sesion?.perfil.rol ?? .administrador) == .administrador }
     private var ingresos: Centavos { vm.lineas.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual } }
     private var gastos: Centavos { vm.lineas.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual } }
 

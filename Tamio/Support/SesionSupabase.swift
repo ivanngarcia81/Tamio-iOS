@@ -107,8 +107,12 @@ final class SesionSupabase {
             // Un perfil de ejemplo, como el resto de los datos del modo: sin
             // él la cabecera de Ajustes saldría sin nombre y no se podría
             // recorrer la pantalla.
+            // `-modoRevision.rol tesorero` (o `secretaria`) entra con ese rol,
+            // para ver lo que cada uno ve sin tener otra cuenta.
+            let rol = UserDefaults.standard.string(forKey: "modoRevision.rol")
+                .flatMap(Perfil.Rol.init(rawValue:)) ?? .administrador
             perfil = Perfil(nombre: "Iván García", correo: "ig07644@gmail.com",
-                            rol: .administrador)
+                            rol: rol)
             estado = .autenticada(churchId: churchIdActivo)
             return
         }

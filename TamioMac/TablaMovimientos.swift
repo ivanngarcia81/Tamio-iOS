@@ -1004,7 +1004,7 @@ struct PantallaPresupuestoMac: View {
         @Bindable var estado = estado
         let p = Permisos.vigentes(sesion)
         let edita = p.escribe && p.ve(.tesoreria)
-        let esAdmin = sesion?.perfil.rol == .administrador || ModoRevision.sinLogin
+        let esAdmin = (sesion?.perfil.rol ?? .administrador) == .administrador
         let ayudaAdmin = esAdmin ? "" : L.t("Solo el administrador", "Only the administrator")
         return HStack(spacing: 10) {
             Picker("", selection: $vm.anio) {
@@ -1641,7 +1641,7 @@ struct HojaAprobarPresupuestoMac: View {
     var body: some View {
         HojaMac(titulo: L.t("Aprobar presupuesto \(String(vm.anio))", "Approve the \(String(vm.anio)) budget"),
                 rotuloGuardar: L.t("Aprobar", "Approve"),
-                faltan: sesion?.perfil.rol == .administrador || ModoRevision.sinLogin ? [] : [L.t("ser administrador", "being the administrator")],
+                faltan: (sesion?.perfil.rol ?? .administrador) == .administrador ? [] : [L.t("ser administrador", "being the administrator")],
                 intentoGuardar: false, alGuardar: aprobar) {
             SeccionHoja(titulo: L.t("RESUMEN", "SUMMARY")) {
                 fila(L.t("Ingresos", "Income"), Money.fmt(vm.lineas.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual }))

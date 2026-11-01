@@ -413,7 +413,7 @@ struct VentanaPrincipal: View {
             let descuadradas = presupuesto.lineas.filter(\.mesesDescuadrados).count
             return .resumen(.init(
                 antetitulo: L.t("PRESUPUESTO \(String(presupuesto.anio))", "\(String(presupuesto.anio)) BUDGET"),
-                titulo: L.t("Borrador", "Draft"),
+                titulo: presupuesto.reabierto ? L.t("Reabierto", "Reopened") : L.t("Borrador", "Draft"),
                 subtitulo: L.t("Se guarda solo", "Saves itself"),
                 campos: [(L.t("Ingresos", "Income"), Money.fmt(i)), (L.t("Gastos", "Expenses"), Money.fmt(g)),
                          (i >= g ? L.t("Sobra", "Left over") : L.t("Falta", "Short"), Money.fmt(abs(i - g))),
@@ -431,16 +431,28 @@ struct VentanaPrincipal: View {
                 antetitulo: L.t("PRESUPUESTO \(String(presupuesto.anio))", "\(String(presupuesto.anio)) BUDGET"),
                 titulo: presupuesto.nombre(vista),
                 subtitulo: presupuesto.estadoLegible,
-                campos: [(L.t("Gastos", "Expenses"), "\(Money.fmt(r.gastosReales)) / \(Money.fmt(r.gastosPresupuestados))"),
-                         (L.t("Ingresos", "Income"), "\(Money.fmt(r.ingresosReales)) / \(Money.fmt(r.ingresosPresupuestados))"),
+                // Una cifra por fila: «real / presupuesto» en una sola no cabía
+                // en el inspector con montos de cinco cifras y se partía en dos.
+                campos: [(L.t("Gastos reales", "Actual expenses"), Money.fmt(r.gastosReales)),
+                         (L.t("Gastos presupuestados", "Budgeted expenses"), Money.fmt(r.gastosPresupuestados)),
+                         (L.t("Ingresos reales", "Actual income"), Money.fmt(r.ingresosReales)),
+                         (L.t("Ingresos presupuestados", "Budgeted income"), Money.fmt(r.ingresosPresupuestados)),
                          (L.t("Se pasaron", "Over budget"), "\(r.sePasaron)")],
                 tintas: r.sePasaron > 0 ? [L.t("Se pasaron", "Over budget"): Paleta.negativo] : [:],
                 nota: L.t("Elige una categoría para ver su mes a mes y sus movimientos.",
                           "Pick a category to see its month by month and its transactions.")))
         }
         let meses = presupuesto.porMes(f)
-        let mostrados = estado.verDoceMesesPresupuesto ? meses
-            : meses.filter { f.tipo == .gasto ? $0.real > $0.presupuestado && $0.presupuestado > 0 : false }
+        // «Se pasó» solo existe en los gastos: de un ingreso se ven siempre los
+        // doce, que es lo que se quiere mirar (qué meses llegó y cuáles no).
+        let doce = estado.verDoceMesesPresupuesto || f.tipo == .ingreso
+        let mostrados = doce ? meses
+            : meses.filter { $0.real > $0.presupuestado && $0.presupuestado > 0 }
+        // Sin centavos: «$2,451.75 / $14,170.00» no cabía en el inspector y se
+        // partía en dos líneas; el centavo está en la tabla y en el PDF.
+        let pesos: (Centavos) -> String = { c in
+            Money.fmt((c + (c >= 0 ? 50 : -50)) / 100 * 100).replacingOccurrences(of: ".00", with: "")
+        }
         let nombreMes: (Int) -> String = { m in
             Calendar.current.date(from: DateComponents(year: presupuesto.anio, month: m)).map { L.mesSuelto($0).capitalized } ?? "\(m)"
         }
@@ -453,8 +465,13 @@ struct VentanaPrincipal: View {
             case .porEncima: return L.t("Por encima \(Money.fmt(f.real - f.presupuestado)) de \(Money.fmt(f.presupuestado))",
                                         "Above by \(Money.fmt(f.real - f.presupuestado)) of \(Money.fmt(f.presupuestado))")
             case .sinPresupuesto: return L.t("Sin presupuesto", "No budget")
-            default: return L.t("De \(Money.fmt(f.presupuestado)) · queda \(Money.fmt(f.presupuestado - f.real))",
-                                "Of \(Money.fmt(f.presupuestado)) · \(Money.fmt(f.presupuestado - f.real)) left")
+            default:
+                if f.tipo == .ingreso {
+                    return L.t("De \(Money.fmt(f.presupuestado)) · faltan \(Money.fmt(f.presupuestado - f.real))",
+                               "Of \(Money.fmt(f.presupuestado)) · \(Money.fmt(f.presupuestado - f.real)) to go")
+                }
+                return L.t("De \(Money.fmt(f.presupuestado)) · queda \(Money.fmt(f.presupuestado - f.real))",
+                           "Of \(Money.fmt(f.presupuestado)) · \(Money.fmt(f.presupuestado - f.real)) left")
             }
         }()
         return .resumen(.init(
@@ -466,15 +483,16 @@ struct VentanaPrincipal: View {
             tono: f.estado == .sePaso ? .neg : f.estado == .cerca ? .aviso : .ok,
             tintas: tintas,
             titulo2: L.t("MES A MES · PRES. / REAL", "MONTH BY MONTH · BUDGET / ACTUAL"),
-            campos2: mostrados.map { (nombreMes($0.mes), "\(Money.fmt($0.presupuestado)) / \(Money.fmt($0.real))") },
-            nota: estado.verDoceMesesPresupuesto ? nil
+            campos2: mostrados.map { (nombreMes($0.mes), "\(pesos($0.presupuestado)) / \(pesos($0.real))") },
+            nota: doce ? nil
                 : mostrados.isEmpty ? L.t("Ningún mes se pasó.", "No month went over.")
                 : L.t("Solo los meses que se pasaron.", "Only the months that went over."),
-            acciones: [
+            acciones: (f.tipo == .ingreso ? [] : [
                 AccionInspector(titulo: estado.verDoceMesesPresupuesto ? L.t("Solo los que se pasaron", "Only the ones over")
                                                                        : L.t("Ver los 12", "See all 12")) {
                     estado.verDoceMesesPresupuesto.toggle()
                 },
+            ]) + [
                 AccionInspector(titulo: L.t("Ver movimientos", "Show transactions"), principal: true) {
                     PantallaPresupuestoMac.verMovimientos(f, anio: presupuesto.anio, en: estado)
                 },
