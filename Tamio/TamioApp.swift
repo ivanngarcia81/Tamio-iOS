@@ -288,14 +288,63 @@ struct TamioApp: App {
 /// El tamaño de letra, aplicado solo si hay uno elegido. Es un `ViewModifier`
 /// porque `dynamicTypeSize(_:)` no acepta `nil`, y "no aplicar nada" es
 /// justamente lo que tiene que pasar en "Normal".
+///
+/// **Y también en la escena, no solo en la raíz** (1-nov). Las hojas, los
+/// popovers y las alertas se presentan en su propio controlador de UIKit, que
+/// toma el tamaño de los rasgos de la ventana y no del entorno de SwiftUI: con
+/// «Muy grande» P1 crecía y el editor del presupuesto salía en tamaño normal,
+/// y lo mismo cualquier otra hoja de la app. Sobrescribir el rasgo en la
+/// escena lo hereda todo lo que cuelga de ella, hojas y piezas de UIKit
+/// incluidas.
 private struct TamanoTexto: ViewModifier {
     let tamano: DynamicTypeSize?
 
     func body(content: Content) -> some View {
-        if let tamano {
-            content.dynamicTypeSize(tamano)
-        } else {
-            content
+        Group {
+            if let tamano {
+                content.dynamicTypeSize(tamano)
+            } else {
+                content
+            }
+        }
+        .background(TamanoEnLaEscena(tamano: tamano))
+    }
+}
+
+/// Una vista vacía que solo sirve para llegar a su `UIWindowScene`. Con
+/// varias ventanas en el iPad, cada una pone el rasgo en la suya al entrar.
+private struct TamanoEnLaEscena: UIViewRepresentable {
+    let tamano: DynamicTypeSize?
+
+    func makeUIView(context: Context) -> Vista { Vista() }
+
+    func updateUIView(_ vista: Vista, context: Context) {
+        vista.tamano = tamano
+    }
+
+    final class Vista: UIView {
+        var tamano: DynamicTypeSize? { didSet { aplicar() } }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            aplicar()
+        }
+
+        /// En «Normal» se QUITA el rasgo en vez de poner el del sistema:
+        /// así sigue a Accesibilidad si alguien la cambia con la app abierta.
+        /// Leer un rasgo sobrescrito que no está puesto ABORTA la app (aserción
+        /// de `_UITraitOverrides`), de ahí el `contains` antes de comparar.
+        private func aplicar() {
+            guard let escena = window?.windowScene else { return }
+            let puesto = escena.traitOverrides.contains(UITraitPreferredContentSizeCategory.self)
+            if let tamano {
+                let categoria = UIContentSizeCategory(tamano)
+                if !puesto || escena.traitOverrides.preferredContentSizeCategory != categoria {
+                    escena.traitOverrides.preferredContentSizeCategory = categoria
+                }
+            } else if puesto {
+                escena.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
+            }
         }
     }
 }

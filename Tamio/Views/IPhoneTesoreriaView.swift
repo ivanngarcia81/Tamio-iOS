@@ -1473,7 +1473,10 @@ struct EditorPresupuestoIOS: View {
     private func cifra(_ t: String, _ c: Centavos, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(t).font(.caption2).foregroundStyle(.secondary)
+            // Una sola línea: con la letra AX del sistema «$58,720.00» se
+            // partía en «$58,720.0» y un «0» suelto debajo.
             Text(Money.fmt(c)).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(color)
+                .lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1487,9 +1490,20 @@ private struct FilaEditorIOS: View {
     @State private var vm = PresupuestoViewModel.compartido
     @State private var texto = ""
     @FocusState private var enfocado: Bool
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    /// El ancho del monto crece con la letra: a 120 fijos, con la letra AX del
+    /// sistema «$2,860.00» salía «$2,860…».
+    @ScaledMetric(relativeTo: .body) private var anchoMonto: CGFloat = 120
+
+    /// **Con letra AX, el nombre arriba y el monto debajo, a lo ancho.** Lado a
+    /// lado, el campo se comía media fila y el nombre se partía con guion
+    /// («Manten-imiento»).
+    private var apilada: Bool { tamanoLetra.isAccessibilitySize }
 
     var body: some View {
-        HStack(spacing: 10) {
+        let disposicion = apilada ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                  : AnyLayout(HStackLayout(spacing: 10))
+        disposicion {
             Button(action: alRepartir) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Catalogos.etiquetaDeCategoria(linea.categoria)).foregroundStyle(.primary)
@@ -1520,7 +1534,7 @@ private struct FilaEditorIOS: View {
                 .multilineTextAlignment(.trailing)
                 .keyboardType(.decimalPad)
                 .focused($enfocado)
-                .frame(width: 120)
+                .frame(width: apilada ? nil : anchoMonto)
                 .padding(.vertical, 8).padding(.horizontal, 10)
                 .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .onChange(of: enfocado) { _, ahora in if !ahora { guardar() } }
@@ -1968,6 +1982,7 @@ struct EditorPresupuestoIPad: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(t).font(.subheadline).foregroundStyle(.secondary)
             Text(Money.fmt(c)).font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(color)
+                .lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Esp.tarjeta)
