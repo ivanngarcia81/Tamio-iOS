@@ -439,3 +439,169 @@ struct MockQuickBooksRepository: QuickBooksRepository {
 func repositorioQuickBooks() -> QuickBooksRepository {
     ModoRevision.sinLogin ? MockQuickBooksRepository() : OfflineQuickBooksRepository()
 }
+
+// MARK: - Presupuesto
+
+/// El presupuesto de un año en SQLite (`v37_presupuesto`). El `id` es el `uid`
+/// del servidor (`Presupuesto.uid`): uno por año.
+struct PresupuestoFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "presupuesto"
+
+    var id: String
+    var anio: Int
+    var estado: String
+    var aprobadoEn: String?
+    var acta: String?
+    var aprobadoPor: String?
+    var notas: String?
+    /// JSON de `[LineaPresupuesto]`.
+    var aprobadoLineas: String?
+    var actualizadoEn: String?
+    var borrado: Bool
+
+    init(_ p: Presupuesto, actualizadoEn: String? = nil, borrado: Bool = false) {
+        id = p.id; anio = p.anio; estado = p.estado.rawValue; aprobadoEn = p.aprobadoEn
+        acta = p.acta; aprobadoPor = p.aprobadoPor; notas = p.notas
+        aprobadoLineas = p.aprobadoLineas.flatMap { try? String(data: JSONEncoder().encode($0), encoding: .utf8) }
+        self.actualizadoEn = actualizadoEn
+        self.borrado = borrado
+    }
+
+    var presupuesto: Presupuesto {
+        Presupuesto(id: id, anio: anio, estado: EstadoPresupuesto(rawValue: estado) ?? .borrador,
+                    aprobadoEn: aprobadoEn, acta: acta, aprobadoPor: aprobadoPor, notas: notas,
+                    aprobadoLineas: aprobadoLineas.flatMap { try? JSONDecoder().decode([LineaPresupuesto].self, from: Data($0.utf8)) })
+    }
+}
+
+/// Una línea. `meses` en JSON.
+struct PresupuestoLineaFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "presupuestoLinea"
+
+    var id: String
+    var presupuestoId: String
+    var tipo: String
+    var categoria: String
+    var fondo: String?
+    var montoAnual: Int
+    var meses: String?
+    var orden: Int
+    var actualizadoEn: String?
+    var borrado: Bool
+
+    init(_ l: LineaPresupuesto, presupuestoId: String, actualizadoEn: String? = nil, borrado: Bool = false) {
+        id = l.id; self.presupuestoId = presupuestoId; tipo = l.tipo; categoria = l.categoria
+        fondo = l.fondo; montoAnual = l.montoAnual; orden = l.orden
+        meses = l.meses.flatMap { try? String(data: JSONEncoder().encode($0), encoding: .utf8) }
+        self.actualizadoEn = actualizadoEn
+        self.borrado = borrado
+    }
+
+    var linea: LineaPresupuesto {
+        var l = LineaPresupuesto(id: id, tipo: tipo == "ingreso" ? .ingreso : .gasto, categoria: categoria,
+                                 fondo: fondo, montoAnual: montoAnual, orden: orden)
+        l.meses = meses.flatMap { try? JSONDecoder().decode([Centavos].self, from: Data($0.utf8)) }
+        return l
+    }
+}
+
+/// «Enterado» en un aviso de presupuesto: `id` = `church:YYYY-MM:categoria`.
+struct PresupuestoAvisoFila: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "presupuestoAviso"
+    var id: String
+    var mes: String
+    var categoria: String
+    var actualizadoEn: String?
+    var borrado: Bool
+}
+
+protocol PresupuestoRepository {
+    func presupuestos() async throws -> [Presupuesto]
+    func lineas(de presupuesto: String) async throws -> [LineaPresupuesto]
+    func guardar(_ p: Presupuesto) async throws
+    func guardar(_ l: LineaPresupuesto, en presupuesto: String) async throws
+    func eliminar(linea id: String) async throws
+    /// Los avisos ya vistos, como `"YYYY-MM|categoria"`.
+    func avisosVistos() async -> Set<String>
+    func marcarVisto(mes: String, categoria: String) async throws
+}
+
+struct OfflinePresupuestoRepository: PresupuestoRepository {
+    private var cola: DatabaseQueue { BaseLocal.compartida.cola }
+
+    func presupuestos() async throws -> [Presupuesto] {
+        try await cola.read { db in
+            try PresupuestoFila.filter(Column("borrado") == false).order(Column("anio").desc).fetchAll(db).map(\.presupuesto)
+        }
+    }
+
+    func lineas(de presupuesto: String) async throws -> [LineaPresupuesto] {
+        try await cola.read { db in
+            try PresupuestoLineaFila.filter(Column("presupuestoId") == presupuesto && Column("borrado") == false)
+                .order(Column("orden")).fetchAll(db).map(\.linea)
+        }
+    }
+
+    func guardar(_ p: Presupuesto) async throws {
+        try await cola.write { db in
+            let vivo = try PresupuestoFila.fetchOne(db, key: p.id)
+            try PresupuestoFila(p, actualizadoEn: vivo?.actualizadoEn).save(db)
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "presupuesto", id: p.id,
+                                                         operacion: vivo == nil ? .crear : .actualizar)
+        }
+    }
+
+    func guardar(_ l: LineaPresupuesto, en presupuesto: String) async throws {
+        try await cola.write { db in
+            let vivo = try PresupuestoLineaFila.fetchOne(db, key: l.id)
+            try PresupuestoLineaFila(l, presupuestoId: presupuesto, actualizadoEn: vivo?.actualizadoEn).save(db)
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "presupuestoLinea", id: l.id,
+                                                         operacion: vivo == nil ? .crear : .actualizar)
+        }
+    }
+
+    func eliminar(linea id: String) async throws {
+        try await cola.write { db in
+            try db.execute(sql: "update presupuestoLinea set borrado = 1 where id = ?", arguments: [id])
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "presupuestoLinea", id: id, operacion: .eliminar)
+        }
+    }
+
+    func avisosVistos() async -> Set<String> {
+        (try? await cola.read { db in
+            Set(try PresupuestoAvisoFila.filter(Column("borrado") == false).fetchAll(db).map { "\($0.mes)|\($0.categoria)" })
+        }) ?? []
+    }
+
+    func marcarVisto(mes: String, categoria: String) async throws {
+        let id = "\(churchIdActivo):\(mes):\(categoria)"
+        try await cola.write { db in
+            let vivo = try PresupuestoAvisoFila.fetchOne(db, key: id)
+            try PresupuestoAvisoFila(id: id, mes: mes, categoria: categoria,
+                                     actualizadoEn: vivo?.actualizadoEn, borrado: false).save(db)
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "presupuestoAviso", id: id,
+                                                         operacion: vivo == nil ? .crear : .actualizar)
+        }
+    }
+}
+
+/// En la maqueta, en memoria y sin presupuesto: así se ve el año vacío (P5).
+struct MockPresupuestoRepository: PresupuestoRepository {
+    private static var hechos: [String: Presupuesto] = [:]
+    private static var renglones: [String: (String, LineaPresupuesto)] = [:]
+    private static var vistos: Set<String> = []
+
+    func presupuestos() async throws -> [Presupuesto] { Self.hechos.values.sorted { $0.anio > $1.anio } }
+    func lineas(de presupuesto: String) async throws -> [LineaPresupuesto] {
+        Self.renglones.values.filter { $0.0 == presupuesto }.map(\.1).sorted { $0.orden < $1.orden }
+    }
+    func guardar(_ p: Presupuesto) async throws { Self.hechos[p.id] = p }
+    func guardar(_ l: LineaPresupuesto, en presupuesto: String) async throws { Self.renglones[l.id] = (presupuesto, l) }
+    func eliminar(linea id: String) async throws { Self.renglones[id] = nil }
+    func avisosVistos() async -> Set<String> { Self.vistos }
+    func marcarVisto(mes: String, categoria: String) async throws { Self.vistos.insert("\(mes)|\(categoria)") }
+}
+
+func repositorioPresupuesto() -> PresupuestoRepository {
+    ModoRevision.sinLogin ? MockPresupuestoRepository() : OfflinePresupuestoRepository()
+}

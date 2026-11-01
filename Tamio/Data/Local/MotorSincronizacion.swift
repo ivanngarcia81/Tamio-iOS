@@ -233,6 +233,7 @@ final class MotorSincronizacion {
         await paso(L.t("Importaciones", "Imports")) { try await self.bajarImportaciones() }
         await paso(L.t("Fondos", "Funds")) { try await self.bajarFondos() }
         await paso("QuickBooks") { try await self.bajarQuickBooks() }
+        await paso(L.t("Presupuesto", "Budget")) { try await self.bajarPresupuesto() }
         // Las definiciones recurrentes, ANTES de que la app las
         // materialice: si otro aparato creó la renta, este tiene que
         // conocerla para no volver a registrarla por su cuenta.
@@ -475,6 +476,18 @@ final class MotorSincronizacion {
         }
         if op.entidad == "exportacionContable" {
             try await subirExportacionContable(op)
+            return
+        }
+        if op.entidad == "presupuesto" {
+            try await subirPresupuesto(op)
+            return
+        }
+        if op.entidad == "presupuestoLinea" {
+            try await subirPresupuestoLinea(op)
+            return
+        }
+        if op.entidad == "presupuestoAviso" {
+            try await subirPresupuestoAviso(op)
             return
         }
         guard let fila = try await cola.read({ db in
@@ -3503,6 +3516,174 @@ final class MotorSincronizacion {
                                         archivo: r.archivo, creadaPor: r.creadaPor, creadaPorId: r.creadaPorId,
                                         creadaEn: r.createdAt, cambiosVistosEn: r.cambiosVistosEn),
                     actualizadoEn: r.updatedAt, borrado: r.deleted ?? false).save(db)
+            })
+        }
+    }
+
+    // MARK: - Presupuesto
+
+    private struct PresupuestoRemoto: Encodable {
+        let uid: String
+        let churchId: String
+        let anio: Int
+        let estado: String
+        @NuloExplicito var aprobadoEn: String?
+        @NuloExplicito var actaUid: String?
+        @NuloExplicito var aprobadoPor: String?
+        @NuloExplicito var notas: String?
+        @NuloExplicito var aprobadoLineas: [LineaPresupuesto]?
+        let deleted: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case uid, anio, estado, notas, deleted
+            case churchId       = "church_id"
+            case aprobadoEn     = "aprobado_en"
+            case actaUid        = "acta_uid"
+            case aprobadoPor    = "aprobado_por"
+            case aprobadoLineas = "aprobado_lineas"
+        }
+    }
+
+    /// El `uid` es el año (`presupuestos_uid_es_el_anio`): se rehace con la
+    /// iglesia de AHORA. Aprobar o reabrir lo frena el servidor si no es el
+    /// administrador (42501): la operación se queda en la cola y lo dice.
+    private func subirPresupuesto(_ op: OperacionPendiente) async throws {
+        guard let f = try await cola.read({ db in try PresupuestoFila.fetchOne(db, key: op.registroId) }) else { return }
+        let p = f.presupuesto
+        try await supabase.from("presupuestos").upsert(
+            PresupuestoRemoto(uid: Presupuesto.uid(anio: p.anio, iglesia: churchIdActivo), churchId: churchIdActivo,
+                              anio: p.anio, estado: p.estado.rawValue, aprobadoEn: p.aprobadoEn, actaUid: p.acta,
+                              aprobadoPor: p.aprobadoPor, notas: p.notas, aprobadoLineas: p.aprobadoLineas,
+                              deleted: f.borrado),
+            onConflict: "uid").execute()
+    }
+
+    private struct PresupuestoLineaRemota: Encodable {
+        let uid: String
+        let churchId: String
+        let presupuestoUid: String
+        let tipo: String
+        let categoria: String
+        @NuloExplicito var fondo: String?
+        let montoAnual: Int
+        @NuloExplicito var meses: [Int]?
+        let orden: Int
+        let deleted: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case uid, tipo, categoria, fondo, meses, orden, deleted
+            case churchId       = "church_id"
+            case presupuestoUid = "presupuesto_uid"
+            case montoAnual     = "monto_anual"
+        }
+    }
+
+    private func subirPresupuestoLinea(_ op: OperacionPendiente) async throws {
+        guard let f = try await cola.read({ db in try PresupuestoLineaFila.fetchOne(db, key: op.registroId) }) else { return }
+        let l = f.linea
+        try await supabase.from("presupuesto_lineas").upsert(
+            PresupuestoLineaRemota(uid: f.id, churchId: churchIdActivo, presupuestoUid: f.presupuestoId,
+                                   tipo: l.tipo, categoria: l.categoria, fondo: l.fondo, montoAnual: l.montoAnual,
+                                   meses: l.meses, orden: l.orden, deleted: f.borrado),
+            onConflict: "uid").execute()
+    }
+
+    private struct PresupuestoAvisoRemoto: Encodable {
+        let uid: String
+        let churchId: String
+        let mes: String
+        let categoria: String
+        let deleted: Bool
+        enum CodingKeys: String, CodingKey {
+            case uid, mes, categoria, deleted
+            case churchId = "church_id"
+        }
+    }
+
+    private func subirPresupuestoAviso(_ op: OperacionPendiente) async throws {
+        guard let f = try await cola.read({ db in try PresupuestoAvisoFila.fetchOne(db, key: op.registroId) }) else { return }
+        try await supabase.from("presupuesto_avisos").upsert(
+            PresupuestoAvisoRemoto(uid: "\(churchIdActivo):\(f.mes):\(f.categoria)", churchId: churchIdActivo,
+                                   mes: f.mes, categoria: f.categoria, deleted: f.borrado),
+            onConflict: "uid").execute()
+    }
+
+    private struct PresupuestoLeido: Decodable {
+        let uid: String
+        let anio: Int?
+        let estado: String?
+        let aprobadoEn: String?
+        let actaUid: String?
+        let aprobadoPor: String?
+        let notas: String?
+        let aprobadoLineas: [LineaPresupuesto]?
+        let updatedAt: String?
+        let deleted: Bool?
+        enum CodingKeys: String, CodingKey {
+            case uid, anio, estado, notas, deleted
+            case aprobadoEn     = "aprobado_en"
+            case actaUid        = "acta_uid"
+            case aprobadoPor    = "aprobado_por"
+            case aprobadoLineas = "aprobado_lineas"
+            case updatedAt      = "updated_at"
+        }
+    }
+
+    private struct PresupuestoLineaLeida: Decodable {
+        let uid: String
+        let presupuestoUid: String?
+        let tipo: String?
+        let categoria: String?
+        let fondo: String?
+        let montoAnual: Int?
+        let meses: [Int]?
+        let orden: Int?
+        let updatedAt: String?
+        let deleted: Bool?
+        enum CodingKeys: String, CodingKey {
+            case uid, tipo, categoria, fondo, meses, orden, deleted
+            case presupuestoUid = "presupuesto_uid"
+            case montoAnual     = "monto_anual"
+            case updatedAt      = "updated_at"
+        }
+    }
+
+    private struct PresupuestoAvisoLeido: Decodable {
+        let uid: String
+        let mes: String?
+        let categoria: String?
+        let updatedAt: String?
+        let deleted: Bool?
+        enum CodingKeys: String, CodingKey {
+            case uid, mes, categoria, deleted
+            case updatedAt = "updated_at"
+        }
+    }
+
+    private func bajarPresupuesto() async throws {
+        try await bajarPaginas("presupuesto", tabla: "presupuestos") { (r: PresupuestoLeido) in
+            (r.uid, r.updatedAt, { db in
+                try PresupuestoFila(Presupuesto(id: r.uid, anio: r.anio ?? 0,
+                                                estado: EstadoPresupuesto(rawValue: r.estado ?? "") ?? .borrador,
+                                                aprobadoEn: r.aprobadoEn, acta: r.actaUid, aprobadoPor: r.aprobadoPor,
+                                                notas: r.notas, aprobadoLineas: r.aprobadoLineas),
+                                    actualizadoEn: r.updatedAt, borrado: r.deleted ?? false).save(db)
+            })
+        }
+        try await bajarPaginas("presupuestoLinea", tabla: "presupuesto_lineas") { (r: PresupuestoLineaLeida) in
+            (r.uid, r.updatedAt, { db in
+                var l = LineaPresupuesto(id: r.uid, tipo: r.tipo == "ingreso" ? .ingreso : .gasto,
+                                         categoria: r.categoria ?? "", fondo: r.fondo,
+                                         montoAnual: r.montoAnual ?? 0, orden: r.orden ?? 0)
+                l.meses = r.meses
+                try PresupuestoLineaFila(l, presupuestoId: r.presupuestoUid ?? "", actualizadoEn: r.updatedAt,
+                                         borrado: r.deleted ?? false).save(db)
+            })
+        }
+        try await bajarPaginas("presupuestoAviso", tabla: "presupuesto_avisos") { (r: PresupuestoAvisoLeido) in
+            (r.uid, r.updatedAt, { db in
+                try PresupuestoAvisoFila(id: r.uid, mes: r.mes ?? "", categoria: r.categoria ?? "",
+                                         actualizadoEn: r.updatedAt, borrado: r.deleted ?? false).save(db)
             })
         }
     }

@@ -651,6 +651,13 @@ struct RevisarView: View {
             if SoloLectura.activo { SoloLectura.avisar(); return }
             guard let id = a.movimientoId else { return }
             Task { cambiandoFondo = try? await repositorioMovimientos().porId(id) }
+        case .enterado:
+            if SoloLectura.activo { SoloLectura.avisar(); return }
+            Task { await vm.resolver(a, kind: .enterado); await subir() }
+        case .verPresupuesto:
+            // La pantalla del presupuesto llega con P1; hasta entonces el aviso
+            // no puede nacer (hace falta un presupuesto aprobado).
+            break
         }
     }
 
@@ -1150,6 +1157,8 @@ extension RevisarView {
         case .irAlCorte: return "chevron.right"
         case .traspaso:  return "arrow.left.arrow.right"
         case .cambiarFondo: return "chart.pie"
+        case .verPresupuesto: return "chevron.right"
+        case .enterado: return "checkmark"
         }
     }
 

@@ -36,6 +36,9 @@ enum TipoSuceso: String, CaseIterable {
     /// Un traspaso entre fondos que se borró (F5 nota 8). No es un movimiento
     /// y no deja historial propio: este apunte es su rastro.
     case traspasoEliminado
+    /// El administrador reabrió un presupuesto aprobado (P4 nota 5): vuelve a
+    /// borrador hasta que se apruebe otra vez.
+    case presupuestoReabierto
     // Secretaría
     case estadoMiembro, bajaMiembro, cartaEmitida, actaCerrada
     // De la casa: el único que escribe una persona, y el único que usa `cuerpo`.
@@ -45,7 +48,8 @@ enum TipoSuceso: String, CaseIterable {
     /// para que la respuesta a "¿quién ve esto?" esté en un solo lugar.
     var area: ApunteArea {
         switch self {
-        case .movEliminado, .corteEntregado, .corteDepositado, .segundaFirma, .descuadre, .traspasoEliminado:
+        case .movEliminado, .corteEntregado, .corteDepositado, .segundaFirma, .descuadre, .traspasoEliminado,
+             .presupuestoReabierto:
             return .tesoreria
         case .estadoMiembro, .bajaMiembro, .cartaEmitida, .actaCerrada:
             return .secretaria
@@ -166,6 +170,9 @@ struct Apunte: Identifiable, Hashable {
         case .traspasoEliminado:
             return L.t("Se eliminó el traspaso de \(d("monto")) de \(d("de")) a \(d("a")); el dinero volvió a \(d("de"))",
                        "The \(d("monto")) transfer from \(d("de")) to \(d("a")) was deleted; the money went back to \(d("de"))")
+        case .presupuestoReabierto:
+            return L.t("Se reabrió el presupuesto \(d("anio")) aprobado; vuelve a borrador",
+                       "The approved \(d("anio")) budget was reopened; it’s a draft again")
         case .corteEntregado:
             // Con su plural: «con 1 movimiento», «con 18 movimientos» (QA,
             // 3-oct; antes «movimiento(s)»).

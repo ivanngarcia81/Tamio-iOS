@@ -1242,6 +1242,43 @@ final class BaseLocal {
             }
         }
 
+        // **El presupuesto** (`public.presupuestos`, `presupuesto_lineas` y
+        // `presupuesto_avisos`, 1-nov). Las listas (`meses`, la copia aprobada)
+        // van en JSON.
+        m.registerMigration("v37_presupuesto") { db in
+            try db.create(table: "presupuesto") { t in
+                t.primaryKey("id", .text)
+                t.column("anio", .integer).notNull()
+                t.column("estado", .text).notNull().defaults(to: "borrador")
+                t.column("aprobadoEn", .text)
+                t.column("acta", .text)
+                t.column("aprobadoPor", .text)
+                t.column("notas", .text)
+                t.column("aprobadoLineas", .text)
+                t.column("actualizadoEn", .text)
+                t.column("borrado", .boolean).notNull().defaults(to: false)
+            }
+            try db.create(table: "presupuestoLinea") { t in
+                t.primaryKey("id", .text)
+                t.column("presupuestoId", .text).notNull()
+                t.column("tipo", .text).notNull()
+                t.column("categoria", .text).notNull()
+                t.column("fondo", .text)
+                t.column("montoAnual", .integer).notNull().defaults(to: 0)
+                t.column("meses", .text)
+                t.column("orden", .integer).notNull().defaults(to: 0)
+                t.column("actualizadoEn", .text)
+                t.column("borrado", .boolean).notNull().defaults(to: false)
+            }
+            try db.create(table: "presupuestoAviso") { t in
+                t.primaryKey("id", .text)
+                t.column("mes", .text).notNull()
+                t.column("categoria", .text).notNull()
+                t.column("actualizadoEn", .text)
+                t.column("borrado", .boolean).notNull().defaults(to: false)
+            }
+        }
+
         return m
     }
 

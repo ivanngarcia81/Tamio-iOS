@@ -427,7 +427,7 @@ struct VentanaPrincipal: View {
     /// (`campos`, y en un duplicado el otro movimiento) y las dos decisiones
     /// que el Mac ya toma en la tarjeta, Aprobar y Devolver.
     private func fichaDeRevision(_ r: Revision) -> FichaInspector {
-        let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo].contains($0.kind) }
+        let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo, .enterado].contains($0.kind) }
         let escribe = Permisos.vigentes(sesion).escribe
         let tinta: (CampoRevision) -> Color? = {
             $0.resalte == .verde ? Paleta.brand : $0.resalte == .rojo ? Paleta.negativo : nil

@@ -298,3 +298,112 @@ final class ExportarQuickBooksTests: XCTestCase {
         XCTAssertTrue(csv.contains("TAMIO-2026-10,10/31/2026,\"Repairs, Maintenance\",1234.56,,Tamio,,General Fund"))
     }
 }
+
+/// **El presupuesto contra lo real** (plan §3, P1 y P8).
+final class PresupuestoTests: XCTestCase {
+
+    private let cal = Calendar.current
+    private func dia(_ y: Int, _ m: Int, _ d: Int) -> Date {
+        cal.date(from: DateComponents(year: y, month: m, day: d))!
+    }
+
+    private func mov(_ tipo: TipoMovimiento, _ monto: Centavos, _ fecha: Date, categoria: String,
+                     fondo: String? = nil, estado: EstadoRevision = .aprobado) -> Movimiento {
+        var m = Movimiento(id: UUID().uuidString, tipo: tipo, categoria: categoria, persona: nil, folio: "1",
+                           metodo: "Efectivo", monto: monto, hora: "10:00", fecha: fecha,
+                           registradoPor: "Prueba", miembro: nil, categoriaCompleta: categoria, nota: nil,
+                           sinDepositar: false, comprobante: nil, auditoria: [], estadoRevision: estado)
+        m.fondo = fondo
+        return m
+    }
+
+    /// Repartido igual, los centavos que sobran van a diciembre; a mano, los
+    /// doce meses tal cual.
+    func testElRepartoPorMes() {
+        let l = LineaPresupuesto(tipo: .gasto, categoria: "renta", montoAnual: 1_000_00)
+        XCTAssertEqual(l.mes(1), 83_33)
+        XCTAssertEqual(l.mes(12), 1_000_00 - 83_33 * 11)
+        XCTAssertEqual((1...12).reduce(0) { $0 + l.mes($1) }, 1_000_00)
+        var a = l
+        a.meses = [0, 0, 0, 0, 0, 1_000_00, 0, 0, 0, 0, 0, 0]
+        XCTAssertEqual(a.mes(6), 1_000_00)
+        XCTAssertFalse(a.mesesDescuadrados)
+        a.meses?[0] = 1
+        XCTAssertTrue(a.mesesDescuadrados)
+    }
+
+    /// Un mes: lo que se pasó en rojo y primero, lo naranja cuando pasó del 90 %
+    /// y va por delante del mes, ingresos por encima en verde, lo pendiente
+    /// fuera y lo gastado sin línea con «Sin presupuesto».
+    func testElMesContraLoReal() {
+        let lineas = [LineaPresupuesto(tipo: .gasto, categoria: "renta", montoAnual: 12_000_00),
+                      LineaPresupuesto(tipo: .gasto, categoria: "mantenimiento", montoAnual: 4_800_00),
+                      LineaPresupuesto(tipo: .gasto, categoria: "suministros", montoAnual: 1_200_00),
+                      LineaPresupuesto(tipo: .ingreso, categoria: "diezmo", montoAnual: 60_000_00)]
+        let movs = [mov(.gasto, 1_000_00, dia(2026, 10, 1), categoria: "renta"),
+                    mov(.gasto, 486_19, dia(2026, 10, 5), categoria: "mantenimiento"),
+                    mov(.gasto, 95_00, dia(2026, 10, 6), categoria: "suministros"),
+                    mov(.gasto, 999_00, dia(2026, 10, 7), categoria: "renta", estado: .pendiente),
+                    mov(.gasto, 50_00, dia(2026, 10, 8), categoria: "publicidad"),
+                    mov(.ingreso, 6_000_00, dia(2026, 10, 9), categoria: "diezmo")]
+        let r = CalculadoraPresupuesto.resumen(lineas: lineas, movimientos: movs, vista: .mes(10), anio: 2026,
+                                               hoy: dia(2026, 10, 15))
+        XCTAssertEqual(r.gastos.first?.categoria, "mantenimiento", "### lo que se pasó, primero")
+        XCTAssertEqual(r.gastos.first?.estado, .sePaso)
+        XCTAssertEqual(r.gastos.first?.diferencia, 400_00 - 486_19)
+        XCTAssertEqual(r.filas.first { $0.categoria == "suministros" }?.estado, .cerca, "### 95 % a mitad de mes")
+        XCTAssertEqual(r.filas.first { $0.categoria == "renta" }?.estado, .cerca,
+                       "### pagada entera a mitad de mes: 100 %, por delante del mes")
+        XCTAssertEqual(r.filas.first { $0.categoria == "renta" }?.real, 1_000_00, "### lo pendiente no cuenta")
+        XCTAssertEqual(r.filas.first { $0.categoria == "publicidad" }?.estado, .sinPresupuesto)
+        XCTAssertEqual(r.filas.first { $0.categoria == "diezmo" }?.estado, .porEncima)
+        XCTAssertEqual(r.pendientes, 1)
+        XCTAssertEqual(r.gastosReales, 1_000_00 + 486_19 + 95_00 + 50_00, "### lo sin línea suma al total")
+        XCTAssertEqual(r.sePasaron, 1, "### el número rojo cuenta las que se pasaron, no las sin presupuesto")
+    }
+
+    /// Una línea con fondo se lleva lo de su fondo; la de la misma categoría
+    /// sin fondo, el resto.
+    func testLasLineasConFondo() {
+        let lineas = [LineaPresupuesto(tipo: .gasto, categoria: "misiones", fondo: "mis", montoAnual: 1_200_00),
+                      LineaPresupuesto(tipo: .gasto, categoria: "misiones", montoAnual: 600_00)]
+        let movs = [mov(.gasto, 80_00, dia(2026, 3, 1), categoria: "misiones", fondo: "mis"),
+                    mov(.gasto, 30_00, dia(2026, 3, 2), categoria: "misiones"),
+                    mov(.gasto, 20_00, dia(2026, 3, 3), categoria: "misiones", fondo: "otro")]
+        let r = CalculadoraPresupuesto.resumen(lineas: lineas, movimientos: movs, vista: .anio, anio: 2026,
+                                               hoy: dia(2027, 1, 5))
+        XCTAssertEqual(r.filas.first { $0.fondo == "mis" }?.real, 80_00)
+        XCTAssertEqual(r.filas.first { $0.fondo == nil }?.real, 50_00)
+    }
+
+    /// Copiar lo real del año que no ha cerrado lo proyecta al año entero, con
+    /// el ajuste; copiar lo presupuestado ajusta y cuadra los meses.
+    func testCopiarElAnioPasado() {
+        let movs = [mov(.gasto, 500_00, dia(2026, 2, 1), categoria: "renta"),
+                    mov(.gasto, 500_00, dia(2026, 3, 1), categoria: "renta")]
+        let reales = CalculadoraPresupuesto.copiar(desdePresupuesto: nil, movimientosDelAnio: movs, anio: 2026,
+                                                   ajuste: 10, hoy: dia(2026, 7, 2))
+        XCTAssertEqual(reales.count, 1)
+        XCTAssertGreaterThan(reales[0].montoAnual, 2_000_00, "### proyectado al año (≈ el doble a mitad de año)")
+        var previa = LineaPresupuesto(tipo: .gasto, categoria: "renta", montoAnual: 1_000_00)
+        previa.meses = Array(repeating: 83_33, count: 11) + [83_37]
+        let copia = CalculadoraPresupuesto.copiar(desdePresupuesto: [previa], movimientosDelAnio: [], anio: 2026,
+                                                  ajuste: 3)
+        XCTAssertEqual(copia[0].montoAnual, 1_030_00)
+        XCTAssertFalse(copia[0].mesesDescuadrados, "### el redondeo va a diciembre")
+    }
+
+    /// P8: un aviso por categoría y mes que se pasó, y «Enterado» lo quita.
+    func testElAvisoDePresupuesto() {
+        let lineas = [LineaPresupuesto(tipo: .gasto, categoria: "mantenimiento", montoAnual: 4_800_00)]
+        let movs = [mov(.gasto, 300_00, dia(2026, 10, 3), categoria: "mantenimiento"),
+                    mov(.gasto, 186_19, dia(2026, 10, 9), categoria: "mantenimiento"),
+                    mov(.gasto, 100_00, dia(2026, 9, 9), categoria: "mantenimiento")]
+        let a = CalculadoraPresupuesto.avisos(lineas: lineas, movimientos: movs, anio: 2026, vistos: [],
+                                              hoy: dia(2026, 10, 20))
+        XCTAssertEqual(a.map(\.id), ["pr-2026-10-mantenimiento"], "### uno por mes, no por gasto")
+        XCTAssertTrue(a[0].archivado, "### solo para enterarse")
+        XCTAssertTrue(CalculadoraPresupuesto.avisos(lineas: lineas, movimientos: movs, anio: 2026,
+                                                    vistos: ["2026-10|mantenimiento"], hoy: dia(2026, 10, 20)).isEmpty)
+    }
+}

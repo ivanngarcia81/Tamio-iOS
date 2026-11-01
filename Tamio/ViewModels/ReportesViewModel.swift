@@ -651,3 +651,400 @@ final class QuickBooksViewModel {
         await cargar()
     }
 }
+
+// MARK: - Presupuesto (P1–P8)
+
+/// Qué periodo se mira (P1): un mes, en lo que va del año o el año entero.
+enum VistaPresupuesto: Hashable {
+    case mes(Int), acumulado, anio
+}
+
+/// Cómo va una fila (P1 nota 2).
+enum EstadoFilaPresupuesto {
+    /// Va bien (verde).
+    case bien
+    /// Pasó del 90 % y va por delante del año (naranja).
+    case cerca
+    /// Lo real supera lo presupuestado en un gasto (rojo, «Se pasó $X»).
+    case sePaso
+    /// En ingresos, pasar es bueno (verde, «Por encima $X»).
+    case porEncima
+    /// Se gastó o entró en una categoría sin línea («Sin presupuesto»).
+    case sinPresupuesto
+}
+
+/// Una fila de P1: una línea del presupuesto con lo real del periodo, o lo
+/// real de una categoría sin línea.
+struct FilaPresupuesto: Identifiable, Equatable {
+    let tipo: TipoMovimiento
+    let categoria: String
+    let fondo: String?
+    let presupuestado: Centavos
+    let real: Centavos
+    let estado: EstadoFilaPresupuesto
+    var id: String { "\(tipo == .ingreso ? "i" : "g")|\(categoria)|\(fondo ?? "")" }
+    /// Presupuesto − real: positiva es lo que queda (P1 nota 3).
+    var diferencia: Centavos { presupuestado - real }
+    var proporcion: Double { presupuestado > 0 ? Double(real) / Double(presupuestado) : 0 }
+}
+
+struct ResumenPresupuesto: Equatable {
+    let filas: [FilaPresupuesto]
+    /// Cuánto del periodo pasó (la raya de «hoy»); nil si no hay raya.
+    let fraccion: Double?
+    let pendientes: Int
+    let pendientesSuma: Centavos
+
+    var ingresos: [FilaPresupuesto] { filas.filter { $0.tipo == .ingreso } }
+    var gastos: [FilaPresupuesto] { filas.filter { $0.tipo == .gasto } }
+    var ingresosPresupuestados: Centavos { ingresos.reduce(0) { $0 + $1.presupuestado } }
+    var ingresosReales: Centavos { ingresos.reduce(0) { $0 + $1.real } }
+    var gastosPresupuestados: Centavos { gastos.reduce(0) { $0 + $1.presupuestado } }
+    var gastosReales: Centavos { gastos.reduce(0) { $0 + $1.real } }
+    /// Las categorías de gasto que se pasaron (el número rojo de la barra).
+    var sePasaron: Int { gastos.filter { $0.estado == .sePaso }.count }
+}
+
+/// **Presupuestado contra lo real** (plan §3). Puro: lo prueban las unitarias.
+enum CalculadoraPresupuesto {
+
+    /// El periodo de una vista: desde, hasta, cuánto de cada línea cae en él
+    /// y la raya de hoy.
+    static func periodo(_ vista: VistaPresupuesto, anio: Int, hoy: Date = Date(), cal: Calendar = .current)
+        -> (desde: Date, hasta: Date, presupuesto: (LineaPresupuesto) -> Centavos, fraccion: Double?) {
+        let inicioAnio = cal.date(from: DateComponents(year: anio)) ?? hoy
+        let finAnio = cal.date(byAdding: .year, value: 1, to: inicioAnio) ?? hoy
+        let esteAnio = cal.component(.year, from: hoy) == anio
+        let mesHoy = cal.component(.month, from: hoy)
+        func fraccionDelMes(_ m: Int) -> Double {
+            guard let inicio = cal.date(from: DateComponents(year: anio, month: m)),
+                  let dias = cal.range(of: .day, in: .month, for: inicio)?.count else { return 1 }
+            return Double(cal.component(.day, from: hoy)) / Double(dias)
+        }
+        switch vista {
+        case .mes(let m):
+            let desde = cal.date(from: DateComponents(year: anio, month: m)) ?? inicioAnio
+            let hasta = cal.date(byAdding: .month, value: 1, to: desde) ?? finAnio
+            let fr: Double? = esteAnio && m == mesHoy ? fraccionDelMes(m) : nil
+            return (desde, hasta, { $0.mes(m) }, fr)
+        case .acumulado:
+            // De enero a hoy: el presupuesto también, con el mes en curso por
+            // la parte que ya pasó. Aquí no hay raya (P1 nota 1).
+            guard esteAnio else { return (inicioAnio, finAnio, { $0.montoAnual }, nil) }
+            let manana = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: hoy)) ?? hoy
+            let f = fraccionDelMes(mesHoy)
+            return (inicioAnio, manana, { l in
+                (1..<mesHoy).reduce(0) { $0 + l.mes($1) } + Centavos((Double(l.mes(mesHoy)) * f).rounded())
+            }, nil)
+        case .anio:
+            var fr: Double? = nil
+            if esteAnio, let dias = cal.range(of: .day, in: .year, for: hoy)?.count {
+                fr = Double(cal.ordinality(of: .day, in: .year, for: hoy) ?? 1) / Double(dias)
+            }
+            return (inicioAnio, finAnio, { $0.montoAnual }, fr)
+        }
+    }
+
+    /// **Las filas.** Una línea con fondo se lleva lo de su fondo; la línea sin
+    /// fondo de esa categoría se lleva el resto. Lo que no tiene línea sale
+    /// aparte, «Sin presupuesto», y suma al total (P1 nota 4). Solo lo aprobado.
+    static func resumen(lineas: [LineaPresupuesto], movimientos: [Movimiento], vista: VistaPresupuesto,
+                        anio: Int, hoy: Date = Date(), cal: Calendar = .current) -> ResumenPresupuesto {
+        let p = periodo(vista, anio: anio, hoy: hoy, cal: cal)
+        let enPeriodo = movimientos.filter { $0.fecha >= p.desde && $0.fecha < p.hasta }
+        let aprobados = enPeriodo.filter { $0.estadoRevision == .aprobado }
+        let pendientes = enPeriodo.filter { $0.estadoRevision == .pendiente }
+
+        struct Llave: Hashable { let tipo: String; let cat: String; let fondo: String? }
+        func tipo(_ m: Movimiento) -> String { m.tipo == .ingreso ? "ingreso" : "gasto" }
+        var real: [Llave: Centavos] = [:]
+        for m in aprobados {
+            real[Llave(tipo: tipo(m), cat: Catalogos.categoriaGuardable(m.categoria), fondo: m.fondo), default: 0] += m.monto
+        }
+
+        var filas: [FilaPresupuesto] = []
+        var usado = Set<Llave>()
+        let porCategoria = Dictionary(grouping: lineas) { Llave(tipo: $0.tipo, cat: Catalogos.categoriaGuardable($0.categoria), fondo: nil) }
+        for (cat, ls) in porCategoria {
+            let fondosConLinea = Set(ls.compactMap(\.fondo))
+            for l in ls {
+                let r: Centavos
+                if let f = l.fondo {
+                    let k = Llave(tipo: cat.tipo, cat: cat.cat, fondo: f)
+                    r = real[k] ?? 0
+                    usado.insert(k)
+                } else {
+                    let ks = real.keys.filter { $0.tipo == cat.tipo && $0.cat == cat.cat
+                        && !($0.fondo.map(fondosConLinea.contains) ?? false) }
+                    r = ks.reduce(0) { $0 + (real[$1] ?? 0) }
+                    usado.formUnion(ks)
+                }
+                let presu = p.presupuesto(l)
+                filas.append(FilaPresupuesto(tipo: l.tipoMovimiento, categoria: l.categoria, fondo: l.fondo,
+                                             presupuestado: presu, real: r,
+                                             estado: estado(ingreso: l.esIngreso, presupuestado: presu, real: r,
+                                                            fraccion: p.fraccion)))
+            }
+        }
+        for (k, r) in real where !usado.contains(k) && r > 0 {
+            filas.append(FilaPresupuesto(tipo: k.tipo == "ingreso" ? .ingreso : .gasto, categoria: k.cat,
+                                         fondo: k.fondo, presupuestado: 0, real: r, estado: .sinPresupuesto))
+        }
+        // Lo que se pasó primero, luego lo naranja, luego por monto (P1 nota 2).
+        func rango(_ e: EstadoFilaPresupuesto) -> Int {
+            switch e { case .sePaso: return 0; case .cerca: return 1; default: return 2 }
+        }
+        filas.sort { a, b in
+            if a.tipo != b.tipo { return a.tipo == .gasto }
+            if rango(a.estado) != rango(b.estado) { return rango(a.estado) < rango(b.estado) }
+            return max(a.presupuestado, a.real) > max(b.presupuestado, b.real)
+        }
+        return ResumenPresupuesto(filas: filas, fraccion: p.fraccion, pendientes: pendientes.count,
+                                  pendientesSuma: pendientes.reduce(0) { $0 + $1.monto })
+    }
+
+    static func estado(ingreso: Bool, presupuestado: Centavos, real: Centavos, fraccion: Double?) -> EstadoFilaPresupuesto {
+        if ingreso { return real > presupuestado && presupuestado > 0 ? .porEncima : .bien }
+        guard presupuestado > 0 else { return real > 0 ? .sePaso : .bien }
+        if real > presupuestado { return .sePaso }
+        let p = Double(real) / Double(presupuestado)
+        if p >= 0.9 && p > (fraccion ?? 0) { return .cerca }
+        return .bien
+    }
+
+    /// **«Copiar de 2026…»** (P3 nota 6): lo presupuestado ese año, o lo real
+    /// (aprobado), proyectado al año entero si aún no cierra; con el ajuste
+    /// en % para todo.
+    static func copiar(desdePresupuesto previas: [LineaPresupuesto]?, movimientosDelAnio: [Movimiento],
+                       anio: Int, ajuste: Double, hoy: Date = Date(), cal: Calendar = .current) -> [LineaPresupuesto] {
+        func ajustar(_ c: Centavos) -> Centavos { Centavos((Double(c) * (1 + ajuste / 100)).rounded()) }
+        if let previas {
+            return previas.enumerated().map { i, l in
+                LineaPresupuesto(tipo: l.tipoMovimiento, categoria: l.categoria, fondo: l.fondo,
+                                 montoAnual: ajustar(l.montoAnual), meses: l.meses.map { $0.map(ajustar) }, orden: i)
+                .conMesesCuadrados()
+            }
+        }
+        var fraccion = 1.0
+        if cal.component(.year, from: hoy) == anio,
+           let dias = cal.range(of: .day, in: .year, for: hoy)?.count {
+            fraccion = Double(cal.ordinality(of: .day, in: .year, for: hoy) ?? dias) / Double(dias)
+        }
+        struct Llave: Hashable { let tipo: TipoMovimiento; let cat: String }
+        var suma: [Llave: Centavos] = [:]
+        for m in movimientosDelAnio where m.estadoRevision == .aprobado && cal.component(.year, from: m.fecha) == anio {
+            suma[Llave(tipo: m.tipo, cat: Catalogos.categoriaGuardable(m.categoria)), default: 0] += m.monto
+        }
+        return suma.sorted { ($0.key.tipo == .ingreso ? 0 : 1, -$0.value) < ($1.key.tipo == .ingreso ? 0 : 1, -$1.value) }
+            .enumerated().map { i, e in
+                LineaPresupuesto(tipo: e.key.tipo, categoria: e.key.cat,
+                                 montoAnual: ajustar(Centavos((Double(e.value) / max(fraccion, 0.01)).rounded())), orden: i)
+            }
+    }
+
+    /// **Los avisos de Por revisar** (P8, decisión 3.c): uno por categoría de
+    /// gasto y mes que se pasó, de enero al mes de hoy, sin los ya vistos.
+    static func avisos(lineas: [LineaPresupuesto], movimientos: [Movimiento], anio: Int, vistos: Set<String>,
+                       hoy: Date = Date(), cal: Calendar = .current) -> [Revision] {
+        let gastos = lineas.filter { !$0.esIngreso }
+        guard !gastos.isEmpty else { return [] }
+        let hastaMes = cal.component(.year, from: hoy) == anio ? cal.component(.month, from: hoy)
+                     : (cal.component(.year, from: hoy) > anio ? 12 : 0)
+        guard hastaMes > 0 else { return [] }
+        let porCategoria = Dictionary(grouping: gastos) { Catalogos.categoriaGuardable($0.categoria) }
+        var out: [Revision] = []
+        for m in 1...hastaMes {
+            guard let inicio = cal.date(from: DateComponents(year: anio, month: m)),
+                  let fin = cal.date(byAdding: .month, value: 1, to: inicio) else { continue }
+            let clave = Fechas.claveMes(inicio)
+            for (cat, ls) in porCategoria {
+                guard !vistos.contains("\(clave)|\(cat)") else { continue }
+                let presu = ls.reduce(0) { $0 + $1.mes(m) }
+                let real = movimientos.filter {
+                    $0.tipo == .gasto && $0.estadoRevision == .aprobado && $0.fecha >= inicio && $0.fecha < fin
+                        && Catalogos.categoriaGuardable($0.categoria) == cat
+                }.reduce(0) { $0 + $1.monto }
+                guard presu > 0, real > presu else { continue }
+                let anual = ls.reduce(0) { $0 + $1.montoAnual }
+                let realAnio = movimientos.filter {
+                    $0.tipo == .gasto && $0.estadoRevision == .aprobado && cal.component(.year, from: $0.fecha) == anio
+                        && Catalogos.categoriaGuardable($0.categoria) == cat
+                }.reduce(0) { $0 + $1.monto }
+                let nombre = Catalogos.etiquetaDeCategoria(cat)
+                let mesNombre = L.mesSuelto(inicio)
+                out.append(Revision(
+                    id: "pr-\(clave)-\(cat)", tipo: .presupuesto,
+                    concepto: L.t("\(nombre) se pasó del presupuesto de \(mesNombre)", "\(nombre) went over the \(mesNombre) budget"),
+                    detalleLista: "\(nombre) · \(Fechas.periodoLegible(clave))", archivado: true,
+                    descripcion: L.t("\(Money.fmt(real)) de \(Money.fmt(presu)): \(Money.fmt(real - presu)) de más. En el año va \(Money.fmt(realAnio)) de \(Money.fmt(anual)).",
+                                     "\(Money.fmt(real)) of \(Money.fmt(presu)): \(Money.fmt(real - presu)) over. For the year: \(Money.fmt(realAnio)) of \(Money.fmt(anual))."),
+                    seccionTitulo: L.t("PRESUPUESTO", "BUDGET"),
+                    campos: [CampoRevision(label: L.t("Presupuesto del mes", "Month’s budget"), valor: Money.fmt(presu)),
+                             CampoRevision(label: L.t("Real del mes", "Month’s actual"), valor: Money.fmt(real), resalte: .rojo),
+                             CampoRevision(label: L.t("De más", "Over"), valor: Money.fmt(real - presu), resalte: .rojo)],
+                    seccionSecundaria: L.t("EN EL AÑO", "THIS YEAR"),
+                    camposSecundarios: [CampoRevision(label: L.t("Presupuesto del año", "Year’s budget"), valor: Money.fmt(anual)),
+                                        CampoRevision(label: L.t("Real del año", "Year’s actual"), valor: Money.fmt(realAnio))],
+                    acciones: [AccionRevision(label: L.t("Ver el presupuesto", "See the budget"), kind: .verPresupuesto,
+                                              prominente: true, navegacion: true),
+                               AccionRevision(label: L.t("Enterado", "Got it"), kind: .enterado)],
+                    presupuestoMes: clave, presupuestoCategoria: cat))
+            }
+        }
+        return out
+    }
+}
+
+extension LineaPresupuesto {
+    /// Tras ajustar en %, los meses a mano pueden no sumar el año por un
+    /// centavo de redondeo: la diferencia va a diciembre.
+    func conMesesCuadrados() -> LineaPresupuesto {
+        guard var m = meses, m.count == 12 else { return self }
+        m[11] += montoAnual - m.reduce(0, +)
+        var l = self
+        l.meses = m
+        return l
+    }
+}
+
+/// **El presupuesto, compartido por los tres aparatos** (P1–P7). Edita el
+/// borrador (administrador y tesorero) y aprueba o reabre (solo el
+/// administrador, decisión 3.b; el servidor lo hace cumplir).
+@MainActor
+@Observable
+final class PresupuestoViewModel {
+    static let compartido = PresupuestoViewModel()
+
+    var anio = Calendar.current.component(.year, from: Date())
+    private(set) var presupuestos: [Presupuesto] = []
+    private(set) var lineas: [LineaPresupuesto] = []
+    private(set) var movimientos: [Movimiento] = []
+    private let repo = repositorioPresupuesto()
+
+    private init() {}
+
+    var presupuesto: Presupuesto? { presupuestos.first { $0.anio == anio } }
+    func presupuesto(de anio: Int) -> Presupuesto? { presupuestos.first { $0.anio == anio } }
+    var aprobado: Bool { presupuesto?.estado == .aprobado }
+    /// Reabierto: en borrador, pero con una copia aprobada.
+    var reabierto: Bool { presupuesto?.estado == .borrador && presupuesto?.aprobadoLineas != nil }
+
+    /// **Contra qué se compara** (P4 nota 5): mientras un presupuesto
+    /// reabierto se edita, contra la copia aprobada.
+    var lineasDeComparacion: [LineaPresupuesto] {
+        reabierto ? (presupuesto?.aprobadoLineas ?? []) : lineas
+    }
+
+    func cargar() async {
+        presupuestos = (try? await repo.presupuestos()) ?? []
+        lineas = []
+        if let p = presupuesto { lineas = (try? await repo.lineas(de: p.id)) ?? [] }
+        let movs = repositorioMovimientos()
+        movimientos = ((try? await movs.lista(tipo: .ingreso)) ?? []) + ((try? await movs.lista(tipo: .gasto)) ?? [])
+    }
+
+    func resumen(_ vista: VistaPresupuesto) -> ResumenPresupuesto {
+        CalculadoraPresupuesto.resumen(lineas: lineasDeComparacion, movimientos: movimientos, vista: vista, anio: anio)
+    }
+
+    /// Los movimientos de una fila en un periodo, lo pendiente incluido (P2).
+    func movimientos(de f: FilaPresupuesto, vista: VistaPresupuesto) -> [Movimiento] {
+        let p = CalculadoraPresupuesto.periodo(vista, anio: anio)
+        let conLinea = Set(lineasDeComparacion.filter {
+            $0.tipoMovimiento == f.tipo && Catalogos.categoriaGuardable($0.categoria) == Catalogos.categoriaGuardable(f.categoria)
+        }.compactMap(\.fondo))
+        return movimientos.filter { m in
+            m.tipo == f.tipo && m.fecha >= p.desde && m.fecha < p.hasta
+                && Catalogos.categoriaGuardable(m.categoria) == Catalogos.categoriaGuardable(f.categoria)
+                && (f.fondo.map { m.fondo == $0 } ?? !(m.fondo.map(conLinea.contains) ?? false))
+        }.sorted { $0.fecha > $1.fecha }
+    }
+
+    /// El total del año de una fila, mes por mes (P2): presupuestado y real.
+    func porMes(_ f: FilaPresupuesto) -> [(mes: Int, presupuestado: Centavos, real: Centavos)] {
+        (1...12).map { m in
+            let r = CalculadoraPresupuesto.resumen(lineas: lineasDeComparacion, movimientos: movimientos,
+                                                   vista: .mes(m), anio: anio).filas.first { $0.id == f.id }
+            return (m, r?.presupuestado ?? 0, r?.real ?? 0)
+        }
+    }
+
+    // MARK: Crear y editar (P3 · P5)
+
+    private func asegurar() async throws -> Presupuesto {
+        if let p = presupuesto { return p }
+        let p = Presupuesto(id: Presupuesto.uid(anio: anio, iglesia: churchIdActivo), anio: anio, estado: .borrador)
+        try await repo.guardar(p)
+        await cargar()
+        return p
+    }
+
+    func empezarEnBlanco() async throws {
+        try SoloLectura.comprobar()
+        _ = try await asegurar()
+    }
+
+    /// «Copiar de 2026…»: lo presupuestado o lo real, con el ajuste en %.
+    func copiar(de anterior: Int, loReal: Bool, ajuste: Double) async throws {
+        try SoloLectura.comprobar()
+        let previas: [LineaPresupuesto]?
+        if loReal {
+            previas = nil
+        } else if let p = presupuesto(de: anterior) {
+            let suyas = try await repo.lineas(de: p.id)
+            previas = p.estado == .aprobado ? suyas : (p.aprobadoLineas ?? suyas)
+        } else {
+            previas = []
+        }
+        let nuevas = CalculadoraPresupuesto.copiar(desdePresupuesto: previas, movimientosDelAnio: movimientos,
+                                                   anio: anterior, ajuste: ajuste)
+        let p = try await asegurar()
+        for l in nuevas { try await repo.guardar(l, en: p.id) }
+        await cargar()
+    }
+
+    /// Guarda una línea (se guarda sola, como borrador: P3 nota 1).
+    func guardar(_ l: LineaPresupuesto) async throws {
+        try SoloLectura.comprobar()
+        let p = try await asegurar()
+        try await repo.guardar(l, en: p.id)
+        await cargar()
+    }
+
+    func eliminar(_ l: LineaPresupuesto) async throws {
+        try SoloLectura.comprobar()
+        try await repo.eliminar(linea: l.id)
+        await cargar()
+    }
+
+    /// Las categorías que aún no tienen línea, para añadirlas.
+    func sinLinea(_ tipo: TipoMovimiento) -> [String] {
+        let tienen = Set(lineas.filter { $0.tipoMovimiento == tipo }.map { Catalogos.categoriaGuardable($0.categoria) })
+        return Catalogos.clavesDeCategoria(tipo).filter { !tienen.contains(Catalogos.categoriaGuardable($0)) }
+    }
+
+    // MARK: Aprobar y reabrir (P4)
+
+    func aprobar(acta: String?, fecha: Date, quien: String) async throws {
+        try SoloLectura.comprobar()
+        guard var p = presupuesto else { return }
+        p.estado = .aprobado
+        p.aprobadoEn = Fechas.claveDia(fecha)
+        p.acta = acta
+        p.aprobadoPor = quien.isEmpty ? nil : quien
+        p.aprobadoLineas = lineas
+        try await repo.guardar(p)
+        await cargar()
+    }
+
+    /// Reabrir: vuelve a borrador hasta que se apruebe otra vez, y queda en el
+    /// Registro. La copia aprobada se queda para comparar.
+    func reabrir() async throws {
+        try SoloLectura.comprobar()
+        guard var p = presupuesto else { return }
+        p.estado = .borrador
+        try await repo.guardar(p)
+        await anotarSuceso(.presupuestoReabierto, ["anio": String(p.anio), "aprobadoEn": p.aprobadoEn ?? ""])
+        await cargar()
+    }
+}

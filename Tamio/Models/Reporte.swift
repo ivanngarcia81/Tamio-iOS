@@ -177,3 +177,74 @@ struct ExportacionContable: Identifiable, Hashable {
     /// «Ya se corrigió en QuickBooks»: los cambios anteriores dejan de avisar.
     var cambiosVistosEn: String?
 }
+
+// MARK: - Presupuesto (P1–P8)
+
+enum EstadoPresupuesto: String, Codable {
+    case borrador, aprobado
+}
+
+/// **Una línea del presupuesto**: cuánto se piensa recibir o gastar en una
+/// categoría en el año, con su fondo si lo lleva (decisión 3.d) y, si se
+/// repartió a mano, los doce meses. Codable porque la copia aprobada viaja
+/// entera en `presupuestos.aprobado_lineas`.
+struct LineaPresupuesto: Identifiable, Hashable, Codable {
+    var id: String
+    /// "ingreso" o "gasto".
+    var tipo: String
+    /// Como `transactions.categoria`.
+    var categoria: String
+    var fondo: String?
+    var montoAnual: Centavos
+    /// Los doce montos; nil = igual cada mes.
+    var meses: [Centavos]?
+    var orden: Int
+
+    init(id: String = UUID().uuidString, tipo: TipoMovimiento, categoria: String, fondo: String? = nil,
+         montoAnual: Centavos, meses: [Centavos]? = nil, orden: Int = 0) {
+        self.id = id
+        self.tipo = tipo == .ingreso ? "ingreso" : "gasto"
+        self.categoria = categoria
+        self.fondo = fondo
+        self.montoAnual = montoAnual
+        self.meses = meses
+        self.orden = orden
+    }
+
+    var esIngreso: Bool { tipo == "ingreso" }
+    var tipoMovimiento: TipoMovimiento { esIngreso ? .ingreso : .gasto }
+
+    /// **Lo de un mes** (1…12): el reparto a mano o el año entre doce, con los
+    /// centavos que sobran en diciembre (plan §3).
+    func mes(_ m: Int) -> Centavos {
+        guard (1...12).contains(m) else { return 0 }
+        if let meses, meses.count == 12 { return meses[m - 1] }
+        let base = montoAnual / 12
+        return m == 12 ? montoAnual - base * 11 : base
+    }
+
+    /// Si los meses a mano no suman el año (P3 nota 3).
+    var mesesDescuadrados: Bool {
+        guard let meses else { return false }
+        return meses.reduce(0, +) != montoAnual
+    }
+}
+
+/// **El presupuesto de un año** (uno por año y por iglesia, año calendario,
+/// decisión 3.a).
+struct Presupuesto: Identifiable, Equatable {
+    var id: String
+    var anio: Int
+    var estado: EstadoPresupuesto
+    /// `"YYYY-MM-DD"`.
+    var aprobadoEn: String?
+    var acta: String?
+    var aprobadoPor: String?
+    var notas: String?
+    /// La copia de las líneas al aprobarse: mientras un presupuesto reabierto
+    /// se edita, se compara contra esta y no contra el borrador a medias.
+    var aprobadoLineas: [LineaPresupuesto]?
+
+    /// El `uid` es el año (`presupuestos_uid_es_el_anio`).
+    static func uid(anio: Int, iglesia: String) -> String { "\(iglesia):\(anio)" }
+}

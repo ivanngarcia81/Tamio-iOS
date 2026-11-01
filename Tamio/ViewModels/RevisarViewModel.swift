@@ -86,7 +86,12 @@ final class RevisarViewModel {
             if let antes = await repo.estado(de: r.id) { paraDeshacer = [(r.id, antes)] }
             if kind == .aprobar { await repo.aprobar(id: r.id) } else { await repo.devolver(id: r.id) }
         case .restaurar: await repo.reactivarMiembro(id: r.id)
-        case .editar, .irAlCorte, .adjuntar, .traspaso, .cambiarFondo:
+        case .enterado:
+            // P8: archivar el aviso es apuntar que se vio; deja de calcularse.
+            if let mes = r.presupuestoMes, let cat = r.presupuestoCategoria {
+                try? await repositorioPresupuesto().marcarVisto(mes: mes, categoria: cat)
+            }
+        case .editar, .irAlCorte, .adjuntar, .traspaso, .cambiarFondo, .verPresupuesto:
             return   // los resuelve otra pantalla o `adjuntar`
         }
         await cargar()
@@ -191,7 +196,9 @@ final class RevisarViewModel {
                        "«\(r.concepto)» was returned to the treasurer and no longer counts this month.")
         case .restaurar:
             return L.t("«\(r.concepto)» volvió al padrón.", "«\(r.concepto)» is back in the directory.")
-        case .editar, .irAlCorte, .adjuntar, .traspaso, .cambiarFondo:
+        case .enterado:
+            return L.t("Aviso archivado.", "Notice archived.")
+        case .editar, .irAlCorte, .adjuntar, .traspaso, .cambiarFondo, .verPresupuesto:
             return ""
         }
     }

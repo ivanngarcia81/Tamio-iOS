@@ -17,6 +17,9 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
     /// Un fondo restringido por debajo de $0.00 (F10): uno por fondo, no por
     /// gasto, y se va solo cuando vuelve a $0.00 o más.
     case fondoNegativo
+    /// Una categoría de gasto que se pasó del presupuesto en un mes (P8,
+    /// decisión 3.c). Solo para enterarse: «Enterado» lo archiva.
+    case presupuesto
     var id: String { rawValue }
 
     var etiqueta: String {
@@ -29,6 +32,7 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .faltaFirma: return L.t("Falta la segunda firma", "Second signature missing")
         case .archivado: return L.t("Miembro archivado", "Archived member")
         case .fondoNegativo: return L.t("Fondo restringido en negativo", "Restricted fund below zero")
+        case .presupuesto: return L.t("Se pasó del presupuesto", "Over budget")
         }
     }
 
@@ -42,6 +46,7 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .faltaFirma:        return L.t("Falta firma", "Missing signature")
         case .archivado:         return L.t("Archivado", "Archived")
         case .fondoNegativo:     return L.t("Fondo en negativo", "Fund below zero")
+        case .presupuesto:       return L.t("Presupuesto", "Budget")
         }
     }
 
@@ -54,6 +59,7 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .faltaFirma: return "F"
         case .archivado: return "A"
         case .fondoNegativo: return "$"
+        case .presupuesto: return "P"
         }
     }
 
@@ -88,6 +94,9 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .fondoNegativo:
             return uno ? L.t("1 fondo en negativo", "1 fund below zero")
                        : L.t("\(n) fondos en negativo", "\(n) funds below zero")
+        case .presupuesto:
+            return uno ? L.t("1 se pasó del presupuesto", "1 over budget")
+                       : L.t("\(n) se pasaron del presupuesto", "\(n) over budget")
         }
     }
 
@@ -128,6 +137,10 @@ enum AccionKind: Equatable {
     case traspaso
     /// F10: abre el gasto que lo dejó así, con su fondo a la mano.
     case cambiarFondo
+    /// P8: lleva al presupuesto con la categoría elegida.
+    case verPresupuesto
+    /// P8: «Enterado» archiva el aviso.
+    case enterado
 }
 
 /// Un botón de acción del detalle ("Aprobar", "Editar", "Adjuntar comprobante"…).
@@ -200,6 +213,9 @@ struct Revision: Identifiable {
     var fondoId: String? = nil
     var faltante: Centavos = 0
     var movimientoId: String? = nil
+    /// El aviso de presupuesto (P8): el mes `"YYYY-MM"` y la categoría.
+    var presupuestoMes: String? = nil
+    var presupuestoCategoria: String? = nil
 
     var editable: Bool { editImporte != nil }
 }
@@ -241,6 +257,7 @@ extension Revision: Equatable {
             && l.editNota == r.editNota && l.editFecha == r.editFecha
             && l.toastResuelto == r.toastResuelto
             && l.fondoId == r.fondoId && l.faltante == r.faltante && l.movimientoId == r.movimientoId
+            && l.presupuestoMes == r.presupuestoMes && l.presupuestoCategoria == r.presupuestoCategoria
     }
 }
 

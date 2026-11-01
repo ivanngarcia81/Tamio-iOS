@@ -55,9 +55,20 @@ struct RevisarCalculado: RevisarRepository {
             traspasos: (try? await fondos.traspasos()) ?? [],
             aperturaIglesia: await MainActor.run { ConfiguracionIglesiaViewModel.compartido.config.saldoInicial })
 
+        // P8: los meses que una categoría de gasto se pasó del presupuesto
+        // aprobado de este año (o de su copia aprobada, si se reabrió).
+        let anio = Calendar.current.component(.year, from: Date())
+        let presupuestos = repositorioPresupuesto()
+        var avisosPresupuesto: [Revision] = []
+        if let p = (try? await presupuestos.presupuestos())?.first(where: { $0.anio == anio }) {
+            let lineas = p.estado == .aprobado ? ((try? await presupuestos.lineas(de: p.id)) ?? []) : (p.aprobadoLineas ?? [])
+            avisosPresupuesto = CalculadoraPresupuesto.avisos(lineas: lineas, movimientos: movs, anio: anio,
+                                                              vistos: await presupuestos.avisosVistos())
+        }
+
         return avisosFondo + CalculadoraRevisiones.calcular(movimientos: movs,
                                                             archivados: (await bajas) ?? [],
-                                                            cortesSinFirma: sinFirma)
+                                                            cortesSinFirma: sinFirma) + avisosPresupuesto
     }
 
     /// **Cada acción escribe en el dato, y el aviso desaparece porque deja de

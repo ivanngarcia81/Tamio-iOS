@@ -543,6 +543,16 @@ extension RegistroView {
                            ("Folio", v("folio") ?? "—")]
                     + (tipoGuardado.map { [(L.t("Era un", "It was"), $0)] } ?? []) + dispositivo,
                 corteId: nil)
+        case .presupuestoReabierto:
+            return ResumenApunte(
+                capsula: L.t("Presupuesto reabierto", "Budget reopened"), colorCapsula: Paleta.brand,
+                icono: "gauge.with.dots.needle.33percent",
+                titulo: L.t("Presupuesto \(v("anio") ?? "—")", "\(v("anio") ?? "—") budget"),
+                subtitulo: L.t("Vuelve a borrador", "Back to draft"),
+                tipo: L.t("Presupuesto", "Budget"), monto: nil, tachado: false, folio: nil,
+                guardado: [(L.t("Año", "Year"), v("anio") ?? "—"),
+                           (L.t("Aprobado el", "Approved on"), v("aprobadoEn").map(Fechas.diaLegible) ?? "—")] + dispositivo,
+                corteId: nil)
         case .traspasoEliminado:
             let de = v("de") ?? "—", aFondo = v("a") ?? "—"
             return ResumenApunte(

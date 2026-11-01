@@ -136,7 +136,7 @@ struct PantallaRevisar: View {
             // Decidido por Iván el 23-sep.
             // F10: el aviso de fondo trae las suyas, que abren el traspaso o
             // el gasto (F10 nota 2).
-            let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo].contains($0.kind) }
+            let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo, .enterado].contains($0.kind) }
             if !botones.isEmpty || !r.detalleLista.isEmpty {
                 HStack(spacing: 8) {
                     ForEach(botones) { ac in

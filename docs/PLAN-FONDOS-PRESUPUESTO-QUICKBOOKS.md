@@ -310,13 +310,14 @@ va contra lo real. Lo aprueba la junta o la asamblea, y Tamio ya tiene el tipo d
 ### Decisiones para Iván
 - **3.a ¿Año calendario o año fiscal propio?** Recomiendo **calendario** para empezar.
   Algunas iglesias de EE. UU. van de julio a junio: se puede añadir después con una
-  columna `mes_inicio`.
+  columna `mes_inicio`. **DECIDIDO por Iván el 31-oct: calendario.**
 - **3.b ¿Quién edita y quién aprueba?** Recomiendo: tesorero y administrador editan el
-  borrador; solo el administrador lo marca aprobado y lo reabre.
+  borrador; solo el administrador lo marca aprobado y lo reabre. **DECIDIDO el 31-oct: lo
+  recomendado** (el servidor lo hace cumplir: `presupuesto_estado_solo_admin`).
 - **3.c ¿Avisar en Por revisar cuando una categoría se pasa?** Recomiendo **sí, pero
-  una vez por categoría y mes**, no en cada gasto.
+  una vez por categoría y mes**, no en cada gasto. **DECIDIDO el 31-oct: lo recomendado.**
 - **3.d ¿Presupuesto por fondo?** Recomiendo que la línea pueda llevar fondo, pero que
-  no sea obligatorio.
+  no sea obligatorio. **DECIDIDO el 31-oct: opcional.**
 
 ### Cómo se verifica
 Unitarias de lo real contra lo presupuestado (meses repartidos, acumulado, categorías
