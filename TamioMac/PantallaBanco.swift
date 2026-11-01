@@ -64,7 +64,7 @@ struct SeccionBancoMac: View {
                 sinBanco
             }
             if let error {
-                Text(error).font(.system(size: 12.5)).foregroundStyle(Paleta.negativo)
+                Text(error).font(.sistema(size: 12.5)).foregroundStyle(Paleta.negativo)
             }
         }
         .task { await cargar() }
@@ -138,17 +138,17 @@ struct SeccionBancoMac: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 18) {
                 Image(systemName: "building.columns.fill")
-                    .font(.system(size: 24, weight: .medium))
+                    .font(.sistema(size: 24, weight: .medium))
                     .foregroundStyle(.white)
-                    .frame(width: 56, height: 56)
+                    .frame(width: Letra.pt(56), height: Letra.pt(56))
                     .background(Color(nsColor: .systemGray), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(L.t("Compara los libros con el banco", "Compare the books with the bank"))
-                            .font(.system(size: 18, weight: .bold))
+                            .font(.sistema(size: 18, weight: .bold))
                         Text(L.t("Conecta la cuenta de la iglesia y Tamio te enseña lo que no cuadra: lo que salió del banco sin apuntarse y lo apuntado que nunca llegó.",
                                  "Connect the church account and Tamio shows you what doesn’t match: what left the bank without being recorded, and what was recorded but never arrived."))
-                            .font(.system(size: 13)).foregroundStyle(.secondary)
+                            .font(.sistema(size: 13)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     HStack(alignment: .top, spacing: 18) {
@@ -170,7 +170,7 @@ struct SeccionBancoMac: View {
                             .disabled(trabajando)
                             Text(L.t("Se abre Plaid en el navegador. Cheques, ahorro y tarjeta de crédito.",
                                      "Plaid opens in the browser. Checking, savings and credit card."))
-                                .font(.system(size: 12)).foregroundStyle(.secondary)
+                                .font(.sistema(size: 12)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -179,7 +179,7 @@ struct SeccionBancoMac: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .tarjetaMac(16)
             Text(L.t("Solo el administrador conecta el banco.", "Only the administrator connects the bank."))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12)).foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
         }
     }
@@ -187,13 +187,13 @@ struct SeccionBancoMac: View {
     private func punto(_ icono: String, _ titulo: String, _ texto: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icono)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.sistema(size: 12, weight: .semibold))
                 .foregroundStyle(Paleta.brand)
-                .frame(width: 28, height: 28)
+                .frame(width: Letra.pt(28), height: Letra.pt(28))
                 .background(Paleta.brandFill, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
-                Text(titulo).font(.system(size: 13, weight: .semibold))
-                Text(texto).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(titulo).font(.sistema(size: 13, weight: .semibold))
+                Text(texto).font(.sistema(size: 12)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -213,7 +213,7 @@ struct SeccionBancoMac: View {
                     (Text(L.t("\(c.institucion) pide que vuelvas a entrar. ", "\(c.institucion) needs you to sign in again. ")).bold()
                      + Text(L.t("Desde el \(BancoTextos.dia(c.sincronizadaEn, corto: true)) no llegan movimientos nuevos. Pasa cuando cambia la contraseña o el banco lo pide cada cierto tiempo.",
                                 "No new transactions since \(BancoTextos.dia(c.sincronizadaEn, corto: true)). It happens when the password changes or the bank asks every so often.")))
-                        .font(.system(size: 13))
+                        .font(.sistema(size: 13))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     if esAdmin {
@@ -230,17 +230,17 @@ struct SeccionBancoMac: View {
                     LogoBanco(conexion: c, lado: 36, radio: 8)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(c.institucion.isEmpty ? L.t("Banco", "Bank") : c.institucion)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.sistema(size: 14, weight: .semibold))
                         Text(pideLogin ? L.t("Datos del \(BancoTextos.dia(c.sincronizadaEn, corto: true))",
                                              "Data from \(BancoTextos.dia(c.sincronizadaEn, corto: true))")
                                        : L.t("Actualizado \(BancoTextos.hace(c.sincronizadaEn))",
                                              "Updated \(BancoTextos.hace(c.sincronizadaEn))"))
-                            .font(.system(size: 12))
+                            .font(.sistema(size: 12))
                             .foregroundStyle(pideLogin ? Paleta.aviso : .secondary)
                     }
                     Spacer()
                     Text(L.t("Solo lectura · Tamio no mueve dinero", "Read-only · Tamio doesn’t move money"))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 12)).foregroundStyle(.secondary)
                 }
                 .padding(16)
                 if !deposito.isEmpty {
@@ -268,7 +268,7 @@ struct SeccionBancoMac: View {
                        "Unassigned = not compared. You can change it anytime; matches already made don’t move.")
                  : L.t("Las tarjetas se asignan al método de pago que ya se elige en cada gasto: así sus cargos se emparejan con gastos pagados con esa tarjeta.",
                        "Cards are assigned to the payment method you already pick on each expense: that way their charges match expenses paid with that card."))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12)).foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
             Divider().padding(.top, 10)
             HStack {
@@ -278,7 +278,7 @@ struct SeccionBancoMac: View {
                                "Connected by \(c.conectadaPor) on \(BancoTextos.dia(creada)). Only the administrator connects and disconnects.")
                          : L.t("Conectado por \(c.conectadaPor) el \(BancoTextos.dia(creada)).",
                                "Connected by \(c.conectadaPor) on \(BancoTextos.dia(creada))."))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 12)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if esAdmin {
@@ -294,7 +294,7 @@ struct SeccionBancoMac: View {
                       : L.t("Conectar, asignar y desconectar lo hace el administrador.",
                             "Connecting, assigning and disconnecting is done by the administrator."),
                       systemImage: "lock")
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 12)).foregroundStyle(.secondary)
             }
         }
     }
@@ -302,11 +302,11 @@ struct SeccionBancoMac: View {
     private func cabeceraTabla(_ a: String, _ b: String, _ c: String, _ d: String) -> some View {
         HStack(spacing: 12) {
             Text(a).frame(maxWidth: .infinity, alignment: .leading)
-            Text(b).frame(width: 92, alignment: .trailing)
-            Text(c).frame(width: 96, alignment: .trailing)
-            Text(d).frame(width: 176, alignment: .leading)
+            Text(b).frame(width: Letra.pt(92), alignment: .trailing)
+            Text(c).frame(width: Letra.pt(96), alignment: .trailing)
+            Text(d).frame(width: Letra.pt(176), alignment: .leading)
         }
-        .font(.system(size: 11.5, weight: .semibold))
+        .font(.sistema(size: 11.5, weight: .semibold))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 16).padding(.vertical, 7)
     }
@@ -314,12 +314,12 @@ struct SeccionBancoMac: View {
     private func filaCuenta(_ c: BancoCuentaFila) -> some View {
         HStack(spacing: 12) {
             nombreCuenta(c, tipo: c.subtipo == "savings" ? L.t("Ahorro", "Savings") : L.t("Cheques", "Checking"))
-            Text(Money.fmt(c.saldoActual ?? 0)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                .frame(width: 92, alignment: .trailing)
-            Text(c.saldoDisponible.map(Money.fmt) ?? "—").font(.system(size: 13)).monospacedDigit()
+            Text(Money.fmt(c.saldoActual ?? 0)).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
+                .frame(width: Letra.pt(92), alignment: .trailing)
+            Text(c.saldoDisponible.map(Money.fmt) ?? "—").font(.sistema(size: 13)).monospacedDigit()
                 .foregroundStyle(.secondary)
-                .frame(width: 96, alignment: .trailing)
-            asignacion(c).frame(width: 176, alignment: .leading)
+                .frame(width: Letra.pt(96), alignment: .trailing)
+            asignacion(c).frame(width: Letra.pt(176), alignment: .leading)
         }
         .padding(.horizontal, 16).padding(.vertical, 9)
     }
@@ -328,14 +328,14 @@ struct SeccionBancoMac: View {
         let debe = c.saldoActual ?? 0
         return HStack(spacing: 12) {
             nombreCuenta(c, tipo: L.t("Crédito", "Credit"))
-            Text(Money.fmt(debe)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                .frame(width: 92, alignment: .trailing)
+            Text(Money.fmt(debe)).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
+                .frame(width: Letra.pt(92), alignment: .trailing)
             // Sin «corte», «pago mínimo» ni «vence»: son de un producto de Plaid
             // que no se contrató (decidido por Iván el 28-sep).
-            Text(c.saldoLimite.map { Money.fmt($0 - debe) } ?? "—").font(.system(size: 13)).monospacedDigit()
+            Text(c.saldoLimite.map { Money.fmt($0 - debe) } ?? "—").font(.sistema(size: 13)).monospacedDigit()
                 .foregroundStyle(.secondary)
-                .frame(width: 96, alignment: .trailing)
-            asignacionTarjeta(c).frame(width: 176, alignment: .leading)
+                .frame(width: Letra.pt(96), alignment: .trailing)
+            asignacionTarjeta(c).frame(width: Letra.pt(176), alignment: .leading)
         }
         .padding(.horizontal, 16).padding(.vertical, 9)
     }
@@ -344,9 +344,9 @@ struct SeccionBancoMac: View {
     /// Credit Card ••9999 · Crédito» no cabía en el panel y salía cortado.
     private func nombreCuenta(_ c: BancoCuentaFila, tipo: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(BancoTextos.nombre(c)).font(.system(size: 13, weight: .semibold))
+            Text(BancoTextos.nombre(c)).font(.sistema(size: 13, weight: .semibold))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            Text(tipo).font(.system(size: 11.5)).foregroundStyle(.secondary)
+            Text(tipo).font(.sistema(size: 11.5)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -371,7 +371,7 @@ struct SeccionBancoMac: View {
             .labelsHidden()
             .disabled(trabajando)
         } else {
-            Text(actual ?? L.t("Sin asignar", "Unassigned")).font(.system(size: 13))
+            Text(actual ?? L.t("Sin asignar", "Unassigned")).font(.sistema(size: 13))
                 .foregroundStyle(actual == nil ? .secondary : .primary)
         }
     }
@@ -395,7 +395,7 @@ struct SeccionBancoMac: View {
             }
             .disabled(trabajando)
         } else {
-            Text(actual ?? L.t("Sin asignar", "Unassigned")).font(.system(size: 13))
+            Text(actual ?? L.t("Sin asignar", "Unassigned")).font(.sistema(size: 13))
                 .foregroundStyle(actual == nil ? .secondary : .primary)
         }
     }
@@ -444,13 +444,13 @@ struct HojaNavegadorBanco: View {
         VStack(spacing: 14) {
             ProgressView()
                 .controlSize(.regular)
-                .frame(width: 52, height: 52)
+                .frame(width: Letra.pt(52), height: Letra.pt(52))
                 .background(Paleta.brandFill, in: Circle())
             Text(L.t("Termina de conectar en el navegador", "Finish connecting in your browser"))
-                .font(.system(size: 15, weight: .bold))
+                .font(.sistema(size: 15, weight: .bold))
             Text(L.t("Se abrió Plaid en Safari. Escoge el banco y entra ahí; al terminar, vuelve y Tamio seguirá solo. Tamio nunca ve la contraseña.",
                      "Plaid opened in Safari. Pick the bank and sign in there; when you’re done, come back and Tamio will carry on. Tamio never sees the password."))
-                .font(.system(size: 12.5)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12.5)).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 4) {
@@ -458,9 +458,9 @@ struct HojaNavegadorBanco: View {
                 Button(L.t("Abrir otra vez", "Open again")) { abrirEnNavegador(sesion.url) }
                     .buttonStyle(.link)
             }
-            .font(.system(size: 12))
+            .font(.sistema(size: 12))
             if let error {
-                Text(error).font(.system(size: 12)).foregroundStyle(Paleta.negativo)
+                Text(error).font(.sistema(size: 12)).foregroundStyle(Paleta.negativo)
                     .multilineTextAlignment(.center)
             }
             HStack {
@@ -470,7 +470,7 @@ struct HojaNavegadorBanco: View {
             }
         }
         .padding(24)
-        .frame(width: 440)
+        .frame(width: Letra.pt(440))
         .task { await esperar() }
     }
 
@@ -570,7 +570,7 @@ struct PantallaBanco: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
                 inspector
-                    .frame(width: 300)
+                    .frame(width: Letra.pt(300))
                     .frame(maxHeight: .infinity, alignment: .top)
                     .background(Color(nsColor: .windowBackgroundColor))
             }
@@ -578,7 +578,7 @@ struct PantallaBanco: View {
         .background(Color.suelo)
         // La tabla nace en el ancho ideal de sus columnas; sin un ideal propio
         // la ventana se ensancha sola al entrar aquí.
-        .frame(minWidth: 0, idealWidth: 900, maxWidth: .infinity, maxHeight: .infinity)
+        .frame(minWidth: 0, idealWidth: Letra.pt(900), maxWidth: .infinity, maxHeight: .infinity)
         .task { cargar() }
         .onChange(of: ventana.bancoLista, initial: true) { tomarLista() }
         .onChange(of: subtitulo, initial: true) { ventana.subtituloBanco = subtitulo }
@@ -689,7 +689,7 @@ struct PantallaBanco: View {
                 ForEach(estado.cuentasActivas, id: \.id) { c in Text(BancoTextos.nombre(c)).tag(c.id) }
             }
             .labelsHidden()
-            .frame(maxWidth: 200)
+            .frame(maxWidth: Letra.pt(200))
             .disabled(estado.trayendo)
             Picker("", selection: Binding(get: { filtro.mes ?? "" },
                                           set: { filtro.mes = $0.isEmpty ? nil : $0; cargar() })) {
@@ -781,8 +781,8 @@ struct PantallaBanco: View {
     private func franja(color: Color, icono: String, tinta: Color, negrita: String, texto: String,
                         boton: String?, accion: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: icono).font(.system(size: icono == "circle.fill" ? 7 : 13)).foregroundStyle(tinta)
-            (Text(negrita).bold() + Text(" " + texto)).font(.system(size: 12.5))
+            Image(systemName: icono).font(.sistema(size: icono == "circle.fill" ? 7 : 13)).foregroundStyle(tinta)
+            (Text(negrita).bold() + Text(" " + texto)).font(.sistema(size: 12.5))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if let boton {
@@ -806,14 +806,14 @@ struct PantallaBanco: View {
                     .foregroundStyle(r.fallos.isEmpty ? Paleta.brand : Paleta.aviso)
                 (Text(L.t("\(r.hechas) de \(r.total) \(r.verbo).", "\(r.hechas) of \(r.total) \(r.verbo).")).bold()
                  + Text(r.verbo.contains(L.t("cread", "creat")) ? L.t(" Pasan por Por revisar.", " They go to To review.") : ""))
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                 Spacer()
                 Button { resultado = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
                     .foregroundStyle(.secondary)
             }
             ForEach(r.fallos, id: \.self) { f in
                 (Text(L.t("No entró: ", "Not done: ")).foregroundColor(Paleta.negativo) + Text(f))
-                    .font(.system(size: 12))
+                    .font(.sistema(size: 12))
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
@@ -851,9 +851,9 @@ struct PantallaBanco: View {
                         else { Text(Fechas.diaLegibleCorto(l.fecha)) }
                     }
                     .opacity(l.pendiente ? 0.45 : 1)
-                    .frame(height: max(ventana.altoDeFila, 48))
+                    .frame(height: max(ventana.altoDeFila, Letra.pt(48)))
                 }
-                .width(min: 44, ideal: 48, max: 56)
+                .anchoTamio(min: 44, ideal: 48, max: 56)
                 // **El nombre limpio con su logo y, debajo, como lo escribe el
                 // banco** (8f): las dos cosas que antes eran dos columnas. El
                 // nombre es lo que se busca con la vista (Iván, 3-oct); el
@@ -867,34 +867,34 @@ struct PantallaBanco: View {
                                     Image(systemName: "arrow.left.arrow.right").foregroundStyle(.secondary)
                                 }
                                 Text(l.comercio.isEmpty ? l.nombre.capitalized : l.comercio)
-                                    .font(.system(size: 14, weight: l.pendiente ? .regular : .semibold))
+                                    .font(.sistema(size: 14, weight: l.pendiente ? .regular : .semibold))
                                 if l.pendiente {
                                     Text(L.t("PENDIENTE", "PENDING"))
-                                        .font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.secondary)
+                                        .font(.sistema(size: 9.5, weight: .semibold)).foregroundStyle(.secondary)
                                         .padding(.horizontal, 5).padding(.vertical, 1)
                                         .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(style: StrokeStyle(lineWidth: 0.8, dash: [2, 2])).foregroundStyle(.secondary))
                                 }
                             }
-                            Text(l.nombre).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
+                            Text(l.nombre).font(.sistema(size: 12, design: .monospaced)).foregroundStyle(.secondary)
                         }
                         .lineLimit(1)
                     }
                     .foregroundStyle(l.pendiente ? .tertiary : .primary)
                 }
-                .width(min: 200, ideal: 330)
+                .anchoTamio(min: 200, ideal: 330)
                 TableColumn(L.t("Cuenta", "Account")) { l in etiquetaCuenta(l) }
-                    .width(min: 60, ideal: 70, max: 120)
+                    .anchoTamio(min: 60, ideal: 70, max: 120)
                 TableColumn(L.t("Tamio sugiere", "Tamio suggests")) { l in
                     if let s = sugerencias[l.id] { PildoraMac(texto: s.texto, tono: s.tono) }
                     else { Text("—").foregroundStyle(.tertiary) }
                 }
-                .width(min: 110, ideal: 170, max: 240)
+                .anchoTamio(min: 110, ideal: 170, max: 240)
                 TableColumn(L.t("Monto", "Amount")) { l in
-                    Text(BancoTextos.monto(l.monto)).font(.system(size: 14, weight: .bold)).monospacedDigit()
+                    Text(BancoTextos.monto(l.monto)).font(.sistema(size: 14, weight: .bold)).monospacedDigit()
                         .foregroundStyle(l.pendiente ? Color.secondary : (l.monto > 0 ? Paleta.brand : Paleta.negativo))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .width(min: 90, ideal: 110, max: 140)
+                .anchoTamio(min: 90, ideal: 110, max: 140)
             }
             .task(id: filasSinApuntar.map(\.id)) { calcularSugerencias() }
     }
@@ -920,26 +920,26 @@ struct PantallaBanco: View {
                 TableColumn(L.t("Fecha", "Date")) { a in
                     Text(Fechas.diaLegibleCorto(Fechas.claveDia(a.dia))).frame(height: ventana.altoDeFila)
                 }
-                .width(min: 64, ideal: 78, max: 110)
+                .anchoTamio(min: 64, ideal: 78, max: 110)
                 TableColumn(L.t("En Tamio", "In Tamio")) { a in
                     HStack(spacing: 6) {
                         BancoIconoApunte(apunte: a, tamano: 20)
                         Text(a.titulo).fontWeight(.semibold).lineLimit(1)
                     }
                 }
-                    .width(min: 150, ideal: 240)
+                    .anchoTamio(min: 150, ideal: 240)
                 TableColumn(L.t("Sigue sin llegar", "Still not in bank")) { a in
                     let dias = Calendar.current.dateComponents([.day], from: a.dia, to: Date()).day ?? 0
                     Text(L.t("Hace \(dias) días", "\(dias) days ago")).foregroundStyle(Paleta.aviso)
                 }
-                .width(min: 100, ideal: 140)
+                .anchoTamio(min: 100, ideal: 140)
                 TableColumn(L.t("Detalle", "Detail")) { a in Text(a.detalle).foregroundStyle(.secondary).lineLimit(1) }
-                    .width(min: 110, ideal: 180)
+                    .anchoTamio(min: 110, ideal: 180)
                 TableColumn(L.t("Importe", "Amount")) { a in
                     Text(BancoTextos.monto(a.monto)).monospacedDigit().fontWeight(.semibold)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .width(min: 90, ideal: 110, max: 140)
+                .anchoTamio(min: 90, ideal: 110, max: 140)
             }
     }
 
@@ -947,32 +947,32 @@ struct PantallaBanco: View {
             Table(emparejadosFiltrados, selection: seleccionUna) {
                 TableColumn("") { l in
                     Image(systemName: l.emparejadoPor == "auto" ? "circle.fill" : "circle")
-                        .font(.system(size: 7)).foregroundStyle(Paleta.brand)
+                        .font(.sistema(size: 7)).foregroundStyle(Paleta.brand)
                         .frame(height: ventana.altoDeFila)
                 }
-                .width(16)
+                .anchoTamio(16)
                 TableColumn(L.t("Fecha", "Date")) { l in Text(Fechas.diaLegibleCorto(l.fecha)).foregroundStyle(.secondary) }
-                    .width(min: 60, ideal: 72, max: 100)
+                    .anchoTamio(min: 60, ideal: 72, max: 100)
                 TableColumn(L.t("En el banco", "At the bank")) { l in
                     HStack(spacing: 6) {
                         BancoIcono(linea: l, esPagoTarjeta: l.emparejadoTipo == "linea", tamano: 20)
                         Text(l.comercio.isEmpty ? l.nombre : l.comercio).lineLimit(1)
-                            .font(l.comercio.isEmpty ? .system(size: 12, design: .monospaced) : .system(size: 13))
+                            .font(l.comercio.isEmpty ? .sistema(size: 12, design: .monospaced) : .sistema(size: 13))
                     }
                 }
-                .width(min: 130, ideal: 200)
+                .anchoTamio(min: 130, ideal: 200)
                 TableColumn(L.t("Pareja en Tamio", "Match in Tamio")) { l in parejaEnTamio(l) }
-                    .width(min: 150, ideal: 230)
+                    .anchoTamio(min: 150, ideal: 230)
                 TableColumn(L.t("Quién", "Who")) { l in
                     Text(quienCorto(l)).foregroundStyle(.secondary).lineLimit(1)
                 }
-                .width(min: 80, ideal: 120)
+                .anchoTamio(min: 80, ideal: 120)
                 TableColumn(L.t("Importe", "Amount")) { l in
                     Text(BancoTextos.monto(l.monto)).monospacedDigit().fontWeight(.semibold)
                         .foregroundStyle(BancoTextos.color(de: l))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .width(min: 90, ideal: 110, max: 140)
+                .anchoTamio(min: 90, ideal: 110, max: 140)
             }
             .contextMenu(forSelectionType: String.self) { ids in
                 if let id = ids.first, let l = linea(id) {
@@ -1008,7 +1008,7 @@ struct PantallaBanco: View {
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             Spacer()
         }
-        .font(.system(size: 12))
+        .font(.sistema(size: 12))
         .padding(.horizontal, 16).padding(.vertical, 8)
     }
 
@@ -1017,7 +1017,7 @@ struct PantallaBanco: View {
         if let c = BancoRepository.cuenta(l.cuentaId) {
             if c.esTarjeta {
                 Text(BancoTextos.etiquetaCorta(c))
-                    .font(.system(size: 10, weight: .bold)).foregroundStyle(Paleta.bancoTarjeta)
+                    .font(.sistema(size: 10, weight: .bold)).foregroundStyle(Paleta.bancoTarjeta)
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .background(Paleta.bancoTarjeta.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
             } else {
@@ -1041,7 +1041,7 @@ struct PantallaBanco: View {
                 Text(p.titulo).lineLimit(1)
                 if abs(p.monto) != abs(l.monto) {
                     Text(BancoTextos.monto(abs(l.monto) - abs(p.monto)))
-                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(Paleta.aviso).monospacedDigit()
+                        .font(.sistema(size: 11, weight: .semibold)).foregroundStyle(Paleta.aviso).monospacedDigit()
                 }
             }
         } else {
@@ -1094,7 +1094,7 @@ struct PantallaBanco: View {
             }
             if lista != .sinApuntar { Spacer() }
         }
-        .font(.system(size: 11.5))
+        .font(.sistema(size: 11.5))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 16).padding(.vertical, 7)
     }
@@ -1129,10 +1129,10 @@ struct PantallaBanco: View {
                 HStack(spacing: 24) {
                     ForEach([60, 200 - i * 12, 120, 60, 70], id: \.self) { w in
                         RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.08))
-                            .frame(width: CGFloat(w), height: 9)
+                            .frame(width: CGFloat(w), height: Letra.pt(9))
                     }
                 }
-                .padding(.horizontal, 16).frame(height: 30)
+                .padding(.horizontal, 16).frame(height: Letra.pt(30))
             }
             Spacer()
         }
@@ -1149,10 +1149,10 @@ struct PantallaBanco: View {
                     inspectorTrayendo
                 } else if seleccion.count > 1 {
                     Text(L.t("\(seleccion.count) líneas elegidas", "\(seleccion.count) lines selected"))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.sistema(size: 14, weight: .semibold))
                     Text(L.t("Usa las acciones de abajo de la tabla, o elige una sola para emparejarla.",
                              "Use the actions below the table, or pick just one to match it."))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 12)).foregroundStyle(.secondary)
                 } else if let id = seleccion.first, let l = linea(id) {
                     InspectorLineaMac(linea: l, acciones: acciones, sinRed: sinRed,
                                       esSecretaria: permisos.rol == .secretaria,
@@ -1165,7 +1165,7 @@ struct PantallaBanco: View {
                     inspectorSinLlegar(a)
                 } else {
                     Text(L.t("Elige una línea", "Pick a line"))
-                        .font(.system(size: 13)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 13)).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity).padding(.top, 60)
                 }
             }
@@ -1177,18 +1177,18 @@ struct PantallaBanco: View {
         let banco = estado.activas.first?.institucion ?? L.t("El banco", "The bank")
         let desde = estado.activas.compactMap(\.historiaDesde).min()
         return VStack(alignment: .leading, spacing: 12) {
-            ProgressView().frame(width: 40, height: 40).background(Paleta.brandFill, in: Circle())
-            Text(L.t("Trayendo movimientos…", "Bringing in transactions…")).font(.system(size: 15, weight: .bold))
+            ProgressView().frame(width: Letra.pt(40), height: Letra.pt(40)).background(Paleta.brandFill, in: Circle())
+            Text(L.t("Trayendo movimientos…", "Bringing in transactions…")).font(.sistema(size: 15, weight: .bold))
             Text(L.t("\(banco) está mandando las líneas desde el \(desde.map(Fechas.diaLegibleCorto) ?? "día 1"). Suele tardar menos de un minuto; puedes seguir en Tamio y te avisamos.",
                      "\(banco) is sending the lines since \(desde.map(Fechas.diaLegibleCorto) ?? "the 1st"). It usually takes under a minute; you can keep using Tamio."))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12)).foregroundStyle(.secondary)
             Divider()
             ForEach(estado.cuentasActivas, id: \.id) { c in
                 let n = BancoRepository.sinApuntar(.init(cuentaId: c.id, mes: nil)).asentadas.count
                     + BancoRepository.emparejados(.init(cuentaId: c.id, mes: nil)).count
                 Label(n > 0 ? "\(BancoTextos.nombre(c)) · " + L.plural(n, es: "línea", en: "line") : BancoTextos.nombre(c),
                       systemImage: n > 0 ? "checkmark.circle.fill" : "circle.dotted")
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(n > 0 ? Color.primary : Color.secondary)
             }
         }
@@ -1197,17 +1197,17 @@ struct PantallaBanco: View {
     private func inspectorSinLlegar(_ a: BancoRepository.Apunte) -> some View {
         let dias = Calendar.current.dateComponents([.day], from: a.dia, to: Date()).day ?? 0
         return VStack(alignment: .leading, spacing: 10) {
-            Text(L.t("APUNTADO EN TAMIO", "RECORDED IN TAMIO")).font(.system(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
-            Text(BancoTextos.monto(a.monto)).font(.system(size: 24, weight: .bold)).monospacedDigit()
-            Text(a.titulo).font(.system(size: 13, weight: .semibold))
-            Text(a.detalle).font(.system(size: 12)).foregroundStyle(.secondary)
+            Text(L.t("APUNTADO EN TAMIO", "RECORDED IN TAMIO")).font(.sistema(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+            Text(BancoTextos.monto(a.monto)).font(.sistema(size: 24, weight: .bold)).monospacedDigit()
+            Text(a.titulo).font(.sistema(size: 13, weight: .semibold))
+            Text(a.detalle).font(.sistema(size: 12)).foregroundStyle(.secondary)
             Divider()
             Text(L.t("Apuntado hace \(dias) días y el banco todavía no lo muestra.",
                      "Recorded \(dias) days ago and the bank doesn’t show it yet."))
-                .font(.system(size: 12.5)).foregroundStyle(Paleta.aviso)
+                .font(.sistema(size: 12.5)).foregroundStyle(Paleta.aviso)
             Text(L.t("Aquí no se empareja. Cuando el banco lo muestre, se empareja solo o baja a Sin apuntar.",
                      "Nothing to match here. When the bank shows it, it gets matched or moves to Not in Tamio."))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12)).foregroundStyle(.secondary)
             Button(a.tipo == .deposito ? L.t("Abrir en Depósitos", "Open in Deposits")
                    : a.esGasto ? L.t("Abrir en Gastos", "Open in Expenses") : L.t("Abrir en Ingresos", "Open in Income")) {
                 ventana.seccion = a.tipo == .deposito ? .depositos : (a.esGasto ? .gastos : .ingresos)
@@ -1289,7 +1289,7 @@ struct InspectorLineaMac: View {
             } else if linea.pendiente {
                 Text(L.t("Pendiente en el banco: aún no se asienta. Se empareja cuando el banco la dé por buena.",
                          "Pending at the bank: not posted yet. It gets matched once the bank settles it."))
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 12)).foregroundStyle(.secondary)
             } else {
                 sugeridos
                 if acciones {
@@ -1312,7 +1312,7 @@ struct InspectorLineaMac: View {
                 }
             }
             if let error {
-                Text(error).font(.system(size: 12)).foregroundStyle(Paleta.negativo)
+                Text(error).font(.sistema(size: 12)).foregroundStyle(Paleta.negativo)
             }
         }
         .task {
@@ -1323,26 +1323,26 @@ struct InspectorLineaMac: View {
 
     private var cabecera: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(L.t("LÍNEA DEL BANCO", "BANK LINE")).font(.system(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
-            Text(BancoTextos.monto(linea.monto)).font(.system(size: 24, weight: .bold)).monospacedDigit()
+            Text(L.t("LÍNEA DEL BANCO", "BANK LINE")).font(.sistema(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+            Text(BancoTextos.monto(linea.monto)).font(.sistema(size: 24, weight: .bold)).monospacedDigit()
                 .foregroundStyle(BancoTextos.color(de: linea))
             HStack(spacing: 6) {
                 BancoIcono(linea: linea, esPagoTarjeta: linea.emparejadoTipo == "linea", tamano: 20)
                 if linea.comercio.isEmpty {
-                    Text(linea.nombre).font(.system(size: 12, design: .monospaced))
+                    Text(linea.nombre).font(.sistema(size: 12, design: .monospaced))
                 } else {
-                    Text(linea.comercio).font(.system(size: 13, weight: .semibold))
+                    Text(linea.comercio).font(.sistema(size: 13, weight: .semibold))
                 }
             }
             if !linea.comercio.isEmpty, !BancoTextos.repiteTitulo(linea) {
-                Text(linea.nombre).font(.system(size: 12, design: .monospaced))
+                Text(linea.nombre).font(.sistema(size: 12, design: .monospaced))
             }
             HStack(spacing: 5) {
                 Text(Fechas.diaLegibleCorto(linea.fecha))
                 if let c = cuenta {
                     Text("·")
                     if c.esTarjeta {
-                        Text(BancoTextos.etiquetaCorta(c)).font(.system(size: 10, weight: .bold)).foregroundStyle(Paleta.bancoTarjeta)
+                        Text(BancoTextos.etiquetaCorta(c)).font(.sistema(size: 10, weight: .bold)).foregroundStyle(Paleta.bancoTarjeta)
                             .padding(.horizontal, 5).padding(.vertical, 1)
                             .background(Paleta.bancoTarjeta.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
                     } else {
@@ -1351,15 +1351,15 @@ struct InspectorLineaMac: View {
                 }
                 if !linea.pendiente { Text("· " + L.t("asentada", "posted")) }
             }
-            .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
         }
     }
 
     private var sugeridos: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(titulo).font(.system(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+            Text(titulo).font(.sistema(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
             if candidatos.isEmpty {
-                Text(L.t("Nada parecido en Tamio.", "Nothing similar in Tamio.")).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(L.t("Nada parecido en Tamio.", "Nothing similar in Tamio.")).font(.sistema(size: 12)).foregroundStyle(.secondary)
             }
             VStack(spacing: 0) {
                 ForEach(Array(candidatos.enumerated()), id: \.element.id) { i, c in
@@ -1386,15 +1386,15 @@ struct InspectorLineaMac: View {
                         .foregroundStyle(marcado ? Paleta.brand : Color.secondary)
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(c.apunte.titulo).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
-                    Text(c.apunte.detalle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(c.apunte.titulo).font(.sistema(size: 12.5, weight: .semibold)).lineLimit(1)
+                    Text(c.apunte.detalle).font(.sistema(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(Money.fmt(abs(c.apunte.monto))).font(.system(size: 12.5, weight: .semibold)).monospacedDigit()
+                    Text(Money.fmt(abs(c.apunte.monto))).font(.sistema(size: 12.5, weight: .semibold)).monospacedDigit()
                     if c.diferencia != 0 {
                         Text(L.t("Difiere \(Money.fmt(abs(c.diferencia)))", "Off by \(Money.fmt(abs(c.diferencia)))"))
-                            .font(.system(size: 10.5)).foregroundStyle(Paleta.aviso)
+                            .font(.sistema(size: 10.5)).foregroundStyle(Paleta.aviso)
                     }
                 }
             }
@@ -1422,7 +1422,7 @@ struct InspectorLineaMac: View {
                     }
                     .foregroundStyle(Paleta.aviso)
                 }
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .padding(10)
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
                 if cargo {
@@ -1432,7 +1432,7 @@ struct InspectorLineaMac: View {
                         Text(L.t("Dejar la diferencia anotada", "Just note the difference")).tag(false)
                     }
                     .pickerStyle(.radioGroup).labelsHidden()
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                 }
             }
             Button {
@@ -1454,7 +1454,7 @@ struct InspectorLineaMac: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent).tint(Paleta.brand)
-            .controlSize(.large)
+            .controlTamio(.large)
             .keyboardShortcut(.defaultAction)
             .disabled(trabajando)
         }
@@ -1469,34 +1469,34 @@ struct InspectorLineaMac: View {
         let pareja = BancoRepository.pareja(de: linea)
         VStack(alignment: .leading, spacing: 8) {
             Text(linea.ignorado ? L.t("NO ES DE LOS LIBROS", "NOT IN THE BOOKS") : L.t("EMPAREJADA CON", "MATCHED WITH"))
-                .font(.system(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+                .font(.sistema(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
             if let pareja {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(pareja.titulo).font(.system(size: 13, weight: .semibold))
-                        Text(pareja.detalle).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                        Text(pareja.titulo).font(.sistema(size: 13, weight: .semibold))
+                        Text(pareja.detalle).font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(Money.fmt(abs(pareja.monto))).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                    Text(Money.fmt(abs(pareja.monto))).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
                 }
                 if abs(pareja.monto) != abs(linea.monto) {
                     let dif = Money.fmt(abs(abs(pareja.monto) - abs(linea.monto)))
                     if let id = linea.comisionId {
                         let folio = BancoRepository.apunte(id).map(\.folio).flatMap { $0.isEmpty ? nil : " (\($0))" } ?? ""
                         Text(L.t("Diferencia de \(dif): comisión\(folio).", "Difference of \(dif): bank fee\(folio)."))
-                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                            .font(.sistema(size: 12)).foregroundStyle(.secondary)
                     } else {
-                        Text(L.t("Diferencia de \(dif)", "Difference of \(dif)")).font(.system(size: 12)).foregroundStyle(Paleta.aviso)
+                        Text(L.t("Diferencia de \(dif)", "Difference of \(dif)")).font(.sistema(size: 12)).foregroundStyle(Paleta.aviso)
                     }
                 }
             } else if let otra = BancoRepository.otraLinea(de: linea), let c = BancoRepository.cuenta(otra.cuentaId) {
                 Text(L.t("Pareja: \(BancoTextos.nombre(c)) · \(BancoTextos.monto(otra.monto)). Se anulan entre sí.",
                          "Pair: \(BancoTextos.nombre(c)) · \(BancoTextos.monto(otra.monto)). They cancel out."))
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 12)).foregroundStyle(.secondary)
             }
             Label((linea.emparejadoPor == "auto" ? "" : L.t("A mano · ", "By hand · ")) + BancoTextos.quien(linea),
                   systemImage: linea.emparejadoPor == "auto" ? "circle.fill" : "circle")
-                .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
             Divider()
             if acciones {
                 Button(role: .destructive) { Task { await hacer { try await BancoRepository.deshacer(linea) } } } label: {
@@ -1510,7 +1510,7 @@ struct InspectorLineaMac: View {
                            "The line goes back to the inbox to record or match it.")
                      : L.t("La línea vuelve a Sin apuntar y el apunte pierde «Visto en el banco». Nada se borra.",
                            "The line goes back to Not in Tamio and the record loses “Seen at the bank”. Nothing is deleted."))
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
             } else {
                 notaSinAcciones
             }
@@ -1527,7 +1527,7 @@ struct InspectorLineaMac: View {
                     : L.t("El plan venció: Tamio sigue leyendo el banco, pero no se puede emparejar hasta renovar.",
                           "The plan expired: Tamio keeps reading the bank, but matching needs a renewal."))
         } icon: { Image(systemName: "eye") }
-        .font(.system(size: 12)).foregroundStyle(.secondary)
+        .font(.sistema(size: 12)).foregroundStyle(.secondary)
     }
 
     private func hacer(_ trabajo: () async throws -> Void) async {
@@ -1587,7 +1587,7 @@ struct HojaCrearDesdeBanco: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(titulo).font(.system(size: 15, weight: .bold))
+            Text(titulo).font(.sistema(size: 15, weight: .bold))
             if unaSola, let i = filas.indices.first {
                 formulario(i)
             } else if !filas.isEmpty {
@@ -1629,11 +1629,11 @@ struct HojaCrearDesdeBanco: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(L.t("Desde el banco · ", "From the bank · ") + Fechas.diaLegibleCorto(l.fecha)
                          + (cuenta.map { $0.mascara.isEmpty ? "" : " · ••\($0.mascara)" } ?? ""))
-                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
-                    Text(l.nombre).font(.system(size: 12, design: .monospaced))
+                        .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
+                    Text(l.nombre).font(.sistema(size: 12, design: .monospaced))
                 }
                 Spacer()
-                Text(BancoTextos.monto(l.monto)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                Text(BancoTextos.monto(l.monto)).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(l.monto > 0 ? Paleta.brand : Paleta.negativo)
             }
             .padding(10)
@@ -1662,13 +1662,13 @@ struct HojaCrearDesdeBanco: View {
             }
             .formStyle(.columns)
             Text(L.t("Al guardar queda emparejado y pasa por Por revisar.", "Saving matches it and sends it to To review."))
-                .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
     private var insignia: some View {
-        Text(L.t("BANCO", "BANK")).font(.system(size: 9.5, weight: .bold)).foregroundStyle(.secondary)
+        Text(L.t("BANCO", "BANK")).font(.sistema(size: 9.5, weight: .bold)).foregroundStyle(.secondary)
     }
 
     private func selectorCategoria(_ valor: Binding<String>, tipo: TipoMovimiento) -> some View {
@@ -1684,34 +1684,34 @@ struct HojaCrearDesdeBanco: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L.t("Uno por línea del banco, cada uno emparejado con la suya. Fecha, monto y descripción vienen del banco.",
                      "One per bank line, each matched with its own. Date, amount and description come from the bank."))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12)).foregroundStyle(.secondary)
             VStack(spacing: 0) {
                 HStack {
                     Text(L.t("Descripción", "Description")).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(L.t("Fecha", "Date")).frame(width: 70, alignment: .leading)
-                    Text(L.t("Categoría", "Category")).frame(width: 190, alignment: .leading)
-                    Text(L.t("Monto", "Amount")).frame(width: 90, alignment: .trailing)
+                    Text(L.t("Fecha", "Date")).frame(width: Letra.pt(70), alignment: .leading)
+                    Text(L.t("Categoría", "Category")).frame(width: Letra.pt(190), alignment: .leading)
+                    Text(L.t("Monto", "Amount")).frame(width: Letra.pt(90), alignment: .trailing)
                 }
-                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                .font(.sistema(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 ForEach(filas.indices, id: \.self) { i in
                     Divider()
                     HStack {
                         Text(filas[i].descripcion).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(Fechas.diaLegibleCorto(filas[i].linea.fecha)).foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
-                        selectorCategoria($filas[i].categoria, tipo: filas[i].tipo).frame(width: 190)
+                        Text(Fechas.diaLegibleCorto(filas[i].linea.fecha)).foregroundStyle(.secondary).frame(width: Letra.pt(70), alignment: .leading)
+                        selectorCategoria($filas[i].categoria, tipo: filas[i].tipo).frame(width: Letra.pt(190))
                         Text(BancoTextos.monto(filas[i].linea.monto)).monospacedDigit().fontWeight(.semibold)
                             .foregroundStyle(filas[i].linea.monto > 0 ? Paleta.brand : Paleta.negativo)
-                            .frame(width: 90, alignment: .trailing)
+                            .frame(width: Letra.pt(90), alignment: .trailing)
                     }
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .padding(.horizontal, 12).padding(.vertical, 5)
                 }
             }
             .tarjetaMac(10)
             if !mezclados, let tipo = filas.first?.tipo {
                 HStack {
-                    Text(L.t("Categoría para todas:", "Category for all:")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(L.t("Categoría para todas:", "Category for all:")).font(.sistema(size: 12)).foregroundStyle(.secondary)
                     Picker("", selection: Binding(get: { paraTodas }, set: { v in
                         paraTodas = v
                         if !v.isEmpty { for i in filas.indices { filas[i].categoria = v } }
@@ -1771,13 +1771,13 @@ struct CeldaBancoMac: View {
     var body: some View {
         if let linea {
             Label(Fechas.diaLegibleCorto(linea.fecha), systemImage: "building.columns")
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.sistema(size: 11.5, weight: .semibold))
                 .foregroundStyle(Paleta.brand)
                 .help(L.t("Visto en el banco el \(Fechas.diaLegible(linea.fecha))",
                           "Seen at the bank on \(Fechas.diaLegible(linea.fecha))"))
         } else if sinLlegar {
             Text(L.t("Sin llegar", "Not in bank"))
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.sistema(size: 11.5, weight: .semibold))
                 .foregroundStyle(Paleta.aviso)
         }
     }
@@ -1822,19 +1822,19 @@ struct VistoEnBancoMac: View {
         } else if let l = marcas.vistos[id] {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L.t("VISTO EN EL BANCO", "SEEN AT THE BANK"))
-                    .font(.system(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+                    .font(.sistema(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
                 HStack(alignment: .firstTextBaseline) {
                     Image(systemName: "building.columns").foregroundStyle(Paleta.brand)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(l.nombre).font(.system(size: 12, design: .monospaced)).lineLimit(1)
+                        Text(l.nombre).font(.sistema(size: 12, design: .monospaced)).lineLimit(1)
                         Text("\(Fechas.diaLegibleCorto(l.fecha)) · \(BancoRepository.cuenta(l.cuentaId).map(BancoTextos.nombre) ?? "")")
-                            .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                            .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 4)
-                    Text(BancoTextos.monto(l.monto)).font(.system(size: 12.5, weight: .semibold)).monospacedDigit()
+                    Text(BancoTextos.monto(l.monto)).font(.sistema(size: 12.5, weight: .semibold)).monospacedDigit()
                 }
                 Text((l.emparejadoPor == "auto" ? "" : L.t("A mano · ", "By hand · ")) + BancoTextos.quien(l))
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 11)).foregroundStyle(.secondary)
                 Button(L.t("Ver en Banco", "View in Bank")) {
                     ventana.bancoLista = "emparejados"
                     ventana.seccion = .banco
@@ -1845,7 +1845,7 @@ struct VistoEnBancoMac: View {
             .tarjetaMac(10)
         } else if marcas.sinLlegar.contains(id) {
             Label(L.t("Sin llegar al banco", "Not at the bank yet"), systemImage: "clock")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.sistema(size: 12, weight: .semibold))
                 .foregroundStyle(Paleta.aviso)
         }
     }
@@ -1865,8 +1865,8 @@ struct TarjetaBancoYLibrosMac: View {
             rotulo(L.t("BANCO Y LIBROS · AL \(dia.uppercased())", "BANK AND BOOKS · AS OF \(dia.uppercased())"))
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 28) {
-                    cifras.frame(minWidth: 220, maxWidth: 300, alignment: .leading)
-                    if !c.renglones.isEmpty { explicacion.frame(minWidth: 300, maxWidth: .infinity, alignment: .leading) }
+                    cifras.frame(minWidth: Letra.pt(220), maxWidth: Letra.pt(300), alignment: .leading)
+                    if !c.renglones.isEmpty { explicacion.frame(minWidth: Letra.pt(300), maxWidth: .infinity, alignment: .leading) }
                 }
                 VStack(alignment: .leading, spacing: 18) {
                     cifras
@@ -1874,7 +1874,7 @@ struct TarjetaBancoYLibrosMac: View {
                 }
             }
             if let nota = c.notaPendientes {
-                Text(nota).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                Text(nota).font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1886,25 +1886,25 @@ struct TarjetaBancoYLibrosMac: View {
     private var dia: String { BancoTextos.dia(c.conexion?.sincronizadaEn ?? c.cuenta.saldoEn, corto: true) }
 
     private func rotulo(_ t: String) -> some View {
-        Text(t).font(.system(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+        Text(t).font(.sistema(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
     }
 
     private var cifras: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 rotulo(L.t("EN EL BANCO", "AT THE BANK"))
-                Text(Money.fmt(c.saldoBanco)).font(.system(size: 22, weight: .bold)).monospacedDigit()
+                Text(Money.fmt(c.saldoBanco)).font(.sistema(size: 22, weight: .bold)).monospacedDigit()
                 Text("\(BancoTextos.nombre(c.cuenta)) · \(BancoTextos.hace(c.conexion?.sincronizadaEn))")
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 2) {
                 rotulo(L.t("EN LOS LIBROS", "IN THE BOOKS"))
-                Text(Money.fmt(c.segunTamio)).font(.system(size: 22, weight: .bold)).monospacedDigit()
-                Text(L.t("Según Tamio", "Per Tamio")).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                Text(Money.fmt(c.segunTamio)).font(.sistema(size: 22, weight: .bold)).monospacedDigit()
+                Text(L.t("Según Tamio", "Per Tamio")).font(.sistema(size: 11.5)).foregroundStyle(.secondary)
             }
             if c.diferencia == 0 {
                 Label(L.t("Cuadra con el banco", "Matches the bank"), systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.sistema(size: 12.5, weight: .semibold))
                     .foregroundStyle(Paleta.brand)
                     .padding(.horizontal, 10).padding(.vertical, 7)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1915,7 +1915,7 @@ struct TarjetaBancoYLibrosMac: View {
                     Spacer()
                     Text(Money.fmt(abs(c.diferencia))).monospacedDigit()
                 }
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.sistema(size: 12.5, weight: .semibold))
                 .foregroundStyle(Paleta.aviso)
                 .padding(.horizontal, 10).padding(.vertical, 7)
                 .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -1934,16 +1934,16 @@ struct TarjetaBancoYLibrosMac: View {
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(BancoTextos.monto(r.monto))
-                            .font(.system(size: 12.5, weight: .semibold)).monospacedDigit()
-                            .frame(minWidth: 88, alignment: .trailing)
+                            .font(.sistema(size: 12.5, weight: .semibold)).monospacedDigit()
+                            .frame(minWidth: Letra.pt(88), alignment: .trailing)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(r.titulo).font(.system(size: 12.5))
+                            Text(r.titulo).font(.sistema(size: 12.5))
                             if !r.nombres.isEmpty {
-                                Text(r.nombres).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(2)
+                                Text(r.nombres).font(.sistema(size: 11.5)).foregroundStyle(.secondary).lineLimit(2)
                             }
                         }
                         Spacer(minLength: 4)
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right").font(.sistema(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
                     }
                     .padding(.vertical, 8)
                     .contentShape(Rectangle())
@@ -1953,11 +1953,11 @@ struct TarjetaBancoYLibrosMac: View {
             Divider()
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(BancoTextos.monto(c.diferencia))
-                    .font(.system(size: 12.5, weight: .bold)).monospacedDigit()
-                    .frame(minWidth: 88, alignment: .trailing)
+                    .font(.sistema(size: 12.5, weight: .bold)).monospacedDigit()
+                    .frame(minWidth: Letra.pt(88), alignment: .trailing)
                 Text(L.t("Libros + \(c.renglones.count == 1 ? "este renglón" : "estos renglones") = banco",
                          "Books + \(c.renglones.count == 1 ? "this line" : "these lines") = bank"))
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
             }
             .padding(.top, 8)
         }
@@ -1994,7 +1994,7 @@ private struct VistaPreviaConciliacionMac: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Text(L.t("Conciliación bancaria", "Bank reconciliation"))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.sistema(size: 13, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Button {
@@ -2029,7 +2029,7 @@ private struct VistaPreviaConciliacionMac: View {
             }
             .background(Color.suelo)
         }
-        .frame(minWidth: PDFExport.anchoCarta + 56 + 40, idealWidth: 760,
+        .frame(minWidth: PDFExport.anchoCarta + 56 + 40, idealWidth: Letra.pt(760),
                minHeight: 560, idealHeight: 820)
     }
 

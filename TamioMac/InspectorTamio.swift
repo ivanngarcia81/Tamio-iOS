@@ -93,7 +93,7 @@ struct InspectorTamio: View {
         // grande, de qué y cuándo, y el estado en su cápsula.
         Text((m.esIngreso ? L.t("INGRESO", "INCOME") : L.t("GASTO", "EXPENSE"))
              + " · " + L.t("FOLIO", "FOLIO") + " \(m.folio)")
-            .font(.system(size: 11, weight: .bold))
+            .font(.sistema(size: 11, weight: .bold))
             .kerning(0.55)
             .foregroundStyle(.secondary)
 
@@ -104,7 +104,7 @@ struct InspectorTamio: View {
                 BancoIcono(linea: l, tamano: 36)
             }
             Text(Money.firmado(m.monto, ingreso: m.esIngreso))
-                .font(.system(size: 30, weight: .heavy))
+                .font(.sistema(size: 30, weight: .heavy))
                 .kerning(-0.8)
                 .monospacedDigit()
                 .foregroundStyle(Money.color(ingreso: m.esIngreso))
@@ -116,7 +116,7 @@ struct InspectorTamio: View {
         Text("\(Catalogos.etiquetaDeCategoria(m.categoria)) · "
              + L.formateador(L.t("EEEE d MMM yyyy", "EEEE, MMM d, yyyy")).string(from: m.fecha)
              + (m.hora.isEmpty ? "" : ", \(m.hora)"))
-            .font(.system(size: 13))
+            .font(.sistema(size: 13))
             .foregroundStyle(.secondary)
             .padding(.top, 3)
 
@@ -143,12 +143,12 @@ struct InspectorTamio: View {
 
         if let nota = m.nota, !nota.trimmingCharacters(in: .whitespaces).isEmpty {
             Text(L.t("NOTA", "NOTE"))
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
             Text(nota)
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .padding(.top, 6)
         }
 
@@ -172,13 +172,13 @@ struct InspectorTamio: View {
                 // El rótulo entero en una línea («Fecha de membresía»); el
                 // valor es el que se parte si no cabe.
                 Text(rotulo)
-                    .font(.system(size: 13))
+                    .font(.sistema(size: 13))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .frame(minWidth: 104, alignment: .leading)
+                    .frame(minWidth: Letra.pt(104), alignment: .leading)
                     .fixedSize()
                 Text(valor)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.sistema(size: 13, weight: .semibold))
                     .foregroundStyle(tinta ?? .primary)
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -219,7 +219,7 @@ struct InspectorTamio: View {
         let guardado = a.guardadoLegible
         if !guardado.isEmpty {
             Text(L.t("LO QUE SE GUARDÓ", "WHAT WAS SAVED"))
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
@@ -235,7 +235,7 @@ struct InspectorTamio: View {
         // Lo que decía el pie de la tabla, aquí donde se mira un apunte.
         Text(L.t("Copia congelada: conserva el nombre y el folio como estaban, aunque el registro ya no exista. No se puede editar ni borrar.",
                  "Frozen copy: it keeps the name and folio as they were, even if the record no longer exists. It can't be edited or deleted."))
-            .font(.system(size: 12.5))
+            .font(.sistema(size: 12.5))
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 14)
@@ -247,7 +247,7 @@ struct InspectorTamio: View {
         } label: {
             Text(L.t("Copiar referencia", "Copy reference")).frame(maxWidth: .infinity)
         }
-        .controlSize(.large)
+        .controlTamio(.large)
         .buttonStyle(.bordered)
         .padding(.top, 18)
     }
@@ -262,14 +262,14 @@ struct InspectorTamio: View {
     @ViewBuilder
     private func fichaServicio(_ s: Servicio) -> some View {
         Text(L.t("CULTO", "SERVICE"))
-            .font(.system(size: 11, weight: .bold))
+            .font(.sistema(size: 11, weight: .bold))
             .kerning(0.55)
             .foregroundStyle(.secondary)
         Text(s.titulo)
-            .font(.system(size: 19, weight: .bold))
+            .font(.sistema(size: 19, weight: .bold))
             .padding(.top, 5)
         Text(s.fechaLegible)
-            .font(.system(size: 12.5))
+            .font(.sistema(size: 12.5))
             .foregroundStyle(.secondary)
             .padding(.top, 2)
 
@@ -284,17 +284,17 @@ struct InspectorTamio: View {
 
         if !s.tituloMensaje.isEmpty {
             Text(L.t("MENSAJE", "MESSAGE"))
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
             Text(s.tituloMensaje)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.sistema(size: 14, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 5)
             if !s.resumenMensaje.isEmpty {
                 Text(s.resumenMensaje)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
@@ -306,7 +306,7 @@ struct InspectorTamio: View {
         // creciendo o envejeciendo es el reparto, y eso vive aquí.
         if s.totalAsistencia > 0 {
             Text(L.t("ASISTENCIA", "ATTENDANCE"))
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
@@ -323,18 +323,18 @@ struct InspectorTamio: View {
 
         if !s.visitantes.isEmpty {
             Text(L.t("VISITANTES", "VISITORS"))
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
             ForEach(s.visitantes) { v in
                 HStack(spacing: 8) {
-                    Text(v.nombre).font(.system(size: 12.5))
+                    Text(v.nombre).font(.sistema(size: 12.5))
                     // Quien viene por primera vez es a quien hay que llamar
                     // esta semana. Se marca.
                     if v.primeraVisita {
                         Text(L.t("Primera visita", "First visit"))
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.sistema(size: 10, weight: .bold))
                             .foregroundStyle(Paleta.brand)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
@@ -349,7 +349,7 @@ struct InspectorTamio: View {
 
         if !s.puestos.isEmpty {
             Text(L.t("EQUIPO", "TEAM"))
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
@@ -366,22 +366,22 @@ struct InspectorTamio: View {
 
         if !s.orden.isEmpty {
             Text(L.t("ORDEN DEL CULTO", "ORDER OF SERVICE"))
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
             ForEach(s.orden.sorted { $0.posicion < $1.posicion }) { p in
                 HStack(alignment: .top, spacing: 10) {
                     Text(p.hora.isEmpty ? "—" : p.hora)
-                        .font(.system(size: 11))
+                        .font(.sistema(size: 11))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
-                        .frame(width: 44, alignment: .leading)
+                        .frame(width: Letra.pt(44), alignment: .leading)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(p.titulo).font(.system(size: 12, weight: .medium))
+                        Text(p.titulo).font(.sistema(size: 12, weight: .medium))
                         if !p.encargado.isEmpty {
                             Text(p.encargado)
-                                .font(.system(size: 11))
+                                .font(.sistema(size: 11))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -455,18 +455,18 @@ struct InspectorTamio: View {
         // La cabecera del handoff 9 (8e): qué es, la cifra grande, de dónde y
         // el estado en su cápsula.
         Text(L.t("CORTE", "BATCH") + (c.titulo.isEmpty ? "" : " · \(c.titulo.uppercased())"))
-            .font(.system(size: 11, weight: .bold))
+            .font(.sistema(size: 11, weight: .bold))
             .kerning(0.55)
             .foregroundStyle(.secondary)
             .lineLimit(1)
         Text(Money.fmt(c.suma))
-            .font(.system(size: 30, weight: .heavy))
+            .font(.sistema(size: 30, weight: .heavy))
             .kerning(-0.8)
             .monospacedDigit()
             .padding(.top, 3)
         Text([c.registro.cuenta, c.registro.fecha.isEmpty ? "" : Fechas.diaLegible(c.registro.fecha)]
                 .filter { !$0.isEmpty }.joined(separator: " · "))
-            .font(.system(size: 13))
+            .font(.sistema(size: 13))
             .foregroundStyle(.secondary)
             .padding(.top, 3)
         PildoraMac(texto: c.pastilla.0, tono: c.pastilla.1 == Paleta.aviso ? .aviso : .ok)
@@ -487,7 +487,7 @@ struct InspectorTamio: View {
         // pantalla para verlo.
         if !c.movimientos.isEmpty {
             Text(L.t("LO QUE LLEVA", "WHAT IT HOLDS"))
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
@@ -512,7 +512,7 @@ struct InspectorTamio: View {
         }
         if let t = r.titulo2, !r.campos2.isEmpty {
             Text(t)
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
@@ -520,7 +520,7 @@ struct InspectorTamio: View {
         }
         if let n = r.nota {
             Text(n)
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
@@ -533,7 +533,7 @@ struct InspectorTamio: View {
                             .frame(maxWidth: .infinity)
                             .modifier(EtiquetaPrincipal(activa: a.principal && a.activa))
                     }
-                    .controlSize(.large)
+                    .controlTamio(.large)
                     .modifier(TintePrincipal(principal: a.principal && a.activa))
                     .disabled(!a.activa)
                     .help(a.ayuda ?? "")
@@ -568,16 +568,16 @@ struct InspectorTamio: View {
     private func encabezado(_ antetitulo: String, _ nombre: String, _ estado: String?,
                             detalle: String = "", tono: TonoMac = .ok) -> some View {
         Text(antetitulo)
-            .font(.system(size: 11, weight: .bold))
+            .font(.sistema(size: 11, weight: .bold))
             .kerning(0.55)
             .foregroundStyle(.secondary)
         Text(nombre)
-            .font(.system(size: 19, weight: .bold))
+            .font(.sistema(size: 19, weight: .bold))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 3)
         if !detalle.isEmpty {
             Text(detalle)
-                .font(.system(size: 13))
+                .font(.sistema(size: 13))
                 .foregroundStyle(.secondary)
                 .padding(.top, 3)
         }
@@ -595,7 +595,7 @@ struct InspectorTamio: View {
             .allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
         if hay {
             Text(L.t("CONTACTO", "CONTACT"))
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
@@ -614,14 +614,14 @@ struct InspectorTamio: View {
     @ViewBuilder
     private var vacio: some View {
         Text(antetitulo)
-            .font(.system(size: 11, weight: .bold))
+            .font(.sistema(size: 11, weight: .bold))
             .kerning(0.55)
             .foregroundStyle(.secondary)
         Text(L.t("Nada seleccionado", "Nothing selected"))
-            .font(.system(size: 19, weight: .bold))
+            .font(.sistema(size: 19, weight: .bold))
             .padding(.top, 5)
         Text(subtituloVacio)
-            .font(.system(size: 12.5))
+            .font(.sistema(size: 12.5))
             .foregroundStyle(.secondary)
             .padding(.top, 2)
     }
@@ -685,7 +685,7 @@ private struct HistorialMovimientoMac: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L.t("HISTORIAL", "HISTORY"))
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.55)
                 .foregroundStyle(.secondary)
 
@@ -693,19 +693,19 @@ private struct HistorialMovimientoMac: View {
                 HStack(alignment: .top, spacing: 10) {
                     Circle()
                         .fill(Paleta.brand)
-                        .frame(width: 7, height: 7)
+                        .frame(width: Letra.pt(7), height: Letra.pt(7))
                         .padding(.top, 5)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(e.texto).font(.system(size: 12, weight: .medium))
+                        Text(e.texto).font(.sistema(size: 12, weight: .medium))
                         if let detalle = e.detalle {
                             Text(detalle)
-                                .font(.system(size: 11))
+                                .font(.sistema(size: 11))
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if !e.cuando.isEmpty {
                             Text(e.cuando)
-                                .font(.system(size: 11))
+                                .font(.sistema(size: 11))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -752,8 +752,8 @@ private struct FondoInspectorMac: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
                     Text(L.t("Fondo", "Fund"))
-                        .font(.system(size: 13)).foregroundStyle(.secondary)
-                        .frame(minWidth: 104, alignment: .leading)
+                        .font(.sistema(size: 13)).foregroundStyle(.secondary)
+                        .frame(minWidth: Letra.pt(104), alignment: .leading)
                     SelectorFondoMac(fondo: $fondo, tocado: $tocado)
                         .disabled(!Permisos.vigentes(sesion).escribe)
                     Spacer(minLength: 0)
@@ -762,7 +762,7 @@ private struct FondoInspectorMac: View {
                 .tarjetaMac(14)
                 if let aviso = fondos.avisoRestringido(fondo: fondo, tipo: m.tipo, monto: m.monto, original: m) {
                     Label(aviso, systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 11.5)).foregroundStyle(Paleta.aviso)
+                        .font(.sistema(size: 11.5)).foregroundStyle(Paleta.aviso)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -805,11 +805,11 @@ private struct FichaFondoInspectorMac: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text(vm.nombre(fondoId)).font(.system(size: 17, weight: .bold))
+                Text(vm.nombre(fondoId)).font(.sistema(size: 17, weight: .bold))
                 if let f = fondo {
                     if f.restringido {
                         Label(L.t("Restringido", "Restricted"), systemImage: "lock.fill")
-                            .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Paleta.morado)
+                            .font(.sistema(size: 11.5, weight: .semibold)).foregroundStyle(Paleta.morado)
                             .padding(.horizontal, 8).padding(.vertical, 2)
                             .background(Paleta.morado.opacity(0.15), in: Capsule())
                     } else {
@@ -818,38 +818,38 @@ private struct FichaFondoInspectorMac: View {
                 }
             }
             if let p = fondo?.proposito, !p.isEmpty {
-                Text(p).font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 3)
+                Text(p).font(.sistema(size: 13)).foregroundStyle(.secondary).padding(.top, 3)
             }
             let saldo = vm.saldo(fondoId)?.final ?? 0
             Text(Money.saldo(saldo))
-                .font(.system(size: 28, weight: .heavy)).kerning(-0.6).monospacedDigit()
+                .font(.sistema(size: 28, weight: .heavy)).kerning(-0.6).monospacedDigit()
                 .foregroundStyle(saldo < 0 ? Paleta.negativo : .primary)
                 .padding(.top, 8)
 
             Text(L.t("ÚLTIMOS 6 MESES", "LAST 6 MONTHS"))
-                .font(.system(size: 11, weight: .bold)).kerning(0.55).foregroundStyle(.secondary)
+                .font(.sistema(size: 11, weight: .bold)).kerning(0.55).foregroundStyle(.secondary)
                 .padding(.top, 18)
             BarrasCierreFondo(meses: vm.barrasUltimosMeses(fondo: fondoId), alto: 110)
                 .padding(.top, 8)
 
             if fondo != nil {
                 Text(L.t("LE LLEVAN DINERO", "CATEGORIES THAT FEED IT"))
-                    .font(.system(size: 11, weight: .bold)).kerning(0.55).foregroundStyle(.secondary)
+                    .font(.sistema(size: 11, weight: .bold)).kerning(0.55).foregroundStyle(.secondary)
                     .padding(.top, 18)
                 Text(categorias.isEmpty ? L.t("Ninguna categoría: se elige en cada movimiento.",
                                               "No categories: it’s chosen on each transaction.")
                                         : categorias.joined(separator: "\n"))
-                    .font(.system(size: 13)).foregroundStyle(categorias.isEmpty ? .secondary : .primary)
+                    .font(.sistema(size: 13)).foregroundStyle(categorias.isEmpty ? .secondary : .primary)
                     .padding(.top, 6)
             }
 
             VStack(spacing: 8) {
                 Button(action: abrir) { Text(L.t("Abrir detalle", "Open details")).frame(maxWidth: .infinity) }
-                    .controlSize(.large)
+                    .controlTamio(.large)
                 Button { traspaso?() } label: {
                     Text(L.t("Hacer traspaso…", "Make a transfer…")).frame(maxWidth: .infinity)
                 }
-                .controlSize(.large)
+                .controlTamio(.large)
                 .disabled(traspaso == nil)
             }
             .padding(.top, 22)

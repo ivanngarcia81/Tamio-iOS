@@ -72,21 +72,21 @@ struct AccesoMac: View {
                 Image("LogoTamio")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 34, height: 34)
+                    .frame(width: Letra.pt(34), height: Letra.pt(34))
                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 Text("Tamio")
-                    .font(.system(size: 19, weight: .bold))
+                    .font(.sistema(size: 19, weight: .bold))
                     .tracking(-0.19)
             }
             Text(L.t("Los libros de la iglesia, en orden.", "The church’s books, kept straight."))
-                .font(.system(size: 27, weight: .bold))
+                .font(.sistema(size: 27, weight: .bold))
                 .tracking(-0.54)
                 .lineSpacing(4)
                 .padding(.top, 44)
                 .fixedSize(horizontal: false, vertical: true)
             Text(L.t("Tesorería y Secretaría en un solo sitio. Lo que registras en este Mac es tuyo aunque no haya señal: se sincroniza cuando la hay.",
                      "Treasury and Secretary in one place. What you record on this Mac is yours even with no signal: it syncs when there is one."))
-                .font(.system(size: 13.5))
+                .font(.sistema(size: 13.5))
                 .lineSpacing(5)
                 .foregroundStyle(sobreVerde.opacity(0.9))
                 .padding(.top, 12)
@@ -94,7 +94,7 @@ struct AccesoMac: View {
             Spacer(minLength: 20)
             Text(L.t("Cada apunte queda con tu nombre. Nada se borra.",
                      "Every entry is logged with your name. Nothing is deleted."))
-                .font(.system(size: 12))
+                .font(.sistema(size: 12))
                 .foregroundStyle(sobreVerde.opacity(0.82))
         }
         .foregroundStyle(sobreVerde)
@@ -102,7 +102,7 @@ struct AccesoMac: View {
         .padding(.top, 30 + 46)
         .padding(.bottom, 30)
         .padding(.horizontal, 32)
-        .frame(width: 380, alignment: .leading)
+        .frame(width: Letra.pt(380), alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Paleta.brand)
     }
@@ -112,16 +112,16 @@ struct AccesoMac: View {
     private var formulario: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L.t("Iniciar sesión", "Sign in"))
-                .font(.system(size: 21, weight: .bold))
+                .font(.sistema(size: 21, weight: .bold))
                 .tracking(-0.21)
             Text(L.t("Con la cuenta que te dio tu iglesia.", "With the account your church gave you."))
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
                 .padding(.top, 4)
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(L.t("Correo", "Email"))
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                 TextField("", text: $correo, prompt: Text(verbatim: "nombre@iglesia.org"))
                     .textContentType(.username)
                     .focused($foco, equals: .correo)
@@ -133,11 +133,11 @@ struct AccesoMac: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(L.t("Contraseña", "Password"))
-                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                     Button(mostrar ? L.t("Ocultar", "Hide") : L.t("Mostrar", "Show")) { mostrar.toggle() }
                         .buttonStyle(.plain)
-                        .font(.system(size: 11.5))
+                        .font(.sistema(size: 11.5))
                         .foregroundStyle(Paleta.enlace)
                 }
                 Group {
@@ -161,7 +161,7 @@ struct AccesoMac: View {
                     Image(systemName: "exclamationmark.circle")
                         .foregroundStyle(Paleta.negativo)
                     Text(error)
-                        .font(.system(size: 12.5))
+                        .font(.sistema(size: 12.5))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
@@ -175,7 +175,7 @@ struct AccesoMac: View {
                 Spacer(minLength: 0)
                 Button(L.t("¿Olvidaste tu contraseña?", "Forgot your password?")) { recuperando = true }
                     .buttonStyle(.plain)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(Paleta.enlace)
             }
             .padding(.top, 16)
@@ -185,11 +185,11 @@ struct AccesoMac: View {
                     if sesion.ocupada { ProgressView().controlSize(.small).tint(sobreVerde) }
                     Text(sesion.ocupada ? L.t("Entrando…", "Signing in…")
                                         : L.t("Iniciar sesión", "Sign in"))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.sistema(size: 14, weight: .semibold))
                     if !sesion.ocupada { Text("↩").opacity(0.75) }
                 }
                 .foregroundStyle(sobreVerde)
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .frame(maxWidth: .infinity, minHeight: Letra.pt(40))
                 .background(Paleta.brand, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
@@ -198,7 +198,7 @@ struct AccesoMac: View {
             .keyboardShortcut(.defaultAction)
             .padding(.top, 20)
         }
-        .frame(maxWidth: 420)
+        .frame(maxWidth: Letra.pt(420))
         .padding(.horizontal, 46)
         .padding(.bottom, 40)
         // Y el del servidor también: si se queda, parece que lo recién
@@ -228,7 +228,7 @@ private struct CasillaAcceso: ViewModifier {
     func body(content: Content) -> some View {
         content
             .textFieldStyle(.plain)
-            .font(.system(size: 13))
+            .font(.sistema(size: 13))
             .padding(.horizontal, 12).padding(.vertical, 9)
             .background(relleno, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -356,13 +356,13 @@ struct BienvenidaMac: View {
                 Image("LogoTamio")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 40, height: 40)
+                    .frame(width: Letra.pt(40), height: Letra.pt(40))
                     .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
                 Text("Tamio")
-                    .font(.system(size: 19, weight: .bold))
+                    .font(.sistema(size: 19, weight: .bold))
                     .tracking(-0.19)
                 Text(L.t("para Mac", "for Mac"))
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.sistema(size: 11.5, weight: .semibold))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 3)
                     .background(sobreVerde.opacity(0.16), in: Capsule())
@@ -370,17 +370,17 @@ struct BienvenidaMac: View {
             }
 
             Text(titulo)
-                .font(.system(size: 36, weight: .bold))
+                .font(.sistema(size: 36, weight: .bold))
                 .tracking(-0.9)
-                .frame(maxWidth: 620)
+                .frame(maxWidth: Letra.pt(620))
                 .padding(.top, 34)
 
             Text(L.t("La tesorería y la secretaría \(deLaIglesia), juntas en este Mac. Ya tienes una cuenta: esto es solo para que sepas dónde está cada cosa.",
                      "The treasury and the secretary’s desk \(deLaIglesia), together on this Mac. You already have an account: this is only so you know where things are."))
-                .font(.system(size: 14.5))
+                .font(.sistema(size: 14.5))
                 .lineSpacing(5.5)
                 .foregroundStyle(sobreVerde.opacity(0.92))
-                .frame(maxWidth: 560)
+                .frame(maxWidth: Letra.pt(560))
                 .padding(.top, 14)
         }
         .multilineTextAlignment(.center)
@@ -411,19 +411,19 @@ struct BienvenidaMac: View {
     private func tarjeta(_ t: Tarjeta) -> some View {
         VStack(spacing: 10) {
             Image(systemName: t.icono)
-                .font(.system(size: 15, weight: .regular))
+                .font(.sistema(size: 15, weight: .regular))
                 .foregroundStyle(Paleta.brand)
-                .frame(width: 30, height: 30)
+                .frame(width: Letra.pt(30), height: Letra.pt(30))
                 .background(rellenoMarca, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             Text(t.titulo)
-                .font(.system(size: 14.5, weight: .semibold))
+                .font(.sistema(size: 14.5, weight: .semibold))
                 .tracking(-0.145)
             Text(t.texto)
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .lineSpacing(5)
                 .foregroundStyle(.secondary)
             Text(t.donde)
-                .font(.system(size: 11.5))
+                .font(.sistema(size: 11.5))
                 .foregroundStyle(.tertiary)
                 .padding(.top, 2)
         }
@@ -439,13 +439,13 @@ struct BienvenidaMac: View {
         VStack(spacing: 16) {
             VStack(spacing: 5) {
                 Text(L.t("Funciona sin señal.", "It works with no signal."))
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.sistema(size: 12.5, weight: .semibold))
                 // La versión, del bundle: el handoff escribe "1.4.0 (218)"
                 // como ejemplo, y una inventada manda a buscar fallos a otro
                 // sitio (ver `VersionApp`).
                 Text(L.t("Lo que registras se queda en este Mac y sube cuando hay internet. Versión \(VersionApp.completa).",
                          "What you record stays on this Mac and goes up when there is internet. Version \(VersionApp.completa)."))
-                    .font(.system(size: 11.5))
+                    .font(.sistema(size: 11.5))
                     .foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.center)
@@ -453,14 +453,14 @@ struct BienvenidaMac: View {
             Button(action: alEmpezar) {
                 HStack(spacing: 8) {
                     Text(L.t("Empezar", "Get started"))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.sistema(size: 14, weight: .semibold))
                     Text("↩")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.sistema(size: 14, weight: .medium))
                         .opacity(0.75)
                 }
                 .foregroundStyle(sobreVerde)
                 .padding(.horizontal, 24)
-                .frame(minHeight: 40)
+                .frame(minHeight: Letra.pt(40))
                 .background(Paleta.brand, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
@@ -529,18 +529,18 @@ struct TraerDatosMac: View {
             Image("LogoTamio")
                 .resizable()
                 .scaledToFit()
-                .frame(width: 40, height: 40)
+                .frame(width: Letra.pt(40), height: Letra.pt(40))
                 .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
             Text(L.t("Trae a tu gente", "Bring your people"))
-                .font(.system(size: 32, weight: .bold))
+                .font(.sistema(size: 32, weight: .bold))
                 .tracking(-0.8)
                 .padding(.top, 22)
             Text(L.t("Si ya tienes a las personas de la iglesia en un Excel, una hoja de Google u otro sistema, pásalas a Tamio de una vez. No se guarda nada hasta que lo revises.",
                      "If your church’s people are already in Excel, a Google Sheet or another system, bring them into Tamio in one go. Nothing is saved until you review it."))
-                .font(.system(size: 14.5))
+                .font(.sistema(size: 14.5))
                 .lineSpacing(5.5)
                 .foregroundStyle(sobreVerde.opacity(0.92))
-                .frame(maxWidth: 560)
+                .frame(maxWidth: Letra.pt(560))
                 .padding(.top, 12)
         }
         .multilineTextAlignment(.center)
@@ -553,9 +553,9 @@ struct TraerDatosMac: View {
 
     private func icono(_ nombre: String) -> some View {
         Image(systemName: nombre)
-            .font(.system(size: 15))
+            .font(.sistema(size: 15))
             .foregroundStyle(Paleta.brand)
-            .frame(width: 30, height: 30)
+            .frame(width: Letra.pt(30), height: Letra.pt(30))
             .background(rellenoMarca, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 
@@ -563,32 +563,32 @@ struct TraerDatosMac: View {
         VStack(spacing: 10) {
             icono("arrow.down")
             Text(L.t("Importar mi lista de personas", "Import my list of people"))
-                .font(.system(size: 15, weight: .semibold))
+                .font(.sistema(size: 15, weight: .semibold))
             Text(L.t("Eliges el archivo, dices qué columna es cuál y ves qué va a pasar antes de guardar.",
                      "Choose the file, say which column is which, and see what will happen before saving."))
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .lineSpacing(4)
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: 320)
+                .frame(maxWidth: Letra.pt(320))
             // La frase del formato: la única que cambia el día que se lea el
             // .xlsx directamente.
             Text(L.t("Sirve un archivo CSV. En Excel: Archivo › Guardar como › CSV.",
                      "Use a CSV file. In Excel: File › Save As › CSV."))
-                .font(.system(size: 12))
+                .font(.sistema(size: 12))
                 .lineSpacing(3)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(suelo, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .frame(maxWidth: 320)
+                .frame(maxWidth: Letra.pt(320))
                 .padding(.top, 4)
             Button(action: importar) {
                 HStack(spacing: 8) {
                     Text(L.t("Elegir archivo…", "Choose file…"))
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(.sistema(size: 13.5, weight: .semibold))
                     Text("↩").opacity(0.75)
                 }
                 .foregroundStyle(sobreVerde)
                 .padding(.horizontal, 20)
-                .frame(height: 34)
+                .frame(height: Letra.pt(34))
                 .background(Paleta.brand, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
@@ -607,15 +607,15 @@ struct TraerDatosMac: View {
         VStack(spacing: 10) {
             icono("doc.plaintext")
             Text(L.t("Descargar la plantilla", "Download the template"))
-                .font(.system(size: 15, weight: .semibold))
+                .font(.sistema(size: 15, weight: .semibold))
             Text(L.t("¿No tienes nada ordenado? Rellena esta hoja con las columnas ya puestas y vuelve.",
                      "Nothing organized yet? Fill in this sheet with the columns already set, then come back."))
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .lineSpacing(4)
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: 320)
+                .frame(maxWidth: Letra.pt(320))
             Text(PlantillaImportar.personas.nombreDeArchivo)
-                .font(.system(size: 12, design: .monospaced))
+                .font(.sistema(size: 12, design: .monospaced))
                 .foregroundStyle(.tertiary)
             Button(L.t("Descargar", "Download"), action: descargarPlantilla)
                 .padding(.top, 8)
@@ -631,16 +631,16 @@ struct TraerDatosMac: View {
         HStack(spacing: 12) {
             Text(L.t("Lo encontrarás después en Configuración › Datos.",
                      "You’ll find it later in Settings › Data."))
-                .font(.system(size: 12))
+                .font(.sistema(size: 12))
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
             Button(L.t("Lo haré después", "I’ll do it later"), action: despues)
                 .buttonStyle(.plain)
-                .font(.system(size: 13))
+                .font(.sistema(size: 13))
                 .foregroundStyle(Paleta.enlace)
                 .keyboardShortcut(.cancelAction)
             Text("esc")
-                .font(.system(size: 11.5))
+                .font(.sistema(size: 11.5))
                 .foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 24)
@@ -679,14 +679,14 @@ struct RecuperarContrasenaMac: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(enviado ? L.t("Escribe el código", "Enter the code")
                          : L.t("Recuperar la contraseña", "Reset your password"))
-                .font(.system(size: 17, weight: .bold))
+                .font(.sistema(size: 17, weight: .bold))
 
             Text(enviado
                  ? L.t("Te mandamos un código a \(correo). Revisa también la carpeta de spam.",
                        "We sent a code to \(correo). Check your spam folder too.")
                  : L.t("Te mandaremos un código para que puedas poner una nueva.",
                        "We'll send you a code so you can set a new one."))
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -698,14 +698,14 @@ struct RecuperarContrasenaMac: View {
                     Spacer(minLength: 0)
                     Button(mostrar ? L.t("Ocultar", "Hide") : L.t("Mostrar", "Show")) { mostrar.toggle() }
                         .buttonStyle(.plain)
-                        .font(.system(size: 11.5))
+                        .font(.sistema(size: 11.5))
                         .foregroundStyle(Paleta.enlace)
                 }
                 campo(L.t("Contraseña nueva", "New password"), $nueva)
                 campo(L.t("Confirmar contraseña", "Confirm password"), $repetida)
                 Text(!repetida.isEmpty && repetida != nueva
                      ? ReglasContrasena.textoNoCoinciden : ReglasContrasena.texto)
-                    .font(.system(size: 11.5))
+                    .font(.sistema(size: 11.5))
                     .foregroundStyle((!repetida.isEmpty && repetida != nueva)
                                      || (!nueva.isEmpty && !ReglasContrasena.cumple(nueva))
                                      ? Paleta.negativo : .secondary)
@@ -716,7 +716,7 @@ struct RecuperarContrasenaMac: View {
 
             if let fallo {
                 Text(fallo)
-                    .font(.system(size: 12))
+                    .font(.sistema(size: 12))
                     .foregroundStyle(Paleta.negativo)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -742,7 +742,7 @@ struct RecuperarContrasenaMac: View {
         }
         .textFieldStyle(.roundedBorder)
         .padding(20)
-        .frame(width: 360)
+        .frame(width: Letra.pt(360))
         .onAppear { correo = correoInicial }
     }
 
@@ -808,14 +808,14 @@ struct CandadoMac: View {
 
             VStack(spacing: 20) {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 44, weight: .medium))
+                    .font(.sistema(size: 44, weight: .medium))
                     .foregroundStyle(Paleta.brand)
 
                 VStack(spacing: 8) {
-                    Text("Tamio").font(.system(size: 22, weight: .bold))
+                    Text("Tamio").font(.sistema(size: 22, weight: .bold))
                     Text(L.t("Las cuentas de la iglesia están bloqueadas.",
                              "The church's accounts are locked."))
-                        .font(.system(size: 13.5))
+                        .font(.sistema(size: 13.5))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
@@ -825,7 +825,7 @@ struct CandadoMac: View {
                 } label: {
                     Text(L.t("Desbloquear con \(BloqueoBiometrico.nombreBiometria)",
                              "Unlock with \(BloqueoBiometrico.nombreBiometria)"))
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.sistema(size: 14, weight: .medium))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 3)
                         .etiquetaSobreRelleno()
@@ -836,7 +836,7 @@ struct CandadoMac: View {
 
                 if let error = bloqueo.error {
                     Text(error)
-                        .font(.system(size: 12.5))
+                        .font(.sistema(size: 12.5))
                         .foregroundStyle(Paleta.negativo)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)

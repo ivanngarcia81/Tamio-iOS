@@ -32,7 +32,7 @@ struct PantallaInicio: View {
                 if muestraPresupuesto && conFondos {
                     HStack(alignment: .top, spacing: 14) {
                         tarjetaPresupuesto.frame(maxWidth: .infinity)
-                        tarjetaFondos.frame(width: 300)
+                        tarjetaFondos.frame(width: Letra.pt(300))
                     }
                 } else if muestraPresupuesto {
                     tarjetaPresupuesto
@@ -41,11 +41,11 @@ struct PantallaInicio: View {
                 }
                 HStack(alignment: .top, spacing: 14) {
                     grafica.frame(maxWidth: .infinity)
-                    dona.frame(width: 300)
+                    dona.frame(width: Letra.pt(300))
                 }
                 HStack(alignment: .top, spacing: 14) {
                     recientes.frame(maxWidth: .infinity)
-                    semana.frame(width: 300)
+                    semana.frame(width: Letra.pt(300))
                 }
             }
             .padding(26)
@@ -82,35 +82,35 @@ struct PantallaInicio: View {
                 HStack(alignment: .firstTextBaseline) {
                     (Text(L.t("Gastos del año: ", "Expenses this year: ")) + Text(Money.fmt(r.gastosReales)).bold()
                      + Text(L.t(" de \(Money.fmt(r.gastosPresupuestados))", " of \(Money.fmt(r.gastosPresupuestados))")).foregroundStyle(.secondary))
-                        .font(.system(size: 13))
+                        .font(.sistema(size: 13))
                     Spacer()
                     Text(L.t("\(pct) % gastado · \(Int((presupuesto.fraccionDelAnio * 100).rounded())) % del año",
                              "\(pct)% spent · \(Int((presupuesto.fraccionDelAnio * 100).rounded()))% of the year"))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 12)).foregroundStyle(.secondary)
                 }
                 BarraPresupuesto(proporcion: r.gastosPresupuestados > 0 ? Double(r.gastosReales) / Double(r.gastosPresupuestados) : 0,
                                  estado: CalculadoraPresupuesto.estado(ingreso: false, presupuestado: r.gastosPresupuestados,
                                                                       real: r.gastosReales, fraccion: r.fraccion),
                                  fraccion: r.fraccion, alto: 8)
                 if pasada == nil && cerca == nil {
-                    Text(L.t("Todo va dentro del presupuesto", "Everything is within budget")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(L.t("Todo va dentro del presupuesto", "Everything is within budget")).font(.sistema(size: 12)).foregroundStyle(.secondary)
                 }
                 if let p = pasada {
                     Label(L.t("\(Catalogos.etiquetaDeCategoria(p.categoria)) se pasó \(Money.fmt(p.real - p.presupuestado))",
                               "\(Catalogos.etiquetaDeCategoria(p.categoria)) is over by \(Money.fmt(p.real - p.presupuestado))"),
                           systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12)).foregroundStyle(Paleta.negativo)
+                        .font(.sistema(size: 12)).foregroundStyle(Paleta.negativo)
                 }
                 if let c = cerca {
                     Label(L.t("\(Catalogos.etiquetaDeCategoria(c.categoria)) en \(Int((c.proporcion * 100).rounded())) %",
                               "\(Catalogos.etiquetaDeCategoria(c.categoria)) at \(Int((c.proporcion * 100).rounded()))%"),
                           systemImage: "circle.fill")
-                        .font(.system(size: 12)).foregroundStyle(Paleta.aviso)
+                        .font(.sistema(size: 12)).foregroundStyle(Paleta.aviso)
                 }
                 if r.ingresosPresupuestados > 0 {
                     Text(L.t("Ingresos: \(Money.fmt(r.ingresosReales)) de \(Money.fmt(r.ingresosPresupuestados)) · \(Int((Double(r.ingresosReales) / Double(r.ingresosPresupuestados) * 100).rounded())) %",
                              "Income: \(Money.fmt(r.ingresosReales)) of \(Money.fmt(r.ingresosPresupuestados)) · \(Int((Double(r.ingresosReales) / Double(r.ingresosPresupuestados) * 100).rounded()))%"))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 12)).foregroundStyle(.secondary)
                 }
             }
             .padding(.top, 8)
@@ -133,9 +133,9 @@ struct PantallaInicio: View {
                 Divider().padding(.vertical, 4)
                 filaFondo(fondos.general, fondos.saldo(nil)?.final ?? 0, nil, aviso: false)
                 HStack {
-                    Text(L.t("Saldo de tesorería", "Treasury balance")).font(.system(size: 13, weight: .semibold))
+                    Text(L.t("Saldo de tesorería", "Treasury balance")).font(.sistema(size: 13, weight: .semibold))
                     Spacer()
-                    Text(Money.saldo(fondos.saldoTesoreria)).font(.system(size: 13, weight: .bold)).monospacedDigit()
+                    Text(Money.saldo(fondos.saldoTesoreria)).font(.sistema(size: 13, weight: .bold)).monospacedDigit()
                 }
                 .padding(.vertical, 5)
             }
@@ -145,17 +145,17 @@ struct PantallaInicio: View {
 
     private func filaFondo(_ nombre: String, _ saldo: Centavos, _ f: Fondo?, aviso: Bool) -> some View {
         HStack(spacing: 6) {
-            Text(nombre).font(.system(size: 13)).lineLimit(1)
+            Text(nombre).font(.sistema(size: 13)).lineLimit(1)
             if f?.restringido == true {
-                Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Paleta.morado)
+                Image(systemName: "lock.fill").font(.sistema(size: 10)).foregroundStyle(Paleta.morado)
                     .help(L.t("Restringido", "Restricted"))
             }
             if aviso {
-                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(Paleta.aviso)
+                Image(systemName: "exclamationmark.triangle.fill").font(.sistema(size: 11)).foregroundStyle(Paleta.aviso)
                     .help(L.t("Restringido en negativo", "Restricted fund below zero"))
             }
             Spacer()
-            Text(Money.saldo(saldo)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+            Text(Money.saldo(saldo)).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
                 .foregroundStyle(saldo < 0 ? Paleta.negativo : .primary)
         }
         .padding(.vertical, 5)
@@ -166,9 +166,9 @@ struct PantallaInicio: View {
     private var saludo: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(salutacion)
-                .font(.system(size: 26, weight: .bold))
+                .font(.sistema(size: 26, weight: .bold))
             Text(subtituloDelDia)
-                .font(.system(size: 13))
+                .font(.sistema(size: 13))
                 .foregroundStyle(.secondary)
         }
     }
@@ -245,7 +245,7 @@ struct PantallaInicio: View {
                     }
                 }
                 .chartLegend(position: .bottom, alignment: .leading)
-                .frame(height: 168)
+                .frame(height: Letra.pt(168))
                 .padding(.top, 12)
             } else {
                 vacio(L.t("Todavía no hay meses que comparar",
@@ -275,16 +275,20 @@ struct PantallaInicio: View {
                 // él la dona solo dice cómo se reparte; con él dice además de
                 // cuánto se reparte, que es la mitad de la pregunta.
                 .chartBackground { _ in
+                    // Dentro del agujero (0,62 de 140 = 86 pt): con letra grande
+                    // «Noviembre 2026» se salía por los lados.
                     VStack(spacing: 0) {
                         Text(Money.compact(total))
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.sistema(size: 14, weight: .bold))
                             .monospacedDigit()
                         Text(vm.periodoLegible)
-                            .font(.system(size: 10))
+                            .font(.sistema(size: 10))
                             .foregroundStyle(.secondary)
                     }
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(maxWidth: Letra.pt(76))
                 }
-                .frame(height: 140)
+                .frame(height: Letra.pt(140))
                 .padding(.top, 10)
 
                 VStack(spacing: 7) {
@@ -292,15 +296,15 @@ struct PantallaInicio: View {
                         HStack(spacing: 8) {
                             RoundedRectangle(cornerRadius: 2, style: .continuous)
                                 .fill(colores[c.nombre] ?? Paleta.pizarra)
-                                .frame(width: 9, height: 9)
-                            Text(c.nombre).font(.system(size: 12)).lineLimit(1)
+                                .frame(width: Letra.pt(9), height: Letra.pt(9))
+                            Text(c.nombre).font(.sistema(size: 12)).lineLimit(1)
                             Spacer(minLength: 6)
                             // **Porcentaje y no importe.** El importe ya está
                             // en el centro de la dona; repetirlo por categoría
                             // gasta el renglón en el dato que menos dice. Lo
                             // que se viene a ver aquí es el REPARTO.
                             Text(total > 0 ? "\(Int((Double(c.monto) / Double(total) * 100).rounded()))%" : "—")
-                                .font(.system(size: 12))
+                                .font(.sistema(size: 12))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
@@ -325,9 +329,9 @@ struct PantallaInicio: View {
                     ForEach(tx) { t in
                         HStack(spacing: 11) {
                             Text(t.titular.prefix(1).uppercased())
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.sistema(size: 12, weight: .semibold))
                                 .foregroundStyle(Paleta.sobreRelleno)
-                                .frame(width: 30, height: 30)
+                                .frame(width: Letra.pt(30), height: Letra.pt(30))
                                 .background(Paleta.categoria(Catalogos.clave(deEtiqueta: t.categoria),
                                                              nombre: t.categoria),
                                             in: Circle())
@@ -340,20 +344,20 @@ struct PantallaInicio: View {
                                 // `titular` ya trae la categoría en la lengua de
                                 // la app; `t.categoria` es la clave guardada.
                                 Text(t.titular)
-                                    .font(.system(size: 12.5, weight: .medium))
+                                    .font(.sistema(size: 12.5, weight: .medium))
                                     .lineLimit(1)
                                 // `subtitulo` traduce el método: se guarda como
                                 // se capturó, y un diezmo apuntado en español
                                 // salía «Folio 28 · Efectivo» con la app en
                                 // inglés (26-oct).
                                 Text(t.subtitulo)
-                                    .font(.system(size: 11.5))
+                                    .font(.sistema(size: 11.5))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 6)
                             Text(Money.firmado(t.monto, ingreso: t.tipo == .ingreso))
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.sistema(size: 13, weight: .semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(Money.color(ingreso: t.tipo == .ingreso))
                         }
@@ -379,19 +383,19 @@ struct PantallaInicio: View {
                         HStack(spacing: 11) {
                             VStack(spacing: 0) {
                                 Text(e.dia)
-                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .font(.sistema(size: 10.5, weight: .semibold))
                                     .foregroundStyle(.secondary)
                                 Text(e.num)
-                                    .font(.system(size: 15, weight: .semibold))
+                                    .font(.sistema(size: 15, weight: .semibold))
                                     .monospacedDigit()
                             }
-                            .frame(width: 34)
+                            .frame(width: Letra.pt(34))
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(e.titulo)
-                                    .font(.system(size: 12.5, weight: .medium))
+                                    .font(.sistema(size: 12.5, weight: .medium))
                                     .lineLimit(1)
                                 Text(e.subtitulo)
-                                    .font(.system(size: 11.5))
+                                    .font(.sistema(size: 11.5))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                             }
@@ -401,7 +405,7 @@ struct PantallaInicio: View {
                             // una reunión o de un vencimiento.
                             Circle()
                                 .fill(Paleta.agenda[min(e.familia, Paleta.agenda.count - 1)])
-                                .frame(width: 8, height: 8)
+                                .frame(width: Letra.pt(8), height: Letra.pt(8))
                         }
                         .padding(.vertical, 9)
                         .overlay(alignment: .top) { Divider() }
@@ -414,7 +418,7 @@ struct PantallaInicio: View {
 
     private func vacio(_ texto: String) -> some View {
         Text(texto)
-            .font(.system(size: 12))
+            .font(.sistema(size: 12))
             .foregroundStyle(.tertiary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 24)
@@ -447,7 +451,7 @@ struct TarjetaKPI: View {
     private func lineaNota(conContra: Bool) -> some View {
         HStack(spacing: 6) {
             if let nota {
-                Text(nota).foregroundStyle(.secondary)
+                Text(nota).foregroundStyle(.secondary).lineLimit(1)
             }
             // **La variación solo si HAY con qué comparar.** En el primer
             // mes de una iglesia no hay periodo anterior, y un "▲ 0 %"
@@ -475,11 +479,16 @@ struct TarjetaKPI: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(rotulo)
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            // **La cifra, en una línea.** Con el inspector abierto, o con la
+            // letra «Muy grande», «$28,633.00» se partía en «$28,633.0» y un
+            // «0» debajo: mejor encogerla un poco que partir un número.
             Text(valor)
-                .font(.system(size: 25, weight: .bold))
+                .font(.sistema(size: 25, weight: .bold))
                 .monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.6)
                 .padding(.top, 6)
             // **Si "vs septiembre" no cabe, se cae él y no la cifra.** A 1440
             // de ancho la tarjeta mide unos 195 puntos y "3 registros ▼ 75.4%
@@ -489,13 +498,13 @@ struct TarjetaKPI: View {
                 lineaNota(conContra: true)
                 lineaNota(conContra: false)
             }
-            .font(.system(size: 12))
+            .font(.sistema(size: 12))
             .padding(.top, 5)
 
             if let enlace, let accion {
                 Button(enlace, action: accion)
                     .buttonStyle(.link)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.sistema(size: 12, weight: .semibold))
                     .padding(.top, 5)
             }
         }
@@ -516,15 +525,15 @@ struct Tarjeta<C: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(titulo).font(.system(size: 13, weight: .semibold))
+                Text(titulo).font(.sistema(size: 13, weight: .semibold))
                 Spacer(minLength: 8)
                 if let extra {
-                    Text(extra).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    Text(extra).font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                 }
                 if let enlace, let accion {
                     Button(enlace, action: accion)
                         .buttonStyle(.link)
-                        .font(.system(size: 12))
+                        .font(.sistema(size: 12))
                 }
             }
             contenido()

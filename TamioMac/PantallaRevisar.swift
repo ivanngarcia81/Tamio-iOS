@@ -31,7 +31,7 @@ struct PantallaRevisar: View {
                     ForEach(vm.visibles) { tarjeta($0) }
                 }
             }
-            .frame(maxWidth: 980, alignment: .leading)
+            .frame(maxWidth: Letra.pt(980), alignment: .leading)
             .padding(.horizontal, 26)
             .padding(.vertical, 22)
             // La columna se queda en 980, pero el ScrollView llena el panel.
@@ -53,9 +53,9 @@ struct PantallaRevisar: View {
                  ? L.t("1 cosa espera una decisión.", "1 item needs a decision.")
                  : L.t("\(vm.porRevisarCount) cosas esperan una decisión.",
                        "\(vm.porRevisarCount) items need a decision."))
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.sistema(size: 12.5, weight: .semibold))
             Text(resumenDeTipos)
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
             aprobarLoSeguro
@@ -77,20 +77,33 @@ struct PantallaRevisar: View {
             .joined(separator: " · ")
     }
 
+    /// **Una sola línea**: con letra grande, o con muchos tipos a la vez, cada
+    /// filtro se partía en dos o tres renglones. Si no caben, se desplazan.
     private var filtros: some View {
-        HStack(spacing: 6) {
-            chip(L.t("Todo", "All"), activo: vm.filtro == nil) { vm.filtro = nil }
-            ForEach(vm.tiposPresentes, id: \.self) { t in
-                chip("\(t.etiqueta) (\(vm.count(t)))", activo: vm.filtro == t) { vm.filtro = t }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                chips
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) { chips }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var chips: some View {
+        chip(L.t("Todo", "All"), activo: vm.filtro == nil) { vm.filtro = nil }
+        ForEach(vm.tiposPresentes, id: \.self) { t in
+            chip("\(t.etiqueta) (\(vm.count(t)))", activo: vm.filtro == t) { vm.filtro = t }
         }
     }
 
     private func chip(_ r: String, activo: Bool, accion: @escaping () -> Void) -> some View {
         Button(action: accion) {
             Text(r)
-                .font(.system(size: 12, weight: activo ? .semibold : .regular))
+                .font(.sistema(size: 12, weight: activo ? .semibold : .regular))
+                .lineLimit(1).fixedSize()
                 .foregroundStyle(activo ? Paleta.brand : Color.secondary)
                 .padding(.horizontal, 12).padding(.vertical, 4)
                 .background(activo ? Paleta.brandFill : Color.secondary.opacity(0.12),
@@ -103,17 +116,17 @@ struct PantallaRevisar: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Text(r.tipo.etiqueta.uppercased())
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.sistema(size: 11, weight: .bold))
                     .kerning(0.5)
                     .foregroundStyle(Paleta.aviso)
                     .padding(.horizontal, 8).padding(.vertical, 2)
                     .background(Paleta.aviso.opacity(0.14),
                                 in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                Text(r.concepto).font(.system(size: 13.5, weight: .semibold))
+                Text(r.concepto).font(.sistema(size: 13.5, weight: .semibold))
                 Spacer(minLength: 0)
                 if r.archivado {
                     Text(L.t("Solo para enterarse", "Just so you know"))
-                        .font(.system(size: 11))
+                        .font(.sistema(size: 11))
                         .foregroundStyle(.tertiary)
                 }
             }
@@ -122,7 +135,7 @@ struct PantallaRevisar: View {
             // lista de avisos: sin la razón hay que ir a buscar el movimiento
             // a otra parte para poder decidir.
             Text(r.descripcion)
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
@@ -155,11 +168,11 @@ struct PantallaRevisar: View {
                     Spacer(minLength: 0)
                     if !r.detalleLista.isEmpty {
                         Text(r.detalleLista)
-                            .font(.system(size: 11.5))
+                            .font(.sistema(size: 11.5))
                             .foregroundStyle(.tertiary)
                     }
                 }
-                .controlSize(.small)
+                .controlTamio(.small)
                 .padding(.top, 12)
             }
         }
@@ -198,7 +211,7 @@ struct PantallaRevisar: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(Paleta.brand)
-            .controlSize(.small)
+            .controlTamio(.small)
             .help(L.t("Aprueba los \(vm.aprobablesCount) que solo esperan visto bueno. Los demás se deciden uno a uno.",
                       "Approves the \(vm.aprobablesCount) that only await approval. The rest are decided one by one."))
         }
@@ -242,7 +255,7 @@ struct PantallaRevisar: View {
         if let t = vm.toast {
             HStack(spacing: 14) {
                 Text(t.mensaje)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .lineLimit(2)
                 if t.deshacible {
                     Button(L.t("Deshacer", "Undo")) {
@@ -252,14 +265,14 @@ struct PantallaRevisar: View {
                         }
                     }
                     .buttonStyle(.link)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.sistema(size: 12.5, weight: .semibold))
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
             .background(.regularMaterial, in: Capsule())
             .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
             .padding(.bottom, 18)
-            .frame(maxWidth: 560)
+            .frame(maxWidth: Letra.pt(560))
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: t.id) {
                 try? await Task.sleep(for: .seconds(5))

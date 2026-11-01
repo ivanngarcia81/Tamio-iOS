@@ -158,10 +158,10 @@ struct FilaAviso: View {
         ArmazonFila {
             HStack(spacing: 9) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12))
+                    .font(.sistema(size: 12))
                     .foregroundStyle(Paleta.aviso)
                 Text(texto)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(Paleta.aviso)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -183,20 +183,20 @@ struct FilaHistorial: View {
         ArmazonFila {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: icono)
-                    .font(.system(size: 12))
+                    .font(.sistema(size: 12))
                     .foregroundStyle(hecho ? Paleta.brand : Color.secondary)
-                    .frame(width: 18)
+                    .frame(width: Letra.pt(18))
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
-                        Text(titulo).font(.system(size: 12.5, weight: .medium))
+                        Text(titulo).font(.sistema(size: 12.5, weight: .medium))
                         Spacer(minLength: 0)
                         Text(fecha)
-                            .font(.system(size: 11))
+                            .font(.sistema(size: 11))
                             .foregroundStyle(.secondary)
                     }
                     if !texto.isEmpty {
                         Text(texto)
-                            .font(.system(size: 11.5))
+                            .font(.sistema(size: 11.5))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }

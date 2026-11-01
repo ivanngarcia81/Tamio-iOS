@@ -97,7 +97,7 @@ struct PantallaCartas: View {
                     if traslados.isEmpty {
                         Text(L.t("Los traslados salen de la ficha de cada miembro.",
                                  "Transfers come from each member's profile."))
-                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                            .font(.sistema(size: 12)).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     ForEach(traslados) { tarjetaTraslado($0) }
@@ -110,7 +110,7 @@ struct PantallaCartas: View {
                 case .traslados:  detalleDeTraslado
                 }
             }
-            .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: Letra.pt(260), maxWidth: .infinity, maxHeight: .infinity)
             // En el detalle y no junto a las otras dos hojas: tres `.sheet`
             // colgados de la misma vista compiten entre sí (Servicios).
             .sheet(item: $completando) { carta in
@@ -198,20 +198,20 @@ struct PantallaCartas: View {
         let el = elegida?.id == c.id
         return TarjetaMaestraMac(elegida: el, accion: { seleccion = c.id }) {
             Text(c.iniciales.isEmpty ? "?" : c.iniciales)
-                .font(.system(size: 12, weight: .bold))
+                .font(.sistema(size: 12, weight: .bold))
                 .foregroundStyle(Paleta.brand)
-                .frame(width: 32, height: 32)
+                .frame(width: Letra.pt(32), height: Letra.pt(32))
                 .background(Paleta.brandFill, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(c.destinatarioNombre.isEmpty ? L.t("Sin destinatario", "No recipient") : c.destinatarioNombre)
-                        .font(.system(size: 14, weight: .bold)).lineLimit(1)
+                        .font(.sistema(size: 14, weight: .bold)).lineLimit(1)
                     Spacer(minLength: 0)
                     PildoraMac(texto: c.estadoLegible, tono: Self.tono(c.estado), chica: true)
                 }
-                Text(c.tipo.titulo).font(.system(size: 12)).lineLimit(1)
+                Text(c.tipo.titulo).font(.sistema(size: 12)).lineLimit(1)
                 Text("\(c.folio) · \(Fechas.diaLegible(c.fechaEmision))")
-                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.sistema(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
         }
     }
@@ -227,9 +227,9 @@ struct PantallaCartas: View {
     private func tarjetaPlantilla(_ p: Plantilla) -> some View {
         TarjetaMaestraMac(elegida: elegidaPlantilla?.id == p.id, accion: { plantillaElegida = p.id }) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(p.titulo).font(.system(size: 14, weight: .bold)).lineLimit(1)
+                Text(p.titulo).font(.sistema(size: 14, weight: .bold)).lineLimit(1)
                 Text(p.asunto.isEmpty ? L.t("Sin asunto", "No subject") : p.asunto)
-                    .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.sistema(size: 12)).foregroundStyle(.secondary).lineLimit(1)
             }
         }
     }
@@ -239,14 +239,14 @@ struct PantallaCartas: View {
                           accion: { trasladoElegido = t.id }) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(t.persona).font(.system(size: 14, weight: .bold)).lineLimit(1)
+                    Text(t.persona).font(.sistema(size: 14, weight: .bold)).lineLimit(1)
                     Spacer(minLength: 0)
                     PildoraMac(texto: t.estadoLegible, tono: t.enCurso ? .aviso : .neu, chica: true)
                 }
-                Text(t.destino.isEmpty ? "—" : t.destino).font(.system(size: 12)).lineLimit(1)
+                Text(t.destino.isEmpty ? "—" : t.destino).font(.sistema(size: 12)).lineLimit(1)
                 Text([t.folio, t.fecha.isEmpty ? "" : Fechas.diaLegible(t.fecha)]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.sistema(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
         }
     }
@@ -328,23 +328,23 @@ struct PantallaCartas: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(p.titulo).font(.system(size: 16, weight: .semibold))
+                        Text(p.titulo).font(.sistema(size: 16, weight: .semibold))
                         Text(L.t("Asunto · \(p.asunto)", "Subject · \(p.asunto)"))
-                            .font(.system(size: 12))
+                            .font(.sistema(size: 12))
                             .foregroundStyle(.secondary)
                     }
 
                     bloqueDeTexto(L.t("TEXTO", "TEXT")) {
-                        Text(p.saludo).font(.system(size: 12.5))
-                        Text(p.cuerpoLlano).font(.system(size: 12.5))
-                        Text(p.despedida).font(.system(size: 12.5))
+                        Text(p.saludo).font(.sistema(size: 12.5))
+                        Text(p.cuerpoLlano).font(.sistema(size: 12.5))
+                        Text(p.despedida).font(.sistema(size: 12.5))
                     }
 
                     bloqueDeTexto(L.t("VARIABLES", "VARIABLES")) {
                         FlowLayout(spacing: 6) {
                             ForEach(VariablesCarta.claves, id: \.self) { v in
                                 Text("{{\(v)}}")
-                                    .font(.system(size: 11, design: .monospaced))
+                                    .font(.sistema(size: 11, design: .monospaced))
                                     .padding(.horizontal, 8).padding(.vertical, 3)
                                     .background(.quaternary.opacity(0.5), in: Capsule())
                             }
@@ -353,11 +353,11 @@ struct PantallaCartas: View {
 
                     bloqueDeTexto(L.t("RESUELTO", "RESOLVED")) {
                         Text(resuelto(p.cuerpoLlano))
-                            .font(.system(size: 12.5))
+                            .font(.sistema(size: 12.5))
                             .foregroundStyle(.secondary)
                         Text(L.t("Las variables se sustituyen al emitir la carta, y la carta se guarda ya resuelta — nunca con las llaves dentro.",
                                  "Variables are replaced when the letter is issued, and the letter is stored resolved — never with the braces still inside."))
-                            .font(.system(size: 11))
+                            .font(.sistema(size: 11))
                             .foregroundStyle(.tertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -410,7 +410,7 @@ struct PantallaCartas: View {
                                         @ViewBuilder contenido: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(titulo)
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.5)
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 8) { contenido() }
@@ -436,7 +436,7 @@ struct PantallaCartas: View {
                     VStack(alignment: .leading, spacing: 6) {
                         RotuloMac(texto: L.t("TRASLADO · \(t.sentido.etiqueta.uppercased())",
                                              "TRANSFER · \(t.sentido.etiqueta.uppercased())"))
-                        Text(t.persona).font(.system(size: 24, weight: .heavy)).kerning(-0.5)
+                        Text(t.persona).font(.sistema(size: 24, weight: .heavy)).kerning(-0.5)
                         PildoraMac(texto: t.estadoLegible, tono: t.enCurso ? .aviso : .neu)
                     }
                     VStack(spacing: 0) {
@@ -448,10 +448,10 @@ struct PantallaCartas: View {
                     // La nota del handoff, que explica el estado ámbar.
                     Text(L.t("Un traslado sin carta sigue abierto: la persona pidió irse y todavía no se ha emitido nada.",
                              "A transfer without a letter is still open: the person has asked to move and nothing has been issued yet."))
-                        .font(.system(size: 12.5)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 12.5)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: 560, alignment: .leading)
+                .frame(maxWidth: Letra.pt(560), alignment: .leading)
                 .padding(.leading, 22).padding(.trailing, 20).padding(.top, 16)
             }
         } else {
@@ -467,9 +467,9 @@ struct PantallaCartas: View {
     private func filaDato(_ k: String, _ v: String, ultimo: Bool = false) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Text(k).font(.system(size: 13)).foregroundStyle(.secondary)
+                Text(k).font(.sistema(size: 13)).foregroundStyle(.secondary)
                 Spacer(minLength: 10)
-                Text(v).font(.system(size: 13, weight: .semibold))
+                Text(v).font(.sistema(size: 13, weight: .semibold))
             }
             .padding(.horizontal, 14).padding(.vertical, 9)
             if !ultimo { Divider().padding(.horizontal, 14) }
@@ -525,14 +525,14 @@ struct PantallaCartas: View {
     private func notasInternas(_ c: CartaEmitida) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L.t("NOTAS INTERNAS", "INTERNAL NOTES"))
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.5)
                 .foregroundStyle(.secondary)
             Text(c.observaciones)
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .fixedSize(horizontal: false, vertical: true)
             Text(L.t("No se imprimen en la carta.", "Not printed on the letter."))
-                .font(.system(size: 11))
+                .font(.sistema(size: 11))
                 .foregroundStyle(.tertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -758,7 +758,7 @@ private struct VistaPreviaCartaMac: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Text(L.t("Vista previa PDF · \(carta.folio)", "PDF preview · \(carta.folio)"))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.sistema(size: 13, weight: .semibold))
                 Spacer(minLength: 0)
                 if let url {
                     Button(L.t("Abrir PDF", "Open PDF")) { abrir(url) }
@@ -776,7 +776,7 @@ private struct VistaPreviaCartaMac: View {
             }
             .background(Color.suelo)
         }
-        .frame(width: HojaCarta.ancho + 88, height: 760)
+        .frame(width: HojaCarta.ancho + 88, height: Letra.pt(760))
         .onAppear {
             url = PDFExport.render(HojaCarta(carta: carta).environment(\.colorScheme, .light),
                                    nombre: "Carta-\(carta.folio)")

@@ -69,7 +69,7 @@ struct VentanaPrincipal: View {
 
         NavigationSplitView(columnVisibility: $columnas) {
             BarraLateral(seleccion: $estado.seccion)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 252, max: 320)
+                .navigationSplitViewColumnWidth(min: Letra.pt(220), ideal: Letra.pt(252), max: Letra.pt(320))
         } detail: {
             VStack(spacing: 0) {
                 FranjaSuscripcionMac()
@@ -82,7 +82,7 @@ struct VentanaPrincipal: View {
                     .overlay(alignment: .trailing) {
                         if estado.inspectorFlotando && seccionAlimentaElInspector {
                             InspectorTamio(seccion: estado.seccion, ficha: ficha)
-                                .frame(width: 312)
+                                .frame(width: Letra.pt(312))
                                 .frame(maxHeight: .infinity)
                                 // El fondo, hecho de vista y no de un color suelto: un color subía
                                 // por detrás de la barra de herramientas y tapaba sus botones.
@@ -834,11 +834,11 @@ struct VentanaPrincipal: View {
                 Text(estado.seccion == .fondos ? (fondoAbierto.map { fondos.nombre($0.id) } ?? estado.seccion.titulo)
                      : estado.seccion == .presupuesto ? L.t("Presupuesto \(String(presupuesto.anio))", "\(String(presupuesto.anio)) budget")
                      : estado.seccion.titulo)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.sistema(size: 20, weight: .bold))
                     .kerning(-0.3)
                 if !subtitulo.isEmpty {
                     Text(subtitulo)
-                        .font(.system(size: 13))
+                        .font(.sistema(size: 13))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -847,7 +847,7 @@ struct VentanaPrincipal: View {
             // barra guardaba el ancho del título de la pantalla anterior: uno
             // más largo se salía por la izquierda, encima del botón de la
             // barra lateral (Aportantes), y uno más corto quedaba corrido.
-            .frame(width: 340, alignment: .leading)
+            .frame(width: Letra.pt(340), alignment: .leading)
             .padding(.leading, 6)
         }
         .sharedBackgroundVisibility(.hidden)
@@ -1220,7 +1220,7 @@ private struct FranjaSuscripcionMac: View {
             Text(texto)
             Spacer(minLength: 0)
         }
-        .font(.system(size: 12, weight: .semibold))
+        .font(.sistema(size: 12, weight: .semibold))
         .foregroundStyle(tinta)
         .tint(tinta)
         .padding(.horizontal, 14)

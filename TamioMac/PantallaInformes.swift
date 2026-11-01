@@ -144,9 +144,9 @@ struct PantallaInformes: View {
     private var bandaDeRango: some View {
         HStack(spacing: 10) {
             Text(L.t("RANGO", "RANGE"))
-                .font(.system(size: 11, weight: .bold)).kerning(0.5)
+                .font(.sistema(size: 11, weight: .bold)).kerning(0.5)
                 .foregroundStyle(.secondary)
-            Text(L.t("Desde", "From")).font(.system(size: 12))
+            Text(L.t("Desde", "From")).font(.sistema(size: 12))
             DatePicker("", selection: Binding(
                 get: { vm.rangoDesde },
                 set: { vm.rangoDesde = $0 }
@@ -154,7 +154,7 @@ struct PantallaInformes: View {
                 .labelsHidden()
                 .datePickerStyle(.field)
                 .fixedSize()
-            Text(L.t("Hasta", "To")).font(.system(size: 12))
+            Text(L.t("Hasta", "To")).font(.sistema(size: 12))
             DatePicker("", selection: Binding(
                 get: { vm.rangoHasta },
                 set: { vm.rangoHasta = $0 }
@@ -165,7 +165,7 @@ struct PantallaInformes: View {
             Spacer(minLength: 8)
             Text(L.t("Cada fecha limita a la otra, así que el rango nunca puede quedar al revés.",
                      "Each date clamps the other, so the range can never run backwards."))
-                .font(.system(size: 11.5))
+                .font(.sistema(size: 11.5))
                 .foregroundStyle(.tertiary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -245,10 +245,10 @@ struct PantallaInformes: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text("\(incompletos)")
-                                .font(.system(size: 36, weight: .heavy)).kerning(-1).monospacedDigit()
+                                .font(.sistema(size: 36, weight: .heavy)).kerning(-1).monospacedDigit()
                                 .foregroundStyle(incompletos > 0 ? Paleta.aviso : Paleta.brand)
                             Text(L.t("incompletos de \(vivos)", "incomplete of \(vivos)"))
-                                .font(.system(size: 14)).foregroundStyle(.secondary)
+                                .font(.sistema(size: 14)).foregroundStyle(.secondary)
                         }
                         GeometryReader { g in
                             ZStack(alignment: .leading) {
@@ -257,9 +257,9 @@ struct PantallaInformes: View {
                                     .frame(width: g.size.width * CGFloat(r.expedienteCompleto) / CGFloat(max(1, vivos)))
                             }
                         }
-                        .frame(height: 8)
+                        .frame(height: Letra.pt(8))
                         Text(fraseDeExpedientes(completos: r.expedienteCompleto, vivos: vivos))
-                            .font(.system(size: 13)).foregroundStyle(.secondary)
+                            .font(.sistema(size: 13)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         if incompletos > 0 {
@@ -275,7 +275,7 @@ struct PantallaInformes: View {
                     }
                     .padding(.top, 10)
                 }
-                .frame(minWidth: 240)
+                .frame(minWidth: Letra.pt(240))
                 .layoutPriority(1)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -288,16 +288,16 @@ struct PantallaInformes: View {
                 panel(L.t("MOVIMIENTOS DE TRASLADO", "TRANSFER MOVEMENTS")) {
                     VStack(spacing: 0) {
                         HStack(spacing: 10) {
-                            Text(L.t("FOLIO", "FOLIO")).frame(width: 90, alignment: .leading)
-                            Text(L.t("TIPO", "TYPE")).frame(width: 70, alignment: .leading)
+                            Text(L.t("FOLIO", "FOLIO")).frame(width: Letra.pt(90), alignment: .leading)
+                            Text(L.t("TIPO", "TYPE")).frame(width: Letra.pt(70), alignment: .leading)
                             Text(L.t("PERSONA", "PERSON"))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Text(L.t("IGLESIA", "CHURCH"))
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(L.t("FECHA", "DATE")).frame(width: 100, alignment: .leading)
-                            Text(L.t("ESTADO", "STATUS")).frame(width: 96, alignment: .leading)
+                            Text(L.t("FECHA", "DATE")).frame(width: Letra.pt(100), alignment: .leading)
+                            Text(L.t("ESTADO", "STATUS")).frame(width: Letra.pt(96), alignment: .leading)
                         }
-                        .font(.system(size: 10.5, weight: .semibold)).kerning(0.4)
+                        .font(.sistema(size: 10.5, weight: .semibold)).kerning(0.4)
                         .foregroundStyle(.tertiary)
                         .padding(.bottom, 6)
                         .overlay(alignment: .bottom) { Divider() }
@@ -305,32 +305,32 @@ struct PantallaInformes: View {
                         ForEach(r.traslados) { t in
                             HStack(spacing: 10) {
                                 Text(t.folioLegible)
-                                    .font(.system(size: 11.5)).monospacedDigit()
+                                    .font(.sistema(size: 11.5)).monospacedDigit()
                                     .foregroundStyle(.secondary)
-                                    .frame(width: 90, alignment: .leading)
+                                    .frame(width: Letra.pt(90), alignment: .leading)
                                 // Entrada en verde, salida en ámbar: quien entra
                                 // suma y quien sale hay que despedirlo bien.
                                 Text(t.tipoTraslado)
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(.sistema(size: 11, weight: .semibold))
                                     .foregroundStyle(t.sentido == .entrada ? Paleta.brand : Paleta.aviso)
-                                    .frame(width: 70, alignment: .leading)
-                                Text(t.persona).font(.system(size: 12.5, weight: .medium))
+                                    .frame(width: Letra.pt(70), alignment: .leading)
+                                Text(t.persona).font(.sistema(size: 12.5, weight: .medium))
                                     .lineLimit(1)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 Text(t.iglesia.isEmpty ? "—" : t.iglesia)
-                                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                                    .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                                     .lineLimit(1)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 Text(t.fecha.isEmpty ? "—" : Fechas.diaLegible(t.fecha))
-                                    .font(.system(size: 11.5)).foregroundStyle(.tertiary)
-                                    .frame(width: 100, alignment: .leading)
+                                    .font(.sistema(size: 11.5)).foregroundStyle(.tertiary)
+                                    .frame(width: Letra.pt(100), alignment: .leading)
                                 Text(t.estado)
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(.sistema(size: 11, weight: .semibold))
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 8).padding(.vertical, 2)
                                     .background(Color.secondary.opacity(0.14),
                                                 in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                                    .frame(width: 96, alignment: .leading)
+                                    .frame(width: Letra.pt(96), alignment: .leading)
                             }
                             .padding(.vertical, 7)
                             .overlay(alignment: .bottom) { Divider() }
@@ -360,11 +360,11 @@ struct PantallaInformes: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("\(vm.cuenta(t))")
-                                .font(.system(size: 21, weight: .bold))
+                                .font(.sistema(size: 21, weight: .bold))
                                 .monospacedDigit()
                                 .foregroundStyle(activa ? Paleta.brand : .primary)
                             Text(t.etiqueta)
-                                .font(.system(size: 11.5))
+                                .font(.sistema(size: 11.5))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
@@ -394,14 +394,14 @@ struct PantallaInformes: View {
                        "Every card filters the list below, and its number is counted with the same rule — never read from a summary.")
                  : L.t("Filtrando por «\(vm.tarjeta.etiqueta)».",
                        "Filtering by “\(vm.tarjeta.etiqueta)”."))
-                .font(.system(size: 11.5))
+                .font(.sistema(size: 11.5))
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
 
             let lista = vm.miembros.filter { vm.tarjeta.incluye($0, en: vm.periodo) }
             if lista.isEmpty {
                 Text(L.t("No hay nadie en este recorte.", "Nobody in this slice."))
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(.secondary)
                     .padding(.top, 10)
             } else {
@@ -409,18 +409,18 @@ struct PantallaInformes: View {
                     ForEach(lista) { m in
                         HStack(spacing: 12) {
                             Text(m.iniciales)
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.sistema(size: 12, weight: .semibold))
                                 .foregroundStyle(Paleta.brand)
-                                .frame(width: 32, height: 32)
+                                .frame(width: Letra.pt(32), height: Letra.pt(32))
                                 .background(Paleta.brandFill, in: Circle())
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(m.nombre).font(.system(size: 13, weight: .semibold))
+                                Text(m.nombre).font(.sistema(size: 13, weight: .semibold))
                                 Text(m.cargoLegible)
-                                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                                    .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
                             Text(m.estado.etiqueta)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.sistema(size: 11, weight: .semibold))
                                 .foregroundStyle(m.estado.color)
                                 .padding(.horizontal, 9).padding(.vertical, 2)
                                 .background(m.estado.color.opacity(0.14),
@@ -465,7 +465,7 @@ struct PantallaInformes: View {
                     Label(L.t("Hubo servicios en el periodo, pero no se tomó lista en ninguno.",
                               "There were services this period, but attendance was never taken."),
                           systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12))
+                        .font(.sistema(size: 12))
                         .foregroundStyle(Paleta.aviso)
                 }
 
@@ -481,7 +481,7 @@ struct PantallaInformes: View {
                             }
                             .chartXAxis { ejeDeMeses(ancho: g.size.width, cuantos: a.meses.count) }
                         }
-                        .frame(height: 150)
+                        .frame(height: Letra.pt(150))
                         .padding(.top, 14)
                     }
                 }
@@ -500,7 +500,7 @@ struct PantallaInformes: View {
         if porTipo.isEmpty {
             Text(L.t("Nadie necesita seguimiento ahora mismo.",
                      "Nobody needs follow-up right now."))
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
                 .padding(.top, 30)
         } else {
@@ -515,10 +515,10 @@ struct PantallaInformes: View {
                                 ForEach(gente) { a in
                                     HStack(spacing: 10) {
                                         Text(a.miembro.nombre)
-                                            .font(.system(size: 12.5, weight: .medium))
+                                            .font(.sistema(size: 12.5, weight: .medium))
                                         Spacer(minLength: 8)
                                         Text(a.detalle)
-                                            .font(.system(size: 11.5))
+                                            .font(.sistema(size: 11.5))
                                             .foregroundStyle(.secondary)
                                     }
                                     .padding(.vertical, 7)
@@ -530,7 +530,7 @@ struct PantallaInformes: View {
                     }
                 }
             }
-            .frame(maxWidth: 900, alignment: .leading)
+            .frame(maxWidth: Letra.pt(900), alignment: .leading)
             .padding(.top, 16)
         }
     }
@@ -560,18 +560,18 @@ struct PantallaInformes: View {
             ForEach(meses) { m in
                 VStack(spacing: 4) {
                     Text(m.altas > 0 ? "\(m.altas)" : " ")
-                        .font(.system(size: 11, weight: .bold)).foregroundStyle(Paleta.brand)
+                        .font(.sistema(size: 11, weight: .bold)).foregroundStyle(Paleta.brand)
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
                         .fill(m.altas > 0 ? Paleta.brand : Color.primary.opacity(0.12))
                         .frame(height: m.altas > 0 ? max(8, 130 * CGFloat(m.altas) / CGFloat(tope)) : 3)
                     Text(String(m.mes.prefix(3)))
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 11)).foregroundStyle(.secondary)
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity)
             }
         }
-        .frame(height: 170, alignment: .bottom)
+        .frame(height: Letra.pt(170), alignment: .bottom)
         .padding(.top, 10)
     }
 
@@ -600,10 +600,10 @@ struct PantallaInformes: View {
             ForEach(Array(datos.enumerated()), id: \.offset) { _, d in
                 VStack(spacing: 4) {
                     HStack {
-                        Text(d.0).font(.system(size: 12)).lineLimit(1)
+                        Text(d.0).font(.sistema(size: 12)).lineLimit(1)
                         Spacer(minLength: 6)
                         Text("\(d.1)")
-                            .font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                            .font(.sistema(size: 12, weight: .semibold)).monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
                     GeometryReader { g in
@@ -613,7 +613,7 @@ struct PantallaInformes: View {
                                 .frame(width: g.size.width * CGFloat(d.1) / CGFloat(max(1, total)))
                         }
                     }
-                    .frame(height: 7)
+                    .frame(height: Letra.pt(7))
                 }
             }
         }
@@ -622,13 +622,13 @@ struct PantallaInformes: View {
 
     private func kpi(_ k: String, _ v: String, _ tinta: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(k).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+            Text(k).font(.sistema(size: 12)).foregroundStyle(.secondary).lineLimit(1)
             Text(v)
-                .font(.system(size: 22, weight: .bold)).monospacedDigit()
+                .font(.sistema(size: 22, weight: .bold)).monospacedDigit()
                 .foregroundStyle(tinta).lineLimit(1).minimumScaleFactor(0.6)
                 // Alto fijo: cuando el texto se reduce para caber, la tarjeta
                 // encogía con él y quedaba más baja que sus vecinas.
-                .frame(height: 28, alignment: .leading)
+                .frame(height: Letra.pt(28), alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
@@ -655,11 +655,11 @@ struct PantallaInformes: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text(titulo)
-                    .font(.system(size: 12, weight: .semibold)).kerning(0.4)
+                    .font(.sistema(size: 12, weight: .semibold)).kerning(0.4)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 6)
                 if let cola {
-                    Text(cola).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(cola).font(.sistema(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             c()
@@ -685,7 +685,7 @@ struct PantallaInformes: View {
     private var vacio: some View {
         Text(L.t("Todavía no hay datos para este periodo.",
                  "No data for this period yet."))
-            .font(.system(size: 12))
+            .font(.sistema(size: 12))
             .foregroundStyle(.tertiary)
             .padding(.vertical, 26)
     }

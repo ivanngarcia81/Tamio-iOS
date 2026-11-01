@@ -18,8 +18,10 @@ sigamos».
 >
 > **Al 1-nov, tarde (último): las hojas ya toman el tamaño de letra de Tamio** (rasgo en la escena,
 > `TamioApp.swift`) y el editor del presupuesto se apila con letra AX. Visto en simuladores (iPhone e
-> iPad), no en los aparatos. El (a) de abajo, HECHO. Nuevo: **el Mac no aplica «Tamaño del texto»**
-> (decide Iván), y la prueba de la Agenda que depende del día 23. Detalle en §0.-63.
+> iPad), no en los aparatos. El (a) de abajo, HECHO. **«Tamaño del texto» del Mac, de verdad**: escala
+> letra, marcos, controles, columnas y ventana (`Letra` en `TamioMacApp.swift`), visto con capturas
+> en las 18 secciones; falta verlo cambiando el tamaño con la app abierta. La prueba de la Agenda que dependía del día 23, arreglada. Todo hasta `3a80fdf`
+> EMPUJADO (el repaso `7c648a2` también). Detalle en §0.-63.
 >
 > **Al 1-nov: el presupuesto P1–P8 en el iPhone, el iPad y el Mac.** Servidor `6de736a`
 > (migración `20261101b_el_presupuesto.sql` APLICADA por Iván, prueba 13/13), pantallas `a0829b7`

@@ -54,7 +54,7 @@ struct TablaRegistro: View {
             tabla
                 .overlay { if filas.isEmpty { vacio } }
                 .tablaEnTarjetaMac()
-                .frame(maxHeight: AltoTablaMac.para(filas: filas.count + dias.count, alto: max(estado.altoDeFila, 40)))
+                .frame(maxHeight: AltoTablaMac.para(filas: filas.count + dias.count, alto: max(estado.altoDeFila, Letra.pt(40))))
             Spacer(minLength: 0)
         }
         .margenPantallaMac()
@@ -69,7 +69,7 @@ struct TablaRegistro: View {
     /// **A menos ancho la tabla suelta Quién**, que ya está en el inspector
     /// (handoff 9). `Table` no encoge sus columnas por debajo de su ancho
     /// ideal: sin esto Monto y Quién se salían por la derecha.
-    private static let anchoCompleto: CGFloat = 70 + 124 + 300 + 50 + 84 + 130 + 6 * 17 + 24
+    private static var anchoCompleto: CGFloat { (70 + 124 + 300 + 50 + 84 + 130 + 6 * 17 + 24) * Letra.escala }
 
     private var tabla: some View {
         ViewThatFits(in: .horizontal) {
@@ -85,35 +85,35 @@ struct TablaRegistro: View {
                 Text(a.creadoEn.formatted(.dateTime.hour().minute()))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .frame(height: max(estado.altoDeFila, 40))
+                    .frame(height: max(estado.altoDeFila, Letra.pt(40)))
             }
-            .width(min: 60, ideal: 70, max: 90)
+            .anchoTamio(min: 60, ideal: 70, max: 90)
 
             TableColumn(L.t("Acción", "Action")) { a in
                 PildoraMac(texto: a.accion.0, tono: a.accion.1)
             }
-            .width(min: 100, ideal: 124, max: 170)
+            .anchoTamio(min: 100, ideal: 124, max: 170)
 
             TableColumn(L.t("Qué pasó", "What happened")) { a in
                 Text(a.resumen)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.sistema(size: 14, weight: .semibold))
                     .lineLimit(1)
                     .help(a.texto)
             }
-            .width(min: 180, ideal: estrecha ? 260 : 300)
+            .anchoTamio(min: 180, ideal: estrecha ? 260 : 300)
 
             TableColumn(L.t("Folio", "Folio")) { a in
                 Text(a.folio ?? "—").monospacedDigit()
                     .foregroundStyle(a.folio == nil ? .secondary : .primary)
             }
-            .width(min: 40, ideal: 50, max: 70)
+            .anchoTamio(min: 40, ideal: 50, max: 70)
 
             TableColumn(L.t("Monto", "Amount")) { a in
                 Text(a.montoCorto ?? "—").monospacedDigit()
                     .foregroundStyle(a.montoCorto == nil ? .secondary : .primary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 64, ideal: 84, max: 110)
+            .anchoTamio(min: 64, ideal: 84, max: 110)
 
             if !estrecha {
                 TableColumn(L.t("Quién", "Who")) { a in
@@ -121,7 +121,7 @@ struct TablaRegistro: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                .width(min: 90, ideal: 130, max: 220)
+                .anchoTamio(min: 90, ideal: 130, max: 220)
             }
         } rows: {
             ForEach(dias) { d in
@@ -144,13 +144,13 @@ struct TablaRegistro: View {
         return VStack(spacing: 5) {
             Text(sinFiltro ? L.t("Todavía no hay apuntes", "No entries yet")
                            : L.t("Nada con este filtro", "Nothing with this filter"))
-                .font(.system(size: 13, weight: .semibold))
+                .font(.sistema(size: 13, weight: .semibold))
             Text(sinFiltro
                  ? L.t("Aquí se va anotando solo lo que se hace en la app.",
                        "What gets done in the app is logged here on its own.")
                  : L.t("Cambia el filtro de arriba para ver el resto del registro.",
                        "Change the filter above to see the rest of the log."))
-                .font(.system(size: 12))
+                .font(.sistema(size: 12))
                 .foregroundStyle(.secondary)
         }
         .padding(.top, 30)
@@ -230,11 +230,11 @@ struct NuevaNotaMac: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L.t("Nueva nota", "New note"))
-                .font(.system(size: 17, weight: .bold))
+                .font(.sistema(size: 17, weight: .bold))
 
             Text(L.t("Queda en el registro con tu nombre y la hora. No se puede borrar.",
                      "It stays in the log with your name and the time. It can't be deleted."))
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -256,7 +256,7 @@ struct NuevaNotaMac: View {
             // deja de subir.
             TextField("", text: $texto, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
-                .font(.system(size: 13))
+                .font(.sistema(size: 13))
                 .lineLimit(5...9)
 
             HStack {
@@ -280,6 +280,6 @@ struct NuevaNotaMac: View {
             }
         }
         .padding(20)
-        .frame(width: 420)
+        .frame(width: Letra.pt(420))
     }
 }

@@ -68,7 +68,7 @@ struct PantallaServicios: View {
                 ForEach(filtrados) { tarjeta($0) }
             }
             detalle
-                .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minWidth: Letra.pt(260), maxWidth: .infinity, maxHeight: .infinity)
                 // En el detalle y no junto a las otras dos hojas: tres
                 // `.sheet` colgados de la misma vista compiten entre sí, y
                 // en el iPhone ya se vio que la última no llega a presentarse.
@@ -121,18 +121,18 @@ struct PantallaServicios: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     Text(Fechas.diaLegible(s.fecha))
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.sistema(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     PildoraMac(texto: Self.etiqueta(s.estadoRoster), tono: Self.tono(s.estadoRoster), chica: true)
                 }
-                Text(s.titulo).font(.system(size: 14, weight: .bold)).lineLimit(1)
+                Text(s.titulo).font(.sistema(size: 14, weight: .bold)).lineLimit(1)
                 Text([s.totalAsistencia == 0 ? "" : L.t("\(s.totalAsistencia) personas", "\(s.totalAsistencia) people"),
                       L.t("\(filas.filter(\.asignado).count) de \(filas.count) roles",
                           "\(filas.filter(\.asignado).count) of \(filas.count) roles")]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: 12))
+                    .font(.sistema(size: 12))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -159,7 +159,7 @@ struct PantallaServicios: View {
                     rol(s)
                     tresTarjetas(s)
                 }
-                .frame(maxWidth: 900)
+                .frame(maxWidth: Letra.pt(900))
                 .frame(maxWidth: .infinity)
                 .padding(.leading, 22).padding(.trailing, 20)
                 .padding(.top, 8).padding(.bottom, 20)
@@ -181,13 +181,13 @@ struct PantallaServicios: View {
                     f.timeZone = TimeZone(identifier: "UTC")
                     return f.string(from: $0).uppercased()
                  } ?? s.fechaLegible)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.sistema(size: 12, weight: .semibold))
                 .foregroundStyle(.secondary)
             Text(s.titulo)
-                .font(.system(size: 24, weight: .heavy)).kerning(-0.5)
+                .font(.sistema(size: 24, weight: .heavy)).kerning(-0.5)
             if !s.tituloMensaje.isEmpty || !s.textoBiblico.isEmpty {
                 Text([s.tituloMensaje, s.textoBiblico].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: 13))
+                    .font(.sistema(size: 13))
                     .foregroundStyle(.secondary)
             }
             // Los nombres no se parten en dos renglones: si no caben los dos
@@ -207,13 +207,13 @@ struct PantallaServicios: View {
 
     private func quien(_ rotulo: String, _ persona: String, _ h: Hueco, _ s: Servicio) -> some View {
         HStack(spacing: 6) {
-            Text(rotulo).font(.system(size: 13)).foregroundStyle(.secondary)
+            Text(rotulo).font(.sistema(size: 13)).foregroundStyle(.secondary)
             if persona.isEmpty {
                 botonAsignar(L.t("+ Asignar", "+ Assign"), h, s, naranja: true)
             } else {
                 // Puesto una vez, no había forma de corregirlo: el nombre
                 // quedaba como texto suelto, sin botón.
-                Text(persona).font(.system(size: 13, weight: .semibold))
+                Text(persona).font(.sistema(size: 13, weight: .semibold))
                     .fixedSize(horizontal: true, vertical: false)
                 botonAsignar(L.t("Cambiar", "Change"), h, s, naranja: false, actual: persona, chico: true)
             }
@@ -233,12 +233,12 @@ struct PantallaServicios: View {
                 RotuloMac(texto: L.t("ASISTENCIA", "ATTENDANCE"))
                 // **Cero no es lo mismo que "no se contó".**
                 Text(total == 0 ? "—" : "\(total)")
-                    .font(.system(size: 40, weight: .heavy)).kerning(-1).monospacedDigit()
+                    .font(.sistema(size: 40, weight: .heavy)).kerning(-1).monospacedDigit()
                     .foregroundStyle(total == 0 ? Color.secondary : Paleta.brand)
                 Text(s.contraPadron.map { L.t("personas · \(Int($0.pct * 100))% del padrón",
                                               "people · \(Int($0.pct * 100))% of the roster") }
                      ?? (total == 0 ? L.t("sin contar", "not counted") : L.t("personas", "people")))
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 12)).foregroundStyle(.secondary)
             }
             .fixedSize()
             VStack(alignment: .leading, spacing: 10) {
@@ -254,16 +254,16 @@ struct PantallaServicios: View {
                     }
                     .clipShape(Capsule())
                 }
-                .frame(height: 12)
+                .frame(height: Letra.pt(12))
                 HStack(spacing: 8) {
                     ForEach(Array(grupos.enumerated()), id: \.offset) { _, x in
                         VStack(alignment: .leading, spacing: 0) {
                             HStack(spacing: 5) {
-                                Circle().fill(x.2).frame(width: 8, height: 8)
-                                Text(x.0).font(.system(size: 12)).foregroundStyle(.secondary)
+                                Circle().fill(x.2).frame(width: Letra.pt(8), height: Letra.pt(8))
+                                Text(x.0).font(.sistema(size: 12)).foregroundStyle(.secondary)
                             }
                             Text(total == 0 ? "—" : "\(x.1)")
-                                .font(.system(size: 18, weight: .bold)).monospacedDigit()
+                                .font(.sistema(size: 18, weight: .bold)).monospacedDigit()
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -297,16 +297,16 @@ struct PantallaServicios: View {
                 RotuloMac(texto: L.t("ROL DEL SERVICIO", "SERVICE ROSTER"))
                 Spacer(minLength: 6)
                 Text(L.t("\(hechos) de \(filas.count) asignados", "\(hechos) of \(filas.count) assigned"))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.sistema(size: 12, weight: .semibold))
                     .foregroundStyle(hechos == filas.count ? Paleta.brand : Paleta.aviso)
             }
             .padding(.bottom, 6)
             ForEach(Array(filas.enumerated()), id: \.offset) { i, f in
                 HStack(spacing: 12) {
                     Image(systemName: Self.icono(f.clave))
-                        .font(.system(size: 13))
+                        .font(.sistema(size: 13))
                         .foregroundStyle(f.asignado ? Paleta.brand : .secondary)
-                        .frame(width: 30, height: 30)
+                        .frame(width: Letra.pt(30), height: Letra.pt(30))
                         .background {
                             if f.asignado {
                                 Circle().fill(Paleta.brandFill)
@@ -315,9 +315,9 @@ struct PantallaServicios: View {
                                                       style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
                             }
                         }
-                    Text(f.etiqueta).font(.system(size: 14, weight: .semibold))
+                    Text(f.etiqueta).font(.sistema(size: 14, weight: .semibold))
                     Spacer(minLength: 8)
-                    if f.asignado { Text(f.nombre).font(.system(size: 13)).foregroundStyle(.secondary) }
+                    if f.asignado { Text(f.nombre).font(.sistema(size: 13)).foregroundStyle(.secondary) }
                     botonAsignar(f.asignado ? L.t("Cambiar", "Change") : L.t("Asignar", "Assign"),
                                  .puesto(clave: f.clave, id: f.id), s, naranja: false, actual: f.nombre)
                 }
@@ -349,7 +349,7 @@ struct PantallaServicios: View {
                               actual: String = "", chico: Bool = false) -> some View {
         Button { nombre = actual; asignando = h } label: {
             Text(t)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.sistema(size: 12, weight: .semibold))
                 .foregroundStyle(naranja ? Paleta.aviso : Paleta.brand)
                 .padding(.horizontal, naranja || chico ? 9 : 12).padding(.vertical, naranja || chico ? 2 : 5)
                 .background(naranja ? Paleta.avisoFill : Paleta.brandFill, in: Capsule())
@@ -370,10 +370,10 @@ struct PantallaServicios: View {
             }
         }()
         return VStack(alignment: .leading, spacing: 10) {
-            Text(titulo).font(.system(size: 13, weight: .semibold))
+            Text(titulo).font(.sistema(size: 13, weight: .semibold))
             TextField(L.t("Nombre", "Name"), text: $nombre)
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 260)
+                .frame(width: Letra.pt(260))
                 .onSubmit { guardar(h, s) }
             HStack {
                 Spacer()
@@ -429,7 +429,7 @@ struct PantallaServicios: View {
         return ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 12) { a; b; c }
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(minWidth: 0, idealWidth: 450, maxWidth: .infinity)
+                .frame(minWidth: 0, idealWidth: Letra.pt(450), maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 12) { a; b; c }
         }
     }
@@ -442,12 +442,12 @@ struct PantallaServicios: View {
                 ForEach(s.orden.sorted { $0.posicion < $1.posicion }) { o in
                     HStack(alignment: .top, spacing: 8) {
                         Text(o.hora.isEmpty ? "—" : o.hora)
-                            .font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
-                            .frame(width: 44, alignment: .leading)
+                            .font(.sistema(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                            .frame(width: Letra.pt(44), alignment: .leading)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(o.titulo).font(.system(size: 13, weight: .medium))
+                            Text(o.titulo).font(.sistema(size: 13, weight: .medium))
                             if !o.encargado.isEmpty {
-                                Text(o.encargado).font(.system(size: 12)).foregroundStyle(.secondary)
+                                Text(o.encargado).font(.sistema(size: 12)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -464,7 +464,7 @@ struct PantallaServicios: View {
             } else {
                 ForEach(s.visitantes) { v in
                     HStack(spacing: 6) {
-                        Text(v.nombre).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                        Text(v.nombre).font(.sistema(size: 13, weight: .medium)).lineLimit(1)
                         if v.primeraVisita { PildoraMac(texto: L.t("Primera visita", "First visit"), tono: .ok, chica: true) }
                     }
                 }
@@ -472,7 +472,7 @@ struct PantallaServicios: View {
             // Las visitas se anotan en la hoja de asistencia, que ya las recoge.
             Button(L.t("+ Registrar visita", "+ Log a visitor")) { tomandoLista = s }
                 .buttonStyle(.plain)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.sistema(size: 13, weight: .semibold))
                 .foregroundStyle(Paleta.brand)
         }
     }
@@ -488,7 +488,7 @@ struct PantallaServicios: View {
                         .foregroundStyle(Paleta.brand)
                         .cornerRadius(3)
                 }
-                .frame(height: 110)
+                .frame(height: Letra.pt(110))
             }
         }
     }
@@ -507,7 +507,7 @@ struct PantallaServicios: View {
     }
 
     private func nada(_ t: String) -> some View {
-        Text(t).font(.system(size: 13)).foregroundStyle(.secondary)
+        Text(t).font(.sistema(size: 13)).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -547,9 +547,9 @@ private struct VistaPreviaHojaCulto: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(L.t("Hoja de culto", "Service sheet"))
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.sistema(size: 13, weight: .semibold))
                     Text("\(servicio.titulo) · \(servicio.fechaLegible)")
-                        .font(.system(size: 11.5))
+                        .font(.sistema(size: 11.5))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -585,7 +585,7 @@ private struct VistaPreviaHojaCulto: View {
             }
             .background(Color.suelo)
         }
-        .frame(width: PDFExport.anchoCarta + 88, height: 720)
+        .frame(width: PDFExport.anchoCarta + 88, height: Letra.pt(720))
         .onAppear {
             let h = HojaCultoPDF(servicio: servicio)
             hoja = h

@@ -26,7 +26,7 @@ struct TablaAportantes: View {
     /// inspector»). `Table` nace en el ancho ideal de sus columnas y no las
     /// encoge, así que por debajo de esa suma las últimas quedaban fuera de la
     /// vista. `ViewThatFits` y no medir el ancho, como en `TablaMovimientos`.
-    private static let anchoCompleto: CGFloat = 300 + 120 + 120 + 140 + 4 * 17 + 32
+    private static var anchoCompleto: CGFloat { (300 + 120 + 120 + 140 + 4 * 17 + 32) * Letra.escala }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -37,7 +37,7 @@ struct TablaAportantes: View {
                 tabla(estrecha: true)
             }
             .tablaEnTarjetaMac()
-            .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, 44)))
+            .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, Letra.pt(44))))
             Spacer(minLength: 0)
         }
         .margenPantallaMac()
@@ -88,7 +88,7 @@ struct TablaAportantes: View {
                     // enterrarla en una columna aparte la esconde.
                     if a.atrasadoEnAportes {
                         Text(L.t("Atrasado", "Behind"))
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.sistema(size: 10, weight: .bold))
                             .foregroundStyle(Paleta.aviso)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
@@ -98,9 +98,9 @@ struct TablaAportantes: View {
                 }
                 // El alto de fila se fija en la primera columna: `Table` no
                 // tiene ajuste propio y la fila mide lo que su celda más alta.
-                .frame(height: max(estado.altoDeFila, 44))
+                .frame(height: max(estado.altoDeFila, Letra.pt(44)))
             }
-            .width(min: 160, ideal: estrecha ? 240 : 300)
+            .anchoTamio(min: 160, ideal: estrecha ? 240 : 300)
 
             // Ya sale en el inspector: es la que se suelta.
             if !estrecha {
@@ -108,7 +108,7 @@ struct TablaAportantes: View {
                     Text(a.congregaDesde.isEmpty ? "—" : a.congregaDesde)
                         .foregroundStyle(.secondary)
                 }
-                .width(min: 100, ideal: 120, max: 170)
+                .anchoTamio(min: 100, ideal: 120, max: 170)
             }
 
             TableColumn(L.t("Último aporte", "Last gift"), value: \.ordenUltimoAporte) { a in
@@ -118,17 +118,17 @@ struct TablaAportantes: View {
                 } ?? "—")
                 .foregroundStyle(a.ultimoAporte == nil ? .tertiary : .secondary)
             }
-            .width(min: 80, ideal: estrecha ? 90 : 120, max: 170)
+            .anchoTamio(min: 80, ideal: estrecha ? 90 : 120, max: 170)
 
             TableColumn(L.t("Total \(String(anio))", "Total \(String(anio))"), value: \.nombre) { a in
                 let t = a.total(anio: anio)
                 Text(t == 0 ? "—" : Money.fmt(t))
                     .monospacedDigit()
-                    .font(.system(size: 14, weight: t == 0 ? .regular : .bold))
+                    .font(.sistema(size: 14, weight: t == 0 ? .regular : .bold))
                     .foregroundStyle(t == 0 ? .tertiary : .primary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 100, ideal: estrecha ? 112 : 140, max: 190)
+            .anchoTamio(min: 100, ideal: estrecha ? 112 : 140, max: 190)
         }
         // **Sin rayas alternas.** `alternatesRowBackgrounds` las pinta en
         // TODO el alto de la tabla, también donde no hay datos: con dos filas
@@ -404,7 +404,7 @@ private struct HojaImportarPersonas: View {
             cabecera
             Divider()
             if case .hecho = fase {
-                ScrollView { hecho.padding(18) }.frame(maxHeight: 560)
+                ScrollView { hecho.padding(18) }.frame(maxHeight: Letra.pt(560))
             } else {
                 franja
                 Divider()
@@ -419,13 +419,13 @@ private struct HojaImportarPersonas: View {
                     .padding(.top, 16)
                     .padding(.bottom, 20)
                 }
-                .frame(maxHeight: 560)
+                .frame(maxHeight: Letra.pt(560))
                 .disabled(importando)
             }
             Divider()
             pie
         }
-        .frame(width: 640)
+        .frame(width: Letra.pt(640))
         .interactiveDismissDisabled(importando)
         .onAppear {
             guard !preparado else { return }
@@ -440,12 +440,12 @@ private struct HojaImportarPersonas: View {
     private var cabecera: some View {
         HStack(spacing: 10) {
             Text(L.t("Importar personas", "Import people"))
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.sistema(size: 13.5, weight: .semibold))
             if case .hecho = fase {} else {
                 Text("\(archivo) · " + (documento.filas.count == 1
                                          ? L.t("1 fila", "1 row")
                                          : L.t("\(documento.filas.count) filas", "\(documento.filas.count) rows")))
-                    .font(.system(size: 11.5))
+                    .font(.sistema(size: 11.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -455,12 +455,12 @@ private struct HojaImportarPersonas: View {
             Spacer(minLength: 0)
             Button(L.t("Cerrar", "Close")) { cerrar() }
                 .buttonStyle(.plain)
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(importando ? Color.secondary : Paleta.enlace)
                 .disabled(importando)
         }
         .padding(.horizontal, 16)
-        .frame(height: 46)
+        .frame(height: Letra.pt(46))
     }
 
     private var franja: some View {
@@ -476,7 +476,7 @@ private struct HojaImportarPersonas: View {
                         icono: "exclamationmark", tinta: Paleta.aviso, redondo: false)
                 .background(errores.isEmpty ? Color.clear : rellenoAviso)
         }
-        .frame(height: 40)
+        .frame(height: Letra.pt(40))
         .background(fondoFranja)
     }
 
@@ -484,17 +484,17 @@ private struct HojaImportarPersonas: View {
                              tinta: Color, redondo: Bool) -> some View {
         HStack(spacing: 9) {
             Image(systemName: icono)
-                .font(.system(size: 9.5, weight: .heavy))
+                .font(.sistema(size: 9.5, weight: .heavy))
                 .foregroundStyle(.white)
-                .frame(width: 18, height: 18)
+                .frame(width: Letra.pt(18), height: Letra.pt(18))
                 .background(n == 0 ? Color.secondary.opacity(0.35) : tinta,
                             in: RoundedRectangle(cornerRadius: redondo ? 9 : 5, style: .continuous))
             Text("\(n)")
-                .font(.system(size: 15, weight: .bold))
+                .font(.sistema(size: 15, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(n == 0 ? .tertiary : .primary)
             Text(texto)
-                .font(.system(size: 12))
+                .font(.sistema(size: 12))
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
         }
@@ -520,7 +520,7 @@ private struct HojaImportarPersonas: View {
                           "None of the \(n) rows has a name. Check which column holds the name.")
                     : L.t("Revisa las filas que se omiten, más abajo.",
                           "Check the skipped rows below.")))
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -551,21 +551,21 @@ private struct HojaImportarPersonas: View {
                     Text(campo.rotulo)
                     if campo.obligatorio { Text("*").foregroundStyle(.primary) }
                 }
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
-                .frame(width: 200, alignment: .leading)
+                .frame(width: Letra.pt(200), alignment: .leading)
                 Picker("", selection: Binding(
                     get: { mapeo[campo.clave] ?? "" },
                     set: { mapeo[campo.clave] = $0.isEmpty ? nil : $0 })) {
                     ForEach(opcionesDeColumna, id: \.valor) { o in Text(o.etiqueta).tag(o.valor) }
                 }
                 .labelsHidden()
-                .frame(minWidth: 190, maxWidth: 240, alignment: .leading)
+                .frame(minWidth: Letra.pt(190), maxWidth: Letra.pt(240), alignment: .leading)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Paleta.aviso, lineWidth: marcar ? 1.5 : 0))
                 .accessibilityLabel(campo.rotulo)
                 if aMano {
                     Text(L.t("elegida a mano", "chosen by hand"))
-                        .font(.system(size: 11))
+                        .font(.sistema(size: 11))
                         .foregroundStyle(.tertiary)
                 }
                 Spacer(minLength: 0)
@@ -591,8 +591,8 @@ private struct HojaImportarPersonas: View {
         ArmazonFila {
             HStack(spacing: 10) {
                 Image(systemName: icono).foregroundStyle(tinta)
-                Text("\(n)").font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                Text(texto).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                Text("\(n)").font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
+                Text(texto).font(.sistema(size: 12.5)).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
         }
@@ -616,7 +616,7 @@ private struct HojaImportarPersonas: View {
             if conFiltro {
                 // Título, filtro y lista, en ese orden, como en el handoff (I4).
                 Text(L.t("FILAS QUE SE OMITEN", "SKIPPED ROWS"))
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.sistema(size: 11, weight: .bold))
                     .kerning(0.5)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
@@ -636,17 +636,17 @@ private struct HojaImportarPersonas: View {
                     ArmazonFila {
                         HStack(spacing: 12) {
                             Text(L.t("Línea \(f.linea)", "Row \(f.linea)"))
-                                .font(.system(size: 11.5))
+                                .font(.sistema(size: 11.5))
                                 .monospacedDigit()
                                 .foregroundStyle(.tertiary)
-                                .frame(width: 62, alignment: .leading)
+                                .frame(width: Letra.pt(62), alignment: .leading)
                             Text(f.nombre == "—" ? L.t("(sin nombre)", "(no name)") : f.nombre)
-                                .font(.system(size: 12.5))
+                                .font(.sistema(size: 12.5))
                                 .foregroundStyle(f.nombre == "—" ? .tertiary : .primary)
                                 .lineLimit(1)
                             Spacer(minLength: 0)
                             Text(motivo(de: f))
-                                .font(.system(size: 11.5))
+                                .font(.sistema(size: 11.5))
                                 .foregroundStyle(Paleta.negativo)
                         }
                     }
@@ -655,7 +655,7 @@ private struct HojaImportarPersonas: View {
                     ArmazonFila {
                         Text(L.t("y \(filtradas.count - visibles.count) más…",
                                  "and \(filtradas.count - visibles.count) more…"))
-                            .font(.system(size: 12))
+                            .font(.sistema(size: 12))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -673,19 +673,19 @@ private struct HojaImportarPersonas: View {
             VStack(spacing: 14) {
                 VStack(spacing: 10) {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.sistema(size: 20, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
+                        .frame(width: Letra.pt(44), height: Letra.pt(44))
                         .background(Paleta.brand, in: Circle())
                     Text(n == 1 ? L.t("1 persona ya está en Tamio", "1 person is now in Tamio")
                                 : L.t("\(n) personas ya están en Tamio", "\(n) people are now in Tamio"))
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.sistema(size: 20, weight: .bold))
                         .tracking(-0.3)
                     Text(textoHecho(fuera))
-                        .font(.system(size: 13))
+                        .font(.sistema(size: 13))
                         .lineSpacing(3)
                         .foregroundStyle(.secondary)
-                        .frame(maxWidth: 440)
+                        .frame(maxWidth: Letra.pt(440))
                 }
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -697,17 +697,17 @@ private struct HojaImportarPersonas: View {
                 if puedeAportes {
                     HStack(spacing: 14) {
                         Image(systemName: "dollarsign")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.sistema(size: 14, weight: .bold))
                             .foregroundStyle(Paleta.brand)
-                            .frame(width: 30, height: 30)
+                            .frame(width: Letra.pt(30), height: Letra.pt(30))
                             .background(Paleta.brandFill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L.t("Trae también los aportes de años anteriores",
                                      "Also bring in gifts from past years"))
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.sistema(size: 13, weight: .semibold))
                             Text(L.t("Así los informes y las constancias anuales salen completos desde hoy.",
                                      "So reports and annual statements are complete from today."))
-                                .font(.system(size: 11.5))
+                                .font(.sistema(size: 11.5))
                                 .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
@@ -729,7 +729,7 @@ private struct HojaImportarPersonas: View {
                          + Text(L.t("Ahora no hay internet. Ya están en Tamio y subirán solas cuando vuelva la conexión.",
                                     "There’s no internet right now. They’re already in Tamio and will upload on their own when you’re back online."))
                             .foregroundColor(.secondary))
-                            .font(.system(size: 12))
+                            .font(.sistema(size: 12))
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
@@ -765,7 +765,7 @@ private struct HojaImportarPersonas: View {
         case .revisar:
             HStack(spacing: 9) {
                 Text(L.t("Esc cierra · ⌘S importa", "Esc closes · ⌘S imports"))
-                    .font(.system(size: 11.5))
+                    .font(.sistema(size: 11.5))
                     .foregroundStyle(.tertiary)
                 Spacer(minLength: 0)
                 Button(L.t("Cancelar", "Cancel")) { cerrar() }
@@ -787,24 +787,24 @@ private struct HojaImportarPersonas: View {
                 }
             }
             .padding(.horizontal, 16)
-            .frame(height: 54)
+            .frame(height: Letra.pt(54))
 
         case .importando(let hechas, let de):
             HStack(spacing: 14) {
                 Text(de == 1 ? L.t("Importando 1 persona…", "Importing 1 person…")
                              : L.t("Importando \(de) personas…", "Importing \(de) people…"))
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .fixedSize()
                 ProgressView(value: Double(hechas), total: Double(max(de, 1)))
                     .progressViewStyle(.linear)
                     .tint(Paleta.brand)
                 Text("\(hechas) / \(de)")
-                    .font(.system(size: 12))
+                    .font(.sistema(size: 12))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 16)
-            .frame(height: 54)
+            .frame(height: Letra.pt(54))
 
         case .hecho:
             HStack(spacing: 9) {
@@ -816,7 +816,7 @@ private struct HojaImportarPersonas: View {
                         viendoOmitidas = true
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(Paleta.enlace)
                 }
                 Spacer(minLength: 0)
@@ -836,7 +836,7 @@ private struct HojaImportarPersonas: View {
                 .tint(Paleta.brand)
             }
             .padding(.horizontal, 16)
-            .frame(height: 54)
+            .frame(height: Letra.pt(54))
         }
     }
 
@@ -956,13 +956,13 @@ private struct HojaImportarAportes: View {
                     .padding(.top, 16)
                     .padding(.bottom, 20)
                 }
-                .frame(maxHeight: 520)
+                .frame(maxHeight: Letra.pt(520))
                 .disabled(importando)
             }
             Divider()
             pie
         }
-        .frame(width: 640)
+        .frame(width: Letra.pt(640))
         .interactiveDismissDisabled(importando)
         .onAppear {
             guard !preparado else { return }
@@ -974,12 +974,12 @@ private struct HojaImportarAportes: View {
     private var cabecera: some View {
         HStack(spacing: 10) {
             Text(L.t("Importar aportes", "Import gifts"))
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.sistema(size: 13.5, weight: .semibold))
             if case .hecho = fase {} else {
                 Text("\(archivo) · " + (documento.filas.count == 1
                                          ? L.t("1 fila", "1 row")
                                          : L.t("\(documento.filas.count) filas", "\(documento.filas.count) rows")))
-                    .font(.system(size: 11.5))
+                    .font(.sistema(size: 11.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -989,12 +989,12 @@ private struct HojaImportarAportes: View {
             Spacer(minLength: 0)
             Button(L.t("Cerrar", "Close")) { cerrar() }
                 .buttonStyle(.plain)
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(importando ? Color.secondary : Paleta.enlace)
                 .disabled(importando)
         }
         .padding(.horizontal, 16)
-        .frame(height: 46)
+        .frame(height: Letra.pt(46))
     }
 
     /// El total a la izquierda y el reparto por año a la derecha (M5).
@@ -1004,17 +1004,17 @@ private struct HojaImportarAportes: View {
         return HStack(alignment: .center, spacing: 22) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L.t("SE VA A SUMAR", "WILL BE ADDED"))
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.sistema(size: 11, weight: .bold))
                     .kerning(0.5)
                     .foregroundStyle(.secondary)
                 Text(Money.fmt(total))
-                    .font(.system(size: 26, weight: .bold))
+                    .font(.sistema(size: 26, weight: .bold))
                     .tracking(-0.5)
                     .monospacedDigit()
                     .foregroundStyle(nuevos.isEmpty ? .tertiary : .primary)
                 Text(nuevos.count == 1 ? L.t("1 aporte nuevo", "1 new gift")
                                        : L.t("\(nuevos.count) aportes nuevos", "\(nuevos.count) new gifts"))
-                    .font(.system(size: 12))
+                    .font(.sistema(size: 12))
                     .foregroundStyle(.secondary)
             }
             .fixedSize()
@@ -1022,10 +1022,10 @@ private struct HojaImportarAportes: View {
                 ForEach(anios, id: \.anio) { a in
                     HStack(spacing: 10) {
                         Text(String(a.anio))
-                            .font(.system(size: 12))
+                            .font(.sistema(size: 12))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
-                            .frame(width: 40, alignment: .leading)
+                            .frame(width: Letra.pt(40), alignment: .leading)
                         GeometryReader { g in
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Paleta.brandFill)
@@ -1033,11 +1033,11 @@ private struct HojaImportarAportes: View {
                                     .frame(width: g.size.width * CGFloat(a.monto) / CGFloat(max(mayor, 1)))
                             }
                         }
-                        .frame(height: 6)
+                        .frame(height: Letra.pt(6))
                         Text(Money.fmt(a.monto))
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.sistema(size: 12, weight: .semibold))
                             .monospacedDigit()
-                            .frame(width: 104, alignment: .trailing)
+                            .frame(width: Letra.pt(104), alignment: .trailing)
                     }
                 }
             }
@@ -1066,9 +1066,9 @@ private struct HojaImportarAportes: View {
                     Text(campo.rotulo)
                     if campo.obligatorio { Text("*").foregroundStyle(.primary) }
                 }
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
-                .frame(width: 200, alignment: .leading)
+                .frame(width: Letra.pt(200), alignment: .leading)
                 Picker("", selection: Binding(
                     get: { mapeo[campo.clave] ?? "" },
                     set: { mapeo[campo.clave] = $0.isEmpty ? nil : $0 })) {
@@ -1076,7 +1076,7 @@ private struct HojaImportarAportes: View {
                     ForEach(documento.encabezados.filter { !$0.isEmpty }, id: \.self) { Text($0).tag($0) }
                 }
                 .labelsHidden()
-                .frame(minWidth: 190, maxWidth: 240, alignment: .leading)
+                .frame(minWidth: Letra.pt(190), maxWidth: Letra.pt(240), alignment: .leading)
                 .accessibilityLabel(campo.rotulo)
                 Spacer(minLength: 0)
             }
@@ -1087,8 +1087,8 @@ private struct HojaImportarAportes: View {
         ArmazonFila {
             HStack(spacing: 10) {
                 Image(systemName: icono).foregroundStyle(tinta)
-                Text("\(n)").font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                Text(texto).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                Text("\(n)").font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
+                Text(texto).font(.sistema(size: 12.5)).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
         }
@@ -1104,20 +1104,20 @@ private struct HojaImportarAportes: View {
                 ArmazonFila {
                     HStack(spacing: 12) {
                         Text(L.t("Línea \(f.linea)", "Row \(f.linea)"))
-                            .font(.system(size: 11.5)).monospacedDigit()
+                            .font(.sistema(size: 11.5)).monospacedDigit()
                             .foregroundStyle(.tertiary)
-                            .frame(width: 62, alignment: .leading)
+                            .frame(width: Letra.pt(62), alignment: .leading)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(f.aportante.isEmpty ? L.t("(sin nombre)", "(no name)") : f.aportante)
-                                .font(.system(size: 12.5))
+                                .font(.sistema(size: 12.5))
                                 .lineLimit(1)
                             Text("\(f.fecha) · \(f.monto)")
-                                .font(.system(size: 11)).monospacedDigit()
+                                .font(.sistema(size: 11)).monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
                         if case .error(let m) = f.destino {
-                            Text(m).font(.system(size: 11.5)).foregroundStyle(Paleta.negativo)
+                            Text(m).font(.sistema(size: 11.5)).foregroundStyle(Paleta.negativo)
                         }
                     }
                     .padding(.vertical, 4)
@@ -1126,7 +1126,7 @@ private struct HojaImportarAportes: View {
             if errores.count > 50 {
                 ArmazonFila {
                     Text(L.t("y \(errores.count - 50) más…", "and \(errores.count - 50) more…"))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 12)).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -1139,18 +1139,18 @@ private struct HojaImportarAportes: View {
             VStack(spacing: 14) {
                 VStack(spacing: 10) {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.sistema(size: 20, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
+                        .frame(width: Letra.pt(44), height: Letra.pt(44))
                         .background(Paleta.brand, in: Circle())
                     Text(n == 1 ? L.t("1 aporte registrado", "1 gift recorded")
                                 : L.t("\(n) aportes registrados", "\(n) gifts recorded"))
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.sistema(size: 20, weight: .bold))
                         .tracking(-0.3)
                     Text(textoHecho(suma, anios))
-                        .font(.system(size: 13)).lineSpacing(3)
+                        .font(.sistema(size: 13)).lineSpacing(3)
                         .foregroundStyle(.secondary)
-                        .frame(maxWidth: 440)
+                        .frame(maxWidth: Letra.pt(440))
                 }
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1163,7 +1163,7 @@ private struct HojaImportarAportes: View {
                          + Text(L.t("Ahora no hay internet. Ya están en Tamio y subirán solas cuando vuelva la conexión.",
                                     "There’s no internet right now. They’re already in Tamio and will upload on their own when you’re back online."))
                             .foregroundColor(.secondary))
-                            .font(.system(size: 12))
+                            .font(.sistema(size: 12))
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
@@ -1191,7 +1191,7 @@ private struct HojaImportarAportes: View {
         case .revisar:
             HStack(spacing: 9) {
                 Text(L.t("Esc cierra · ⌘S importa", "Esc closes · ⌘S imports"))
-                    .font(.system(size: 11.5)).foregroundStyle(.tertiary)
+                    .font(.sistema(size: 11.5)).foregroundStyle(.tertiary)
                 Spacer(minLength: 0)
                 Button(L.t("Cancelar", "Cancel")) { cerrar() }
                     .keyboardShortcut(.cancelAction)
@@ -1213,23 +1213,23 @@ private struct HojaImportarAportes: View {
                 }
             }
             .padding(.horizontal, 16)
-            .frame(height: 54)
+            .frame(height: Letra.pt(54))
 
         case .importando(let hechas, let de):
             HStack(spacing: 14) {
                 Text(de == 1 ? L.t("Importando 1 aporte…", "Importing 1 gift…")
                              : L.t("Importando \(de) aportes…", "Importing \(de) gifts…"))
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .fixedSize()
                 ProgressView(value: Double(hechas), total: Double(max(de, 1)))
                     .progressViewStyle(.linear)
                     .tint(Paleta.brand)
                 Text("\(hechas) / \(de)")
-                    .font(.system(size: 12)).monospacedDigit()
+                    .font(.sistema(size: 12)).monospacedDigit()
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 16)
-            .frame(height: 54)
+            .frame(height: Letra.pt(54))
 
         case .hecho:
             HStack(spacing: 9) {
@@ -1249,7 +1249,7 @@ private struct HojaImportarAportes: View {
                 .tint(Paleta.brand)
             }
             .padding(.horizontal, 16)
-            .frame(height: 54)
+            .frame(height: Letra.pt(54))
         }
     }
 
@@ -1385,13 +1385,13 @@ private struct HojaImportarMovimientosMac: View {
                     .padding(.top, 16)
                     .padding(.bottom, 20)
                 }
-                .frame(maxHeight: 520)
+                .frame(maxHeight: Letra.pt(520))
                 .disabled(importando)
             }
             Divider()
             pie
         }
-        .frame(width: 640)
+        .frame(width: Letra.pt(640))
         .interactiveDismissDisabled(importando)
         .onAppear {
             guard !preparado else { return }
@@ -1414,12 +1414,12 @@ private struct HojaImportarMovimientosMac: View {
     private var cabecera: some View {
         HStack(spacing: 10) {
             Text(L.t("Importar movimientos", "Import transactions"))
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.sistema(size: 13.5, weight: .semibold))
             if case .hecho = fase {} else {
                 Text("\(archivo) · " + (documento.filas.count == 1
                                          ? L.t("1 fila", "1 row")
                                          : L.t("\(documento.filas.count) filas", "\(documento.filas.count) rows")))
-                    .font(.system(size: 11.5))
+                    .font(.sistema(size: 11.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -1429,12 +1429,12 @@ private struct HojaImportarMovimientosMac: View {
             Spacer(minLength: 0)
             Button(L.t("Cerrar", "Close")) { cerrar() }
                 .buttonStyle(.plain)
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(importando ? Color.secondary : Paleta.enlace)
                 .disabled(importando)
         }
         .padding(.horizontal, 16)
-        .frame(height: 46)
+        .frame(height: Letra.pt(46))
     }
 
     /// Lo que entra y lo que sale, y entre qué fechas.
@@ -1451,9 +1451,9 @@ private struct HojaImportarMovimientosMac: View {
             if let d = analisis?.primeraFecha, let h = analisis?.ultimaFecha {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(L.t("FECHAS", "DATES"))
-                        .font(.system(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+                        .font(.sistema(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
                     Text("\(Fechas.corta(d)) – \(Fechas.corta(h))")
-                        .font(.system(size: 13)).monospacedDigit()
+                        .font(.sistema(size: 13)).monospacedDigit()
                 }
             }
         }
@@ -1466,11 +1466,11 @@ private struct HojaImportarMovimientosMac: View {
                        vacio: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(titulo)
-                .font(.system(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+                .font(.sistema(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
             Text(valor)
-                .font(.system(size: 24, weight: .bold)).tracking(-0.5).monospacedDigit()
+                .font(.sistema(size: 24, weight: .bold)).tracking(-0.5).monospacedDigit()
                 .foregroundStyle(vacio ? AnyShapeStyle(.tertiary) : AnyShapeStyle(tinta))
-            Text(cuantos).font(.system(size: 12)).foregroundStyle(.secondary)
+            Text(cuantos).font(.sistema(size: 12)).foregroundStyle(.secondary)
         }
         .fixedSize()
     }
@@ -1482,9 +1482,9 @@ private struct HojaImportarMovimientosMac: View {
                     Text(campo.rotulo)
                     if campo.obligatorio { Text("*").foregroundStyle(.primary) }
                 }
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
-                .frame(width: 200, alignment: .leading)
+                .frame(width: Letra.pt(200), alignment: .leading)
                 Picker("", selection: Binding(
                     get: { mapeo[campo.clave] ?? "" },
                     set: { nueva in
@@ -1498,7 +1498,7 @@ private struct HojaImportarMovimientosMac: View {
                     ForEach(documento.encabezados.filter { !$0.isEmpty }, id: \.self) { Text($0).tag($0) }
                 }
                 .labelsHidden()
-                .frame(minWidth: 190, maxWidth: 240, alignment: .leading)
+                .frame(minWidth: Letra.pt(190), maxWidth: Letra.pt(240), alignment: .leading)
                 .accessibilityLabel(campo.rotulo)
                 Spacer(minLength: 0)
             }
@@ -1519,7 +1519,7 @@ private struct HojaImportarMovimientosMac: View {
                             Text(L.t("Día/mes", "Day/month")).tag(OrdenDeFecha.diaMes)
                             Text(L.t("Mes/día", "Month/day")).tag(OrdenDeFecha.mesDia)
                         }
-                        .pickerStyle(.segmented).labelsHidden().frame(width: 260)
+                        .pickerStyle(.segmented).labelsHidden().frame(width: Letra.pt(260))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -1539,7 +1539,7 @@ private struct HojaImportarMovimientosMac: View {
                             Text(L.t("Ingresos", "Income")).tag(TipoMovimiento?.some(.ingreso))
                             Text(L.t("Gastos", "Expenses")).tag(TipoMovimiento?.some(.gasto))
                         }
-                        .pickerStyle(.segmented).labelsHidden().frame(width: 320)
+                        .pickerStyle(.segmented).labelsHidden().frame(width: Letra.pt(320))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -1553,12 +1553,12 @@ private struct HojaImportarMovimientosMac: View {
                         ArmazonFila {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(c.nombre).font(.system(size: 12.5))
+                                    Text(c.nombre).font(.sistema(size: 12.5))
                                     Text((c.tipo == .ingreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense"))
                                          + " · " + (c.filas == 1 ? L.t("1 fila", "1 row") : L.t("\(c.filas) filas", "\(c.filas) rows")))
-                                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                                        .font(.sistema(size: 11)).foregroundStyle(.secondary)
                                 }
-                                .frame(width: 200, alignment: .leading)
+                                .frame(width: Letra.pt(200), alignment: .leading)
                                 Picker("", selection: Binding(
                                     get: { equivalencias[clave] ?? "" },
                                     set: { equivalencias[clave] = $0.isEmpty ? nil : $0 })) {
@@ -1566,7 +1566,7 @@ private struct HojaImportarMovimientosMac: View {
                                     ForEach(Catalogos.categorias(c.tipo), id: \.self) { Text($0).tag($0) }
                                 }
                                 .labelsHidden()
-                                .frame(minWidth: 190, maxWidth: 240, alignment: .leading)
+                                .frame(minWidth: Letra.pt(190), maxWidth: Letra.pt(240), alignment: .leading)
                                 Spacer(minLength: 0)
                             }
                         }
@@ -1583,7 +1583,7 @@ private struct HojaImportarMovimientosMac: View {
                         Toggle(isOn: $ajustarApertura) {
                             Text(L.t("Ajustar el saldo de apertura: \(Money.fmt(actual)) → \(Money.fmt(nueva))",
                                      "Adjust the opening balance: \(Money.fmt(actual)) → \(Money.fmt(nueva))"))
-                                .font(.system(size: 12.5)).monospacedDigit()
+                                .font(.sistema(size: 12.5)).monospacedDigit()
                         }
                         .toggleStyle(.checkbox)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1597,8 +1597,8 @@ private struct HojaImportarMovimientosMac: View {
         ArmazonFila {
             HStack(spacing: 10) {
                 Image(systemName: icono).foregroundStyle(tinta)
-                Text("\(n)").font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                Text(texto).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                Text("\(n)").font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
+                Text(texto).font(.sistema(size: 12.5)).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
         }
@@ -1612,20 +1612,20 @@ private struct HojaImportarMovimientosMac: View {
                 ArmazonFila {
                     HStack(spacing: 12) {
                         Text(L.t("Línea \(f.linea)", "Row \(f.linea)"))
-                            .font(.system(size: 11.5)).monospacedDigit()
+                            .font(.sistema(size: 11.5)).monospacedDigit()
                             .foregroundStyle(.tertiary)
-                            .frame(width: 62, alignment: .leading)
+                            .frame(width: Letra.pt(62), alignment: .leading)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(f.concepto.isEmpty ? (f.categoria.isEmpty ? L.t("(sin concepto)", "(no description)") : f.categoria) : f.concepto)
-                                .font(.system(size: 12.5))
+                                .font(.sistema(size: 12.5))
                                 .lineLimit(1)
                             Text([f.fecha, f.monto].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.system(size: 11)).monospacedDigit()
+                                .font(.sistema(size: 11)).monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
                         if case .error(let m) = f.destino {
-                            Text(m).font(.system(size: 11.5)).foregroundStyle(Paleta.negativo)
+                            Text(m).font(.sistema(size: 11.5)).foregroundStyle(Paleta.negativo)
                         }
                     }
                     .padding(.vertical, 4)
@@ -1634,7 +1634,7 @@ private struct HojaImportarMovimientosMac: View {
             if errores.count > 50 {
                 ArmazonFila {
                     Text(L.t("y \(errores.count - 50) más…", "and \(errores.count - 50) more…"))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 12)).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -1647,18 +1647,18 @@ private struct HojaImportarMovimientosMac: View {
             VStack(spacing: 14) {
                 VStack(spacing: 10) {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.sistema(size: 20, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
+                        .frame(width: Letra.pt(44), height: Letra.pt(44))
                         .background(Paleta.brand, in: Circle())
                     Text(n == 1 ? L.t("1 movimiento registrado", "1 transaction recorded")
                                 : L.t("\(n) movimientos registrados", "\(n) transactions recorded"))
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.sistema(size: 20, weight: .bold))
                         .tracking(-0.3)
                     Text(resumenHecho)
-                        .font(.system(size: 13)).lineSpacing(3)
+                        .font(.sistema(size: 13)).lineSpacing(3)
                         .foregroundStyle(.secondary)
-                        .frame(maxWidth: 440)
+                        .frame(maxWidth: Letra.pt(440))
                 }
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1671,7 +1671,7 @@ private struct HojaImportarMovimientosMac: View {
                          + Text(L.t("Ahora no hay internet. Ya están en Tamio y subirán solas cuando vuelva la conexión.",
                                     "There’s no internet right now. They’re already in Tamio and will upload on their own when you’re back online."))
                             .foregroundColor(.secondary))
-                            .font(.system(size: 12))
+                            .font(.sistema(size: 12))
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
@@ -1688,7 +1688,7 @@ private struct HojaImportarMovimientosMac: View {
         case .revisar:
             HStack(spacing: 9) {
                 Text(L.t("Esc cierra · ⌘S importa", "Esc closes · ⌘S imports"))
-                    .font(.system(size: 11.5)).foregroundStyle(.tertiary)
+                    .font(.sistema(size: 11.5)).foregroundStyle(.tertiary)
                 Spacer(minLength: 0)
                 Button(L.t("Cancelar", "Cancel")) { cerrar() }
                     .keyboardShortcut(.cancelAction)
@@ -1710,23 +1710,23 @@ private struct HojaImportarMovimientosMac: View {
                 }
             }
             .padding(.horizontal, 16)
-            .frame(height: 54)
+            .frame(height: Letra.pt(54))
 
         case .importando(let hechas, let de):
             HStack(spacing: 14) {
                 Text(de == 1 ? L.t("Importando 1 movimiento…", "Importing 1 transaction…")
                              : L.t("Importando \(de) movimientos…", "Importing \(de) transactions…"))
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .fixedSize()
                 ProgressView(value: Double(hechas), total: Double(max(de, 1)))
                     .progressViewStyle(.linear)
                     .tint(Paleta.brand)
                 Text("\(hechas) / \(de)")
-                    .font(.system(size: 12)).monospacedDigit()
+                    .font(.sistema(size: 12)).monospacedDigit()
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 16)
-            .frame(height: 54)
+            .frame(height: Letra.pt(54))
 
         case .hecho:
             HStack(spacing: 9) {
@@ -1746,7 +1746,7 @@ private struct HojaImportarMovimientosMac: View {
                 .tint(Paleta.brand)
             }
             .padding(.horizontal, 16)
-            .frame(height: 54)
+            .frame(height: Letra.pt(54))
         }
     }
 
@@ -1761,11 +1761,11 @@ private struct HojaImportarMovimientosMac: View {
                 ArmazonFila {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(f.nombre).font(.system(size: 12.5))
+                            Text(f.nombre).font(.sistema(size: 12.5))
                             Text(f.filas == 1 ? L.t("1 fila", "1 row") : L.t("\(f.filas) filas", "\(f.filas) rows"))
-                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                                .font(.sistema(size: 11)).foregroundStyle(.secondary)
                         }
-                        .frame(width: 200, alignment: .leading)
+                        .frame(width: Letra.pt(200), alignment: .leading)
                         Picker("", selection: Binding(get: { decisionesFondo[f.id] ?? porOmision },
                                                       set: { decisionesFondo[f.id] = $0 })) {
                             Text(L.t("Crear «\(f.nombre)» · libre", "Create “\(f.nombre)” · unrestricted"))
@@ -1780,9 +1780,9 @@ private struct HojaImportarMovimientosMac: View {
                             }
                         }
                         .labelsHidden()
-                        .frame(minWidth: 190, maxWidth: 260, alignment: .leading)
+                        .frame(minWidth: Letra.pt(190), maxWidth: Letra.pt(260), alignment: .leading)
                         if f.propuesto != nil && decisionesFondo[f.id] == nil {
-                            Text(L.t("propuesto", "suggested")).font(.system(size: 11)).foregroundStyle(.secondary)
+                            Text(L.t("propuesto", "suggested")).font(.sistema(size: 11)).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
                     }
@@ -1876,7 +1876,7 @@ struct HojaConstanciasMac: View {
                         Picker("", selection: $anio) {
                             ForEach(anios, id: \.self) { Text(String($0)).tag($0) }
                         }
-                        .labelsHidden().frame(width: 120)
+                        .labelsHidden().frame(width: Letra.pt(120))
                         Spacer(minLength: 0)
                     }
                 }
@@ -1925,7 +1925,7 @@ struct HojaConstanciasMac: View {
                       : L.t("\(sinDireccion) aportantes no tienen dirección: su constancia sale sin ella.",
                             "\(sinDireccion) contributors have no address: their statements go out without it."),
                       systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12)).foregroundStyle(Paleta.aviso)
+                    .font(.sistema(size: 12)).foregroundStyle(Paleta.aviso)
                     .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }

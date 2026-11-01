@@ -25,7 +25,7 @@ struct TablaDepositos: View {
     /// inspector»). `Table` nace en el ancho ideal de sus columnas y no las
     /// encoge, así que por debajo de esa suma las últimas quedaban fuera de la
     /// vista. `ViewThatFits` y no medir el ancho, como en `TablaMovimientos`.
-    private static let anchoCompleto: CGFloat = 48 + 300 + 140 + 108 + 136 + 140 + 6 * 17 + 32
+    private static var anchoCompleto: CGFloat { (48 + 300 + 140 + 108 + 136 + 140 + 6 * 17 + 32) * Letra.escala }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -36,7 +36,7 @@ struct TablaDepositos: View {
                 tabla(estrecha: true)
             }
             .tablaEnTarjetaMac()
-            .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, 50)))
+            .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, Letra.pt(50))))
             Spacer(minLength: 0)
         }
         .margenPantallaMac()
@@ -79,9 +79,9 @@ struct TablaDepositos: View {
                 }
                 // El alto de fila se fija en la primera columna: `Table` no
                 // tiene ajuste propio y la fila mide lo que su celda más alta.
-                .frame(height: max(estado.altoDeFila, 50))
+                .frame(height: max(estado.altoDeFila, Letra.pt(50)))
             }
-            .width(min: 44, ideal: 48, max: 56)
+            .anchoTamio(min: 44, ideal: 48, max: 56)
 
             TableColumn(L.t("Cuenta", "Bank account"), value: \.registro.cuenta) { c in
                 CeldaPrincipalMac(
@@ -91,7 +91,7 @@ struct TablaDepositos: View {
                     titulo: c.registro.cuenta.isEmpty ? "—" : c.registro.cuenta,
                     detalle: c.titulo)
             }
-            .width(min: 160, ideal: estrecha ? 220 : 300)
+            .anchoTamio(min: 160, ideal: estrecha ? 220 : 300)
 
             // Los folios ya salen en el inspector: es la que se suelta.
             if !estrecha {
@@ -101,7 +101,7 @@ struct TablaDepositos: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                .width(min: 110, ideal: 140, max: 200)
+                .anchoTamio(min: 110, ideal: 140, max: 200)
             }
 
             TableColumn(L.t("Partidas", "Items"), value: \.cuantosMovimientos) { c in
@@ -110,29 +110,29 @@ struct TablaDepositos: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 56, ideal: estrecha ? 64 : 108, max: 150)
+            .anchoTamio(min: 56, ideal: estrecha ? 64 : 108, max: 150)
 
             TableColumn(L.t("Estado", "Status"), value: \.ordenDeEstado) { c in
                 let (texto, tinta) = c.pastilla
                 PildoraMac(texto: texto, tono: tinta == Paleta.aviso ? .aviso : .ok)
             }
-            .width(min: 104, ideal: estrecha ? 118 : 136, max: 190)
+            .anchoTamio(min: 104, ideal: estrecha ? 118 : 136, max: 190)
 
             if marcas.hayBanco && Permisos.vigentes(sesion).veBanco {
                 TableColumn(L.t("Banco", "Bank")) { c in
                     let d = c.deposito?.id ?? ""
                     CeldaBancoMac(linea: marcas.vistos[d], sinLlegar: marcas.sinLlegar.contains(d))
                 }
-                .width(min: 70, ideal: 90, max: 130)
+                .anchoTamio(min: 70, ideal: 90, max: 130)
             }
 
             TableColumn(L.t("Monto", "Amount"), value: \.suma) { c in
                 Text(Money.fmt(c.suma))
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.sistema(size: 14, weight: .bold))
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 100, ideal: estrecha ? 112 : 140, max: 190)
+            .anchoTamio(min: 100, ideal: estrecha ? 112 : 140, max: 190)
         }
         // **Sin rayas alternas.** `alternatesRowBackgrounds` las pinta en
         // TODO el alto de la tabla, también donde no hay datos: con dos filas
@@ -175,7 +175,7 @@ private struct VistaPreviaCorteMac: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Text(L.t("Vista previa PDF · \(corte.titulo)", "PDF preview · \(corte.titulo)"))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.sistema(size: 13, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Button {
@@ -209,7 +209,7 @@ private struct VistaPreviaCorteMac: View {
             .background(Color.suelo)
         }
         // El ancho de la carta más sus márgenes: la hoja nunca se recorta.
-        .frame(minWidth: PDFExport.anchoCarta + 56 + 40, idealWidth: 760,
+        .frame(minWidth: PDFExport.anchoCarta + 56 + 40, idealWidth: Letra.pt(760),
                minHeight: 560, idealHeight: 820)
     }
 

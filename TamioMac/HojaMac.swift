@@ -63,26 +63,26 @@ struct HojaMac<C: View>: View {
                 .padding(.top, 16)
                 .padding(.bottom, 20)
             }
-            .frame(maxHeight: 620)
+            .frame(maxHeight: Letra.pt(620))
 
             Divider()
             pie
         }
-        .frame(width: 640)
+        .frame(width: Letra.pt(640))
     }
 
     private var cabecera: some View {
         HStack(spacing: 10) {
             Text(titulo)
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.sistema(size: 13.5, weight: .semibold))
             Spacer(minLength: 0)
             Button(L.t("Cerrar", "Close")) { cerrar() }
                 .buttonStyle(.plain)
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(Paleta.enlace)
         }
         .padding(.horizontal, 16)
-        .frame(height: 46)
+        .frame(height: Letra.pt(46))
     }
 
     /// **El aviso nombra lo que falta, no dice "faltan campos".** Las palabras
@@ -97,7 +97,7 @@ struct HojaMac<C: View>: View {
                  ? L.t("Falta \(faltan[0]).", "Missing \(faltan[0]).")
                  : L.t("Faltan \(listaDeFaltan(y: " y ")).",
                        "Missing \(listaDeFaltan(y: " and "))."))
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -117,7 +117,7 @@ struct HojaMac<C: View>: View {
     private var pie: some View {
         HStack(spacing: 9) {
             Text(L.t("Esc cierra · ⌘S guarda", "Esc closes · ⌘S saves"))
-                .font(.system(size: 11.5))
+                .font(.sistema(size: 11.5))
                 .foregroundStyle(.tertiary)
             Spacer(minLength: 0)
             Button(L.t("Cancelar", "Cancel")) { cerrar() }
@@ -134,7 +134,7 @@ struct HojaMac<C: View>: View {
             .tint(Paleta.brand)
         }
         .padding(.horizontal, 16)
-        .frame(height: 54)
+        .frame(height: Letra.pt(54))
     }
 }
 
@@ -155,7 +155,7 @@ struct SeccionHoja<C: View>: View {
             // entre él y la tarjeta (el filtro por motivo de la importación).
             if !titulo.isEmpty {
                 Text(titulo)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.sistema(size: 11, weight: .bold))
                     .kerning(0.5)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
@@ -169,7 +169,7 @@ struct SeccionHoja<C: View>: View {
 
             if let nota {
                 Text(nota)
-                    .font(.system(size: 11.5))
+                    .font(.sistema(size: 11.5))
                     .foregroundStyle(.secondary)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -208,9 +208,9 @@ struct RotuloFila: View {
     let texto: String
     var body: some View {
         Text(texto)
-            .font(.system(size: 12.5))
+            .font(.sistema(size: 12.5))
             .foregroundStyle(.secondary)
-            .frame(width: 200, alignment: .leading)
+            .frame(width: Letra.pt(200), alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -286,14 +286,14 @@ struct FilaNumero: View {
         ArmazonFila {
             HStack(spacing: 12) {
                 Text(rotulo)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 TextField("", text: $valor, prompt: Text("0"))
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.trailing)
                     .monospacedDigit()
-                    .frame(width: 96)
+                    .frame(width: Letra.pt(96))
                     .accessibilityLabel(rotulo)
             }
         }
@@ -311,10 +311,10 @@ struct FilaInterruptor: View {
         ArmazonFila {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(rotulo).font(.system(size: 13))
+                    Text(rotulo).font(.sistema(size: 13))
                     if let sub {
                         Text(sub)
-                            .font(.system(size: 11.5))
+                            .font(.sistema(size: 11.5))
                             .foregroundStyle(.tertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -344,7 +344,7 @@ struct FilaArea: View {
         ArmazonFila(alto: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(rotulo)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(.secondary)
                 TextField("", text: $valor,
                           prompt: marcador.isEmpty ? nil : Text(marcador),
@@ -379,14 +379,14 @@ struct FilaFichas: View {
         ArmazonFila(alto: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(rotulo)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(.secondary)
 
                 if !valores.isEmpty {
                     FlowLayout(spacing: 6) {
                         ForEach(Array(valores.enumerated()), id: \.offset) { i, v in
                             HStack(spacing: 7) {
-                                Text(v).font(.system(size: 12))
+                                Text(v).font(.sistema(size: 12))
                                 Button {
                                     valores.remove(at: i)
                                 } label: {

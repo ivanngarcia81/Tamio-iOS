@@ -132,7 +132,7 @@ struct PildoraMac: View {
 
     var body: some View {
         Text(texto)
-            .font(.system(size: chica ? 11 : 12, weight: .semibold))
+            .font(.sistema(size: chica ? 11 : 12, weight: .semibold))
             .foregroundStyle(tono.tinta)
             .lineLimit(1)
             .padding(.horizontal, chica ? 8 : 9).padding(.vertical, chica ? 2 : 3)
@@ -154,12 +154,12 @@ struct DiaMac: View {
         if enUTC { f.timeZone = TimeZone(identifier: "UTC") }
         return VStack(spacing: 0) {
             Text(f.string(from: fecha).uppercased().replacingOccurrences(of: ".", with: ""))
-                .font(.system(size: 10, weight: .bold)).kerning(0.3)
+                .font(.sistema(size: 10, weight: .bold)).kerning(0.3)
                 .foregroundStyle(.secondary)
             Text("\(cal.component(.day, from: fecha))")
-                .font(.system(size: 20, weight: .bold)).monospacedDigit()
+                .font(.sistema(size: 20, weight: .bold)).monospacedDigit()
         }
-        .frame(width: 40)
+        .frame(width: Letra.pt(40))
     }
 }
 
@@ -199,22 +199,22 @@ struct CeldaPrincipalMac: View {
                         vistaGlifo
                     }
                 }
-                .frame(width: 30, height: 30)
+                .frame(width: Letra.pt(30), height: Letra.pt(30))
                 .accessibilityHidden(true)
             } else if glifo != nil {
                 vistaGlifo
             } else if let ini = iniciales {
                 Text(ini)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.sistema(size: 12, weight: .bold))
                     .foregroundStyle(inicialesActivas ? Paleta.brand : .secondary)
-                    .frame(width: 30, height: 30)
+                    .frame(width: Letra.pt(30), height: Letra.pt(30))
                     .background(inicialesActivas ? Paleta.brandFill : Color.primary.opacity(0.06), in: Circle())
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(titulo).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Text(titulo).font(.sistema(size: 14, weight: .semibold)).lineLimit(1)
                 if !detalle.isEmpty {
                     Text(detalle)
-                        .font(detalleMono ? .system(size: 12, design: .monospaced) : .system(size: 12))
+                        .font(detalleMono ? .sistema(size: 12, design: .monospaced) : .sistema(size: 12))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -226,9 +226,9 @@ struct CeldaPrincipalMac: View {
     private var vistaGlifo: some View {
         if let g = glifo {
             Image(systemName: g.simbolo)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.sistema(size: 13, weight: .semibold))
                 .foregroundStyle(g.tinta)
-                .frame(width: 30, height: 30)
+                .frame(width: Letra.pt(30), height: Letra.pt(30))
                 .background(g.relleno, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
     }
@@ -271,15 +271,15 @@ struct FranjaKPIMac: View {
 
     private func tarjeta(_ k: KPIMac) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(k.rotulo).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+            Text(k.rotulo).font(.sistema(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 .lineLimit(1)
                 .fixedSize(horizontal: enteros, vertical: false)
             Text(k.valor)
-                .font(.system(size: 24, weight: .bold)).kerning(-0.5).monospacedDigit()
+                .font(.sistema(size: 24, weight: .bold)).kerning(-0.5).monospacedDigit()
                 .foregroundStyle(k.color)
                 .lineLimit(1).minimumScaleFactor(0.6)
             if let d = k.detalle {
-                Text(d).font(.system(size: 12)).foregroundStyle(k.colorDetalle).lineLimit(1)
+                Text(d).font(.sistema(size: 12)).foregroundStyle(k.colorDetalle).lineLimit(1)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
@@ -318,8 +318,9 @@ extension View {
 /// cada fila con su separación; medido en la ventana de 1440 (17-oct).
 enum AltoTablaMac {
     static func para(filas: Int, alto: CGFloat) -> CGFloat {
-        guard filas > 0 else { return 180 }
-        return 56 + CGFloat(filas) * (alto + 12)
+        // La cabecera crece con la letra; `alto` ya viene escalado.
+        guard filas > 0 else { return Letra.pt(180) }
+        return Letra.pt(56) + CGFloat(filas) * (alto + 12)
     }
 }
 
@@ -340,7 +341,7 @@ struct ColumnaMaestraMac<Pestana: Hashable, Contenido: View>: View {
             }
             if !rotulo.isEmpty {
                 Text(rotulo)
-                    .font(.system(size: 12, weight: .bold)).kerning(0.4)
+                    .font(.sistema(size: 12, weight: .bold)).kerning(0.4)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4).padding(.top, 4)
             }
@@ -351,7 +352,7 @@ struct ColumnaMaestraMac<Pestana: Hashable, Contenido: View>: View {
             .scrollIndicators(.never)
         }
         .padding(.top, 8).padding(.leading, 18).padding(.trailing, 14)
-        .frame(width: 300)
+        .frame(width: Letra.pt(300))
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Paleta.sueloColumna)
         .overlay(alignment: .trailing) {
@@ -376,7 +377,7 @@ struct PestanasMac<Pestana: Hashable>: View {
                         Text(p.1)
                         if let n = p.2 { Text("\(n)").fontWeight(.medium).opacity(0.7) }
                     }
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.sistema(size: 12, weight: .semibold))
                     .lineLimit(1)
                     .foregroundStyle(on ? Color.white : Color.primary)
                     .padding(.vertical, 6).padding(.horizontal, 4)
@@ -429,12 +430,12 @@ struct DiaMaestroMac: View {
         f.timeZone = TimeZone(identifier: "UTC")
         return VStack(spacing: 0) {
             Text(fecha.map { f.string(from: $0).uppercased().replacingOccurrences(of: ".", with: "") } ?? "—")
-                .font(.system(size: 10, weight: .bold))
+                .font(.sistema(size: 10, weight: .bold))
                 .foregroundStyle(elegida ? Paleta.brand : .secondary)
             Text(fecha.map { "\(Fechas.calendarioUTC.component(.day, from: $0))" } ?? "")
-                .font(.system(size: 20, weight: .bold)).monospacedDigit()
+                .font(.sistema(size: 20, weight: .bold)).monospacedDigit()
         }
-        .frame(width: 34)
+        .frame(width: Letra.pt(34))
     }
 }
 
@@ -454,7 +455,7 @@ struct RotuloMac: View {
     let texto: String
     var body: some View {
         Text(texto)
-            .font(.system(size: 12, weight: .semibold)).kerning(0.4)
+            .font(.sistema(size: 12, weight: .semibold)).kerning(0.4)
             .foregroundStyle(.secondary)
     }
 }

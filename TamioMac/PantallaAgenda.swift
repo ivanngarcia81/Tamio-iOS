@@ -49,21 +49,21 @@ struct PantallaAgenda: View {
             // solo mueve la fecha.
             HStack(spacing: 2) {
                 Button { Task { await vm.irAlMesAnterior() } } label: {
-                    Image(systemName: "chevron.left").frame(width: 24, height: 24)
+                    Image(systemName: "chevron.left").frame(width: Letra.pt(24), height: Letra.pt(24))
                 }
                 Button(L.t("Hoy", "Today")) { Task { await vm.irAHoy() } }
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.sistema(size: 13, weight: .semibold))
                     .padding(.horizontal, 6)
                 Button { Task { await vm.irAlMesSiguiente() } } label: {
-                    Image(systemName: "chevron.right").frame(width: 24, height: 24)
+                    Image(systemName: "chevron.right").frame(width: Letra.pt(24), height: Letra.pt(24))
                 }
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 4)
-            .frame(height: 32)
+            .frame(height: Letra.pt(32))
             .tarjetaMac(9)
             Text(vm.etiquetaMes)
-                .font(.system(size: 22, weight: .bold))
+                .font(.sistema(size: 22, weight: .bold))
             Spacer(minLength: 0)
             if vm.pendientesMes > 0 {
                 PildoraMac(texto: L.t("\(vm.pendientesMes) sin hacer", "\(vm.pendientesMes) not done"),
@@ -110,13 +110,13 @@ struct PantallaAgenda: View {
             HStack(spacing: 0) {
                 ForEach(Array(nombresDeDia.enumerated()), id: \.offset) { _, n in
                     Text(n)
-                        .font(.system(size: 11, weight: .bold)).kerning(0.4)
+                        .font(.sistema(size: 11, weight: .bold)).kerning(0.4)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12)
                 }
             }
-            .frame(height: 30)
+            .frame(height: Letra.pt(30))
             .overlay(alignment: .bottom) { Divider() }
             ForEach(Array(semanas.enumerated()), id: \.offset) { i, semana in
                 HStack(spacing: 0) {
@@ -156,15 +156,15 @@ struct PantallaAgenda: View {
             let eventos = vm.eventos(dia: dia)
             VStack(alignment: .leading, spacing: 6) {
                 Text("\(dia)")
-                    .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                    .font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(esHoy ? Paleta.sobreRelleno : .primary)
-                    .frame(minWidth: 24, minHeight: 24)
+                    .frame(minWidth: Letra.pt(24), minHeight: Letra.pt(24))
                     .background(esHoy ? Paleta.brand : .clear, in: Circle())
                 ForEach(eventos.prefix(3)) { e in capsula(e, dia: dia) }
                 // **No se recorta en silencio.**
                 if eventos.count > 3 {
                     Text(L.t("+\(eventos.count - 3) más", "+\(eventos.count - 3) more"))
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 11)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -181,9 +181,9 @@ struct PantallaAgenda: View {
             }
         } else {
             Text("\(c.numero)")
-                .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                .font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
                 .foregroundStyle(.tertiary)
-                .frame(minWidth: 24, minHeight: 24)
+                .frame(minWidth: Letra.pt(24), minHeight: Letra.pt(24))
                 .padding(.horizontal, 10).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Color.primary.opacity(0.03))
@@ -198,10 +198,10 @@ struct PantallaAgenda: View {
             seleccion = e.id
         } label: {
             HStack(spacing: 6) {
-                Circle().fill(tono.tinta).frame(width: 6, height: 6)
+                Circle().fill(tono.tinta).frame(width: Letra.pt(6), height: Letra.pt(6))
                 Text(e.titulo).lineLimit(1)
             }
-            .font(.system(size: 12, weight: .semibold))
+            .font(.sistema(size: 12, weight: .semibold))
             .foregroundStyle(tono.tinta)
             .padding(.horizontal, 8).padding(.vertical, 3)
             .frame(maxWidth: .infinity, alignment: .leading)

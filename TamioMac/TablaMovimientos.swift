@@ -47,7 +47,7 @@ struct TablaMovimientos: View {
     /// vista a mitad del layout de AppKit y tumbaba la app (`PantallaReportes`).
     /// El `idealWidth` es la suma de los anchos ideales de las seis columnas y
     /// sus márgenes: por debajo, la completa tendría que desplazarse.
-    private static let anchoCompleto: CGFloat = 48 + 320 + 120 + 130 + 90 + 120 + 6 * 17 + 32
+    private static var anchoCompleto: CGFloat { (48 + 320 + 120 + 130 + 90 + 120 + 6 * 17 + 32) * Letra.escala }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -61,7 +61,7 @@ struct TablaMovimientos: View {
             .tablaEnTarjetaMac()
             // La tarjeta mide lo que sus filas (handoff 9: «ya no hay filas
             // vacías»); con muchas, llega abajo y la tabla se desplaza.
-            .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, 50)))
+            .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, Letra.pt(50))))
             Spacer(minLength: 0)
         }
         .margenPantallaMac()
@@ -113,9 +113,9 @@ struct TablaMovimientos: View {
                     // **El alto de fila se fija en la PRIMERA columna.**
                     // `Table` no tiene ajuste de alto de fila: la fila mide lo
                     // que mida su celda más alta, así que basta con una.
-                    .frame(height: max(estado.altoDeFila, 50))
+                    .frame(height: max(estado.altoDeFila, Letra.pt(50)))
             }
-            .width(min: 44, ideal: 48, max: 56)
+            .anchoTamio(min: 44, ideal: 48, max: 56)
 
             // **El concepto con su icono y el detalle debajo**: el folio y
             // quién está al otro lado, que antes eran dos columnas más.
@@ -129,14 +129,14 @@ struct TablaMovimientos: View {
                                       l.pendiente ? nil : l.logoUrl.flatMap(URL.init(string:))
                                   })
             }
-            .width(min: 160, ideal: estrecha ? 220 : 320)
+            .anchoTamio(min: 160, ideal: estrecha ? 220 : 320)
 
             // El método ya sale en el inspector: es la que se suelta.
             if !estrecha {
                 TableColumn(L.t("Método", "Method"), value: \.metodo) { m in
-                    Text(Catalogos.etiquetaDeMetodo(m.metodo)).font(.system(size: 13))
+                    Text(Catalogos.etiquetaDeMetodo(m.metodo)).font(.sistema(size: 13))
                 }
-                .width(min: 88, ideal: 120, max: 160)
+                .anchoTamio(min: 88, ideal: 120, max: 160)
             }
 
             // F3 nota 5: el fondo, con el General en gris. Solo si la iglesia
@@ -145,29 +145,29 @@ struct TablaMovimientos: View {
                 TableColumn(L.t("Fondo", "Fund")) { m in
                     if let f = fondos.fondo(m.fondo) {
                         HStack(spacing: 4) {
-                            if f.restringido { Image(systemName: "lock.fill").font(.system(size: 10)) }
+                            if f.restringido { Image(systemName: "lock.fill").font(.sistema(size: 10)) }
                             Text(f.nombre)
                         }
-                        .font(.system(size: 13))
+                        .font(.sistema(size: 13))
                         .foregroundStyle(f.restringido ? Paleta.morado : .primary)
                     } else {
-                        Text(L.t("General", "General")).font(.system(size: 13)).foregroundStyle(.secondary)
+                        Text(L.t("General", "General")).font(.sistema(size: 13)).foregroundStyle(.secondary)
                     }
                 }
-                .width(min: 80, ideal: 110, max: 160)
+                .anchoTamio(min: 80, ideal: 110, max: 160)
             }
 
             TableColumn(L.t("Estado", "Status"), value: \.ordenDeEstado) { m in
                 let e = EstadoFila(m)
                 PildoraMac(texto: e.texto, tono: e.tono)
             }
-            .width(min: 104, ideal: estrecha ? 118 : 130, max: 180)
+            .anchoTamio(min: 104, ideal: estrecha ? 118 : 130, max: 180)
 
             if marcas.hayBanco && Permisos.vigentes(sesion).veBanco {
                 TableColumn(L.t("Banco", "Bank")) { m in
                     CeldaBancoMac(linea: marcas.vistos[m.id], sinLlegar: marcas.sinLlegar.contains(m.id))
                 }
-                .width(min: 70, ideal: 90, max: 130)
+                .anchoTamio(min: 70, ideal: 90, max: 130)
             }
 
             TableColumn(L.t("Monto", "Amount"), value: \.monto) { m in
@@ -175,12 +175,12 @@ struct TablaMovimientos: View {
                 // dinero que no alinea las unidades no se puede recorrer con
                 // la vista, que es justo para lo que se mira.
                 Text(Money.firmado(m.monto, ingreso: m.esIngreso))
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.sistema(size: 14, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(Money.color(ingreso: m.esIngreso))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 100, ideal: estrecha ? 112 : 120, max: 180)
+            .anchoTamio(min: 100, ideal: estrecha ? 112 : 120, max: 180)
         }
         // **Sin rayas alternas, y no es capricho.**
         //
@@ -495,14 +495,14 @@ struct PantallaFondosMac: View {
                         .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
                     tabla(estrecha: true)
                 }
-                .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, 40)))
+                .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, Letra.pt(40))))
                 Divider()
                 pieSuma
             }
             .tablaEnTarjetaMac()
             Text(L.t("Los traspasos suman $0.00: mueven dinero entre fondos, no entran ni salen de la iglesia. Doble clic en un fondo abre su detalle.",
                      "Transfers add up to $0.00: they move money between funds; they don’t come into or leave the church. Double-click a fund to open it."))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12)).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
         }
@@ -534,15 +534,15 @@ struct PantallaFondosMac: View {
         return k
     }
 
-    private static let anchoCompleto: CGFloat = 200 + 120 + 4 * 110 + 120 + 7 * 17 + 32
+    private static var anchoCompleto: CGFloat { (200 + 120 + 4 * 110 + 120 + 7 * 17 + 32) * Letra.escala }
 
     private func tabla(estrecha: Bool) -> some View {
         Table(filas, selection: $seleccion) {
             TableColumn(L.t("Fondo", "Fund")) { s in
                 HStack(spacing: 6) {
-                    Text(s.fondo?.nombre ?? vm.general).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Text(s.fondo?.nombre ?? vm.general).font(.sistema(size: 13, weight: .semibold)).lineLimit(1)
                     if estrecha, s.fondo?.restringido == true {
-                        Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Paleta.morado)
+                        Image(systemName: "lock.fill").font(.sistema(size: 10)).foregroundStyle(Paleta.morado)
                             .help(L.t("Restringido", "Restricted"))
                     }
                     if s.restringidoEnNegativo {
@@ -550,15 +550,15 @@ struct PantallaFondosMac: View {
                             .help(L.t("Restringido en negativo", "Restricted fund below zero"))
                     }
                 }
-                .frame(height: max(estado.altoDeFila, 40))
+                .frame(height: max(estado.altoDeFila, Letra.pt(40)))
             }
-            .width(min: 120, ideal: estrecha ? 150 : 200)
+            .anchoTamio(min: 100, ideal: estrecha ? 110 : 200)
             if !estrecha {
             TableColumn(L.t("Tipo", "Type")) { s in
                 if let f = s.fondo {
                     if f.restringido {
                         Label(L.t("Restringido", "Restricted"), systemImage: "lock.fill")
-                            .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Paleta.morado)
+                            .font(.sistema(size: 11.5, weight: .semibold)).foregroundStyle(Paleta.morado)
                             .padding(.horizontal, 8).padding(.vertical, 2)
                             .background(Paleta.morado.opacity(0.15), in: Capsule())
                     } else {
@@ -568,21 +568,27 @@ struct PantallaFondosMac: View {
                     Text("—").foregroundStyle(.secondary)
                 }
             }
-            .width(min: 90, ideal: 120)
+            .anchoTamio(min: 90, ideal: 120)
             }
-            TableColumn(alEmpezar) { s in cifra(Money.saldo(s.anterior)) }.width(min: 84, ideal: estrecha ? 96 : 110)
-            TableColumn(L.t("Entradas", "In")) { s in cifra(Money.fmt(s.entradas)) }.width(min: 80, ideal: estrecha ? 96 : 110)
-            TableColumn(L.t("Salidas", "Out")) { s in cifra(Money.fmt(s.salidas)) }.width(min: 80, ideal: estrecha ? 96 : 110)
+            TableColumn(alEmpezar) { s in cifra(Money.saldo(s.anterior)) }.anchoTamio(min: 84, ideal: estrecha ? 88 : 110)
+            TableColumn(L.t("Entradas", "In")) { s in cifra(Money.fmt(s.entradas)) }.anchoTamio(min: 80, ideal: estrecha ? 88 : 110)
+            TableColumn(L.t("Salidas", "Out")) { s in cifra(Money.fmt(s.salidas)) }.anchoTamio(min: 80, ideal: estrecha ? 88 : 110)
+            // **En la estrecha, sin Traspasos.** Con el inspector abierto la
+            // tabla no cabía y el Saldo —la cifra que importa— quedaba fuera, en
+            // «Normal» ya, y con «Muy grande» también Traspasos. Casi siempre es
+            // «—», y los traspasos se ven en el detalle del fondo.
+            if !estrecha {
             TableColumn(L.t("Traspasos", "Transfers")) { s in
                 cifra(s.traspasos == 0 ? "—" : (s.traspasos > 0 ? "+" : "−") + Money.fmt(abs(s.traspasos)), gris: true)
             }
-            .width(min: 70, ideal: estrecha ? 84 : 110)
+            .anchoTamio(min: 70, ideal: 110)
+            }
             TableColumn(L.t("Saldo", "Balance")) { s in
-                Text(Money.saldo(s.final)).font(.system(size: 13, weight: .bold)).monospacedDigit()
+                Text(Money.saldo(s.final)).font(.sistema(size: 13, weight: .bold)).monospacedDigit()
                     .foregroundStyle(s.final < 0 ? Paleta.negativo : .primary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 90, ideal: 120)
+            .anchoTamio(min: 90, ideal: 120)
         }
         .tableStyle(.inset)
         .alternatingRowBackgrounds(.disabled)
@@ -605,11 +611,11 @@ struct PantallaFondosMac: View {
     /// La suma al pie, fuera de la selección: no es un fondo.
     private var pieSuma: some View {
         HStack(spacing: 8) {
-            Text(L.t("Suma de los fondos", "Sum of funds")).font(.system(size: 13, weight: .bold))
+            Text(L.t("Suma de los fondos", "Sum of funds")).font(.sistema(size: 13, weight: .bold))
             Spacer()
             Image(systemName: "checkmark").foregroundStyle(Paleta.brand)
                 .help(L.t("Cuadra con el saldo de tesorería", "Matches the treasury balance"))
-            Text(Money.saldo(periodo.reduce(0) { $0 + $1.final })).font(.system(size: 13, weight: .bold)).monospacedDigit()
+            Text(Money.saldo(periodo.reduce(0) { $0 + $1.final })).font(.sistema(size: 13, weight: .bold)).monospacedDigit()
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
     }
@@ -648,11 +654,11 @@ struct DetalleFondoMac: View {
             HStack(alignment: .top, spacing: 14) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(L.t("Saldo al cierre de cada mes", "Balance at each month’s close"))
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.sistema(size: 13, weight: .semibold))
                     BarrasCierreFondo(meses: vm.barrasDelAnio(fondo: fondoId, anio: anio, corto: false), alto: 180)
                 }
                 .padding(14)
-                .frame(width: 300)
+                .frame(width: Letra.pt(300))
                 .tarjetaMac(14)
                 tabla.tablaEnTarjetaMac()
             }
@@ -668,7 +674,7 @@ struct DetalleFondoMac: View {
                 .help(L.t("Volver a Fondos", "Back to Funds"))
                 .keyboardShortcut("[", modifiers: .command)
             // El nombre ya va grande en la barra; aquí, de qué tipo es y para qué.
-            Text(subtitulo).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+            Text(subtitulo).font(.sistema(size: 13)).foregroundStyle(.secondary).lineLimit(1)
             Spacer()
             if fondo != nil {
                 Button { editando = true } label: { Label(L.t("Editar fondo", "Edit fund"), systemImage: "pencil") }
@@ -707,11 +713,11 @@ struct DetalleFondoMac: View {
         Table(renglones, selection: $seleccion) {
             TableColumn(L.t("Día", "Day")) { r in
                 Text(L.formateador("d").string(from: r.fecha)).monospacedDigit().foregroundStyle(.secondary)
-                    .frame(height: max(estado.altoDeFila, 40))
+                    .frame(height: max(estado.altoDeFila, Letra.pt(40)))
             }
-            .width(min: 34, ideal: 40, max: 50)
+            .anchoTamio(min: 34, ideal: 40, max: 50)
             TableColumn(L.t("Concepto", "Description")) { r in concepto(r) }
-                .width(min: 140, ideal: 200)
+                .anchoTamio(min: 140, ideal: 200)
             TableColumn(L.t("Tipo", "Type")) { r in
                 switch r {
                 case .movimiento(let m):
@@ -720,7 +726,7 @@ struct DetalleFondoMac: View {
                     Text(L.t("Traspaso", "Transfer")).foregroundStyle(.secondary)
                 }
             }
-            .width(min: 64, ideal: 76)
+            .anchoTamio(min: 64, ideal: 76)
             TableColumn(L.t("Monto", "Amount")) { r in
                 let t = (r.monto > 0 ? "+" : "−") + Money.fmt(abs(r.monto))
                 Group {
@@ -730,10 +736,10 @@ struct DetalleFondoMac: View {
                         Text(t)
                     }
                 }
-                .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                .font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 84, ideal: 100)
+            .anchoTamio(min: 84, ideal: 100)
         }
         .tableStyle(.inset)
         .alternatingRowBackgrounds(.disabled)
@@ -752,7 +758,7 @@ struct DetalleFondoMac: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(m.nota.flatMap { $0.isEmpty ? nil : $0 } ?? m.titular).lineLimit(1)
                 Text("\(Catalogos.etiquetaDeCategoria(m.categoria)) · Folio \(m.folio)")
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.sistema(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
             }
         case .traspaso(let t, let entra):
             HStack(spacing: 8) {
@@ -762,7 +768,7 @@ struct DetalleFondoMac: View {
                                : L.t("Traspaso a \(vm.nombre(t.a))", "Transfer to \(vm.nombre(t.a))"))
                         .lineLimit(2)
                     if let folio = vm.folioActa(t.acta) {
-                        Text(L.t("Acta \(folio)", "Minutes \(folio)")).font(.system(size: 11.5))
+                        Text(L.t("Acta \(folio)", "Minutes \(folio)")).font(.sistema(size: 11.5))
                             .foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
@@ -847,14 +853,14 @@ struct HojaTraspasoMac: View {
                             Text("\(a.folio) · \(Fechas.diaLegible(a.fecha))").tag(Optional(a.id))
                         }
                     }
-                    .labelsHidden().frame(maxWidth: 280, alignment: .leading)
+                    .labelsHidden().frame(maxWidth: Letra.pt(280), alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
         ForEach(vm.avisosTraspaso(de: de, monto: monto, original: original), id: \.self) { t in
             Label(t, systemImage: "exclamationmark.triangle.fill")
-                .font(.system(size: 12)).foregroundStyle(Paleta.aviso)
+                .font(.sistema(size: 12)).foregroundStyle(Paleta.aviso)
         }
         if de != a {
             SeccionHoja(titulo: L.t("CÓMO QUEDAN", "HOW THEY END UP"),
@@ -880,10 +886,10 @@ struct HojaTraspasoMac: View {
                         }
                     }
                 }
-                .labelsHidden().frame(maxWidth: 220)
+                .labelsHidden().frame(maxWidth: Letra.pt(220))
                 .accessibilityLabel(rotulo)
                 Text(L.t("Tiene \(Money.saldo(tiene(valor.wrappedValue)))", "Has \(Money.saldo(tiene(valor.wrappedValue)))"))
-                    .font(.system(size: 11.5))
+                    .font(.sistema(size: 11.5))
                     .foregroundStyle(tiene(valor.wrappedValue) < 0 ? Paleta.negativo : .secondary)
                 Spacer(minLength: 0)
             }
@@ -897,7 +903,7 @@ struct HojaTraspasoMac: View {
                 RotuloFila(texto: vm.nombre(id))
                 Spacer()
                 Text(Money.saldo(antes)).foregroundStyle(antes < 0 ? Paleta.negativo : .secondary)
-                Image(systemName: "arrow.right").font(.system(size: 10)).foregroundStyle(.secondary)
+                Image(systemName: "arrow.right").font(.sistema(size: 10)).foregroundStyle(.secondary)
                 Text(Money.saldo(antes + cambio)).fontWeight(.semibold)
                     .foregroundStyle(antes + cambio < 0 ? Paleta.negativo : .primary)
             }
@@ -1046,7 +1052,7 @@ struct PantallaPresupuestoMac: View {
                 }
             }
         }
-        .font(.system(size: 12))
+        .font(.sistema(size: 12))
         .padding(.leading, 22).padding(.trailing, 20)
         .padding(.top, 6).padding(.bottom, 8)
         .background(Color.suelo)
@@ -1068,11 +1074,11 @@ struct PantallaPresupuestoMac: View {
             VStack(spacing: 0) {
                 tabla
                     .frame(maxHeight: AltoTablaMac.para(filas: grupos.reduce(0) { $0 + $1.1.count + 1 } + 1,
-                                                        alto: max(estado.altoDeFila, 36)))
+                                                        alto: max(estado.altoDeFila, Letra.pt(36))))
             }
             .tablaEnTarjetaMac()
             Text(notaPie)
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12)).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
         }
@@ -1161,24 +1167,24 @@ struct PantallaPresupuestoMac: View {
         Table(of: RenglonPresupuestoMac.self, selection: $seleccion, sortOrder: $orden) {
             TableColumn(L.t("Categoría", "Category"), value: \.nombre) { f in
                 HStack(spacing: 6) {
-                    Text(f.nombre).font(.system(size: 13, weight: f.esTotal ? .bold : .medium)).lineLimit(1)
+                    Text(f.nombre).font(.sistema(size: 13, weight: f.esTotal ? .bold : .medium)).lineLimit(1)
                     if f.restringido {
-                        Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Paleta.morado)
+                        Image(systemName: "lock.fill").font(.sistema(size: 10)).foregroundStyle(Paleta.morado)
                             .help(L.t("Restringido", "Restricted"))
                     }
                     if f.estado == .sinPresupuesto && !f.esTotal {
                         PildoraMac(texto: L.t("Sin presupuesto", "No budget"), tono: .neu, chica: true)
                     }
                 }
-                .frame(height: max(estado.altoDeFila, 36))
+                .frame(height: max(estado.altoDeFila, Letra.pt(36)))
             }
-            .width(min: 140, ideal: 180)
+            .anchoTamio(min: 140, ideal: 180)
             TableColumn(L.t("Presupuesto", "Budget"), value: \.presupuestado) { f in
                 celda(f.estado == .sinPresupuesto && !f.esTotal ? "—" : Money.fmt(f.presupuestado), negrita: f.esTotal, gris: true)
             }
-            .width(min: 90, ideal: 104)
+            .anchoTamio(min: 90, ideal: 104)
             TableColumn(L.t("Real", "Actual"), value: \.real) { f in celda(Money.fmt(f.real), negrita: f.esTotal) }
-                .width(min: 90, ideal: 104)
+                .anchoTamio(min: 90, ideal: 104)
             TableColumn(L.t("Diferencia", "Difference"), value: \.diferencia) { f in
                 // Negativa en gastos: se pasó (rojo); en ingresos: entró de más
                 // (verde). Positiva, lo que queda, sin color (nota 3).
@@ -1186,11 +1192,11 @@ struct PantallaPresupuestoMac: View {
                 let c: Color = sin ? .secondary : f.diferencia >= 0 ? .primary : (f.ingreso ? Paleta.brand : Paleta.negativo)
                 celda(sin ? "—" : Money.saldo(f.diferencia), negrita: f.esTotal, color: c)
             }
-            .width(min: 90, ideal: 104)
+            .anchoTamio(min: 90, ideal: 104)
             TableColumn("%", value: \.proporcion) { f in
                 celda(f.presupuestado > 0 ? "\(Int((f.proporcion * 100).rounded())) %" : "—", negrita: f.esTotal, gris: true)
             }
-            .width(min: 44, ideal: 56)
+            .anchoTamio(min: 44, ideal: 56)
             TableColumn(L.t("Avance", "Progress")) { f in
                 // Solo la barra: «Se pasó» ya lo dicen la diferencia en rojo y
                 // el %, y con la palabra la tabla se salía a lo ancho.
@@ -1199,13 +1205,13 @@ struct PantallaPresupuestoMac: View {
                         .help(f.fila?.leyenda ?? "")
                 }
             }
-            .width(min: 80, ideal: 120)
+            .anchoTamio(min: 80, ideal: 120)
         } rows: {
             ForEach(grupos, id: \.0) { g in
                 Section {
                     ForEach(g.1) { TableRow($0) }
                 } header: {
-                    Text(g.0).font(.system(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+                    Text(g.0).font(.sistema(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
                 }
             }
         }
@@ -1218,7 +1224,7 @@ struct PantallaPresupuestoMac: View {
 
     private func celda(_ t: String, negrita: Bool = false, gris: Bool = false, color: Color? = nil) -> some View {
         Text(t).monospacedDigit()
-            .font(.system(size: 13, weight: negrita ? .bold : .regular))
+            .font(.sistema(size: 13, weight: negrita ? .bold : .regular))
             .foregroundStyle(color ?? (gris && !negrita ? .secondary : .primary))
             .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -1245,23 +1251,23 @@ struct PresupuestoVacioMac: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "gauge.with.dots.needle.33percent").font(.system(size: 38)).foregroundStyle(.secondary)
+            Image(systemName: "gauge.with.dots.needle.33percent").font(.sistema(size: 38)).foregroundStyle(.secondary)
             Text(L.t("Aún no hay presupuesto para \(String(vm.anio))", "There’s no budget for \(String(vm.anio)) yet"))
-                .font(.system(size: 22, weight: .bold))
+                .font(.sistema(size: 22, weight: .bold))
             Text(L.t("Cuánto piensa la iglesia recibir y gastar en el año, por categoría. Después Tamio lo compara con lo real cada mes.",
                      "How much the church plans to receive and spend this year, by category. Then Tamio compares it with the actual figures each month."))
-                .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
+                .font(.sistema(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: Letra.pt(440))
             if puedeEditar {
                 HStack(spacing: 10) {
                     Button(L.t("Empezar en blanco", "Start blank")) {
                         Task { try? await vm.empezarEnBlanco(); estado.editandoPresupuesto = true }
                     }
-                    .controlSize(.large)
+                    .controlTamio(.large)
                     if vm.puedeCopiar {
                         Button { copiando = true } label: {
                             Text(L.t("Copiar de \(String(vm.anio - 1))…", "Copy from \(String(vm.anio - 1))…")).etiquetaSobreRelleno()
                         }
-                        .buttonStyle(.borderedProminent).tint(Paleta.brand).controlSize(.large)
+                        .buttonStyle(.borderedProminent).tint(Paleta.brand).controlTamio(.large)
                         .popover(isPresented: $copiando, arrowEdge: .bottom) {
                             CopiarPresupuestoMac { estado.editandoPresupuesto = true }
                         }
@@ -1276,7 +1282,7 @@ struct PresupuestoVacioMac: View {
                              "\(String(vm.anio - 1)): approved budget of \(Money.fmt(g)) in expenses."))
                     Button(L.t("Verlo", "View it")) { vm.anio -= 1 }.buttonStyle(.link)
                 }
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12)).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1321,7 +1327,7 @@ struct EditorPresupuestoMac: View {
                 if vm.reabierto {
                     Label(L.t("Reabierto: mientras lo editas, todo se compara con el aprobado.",
                               "Reopened: while you edit it, everything is compared with the approved one."), systemImage: "lock.open")
-                        .font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.sistema(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 VStack(spacing: 0) {
                     cabecera
@@ -1332,11 +1338,11 @@ struct EditorPresupuestoMac: View {
                 .tarjetaMac(13)
                 Text(L.t("* \(String(vm.anio - 1)) real va proyectado al año: lo aprobado ÷ la parte del año que ha pasado; si ya cerró, el año entero. Tab pasa a la siguiente celda de \(String(vm.anio)).",
                          "* \(String(vm.anio - 1)) actual is projected to the year: what was approved ÷ the share of the year gone by; if it closed, the full year. Tab moves to the next \(String(vm.anio)) cell."))
-                    .font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.sistema(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             // Dentro de un `ScrollView` el Mac toma el ancho ideal como mínimo
             // de la ventana, y la nota al pie en un renglón lo subía a 1436 pt.
-            .frame(minWidth: 0, idealWidth: 520, maxWidth: .infinity)
+            .frame(minWidth: 0, idealWidth: Letra.pt(520), maxWidth: .infinity)
             .margenPantallaMac()
         }
         .background(Color.suelo)
@@ -1353,13 +1359,13 @@ struct EditorPresupuestoMac: View {
             col(String(vm.anio), 130)
             col(L.t("Al mes", "Monthly"), 96)
             col(L.t("Reparto", "Spread"), 80, izquierda: true)
-            Color.clear.frame(width: 20)
+            Color.clear.frame(width: Letra.pt(20))
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
     }
 
     private func col(_ t: String, _ ancho: CGFloat?, izquierda: Bool = false) -> some View {
-        Text(t).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+        Text(t).font(.sistema(size: 11.5, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
             .frame(width: ancho, alignment: izquierda ? .leading : .trailing)
             .frame(maxWidth: ancho == nil ? .infinity : nil, alignment: .leading)
     }
@@ -1370,14 +1376,14 @@ struct EditorPresupuestoMac: View {
         let sumaAntes = ls.reduce(0) { $0 + (presu["\($1.tipo)|\(Catalogos.categoriaGuardable($1.categoria))"] ?? 0) }
         return VStack(spacing: 0) {
             HStack {
-                Text(titulo).font(.system(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+                Text(titulo).font(.sistema(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
                 Spacer()
                 Menu {
                     ForEach(vm.sinLinea(tipo), id: \.self) { c in
                         Button(Catalogos.etiquetaDeCategoria(c)) { agregar(tipo, c) }
                     }
                 } label: { Label(L.t("Agregar categoría", "Add category"), systemImage: "plus") }
-                .menuStyle(.borderlessButton).fixedSize().font(.system(size: 12))
+                .menuStyle(.borderlessButton).fixedSize().font(.sistema(size: 12))
             }
             .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
             ForEach(ls) { l in
@@ -1387,12 +1393,12 @@ struct EditorPresupuestoMac: View {
             }
             HStack(spacing: 10) {
                 Text(tipo == .ingreso ? L.t("Total ingresos", "Total income") : L.t("Total gastos", "Total expenses"))
-                    .font(.system(size: 13, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
-                if fondos.hayFondos { Color.clear.frame(width: 130) }
-                Text(sumaAntes > 0 ? Money.fmt(sumaAntes) : "—").monospacedDigit().foregroundStyle(.secondary).frame(width: 100, alignment: .trailing)
-                Text("—").foregroundStyle(.secondary).frame(width: 100, alignment: .trailing)
-                Text(Money.fmt(suma)).font(.system(size: 13, weight: .bold)).monospacedDigit().frame(width: 130, alignment: .trailing)
-                Text(Money.fmt(suma / 12)).monospacedDigit().foregroundStyle(.secondary).frame(width: 96, alignment: .trailing)
+                    .font(.sistema(size: 13, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
+                if fondos.hayFondos { Color.clear.frame(width: Letra.pt(130)) }
+                Text(sumaAntes > 0 ? Money.fmt(sumaAntes) : "—").monospacedDigit().foregroundStyle(.secondary).frame(width: Letra.pt(100), alignment: .trailing)
+                Text("—").foregroundStyle(.secondary).frame(width: Letra.pt(100), alignment: .trailing)
+                Text(Money.fmt(suma)).font(.sistema(size: 13, weight: .bold)).monospacedDigit().frame(width: Letra.pt(130), alignment: .trailing)
+                Text(Money.fmt(suma / 12)).monospacedDigit().foregroundStyle(.secondary).frame(width: Letra.pt(96), alignment: .trailing)
                 Color.clear.frame(width: 80 + 20 + 10)
             }
             .padding(.horizontal, 14).padding(.vertical, 9)
@@ -1420,7 +1426,7 @@ private struct FilaEditorPresupuestoMac: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(Catalogos.etiquetaDeCategoria(linea.categoria)).font(.system(size: 13)).lineLimit(1)
+            Text(Catalogos.etiquetaDeCategoria(linea.categoria)).font(.sistema(size: 13)).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if fondos.hayFondos {
                 Picker("", selection: Binding(get: { linea.fondo }, set: { f in
@@ -1429,17 +1435,17 @@ private struct FilaEditorPresupuestoMac: View {
                     Text(fondos.general).tag(String?.none)
                     ForEach(fondos.activos) { Text($0.nombre).tag(Optional($0.id)) }
                 }
-                .labelsHidden().frame(width: 130)
+                .labelsHidden().frame(width: Letra.pt(130))
             }
             Text(presupuestoAnterior.map { Money.fmt($0) } ?? "—").monospacedDigit().foregroundStyle(.secondary)
-                .frame(width: 100, alignment: .trailing)
+                .frame(width: Letra.pt(100), alignment: .trailing)
             Text(realAnterior.map { Money.fmt($0) + "*" } ?? "—").monospacedDigit().foregroundStyle(.secondary)
-                .frame(width: 100, alignment: .trailing)
+                .frame(width: Letra.pt(100), alignment: .trailing)
             TextField("$0.00", text: $texto)
                 .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).monospacedDigit()
-                .font(.system(size: 13, weight: .semibold))
+                .font(.sistema(size: 13, weight: .semibold))
                 .focused($enfocado)
-                .frame(width: 130)
+                .frame(width: Letra.pt(130))
                 .onChange(of: enfocado) { _, ahora in if !ahora { guardar() } }
                 .onSubmit { guardar() }
                 // **También tras una pausa al escribir**: solo al salir del
@@ -1450,7 +1456,7 @@ private struct FilaEditorPresupuestoMac: View {
                     if !Task.isCancelled { guardar() }
                 }
             Text(linea.meses == nil ? Money.fmt(linea.mes(1)) : L.t("varía", "varies"))
-                .monospacedDigit().foregroundStyle(.secondary).frame(width: 96, alignment: .trailing)
+                .monospacedDigit().foregroundStyle(.secondary).frame(width: Letra.pt(96), alignment: .trailing)
             Button(action: alRepartir) {
                 HStack(spacing: 3) {
                     Text(linea.meses == nil ? L.t("Igual", "Even") : L.t("A mano", "By hand"))
@@ -1459,17 +1465,17 @@ private struct FilaEditorPresupuestoMac: View {
                             .help(L.t("Los meses no suman el año", "The months don’t add up to the year"))
                     }
                 }
-                .font(.system(size: 12)).foregroundStyle(Paleta.brand)
-                .frame(width: 80, alignment: .leading)
+                .font(.sistema(size: 12)).foregroundStyle(Paleta.brand)
+                .frame(width: Letra.pt(80), alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(L.t("Los doce meses", "The twelve months"))
             Button { Task { try? await vm.eliminar(linea) } } label: { Image(systemName: "minus.circle") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary).frame(width: 20)
+                .buttonStyle(.borderless).foregroundStyle(.secondary).frame(width: Letra.pt(20))
                 .help(L.t("Quitar la línea", "Remove line"))
         }
-        .padding(.horizontal, 14).frame(minHeight: 36)
+        .padding(.horizontal, 14).frame(minHeight: Letra.pt(36))
         .onAppear { texto = linea.montoAnual == 0 ? "" : Money.fmt(linea.montoAnual) }
         .onChange(of: linea.montoAnual) { _, c in if !enfocado { texto = c == 0 ? "" : Money.fmt(c) } }
     }
@@ -1517,7 +1523,7 @@ struct HojaRepartoMac: View {
                     Label(L.t("Los meses suman \(Money.fmt(suma)): \(suma < anualC ? "faltan" : "sobran") \(Money.fmt(abs(anualC - suma))) para el año.",
                               "The months add up to \(Money.fmt(suma)): \(Money.fmt(abs(anualC - suma))) \(suma < anualC ? "short of" : "over") the year."),
                           systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12)).foregroundStyle(Paleta.aviso)
+                        .font(.sistema(size: 12)).foregroundStyle(Paleta.aviso)
                     HStack {
                         Button(L.t("Dejar el año en \(Money.fmt(suma))", "Set the year to \(Money.fmt(suma))")) { anual = Money.fmt(suma) }
                         Button(L.t("Repartir los \(Money.fmt(abs(anualC - suma)))", "Spread the \(Money.fmt(abs(anualC - suma)))")) {
@@ -1527,12 +1533,12 @@ struct HojaRepartoMac: View {
                             meses = ms.map { Money.fmt($0) }
                         }
                     }
-                    .controlSize(.small)
+                    .controlTamio(.small)
                 }
             } else {
                 Text(L.t("\(Money.fmt(anualC / 12)) cada mes; los centavos que sobran van a diciembre.",
                          "\(Money.fmt(anualC / 12)) each month; leftover cents go to December."))
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 12)).foregroundStyle(.secondary)
             }
         }
         .onAppear {
@@ -1545,9 +1551,9 @@ struct HojaRepartoMac: View {
     private func mes(_ i: Int) -> some View {
         HStack(spacing: 8) {
             Text(Calendar.current.date(from: DateComponents(year: vm.anio, month: i + 1)).map { L.mesSuelto($0).capitalized } ?? "")
-                .font(.system(size: 12.5)).frame(width: 84, alignment: .leading)
+                .font(.sistema(size: 12.5)).frame(width: Letra.pt(84), alignment: .leading)
             TextField("$0.00", text: $meses[i]).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
-                .monospacedDigit().frame(width: 110)
+                .monospacedDigit().frame(width: Letra.pt(110))
         }
     }
 
@@ -1583,7 +1589,7 @@ struct CopiarPresupuestoMac: View {
                                                  movimientosDelAnio: vm.movimientos, anio: vm.anio - 1, ajuste: 0)
         let v = vista
         VStack(alignment: .leading, spacing: 12) {
-            Text(L.t("Copiar de \(String(vm.anio - 1))", "Copy from \(String(vm.anio - 1))")).font(.system(size: 13, weight: .semibold))
+            Text(L.t("Copiar de \(String(vm.anio - 1))", "Copy from \(String(vm.anio - 1))")).font(.sistema(size: 13, weight: .semibold))
             Picker("", selection: $loReal) {
                 Text(L.t("Lo presupuestado", "The budget")).tag(false).disabled(vm.lineasAnteriores.isEmpty)
                 Text(L.t("Lo real (proyectado al año)", "Actual (projected to the year)")).tag(true)
@@ -1600,11 +1606,11 @@ struct CopiarPresupuestoMac: View {
                 Text(L.t("Ingresos \(Money.fmt(suma(base, true))) → \(Money.fmt(suma(v, true)))",
                          "Income \(Money.fmt(suma(base, true))) → \(Money.fmt(suma(v, true)))"))
             }
-            .font(.system(size: 12)).monospacedDigit()
+            .font(.sistema(size: 12)).monospacedDigit()
             if !vm.lineas.isEmpty {
                 Text(L.t("Reemplaza los montos de \(String(vm.anio)) que ya escribiste.",
                          "Replaces the \(String(vm.anio)) amounts you already wrote."))
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
             }
             HStack {
                 Spacer()
@@ -1620,7 +1626,7 @@ struct CopiarPresupuestoMac: View {
             }
         }
         .padding(16)
-        .frame(width: 320)
+        .frame(width: Letra.pt(320))
         .task { await vm.cargarAnterior(); if vm.lineasAnteriores.isEmpty { loReal = true } }
     }
 }
@@ -1658,7 +1664,7 @@ struct HojaAprobarPresupuestoMac: View {
                             Text(L.t("Sin acta por ahora", "No minutes for now")).tag(String?.none)
                             ForEach(actas) { a in Text("\(a.folio) · \(a.tipo.etiqueta)").tag(Optional(a.id)) }
                         }
-                        .labelsHidden().frame(maxWidth: 280, alignment: .leading)
+                        .labelsHidden().frame(maxWidth: Letra.pt(280), alignment: .leading)
                         Spacer(minLength: 0)
                     }
                 }
@@ -1666,7 +1672,7 @@ struct HojaAprobarPresupuestoMac: View {
             }
             Label(L.t("Aprobado ya no se edita. Para cambiarlo hay que reabrirlo, y eso queda en el Registro.",
                       "Once approved it can’t be edited. To change it, reopen it, and that’s logged."), systemImage: "lock")
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12)).foregroundStyle(.secondary)
             Button(L.t("Ver la propuesta en PDF", "See the proposal as PDF")) { propuesta = true }
         }
         .task {
@@ -1712,7 +1718,7 @@ struct VistaPreviaPresupuestoMac: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Text(L.t("Vista previa PDF", "PDF preview")).font(.system(size: 13, weight: .semibold))
+                Text(L.t("Vista previa PDF", "PDF preview")).font(.sistema(size: 13, weight: .semibold))
                 Spacer(minLength: 0)
                 Button {
                     guard let url = PDFExport.render(hoja, nombre: nombre), let vista = ancla.vista else { return }
@@ -1733,6 +1739,6 @@ struct VistaPreviaPresupuestoMac: View {
             }
             .background(Color.suelo)
         }
-        .frame(minWidth: PDFExport.anchoCarta + 56 + 40, idealWidth: 760, minHeight: 560, idealHeight: 820)
+        .frame(minWidth: PDFExport.anchoCarta + 56 + 40, idealWidth: Letra.pt(760), minHeight: Letra.pt(560), idealHeight: Letra.pt(820))
     }
 }

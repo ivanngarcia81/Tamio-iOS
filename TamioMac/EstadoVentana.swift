@@ -19,7 +19,16 @@ final class EstadoVentana {
     /// hermana de la ventana, no una vista dentro de ella, así que un menú
     /// —o el ⌘, de Configuración— no puede tocar el estado privado de la
     /// vista. Subiéndolo aquí lo alcanzan los dos.
-    var seccion: SeccionMac = .inicio
+    var seccion: SeccionMac = {
+        #if DEBUG
+        // `-modoRevision.seccion presupuesto` abre ahí: para sacar capturas con
+        // la ventana oculta, sin pulsar la barra lateral (ni quitarle el
+        // teclado a quien esté usando el Mac).
+        if let s = UserDefaults.standard.string(forKey: "modoRevision.seccion"),
+           let elegida = SeccionMac(rawValue: s) { return elegida }
+        #endif
+        return .inicio
+    }()
 
     /// **La bienvenida a la vista.** Aquí y no en la raíz porque la vuelve a
     /// abrir un menú —Ayuda › Bienvenida a Tamio, como en el handoff—, y la
@@ -286,6 +295,8 @@ final class EstadoVentana {
     func filtro(_ s: SeccionMac) -> String { filtros[s.rawValue] ?? "" }
 
     /// El alto de fila que toca ahora mismo.
-    var altoDeFila: CGFloat { densidad.altoFila }
+    /// Con el tamaño de letra de Tamio: con «Muy grande» la letra no cabía en
+    /// la fila de la densidad elegida.
+    var altoDeFila: CGFloat { Letra.pt(densidad.altoFila) }
     func ponerFiltro(_ texto: String, en s: SeccionMac) { filtros[s.rawValue] = texto }
 }

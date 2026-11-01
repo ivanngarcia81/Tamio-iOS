@@ -109,7 +109,7 @@ struct PantallaActas: View {
                 }
             }
         }
-        .frame(minWidth: 535)
+        .frame(minWidth: Letra.pt(535))
         .background(Color.suelo)
         // Los botones del inspector (8h): «Pedir firmas…» abre la hoja de aquí.
         .onChange(of: estado.pedido) {
@@ -174,7 +174,7 @@ struct PantallaActas: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     Text(a.folio)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.sistema(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .layoutPriority(1)
@@ -182,12 +182,12 @@ struct PantallaActas: View {
                     PildoraMac(texto: a.estado.etiqueta, tono: TonoMac(a.estado.estadoVisual), chica: true)
                 }
                 Text(a.titulo)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.sistema(size: 14, weight: .bold))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(todas ? RolFirmaActa.allCases.map { "✓ \(Self.rolCorto($0))" }.joined(separator: " · ")
                            : Self.resumenFirmas(a))
-                    .font(.system(size: 12))
+                    .font(.sistema(size: 12))
                     .foregroundStyle(todas ? Paleta.brand : .secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -248,7 +248,7 @@ struct PantallaActas: View {
                     documento(a)
                 }
             }
-            .frame(maxWidth: 820)
+            .frame(maxWidth: Letra.pt(820))
             .frame(maxWidth: .infinity)
             .padding(.leading, 22).padding(.trailing, 20)
             .padding(.top, 8).padding(.bottom, 20)
@@ -276,20 +276,20 @@ struct PantallaActas: View {
                 ForEach(0..<3, id: \.self) { i in
                     let tinta: Color = hechos[i] ? Paleta.brand : (i == actual ? Paleta.aviso : Color.primary.opacity(0.1))
                     VStack(alignment: .leading, spacing: 5) {
-                        Capsule().fill(tinta).frame(height: 4)
+                        Capsule().fill(tinta).frame(height: Letra.pt(4))
                         Text(pasos[i].0)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.sistema(size: 13, weight: .semibold))
                             .foregroundStyle(i == actual ? Paleta.aviso : .primary)
-                        Text(pasos[i].1).font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(pasos[i].1).font(.sistema(size: 12)).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             Divider()
             HStack(spacing: 8) {
-                Circle().fill(actual == nil ? Paleta.brand : Paleta.aviso).frame(width: 7, height: 7)
+                Circle().fill(actual == nil ? Paleta.brand : Paleta.aviso).frame(width: Letra.pt(7), height: Letra.pt(7))
                 fraseDeCierre(a, faltan: faltan, firmadas: firmadas, n: n, cerrada: cerrada)
-                    .font(.system(size: 13))
+                    .font(.sistema(size: 13))
             }
         }
         .padding(.horizontal, 18).padding(.vertical, 14)
@@ -319,16 +319,16 @@ struct PantallaActas: View {
         return VStack(alignment: .leading, spacing: 18) {
             VStack(spacing: 3) {
                 Text(L.t("ACTA · \(a.tipo.etiqueta.uppercased())", "MINUTES · \(a.tipo.etiqueta.uppercased())"))
-                    .font(.system(size: 14, weight: .bold)).kerning(1)
+                    .font(.sistema(size: 14, weight: .bold)).kerning(1)
                 Text([iglesia.config.nombre, a.folio].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 12)).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.bottom, 14)
             .overlay(alignment: .bottom) { Divider() }
 
             prosa(a, editable: Self.admiteNombres(a))
-                .font(.system(size: 15))
+                .font(.sistema(size: 15))
                 .lineSpacing(9)
                 .fixedSize(horizontal: false, vertical: true)
                 .environment(\.openURL, OpenURLAction { url in
@@ -341,19 +341,19 @@ struct PantallaActas: View {
                 RotuloMac(texto: L.t("ACUERDOS", "RESOLUTIONS"))
                 if a.items.isEmpty {
                     Text(L.t("Sin acuerdos anotados.", "No resolutions recorded."))
-                        .font(.system(size: 14)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 14)).foregroundStyle(.secondary)
                 }
                 ForEach(Array(a.items.enumerated()), id: \.element.id) { i, ac in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text("\(i + 1).").fontWeight(.bold).foregroundStyle(Paleta.brand)
                         Text(ac.texto).fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(.system(size: 15))
+                    .font(.sistema(size: 15))
                 }
                 if editable {
                     Button(L.t("+ Agregar acuerdo", "+ Add resolution")) { texto = ""; escribiendo = .acuerdo }
                         .buttonStyle(.plain)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.sistema(size: 13, weight: .semibold))
                         .foregroundStyle(Paleta.brand)
                 }
             }
@@ -363,10 +363,10 @@ struct PantallaActas: View {
                     let f = a.firmas.first { $0.rol == rol && $0.firmado }
                     VStack(spacing: 5) {
                         Rectangle().fill(Color.primary.opacity(0.35)).frame(height: 1)
-                        Text(Self.rolCorto(rol)).font(.system(size: 13, weight: .semibold))
+                        Text(Self.rolCorto(rol)).font(.sistema(size: 13, weight: .semibold))
                         Text(f.map { x in x.fecha.map { L.t("Firmó el \(Fechas.diaLegible($0))", "Signed \(Fechas.diaLegible($0))") }
                                      ?? L.t("Firmada", "Signed") } ?? L.t("Sin firmar", "Not signed"))
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.sistema(size: 11, weight: .semibold))
                             .foregroundStyle(f == nil ? Color.secondary : Paleta.brand)
                     }
                     .frame(maxWidth: .infinity)
@@ -390,7 +390,7 @@ struct PantallaActas: View {
                                               : L.t("\u{00A0}Falta\u{00A0}", "\u{00A0}Missing\u{00A0}"))
             x.foregroundColor = Paleta.aviso
             x.backgroundColor = Paleta.avisoFill
-            x.font = .system(size: 13, weight: .semibold)
+            x.font = .sistema(size: 13, weight: .semibold)
             if editable { x.link = URL(string: "tamio-acta://\(c.rawValue)") }
             return x
         }
@@ -416,11 +416,11 @@ struct PantallaActas: View {
             Text(c == .preside ? L.t("¿Quién presidió?", "Who chaired?")
                  : c == .secretario ? L.t("Secretario de actas", "Recording secretary")
                  : L.t("Nuevo acuerdo", "New resolution"))
-                .font(.system(size: 13, weight: .semibold))
+                .font(.sistema(size: 13, weight: .semibold))
             TextField(c == .acuerdo ? L.t("Lo que se acordó", "What was agreed") : L.t("Nombre", "Name"),
                       text: $texto)
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 280)
+                .frame(width: Letra.pt(280))
                 .onSubmit { guardar(c, acta: acta) }
             HStack {
                 Spacer()
@@ -599,7 +599,7 @@ private struct VistaPreviaActaMac: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Text(L.t("Vista previa PDF · \(acta.titulo)", "PDF preview · \(acta.titulo)"))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.sistema(size: 13, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Button {
@@ -633,7 +633,7 @@ private struct VistaPreviaActaMac: View {
             .background(Color.suelo)
         }
         // El ancho de la carta más sus márgenes: la hoja nunca se recorta.
-        .frame(minWidth: PDFExport.anchoCarta + 56 + 40, idealWidth: 760,
+        .frame(minWidth: PDFExport.anchoCarta + 56 + 40, idealWidth: Letra.pt(760),
                minHeight: 560, idealHeight: 820)
     }
 

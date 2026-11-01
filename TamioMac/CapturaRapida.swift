@@ -89,7 +89,7 @@ struct CapturaRapida: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 210)
+            .frame(width: Letra.pt(210))
             .onChange(of: tipo) { alCambiarDeTipo() }
             .onChange(of: categoria) { _, nueva in
                 if !fondoTocado { fondo = fondos.fondoPorOmision(categoria: nueva) }
@@ -100,7 +100,7 @@ struct CapturaRapida: View {
                     campo(L.t("Importe", "Amount")) {
                         TextField("", text: $importe, prompt: Text("0.00"))
                             .textFieldStyle(.roundedBorder)
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.sistema(size: 20, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(centavos == nil ? .primary : tipo.tinta)
                             .focused($foco, equals: .importe)
@@ -108,7 +108,7 @@ struct CapturaRapida: View {
                     campo(L.t("Folio (automático)", "Folio (auto)")) {
                         Text(folio.isEmpty ? L.t("Se asigna al guardar", "Assigned on save")
                                            : folio)
-                            .font(.system(size: folio.isEmpty ? 13 : 20,
+                            .font(.sistema(size: folio.isEmpty ? 13 : 20,
                                           weight: folio.isEmpty ? .regular : .bold))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
@@ -144,7 +144,7 @@ struct CapturaRapida: View {
                                 if let aviso = fondos.avisoRestringido(fondo: fondo, tipo: tipo.movimiento,
                                                                        monto: centavos ?? 0) {
                                     Label(aviso, systemImage: "exclamationmark.triangle.fill")
-                                        .font(.system(size: 11.5))
+                                        .font(.sistema(size: 11.5))
                                         .foregroundStyle(Paleta.aviso)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
@@ -218,7 +218,7 @@ struct CapturaRapida: View {
                 Text(L.t("El tabulador recorre las casillas de texto. Para que llegue también a los selectores, enciende la navegación por teclado en Ajustes del Sistema › Teclado.",
                          "Tab moves through the text fields. To reach the pickers too, turn on keyboard navigation in System Settings › Keyboard."))
                     .fixedSize(horizontal: false, vertical: true)
-                    .font(.system(size: 11.5))
+                    .font(.sistema(size: 11.5))
                     .foregroundStyle(.tertiary)
                 Spacer(minLength: 0)
                 Button(L.t("Cancelar", "Cancel")) { cerrar() }
@@ -236,7 +236,7 @@ struct CapturaRapida: View {
             }
         }
         .padding(18)
-        .frame(width: 596)
+        .frame(width: Letra.pt(596))
         // **Cada vez que la ventana aparece, no solo la primera.**
         //
         // `Window` no destruye la escena al cerrarla, así que el `@State`
@@ -292,7 +292,7 @@ struct CapturaRapida: View {
     private func campo<C: View>(_ rotulo: String,
                                 @ViewBuilder contenido: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(rotulo).font(.system(size: 11.5)).foregroundStyle(.secondary)
+            Text(rotulo).font(.sistema(size: 11.5)).foregroundStyle(.secondary)
             contenido()
         }
     }
@@ -300,7 +300,7 @@ struct CapturaRapida: View {
     private func aviso(_ t: String, tinta: Color) -> some View {
         Label(t, systemImage: tinta == Paleta.brand
               ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-            .font(.system(size: 11.5))
+            .font(.sistema(size: 11.5))
             .foregroundStyle(tinta)
             .fixedSize(horizontal: false, vertical: true)
     }

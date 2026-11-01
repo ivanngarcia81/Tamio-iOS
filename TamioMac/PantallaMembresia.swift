@@ -243,12 +243,12 @@ struct PantallaMembresia: View {
                     // Un recorte vacío lo dice, no deja la tarjeta en blanco.
                     if filas.isEmpty {
                         Text(L.t("Nadie en este recorte.", "No one here."))
-                            .font(.system(size: 13)).foregroundStyle(.secondary)
+                            .font(.sistema(size: 13)).foregroundStyle(.secondary)
                             .padding(.top, 30)
                     }
                 }
                 .tablaEnTarjetaMac()
-                .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, 44)))
+                .frame(maxHeight: AltoTablaMac.para(filas: filas.count, alto: max(estado.altoDeFila, Letra.pt(44))))
             Spacer(minLength: 0)
         }
     }
@@ -260,17 +260,17 @@ struct PantallaMembresia: View {
     private var padronVacio: some View {
         VStack(spacing: 10) {
             Image(systemName: "person.2")
-                .font(.system(size: 19))
+                .font(.sistema(size: 19))
                 .foregroundStyle(Paleta.brand)
-                .frame(width: 44, height: 44)
+                .frame(width: Letra.pt(44), height: Letra.pt(44))
                 .background(Paleta.brandFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             Text(L.t("Aún no hay nadie en el padrón", "No one on the roll yet"))
-                .font(.system(size: 17, weight: .bold))
+                .font(.sistema(size: 17, weight: .bold))
             Text(L.t("Trae tu lista de un Excel o agrega a las personas una por una.",
                      "Bring in your list from Excel or add people one by one."))
-                .font(.system(size: 13))
+                .font(.sistema(size: 13))
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: 360)
+                .frame(maxWidth: Letra.pt(360))
             if administraPadron {
                 HStack(spacing: 10) {
                     Button {
@@ -289,7 +289,7 @@ struct PantallaMembresia: View {
                     PlantillaImportar.guardar(.personas)
                 }
                 .buttonStyle(.plain)
-                .font(.system(size: 12))
+                .font(.sistema(size: 12))
                 .foregroundStyle(Paleta.enlace)
                 .padding(.top, 2)
             }
@@ -306,38 +306,38 @@ struct PantallaMembresia: View {
         Table(filas, selection: $seleccion, sortOrder: $orden) {
             TableColumn(L.t("Nombre", "Name"), value: \.nombre) { m in
                 CeldaPrincipalMac(iniciales: m.iniciales, titulo: m.nombre, detalle: subtituloDe(m))
-                    .frame(height: max(estado.altoDeFila, 44))
+                    .frame(height: max(estado.altoDeFila, Letra.pt(44)))
             }
-            .width(min: 180, ideal: 300)
+            .anchoTamio(min: 180, ideal: 300)
 
             TableColumn(L.t("Expediente", "File")) { m in
                 PildoraMac(texto: m.expedienteCompleto ? L.t("Completo", "Complete")
                                                        : L.t("Incompleto", "Incomplete"),
                            tono: m.expedienteCompleto ? .ok : .aviso)
             }
-            .width(min: 90, ideal: 110, max: 140)
+            .anchoTamio(min: 90, ideal: 110, max: 140)
 
             TableColumn(L.t("Estado", "Status")) { m in
                 PildoraMac(texto: m.estado.etiqueta, tono: TonoMac(m.estado.estadoVisual))
             }
-            .width(min: 70, ideal: 90, max: 130)
+            .anchoTamio(min: 70, ideal: 90, max: 130)
 
             TableColumn(L.t("Cargo", "Role")) { m in
                 Text(m.cargoLegible)
                     .foregroundStyle(m.cargos.isEmpty ? .secondary : .primary)
                     .lineLimit(1)
             }
-            .width(min: 70, ideal: 110, max: 180)
+            .anchoTamio(min: 70, ideal: 110, max: 180)
 
             TableColumn(L.t("Asistencia", "Attendance")) { m in
                 // Sin listas tomadas no es 0 %: es que nadie apuntó.
                 Text(m.asistenciaResumen == nil ? "—" : "\(m.asistenciaPct)%")
-                    .font(.system(size: 13, weight: m.asistenciaResumen == nil ? .regular : .semibold))
+                    .font(.sistema(size: 13, weight: m.asistenciaResumen == nil ? .regular : .semibold))
                     .monospacedDigit()
                     .foregroundStyle(m.asistenciaResumen == nil ? Color.secondary : m.tintaDeAsistencia)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 70, ideal: 90, max: 110)
+            .anchoTamio(min: 70, ideal: 90, max: 110)
         }
         .tableStyle(.inset)
         .alternatingRowBackgrounds(.disabled)
@@ -392,7 +392,7 @@ struct PantallaMembresia: View {
                                     .foregroundStyle(Paleta.brand)
                                     .cornerRadius(4)
                             }
-                            .frame(height: 150)
+                            .frame(height: Letra.pt(150))
                             .padding(.top, 14)
                         }
                     }
@@ -405,10 +405,10 @@ struct PantallaMembresia: View {
                                 ForEach(a.porTipo) { t in
                                     VStack(spacing: 5) {
                                         HStack {
-                                            Text(t.tipo).font(.system(size: 12))
+                                            Text(t.tipo).font(.sistema(size: 12))
                                             Spacer(minLength: 6)
                                             Text("\(t.promedio)")
-                                                .font(.system(size: 12))
+                                                .font(.sistema(size: 12))
                                                 .monospacedDigit()
                                                 .foregroundStyle(.secondary)
                                         }
@@ -420,14 +420,14 @@ struct PantallaMembresia: View {
                                                            * CGFloat(t.promedio) / CGFloat(tope))
                                             }
                                         }
-                                        .frame(height: 8)
+                                        .frame(height: Letra.pt(8))
                                     }
                                 }
                             }
                             .padding(.top, 14)
                         }
                     }
-                    .frame(width: 300)
+                    .frame(width: Letra.pt(300))
                 }
             }
             .padding(.top, 18)
@@ -444,7 +444,7 @@ struct PantallaMembresia: View {
         if gente.isEmpty {
             Text(L.t("Nadie necesita seguimiento ahora mismo.",
                      "Nobody needs follow-up right now."))
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
                 .foregroundStyle(.secondary)
                 .padding(.top, 30)
         } else {
@@ -455,17 +455,17 @@ struct PantallaMembresia: View {
                         HStack(spacing: 10) {
                             Text(porAusencias ? L.t("AUSENCIAS", "ABSENCES")
                                               : L.t("EXPEDIENTE", "FILE"))
-                                .font(.system(size: 11, weight: .bold))
+                                .font(.sistema(size: 11, weight: .bold))
                                 .kerning(0.5)
                                 .foregroundStyle(porAusencias ? Paleta.aviso : Paleta.cian)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 2)
                                 .background((porAusencias ? Paleta.aviso : Paleta.cian).opacity(0.14),
                                             in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            Text(m.nombre).font(.system(size: 13.5, weight: .semibold))
+                            Text(m.nombre).font(.sistema(size: 13.5, weight: .semibold))
                             Spacer(minLength: 0)
                             Text(m.cargoLegible)
-                                .font(.system(size: 11.5))
+                                .font(.sistema(size: 11.5))
                                 .foregroundStyle(.tertiary)
                         }
                         HStack(alignment: .bottom, spacing: 10) {
@@ -474,7 +474,7 @@ struct PantallaMembresia: View {
                                        "Several services in a row without attending.")
                                  : L.t("Faltan datos en su expediente.",
                                        "Their file is missing data."))
-                                .font(.system(size: 12.5))
+                                .font(.sistema(size: 12.5))
                                 .foregroundStyle(.secondary)
                             Spacer(minLength: 0)
                             // **La lista decía a quién hay que buscar y no dejaba
@@ -506,7 +506,7 @@ struct PantallaMembresia: View {
                     .simultaneousGesture(TapGesture(count: 2).onEnded { aSeguir = m })
                 }
             }
-            .frame(maxWidth: 900, alignment: .leading)
+            .frame(maxWidth: Letra.pt(900), alignment: .leading)
             .padding(.top, 18)
         }
     }
@@ -515,9 +515,9 @@ struct PantallaMembresia: View {
 
     private func kpi(_ k: String, _ v: String, _ tinta: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(k).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+            Text(k).font(.sistema(size: 12)).foregroundStyle(.secondary).lineLimit(1)
             Text(v)
-                .font(.system(size: 22, weight: .bold))
+                .font(.sistema(size: 22, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(tinta)
                 .lineLimit(1)
@@ -531,7 +531,7 @@ struct PantallaMembresia: View {
     private func panel<C: View>(_ titulo: String, @ViewBuilder c: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(titulo)
-                .font(.system(size: 11, weight: .bold))
+                .font(.sistema(size: 11, weight: .bold))
                 .kerning(0.5)
                 .foregroundStyle(.secondary)
             c()
@@ -544,7 +544,7 @@ struct PantallaMembresia: View {
     private var sinDatos: some View {
         Text(L.t("Todavía no se ha tomado lista en ningún servicio.",
                  "Attendance hasn't been taken at any service yet."))
-            .font(.system(size: 12))
+            .font(.sistema(size: 12))
             .foregroundStyle(.tertiary)
             .padding(.vertical, 26)
     }

@@ -111,7 +111,7 @@ struct PantallaConfiguracion: View {
                 // contenido natural es más ancho y SwiftUI lo centra y lo corta
                 // por los dos lados. Se leía "tings" en vez de "Settings" y "AL"
                 // en vez de "GENERAL". Caber rompiendo es peor que no caber.
-                barra.frame(minWidth: Self.anchoBarra, idealWidth: Self.anchoBarra, maxWidth: 360)
+                barra.frame(minWidth: Self.anchoBarra, idealWidth: Self.anchoBarra, maxWidth: Letra.pt(360))
                 Divider()
                 panel
             }
@@ -188,7 +188,7 @@ struct PantallaConfiguracion: View {
                 cabecera
                 contenido
             }
-            .frame(maxWidth: 640)
+            .frame(maxWidth: Letra.pt(640))
             .frame(maxWidth: .infinity)
             .padding(24)
         }
@@ -204,7 +204,7 @@ struct PantallaConfiguracion: View {
     private var barra: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L.t("Configuración", "Settings"))
-                .font(.system(size: 26, weight: .bold))
+                .font(.sistema(size: 26, weight: .bold))
                 .padding(.horizontal, 16)
                 .padding(.top, 16)
                 .padding(.bottom, 10)
@@ -244,9 +244,9 @@ struct PantallaConfiguracion: View {
         VStack(spacing: 4) {
             Button { seccionesAbiertas.toggle() } label: {
                 Image(systemName: "sidebar.left")
-                    .font(.system(size: 14))
+                    .font(.sistema(size: 14))
                     .foregroundStyle(.secondary)
-                    .frame(width: 40, height: 32)
+                    .frame(width: Letra.pt(40), height: Letra.pt(32))
                     .background(seccionesAbiertas ? Color.primary.opacity(0.08) : .clear,
                                 in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .contentShape(Rectangle())
@@ -254,7 +254,7 @@ struct PantallaConfiguracion: View {
             .buttonStyle(.plain)
             .help(L.t("Ver secciones", "Show sections"))
             .accessibilityLabel(L.t("Ver secciones", "Show sections"))
-            Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 28, height: 1).padding(.vertical, 6)
+            Rectangle().fill(Color.primary.opacity(0.12)).frame(width: Letra.pt(28), height: 1).padding(.vertical, 6)
             ForEach([SeccionAjustes.cuenta] + seccionesIglesia + seccionesGenerales, id: \.self) { icono($0) }
             Spacer(minLength: 0)
             if Permisos.vigentes(sesion).veAjuste(.zona) { icono(.zona) }
@@ -269,11 +269,11 @@ struct PantallaConfiguracion: View {
         let activa = seccion == s
         return Button { seccion = s } label: {
             Image(systemName: s.icono)
-                .font(.system(size: 14, weight: .medium))
+                .font(.sistema(size: 14, weight: .medium))
                 .foregroundStyle(Paleta.sobre(s.color, prefs.tema.esquema ?? .light))
-                .frame(width: 28, height: 28)
+                .frame(width: Letra.pt(28), height: Letra.pt(28))
                 .background(s.color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .frame(width: 44, height: 44)
+                .frame(width: Letra.pt(44), height: Letra.pt(44))
                 .background(fondo(activa: activa, esZona: s == .zona, color: s.color),
                             in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .contentShape(Rectangle())
@@ -314,7 +314,7 @@ struct PantallaConfiguracion: View {
     private func grupo(_ titulo: String, _ secciones: [SeccionAjustes]) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(titulo)
-                .font(.system(size: 11.5, weight: .bold))
+                .font(.sistema(size: 11.5, weight: .bold))
                 .kerning(0.6)
                 .foregroundStyle(.tertiary)
                 .padding(.horizontal, 16)
@@ -331,7 +331,7 @@ struct PantallaConfiguracion: View {
         return Button { seccion = s } label: {
             HStack(spacing: 11) {
                 Image(systemName: s.icono)
-                    .font(.system(size: alto > 48 ? 16 : 15, weight: .medium))
+                    .font(.sistema(size: alto > 48 ? 16 : 15, weight: .medium))
                     // El símbolo va del color que `Paleta.sobre` elija para
                     // esa placa, no blanco fijo: sobre un cian claro el blanco
                     // se hunde.
@@ -339,13 +339,13 @@ struct PantallaConfiguracion: View {
                     .frame(width: alto > 48 ? 30 : 28, height: alto > 48 ? 30 : 28)
                     .background(s.color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 Text(s.titulo)
-                    .font(.system(size: fuente, weight: activa ? .semibold : .regular))
+                    .font(.sistema(size: fuente, weight: activa ? .semibold : .regular))
                     .foregroundStyle(activa ? (esZona ? s.color : Paleta.brand) : .primary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if s == .cuenta {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.sistema(size: 10, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }
             }
@@ -369,16 +369,16 @@ struct PantallaConfiguracion: View {
     private var cabecera: some View {
         VStack(alignment: .leading, spacing: 0) {
             Image(systemName: seccion.icono)
-                .font(.system(size: 26, weight: .medium))
+                .font(.sistema(size: 26, weight: .medium))
                 .foregroundStyle(Paleta.sobre(seccion.color, prefs.tema.esquema ?? .light))
-                .frame(width: 60, height: 60)
+                .frame(width: Letra.pt(60), height: Letra.pt(60))
                 .background(seccion.color,
                             in: RoundedRectangle(cornerRadius: 15, style: .continuous))
             Text(seccion.titulo)
-                .font(.system(size: 25, weight: .bold))
+                .font(.sistema(size: 25, weight: .bold))
                 .padding(.top, 14)
             Text(seccion.descripcion)
-                .font(.system(size: 14.5))
+                .font(.sistema(size: 14.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
@@ -416,17 +416,17 @@ struct PantallaConfiguracion: View {
         Grupo {
             HStack(spacing: 16) {
                 Text(sesion?.perfil.iniciales ?? "—")
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.sistema(size: 22, weight: .bold))
                     .foregroundStyle(Paleta.brand)
-                    .frame(width: 66, height: 66)
+                    .frame(width: Letra.pt(66), height: Letra.pt(66))
                     .background(Paleta.brandFill, in: Circle())
                 VStack(alignment: .leading, spacing: 3) {
                     Text(sesion?.perfil.firma ?? L.t("Sin sesión", "Signed out"))
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.sistema(size: 20, weight: .bold))
                     Text(sesion?.perfil.correo ?? "—")
-                        .font(.system(size: 14.5)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 14.5)).foregroundStyle(.secondary)
                     Text(rolEscrito)
-                        .font(.system(size: 14)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 14)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -438,15 +438,15 @@ struct PantallaConfiguracion: View {
         Grupo {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.system(size: 15))
+                    .font(.sistema(size: 15))
                     .foregroundStyle(motor.haFallado ? Paleta.negativo : Paleta.brand)
                 Text(motor.estadoLegible)
-                    .font(.system(size: 14.5))
+                    .font(.sistema(size: 14.5))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 50)
+            .frame(minHeight: Letra.pt(50))
         }
         Grupo(titulo: L.t("APLICACIÓN", "APPLICATION")) {
             Fila(L.t("Versión", "Version"), VersionApp.completa)
@@ -558,22 +558,22 @@ struct PantallaConfiguracion: View {
                                         in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     } else {
                         Text(cfg.config.iniciales)
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.sistema(size: 17, weight: .semibold))
                             .foregroundStyle(Paleta.sobreRelleno)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(Paleta.brand,
                                         in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                 }
-                .frame(width: 46, height: 46)
+                .frame(width: Letra.pt(46), height: Letra.pt(46))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L.t("Logo de la iglesia", "Church logo"))
-                        .font(.system(size: 15.5))
+                        .font(.sistema(size: 15.5))
                     Text(logo.imagen == nil
                          ? L.t("Sale en el membrete de cartas, actas y reportes.",
                                "Appears on the letterhead of letters, minutes, and reports.")
                          : nombreDelLogo)
-                        .font(.system(size: 12.5))
+                        .font(.sistema(size: 12.5))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -582,19 +582,19 @@ struct PantallaConfiguracion: View {
                 if logo.imagen != nil {
                     Button(L.t("Quitar", "Remove")) { confirmarQuitarLogo = true }
                         .buttonStyle(.plain)
-                        .font(.system(size: 14))
+                        .font(.sistema(size: 14))
                         .foregroundStyle(Paleta.negativo)
                 }
                 Button(logo.imagen == nil ? L.t("Elegir…", "Choose…")
                                           : L.t("Reemplazar", "Replace")) { elegirLogo() }
                     .buttonStyle(.plain)
-                    .font(.system(size: 14))
+                    .font(.sistema(size: 14))
                     .foregroundStyle(Paleta.brand)
             }
             .padding(16)
             if let errorLogo {
                 Text(errorLogo)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(Paleta.negativo)
                     .padding(.horizontal, 16).padding(.bottom, 12)
             }
@@ -753,11 +753,11 @@ struct PantallaConfiguracion: View {
             VStack(spacing: 12) {
                 Text(cfg.config.nombre.isEmpty
                      ? L.t("Tu iglesia", "Your church") : cfg.config.nombre)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.sistema(size: 17, weight: .bold))
                     .foregroundStyle(Paleta.brand)
                 if !cfg.config.ubicacionLegible.isEmpty {
                     Text(cfg.config.ubicacionLegible)
-                        .font(.system(size: 12))
+                        .font(.sistema(size: 12))
                         .foregroundStyle(.secondary)
                 }
                 Divider()
@@ -1299,7 +1299,7 @@ struct Grupo<C: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             if let titulo {
                 Text(titulo)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.sistema(size: 12, weight: .bold))
                     .kerning(0.5)
                     .foregroundStyle(.tertiary)
                     .padding(.horizontal, 8)
@@ -1327,25 +1327,25 @@ struct FilaImportacionMac: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(imp.archivo.isEmpty ? L.t("Archivo sin nombre", "Unnamed file") : imp.archivo)
-                        .font(.system(size: 15.5))
+                        .font(.sistema(size: 15.5))
                         .strikethrough(imp.deshechaEn != nil)
                         .lineLimit(1)
-                    Text(detalle).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                    Text(detalle).font(.sistema(size: 12.5)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 12)
                 if imp.deshechaEn != nil {
-                    Text(L.t("Deshecha", "Undone")).font(.system(size: 13)).foregroundStyle(.secondary)
+                    Text(L.t("Deshecha", "Undone")).font(.sistema(size: 13)).foregroundStyle(.secondary)
                 } else if deshaciendo {
                     ProgressView().controlSize(.small)
                 } else if Importaciones.puedeDeshacer(imp, permisos: permisos, miId: miId) {
                     Button(L.t("Deshacer…", "Undo…")) { preguntando = true }
                         .buttonStyle(.plain)
-                        .font(.system(size: 13))
+                        .font(.sistema(size: 13))
                         .foregroundStyle(Paleta.negativo)
                 }
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 56)
+            .frame(minHeight: Letra.pt(56))
             if !ultimo { Divider().padding(.leading, 16) }
         }
         .confirmationDialog(L.t("¿Deshacer esta importación?", "Undo this import?"),
@@ -1388,15 +1388,15 @@ struct Fila: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(rotulo).font(.system(size: 15.5))
+                Text(rotulo).font(.sistema(size: 15.5))
                 Spacer(minLength: 12)
                 Text(valor)
-                    .font(.system(size: 15.5))
+                    .font(.sistema(size: 15.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 50)
+            .frame(minHeight: Letra.pt(50))
             if !ultimo { Divider().padding(.leading, 16) }
         }
     }
@@ -1416,16 +1416,16 @@ struct Campo: View {
         VStack(spacing: 0) {
             HStack {
                 Text(rotulo)
-                    .font(.system(size: 15.5))
+                    .font(.sistema(size: 15.5))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 12)
                 TextField("", text: $texto)
                     .textFieldStyle(.plain)
                     .multilineTextAlignment(.trailing)
-                    .font(.system(size: 15.5))
+                    .font(.sistema(size: 15.5))
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 50)
+            .frame(minHeight: Letra.pt(50))
             if !ultimo { Divider().padding(.leading, 16) }
         }
     }
@@ -1444,16 +1444,16 @@ struct CampoSecreto: View {
         VStack(spacing: 0) {
             HStack {
                 Text(rotulo)
-                    .font(.system(size: 15.5))
+                    .font(.sistema(size: 15.5))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 12)
                 SecureField("", text: $texto)
                     .textFieldStyle(.plain)
                     .multilineTextAlignment(.trailing)
-                    .font(.system(size: 15.5))
+                    .font(.sistema(size: 15.5))
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 50)
+            .frame(minHeight: Letra.pt(50))
             if !ultimo { Divider().padding(.leading, 16) }
         }
     }
@@ -1469,9 +1469,9 @@ struct Interruptor: View {
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(rotulo).font(.system(size: 16))
+                Text(rotulo).font(.sistema(size: 16))
                 Text(sub)
-                    .font(.system(size: 13))
+                    .font(.sistema(size: 13))
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1498,7 +1498,7 @@ struct SelectorFila<T: Hashable>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(rotulo).font(.system(size: 15.5))
+                Text(rotulo).font(.sistema(size: 15.5))
                 Spacer(minLength: 12)
                 Picker("", selection: $seleccion) {
                     ForEach(opciones, id: \.self) { Text(etiqueta($0)).tag($0) }
@@ -1507,7 +1507,7 @@ struct SelectorFila<T: Hashable>: View {
                 .fixedSize()
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 50)
+            .frame(minHeight: Letra.pt(50))
             if !ultimo { Divider().padding(.leading, 16) }
         }
     }
@@ -1524,18 +1524,18 @@ struct FilaCategoriaVista: View {
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
                     .fill(color ?? Paleta.categoria(Catalogos.clave(deEtiqueta: nombre), nombre: nombre))
-                    .frame(width: 10, height: 10)
-                Text(nombre).font(.system(size: 15.5))
+                    .frame(width: Letra.pt(10), height: Letra.pt(10))
+                Text(nombre).font(.sistema(size: 15.5))
                 Spacer(minLength: 0)
                 if !valor.isEmpty {
                     Text(valor)
-                        .font(.system(size: 15.5))
+                        .font(.sistema(size: 15.5))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 46)
+            .frame(minHeight: Letra.pt(46))
             if !ultimo { Divider().padding(.leading, 16) }
         }
     }
@@ -1568,12 +1568,12 @@ struct BotonRiesgo: View {
                         ProgressView().controlSize(.small)
                     } else {
                         Text(rotulo)
-                            .font(.system(size: 15.5))
+                            .font(.sistema(size: 15.5))
                             .foregroundStyle(activo ? Paleta.negativo : Color.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: 50)
+                .frame(minHeight: Letra.pt(50))
                 .tarjetaMac(18)
                 .contentShape(Rectangle())
             }
@@ -1581,7 +1581,7 @@ struct BotonRiesgo: View {
             .disabled(!activo)
             if let error {
                 Text(error)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(Paleta.negativo)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 8)
@@ -1612,7 +1612,7 @@ struct FilaBoton: View {
             Button(action: accion) {
                 HStack {
                     Text(rotulo)
-                        .font(.system(size: 15.5))
+                        .font(.sistema(size: 15.5))
                         // Un solo `foregroundStyle` con la condición dentro:
                         // encadenar dos deja el color a merced del orden, y
                         // está medido en el iPad que salían los dos verdes.
@@ -1621,16 +1621,16 @@ struct FilaBoton: View {
                     Spacer(minLength: 12)
                     if !valor.isEmpty {
                         Text(valor)
-                            .font(.system(size: 15.5))
+                            .font(.sistema(size: 15.5))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.sistema(size: 10, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }
                 .padding(.horizontal, 16)
-                .frame(minHeight: 50)
+                .frame(minHeight: Letra.pt(50))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1646,7 +1646,7 @@ struct Nota: View {
     init(_ t: String) { texto = t }
     var body: some View {
         Text(texto)
-            .font(.system(size: 12.5))
+            .font(.sistema(size: 12.5))
             .foregroundStyle(.tertiary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1672,7 +1672,7 @@ struct FilaFirma: View {
         VStack(spacing: 0) {
             Button(action: accion) {
                 HStack(spacing: 12) {
-                    Text(firmante.titulo).font(.system(size: 15.5))
+                    Text(firmante.titulo).font(.sistema(size: 15.5))
                     Spacer(minLength: 12)
                     if let imagen = firmas.imagen(firmante) {
                         // **La miniatura y no solo la palabra "Guardada".** Una
@@ -1681,20 +1681,20 @@ struct FilaFirma: View {
                         // notarían hasta ver el PDF.
                         Image(nsImage: imagen)
                             .resizable().scaledToFit()
-                            .frame(height: 26)
-                            .frame(maxWidth: 140)
+                            .frame(height: Letra.pt(26))
+                            .frame(maxWidth: Letra.pt(140))
                     }
                     Text(firmas.tiene(firmante)
                          ? L.t("Cambiar", "Replace")
                          : L.t("Firmar", "Sign"))
-                        .font(.system(size: 15.5))
+                        .font(.sistema(size: 15.5))
                         .foregroundStyle(Paleta.brand)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.sistema(size: 10, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }
                 .padding(.horizontal, 16)
-                .frame(minHeight: 50)
+                .frame(minHeight: Letra.pt(50))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1740,31 +1740,31 @@ struct HojaFirmaMac: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(firmante.titulo).font(.system(size: 13.5, weight: .semibold))
+                Text(firmante.titulo).font(.sistema(size: 13.5, weight: .semibold))
                 Spacer(minLength: 0)
                 Button(L.t("Cerrar", "Close")) { cerrar() }
                     .buttonStyle(.plain)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(Paleta.enlace)
             }
             .padding(.horizontal, 16)
-            .frame(height: 46)
+            .frame(height: Letra.pt(46))
             Divider()
 
             VStack(alignment: .leading, spacing: 10) {
                 Text(L.t("Firma con el trackpad o el ratón, manteniendo pulsado.",
                          "Sign with the trackpad or mouse, holding the button down."))
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(.secondary)
 
                 lienzo
 
                 Text(L.t("La firma se queda en este Mac. El respaldo se la lleva; la sincronización no.",
                          "The signature stays on this Mac. A backup takes it along; syncing doesn't."))
-                    .font(.system(size: 11.5))
+                    .font(.sistema(size: 11.5))
                     .foregroundStyle(.tertiary)
                 if let error {
-                    Text(error).font(.system(size: 12)).foregroundStyle(Paleta.negativo)
+                    Text(error).font(.sistema(size: 12)).foregroundStyle(Paleta.negativo)
                 }
             }
             .padding(18)
@@ -1792,7 +1792,7 @@ struct HojaFirmaMac: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 11)
         }
-        .frame(width: 560)
+        .frame(width: Letra.pt(560))
     }
 
     private var lienzo: some View {
@@ -1949,7 +1949,7 @@ struct SeccionFondosMac: View {
                         verArchivados.toggle()
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 12.5))
+                    .font(.sistema(size: 12.5))
                     .foregroundStyle(Paleta.enlace)
                     .padding(.horizontal, 8)
                 }
@@ -1962,7 +1962,7 @@ struct SeccionFondosMac: View {
                             (Text(L.t("\(f.nombre) está en \(Money.saldo(s.final)).", "\(f.nombre) is at \(Money.saldo(s.final)).")).bold()
                              + Text(L.t(" Es restringido: el dinero de otro fondo no debería cubrirlo.",
                                         " It’s restricted: money from another fund shouldn’t cover it.")))
-                                .font(.system(size: 12.5))
+                                .font(.sistema(size: 12.5))
                         } icon: {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paleta.aviso)
                         }
@@ -1981,11 +1981,11 @@ struct SeccionFondosMac: View {
     private var vacio: some View {
         Grupo {
             VStack(spacing: 10) {
-                Image(systemName: "banknote").font(.system(size: 36)).foregroundStyle(.secondary)
-                Text(L.t("Aparta dinero con nombre", "Set money aside by name")).font(.system(size: 15, weight: .semibold))
+                Image(systemName: "banknote").font(.sistema(size: 36)).foregroundStyle(.secondary)
+                Text(L.t("Aparta dinero con nombre", "Set money aside by name")).font(.sistema(size: 15, weight: .semibold))
                 Text(L.t("Un fondo guarda dinero para algo: el templo nuevo, las misiones, ayudar a una familia. El saldo de la iglesia no cambia: solo se reparte.",
                          "A fund holds money for something: the new building, missions, helping a family. The church’s balance doesn’t change; it’s only split."))
-                    .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .font(.sistema(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Button { creando = true } label: {
                     Text(L.t("Crear el primer fondo", "Create the first fund")).etiquetaSobreRelleno()
@@ -2003,9 +2003,9 @@ struct SeccionFondosMac: View {
     ) -> some View {
         HStack(spacing: 12) {
             a().frame(maxWidth: .infinity, alignment: .leading)
-            b().frame(width: 120, alignment: .leading)
-            c().frame(width: 110, alignment: .trailing)
-            d().frame(width: 120, alignment: .trailing)
+            b().frame(width: Letra.pt(120), alignment: .leading)
+            c().frame(width: Letra.pt(110), alignment: .trailing)
+            d().frame(width: Letra.pt(120), alignment: .trailing)
         }
         .padding(.horizontal, 16)
     }
@@ -2015,24 +2015,24 @@ struct SeccionFondosMac: View {
             columnas { rotulo(L.t("FONDO", "FUND")) } _: { rotulo(L.t("TIPO", "TYPE")) } _: {
                 rotulo(L.t("APERTURA", "OPENING"))
             } _: { rotulo(L.t("SALDO", "BALANCE")) }
-            .frame(minHeight: 34)
+            .frame(minHeight: Letra.pt(34))
             Divider()
         }
     }
 
     private func rotulo(_ t: String) -> some View {
-        Text(t).font(.system(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.tertiary)
+        Text(t).font(.sistema(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.tertiary)
     }
 
     private func nombre(_ n: String, _ sub: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(n).font(.system(size: 14.5))
-            if let sub, !sub.isEmpty { Text(sub).font(.system(size: 12)).foregroundStyle(.secondary) }
+            Text(n).font(.sistema(size: 14.5))
+            if let sub, !sub.isEmpty { Text(sub).font(.sistema(size: 12)).foregroundStyle(.secondary) }
         }
     }
 
     private func cifra(_ c: Centavos, negrita: Bool = false) -> some View {
-        Text(Money.saldo(c)).font(.system(size: 14.5, weight: negrita ? .semibold : .regular)).monospacedDigit()
+        Text(Money.saldo(c)).font(.sistema(size: 14.5, weight: negrita ? .semibold : .regular)).monospacedDigit()
             .foregroundStyle(c < 0 ? Paleta.negativo : .primary)
     }
 
@@ -2041,9 +2041,9 @@ struct SeccionFondosMac: View {
         VStack(spacing: 0) {
             columnas { nombre(L.t("Fondo general", "General fund"), L.t("Lo que no está apartado", "What isn’t set aside")) }
             _: { Text("—").foregroundStyle(.tertiary) }
-            _: { Text(L.t("resto", "remainder")).font(.system(size: 13)).foregroundStyle(.secondary) }
+            _: { Text(L.t("resto", "remainder")).font(.sistema(size: 13)).foregroundStyle(.secondary) }
             _: { cifra(vm.saldo(nil)?.final ?? 0) }
-            .frame(minHeight: 48)
+            .frame(minHeight: Letra.pt(48))
             Divider().padding(.leading, 16)
         }
     }
@@ -2053,9 +2053,9 @@ struct SeccionFondosMac: View {
             VStack(spacing: 0) {
                 columnas { nombre(f.nombre, f.proposito) }
                 _: { PastillaFondoMac(restringido: f.restringido) }
-                _: { Text(Money.saldo(f.saldoInicial)).font(.system(size: 14)).monospacedDigit().foregroundStyle(.secondary) }
+                _: { Text(Money.saldo(f.saldoInicial)).font(.sistema(size: 14)).monospacedDigit().foregroundStyle(.secondary) }
                 _: { cifra(vm.saldo(f.id)?.final ?? f.saldoInicial) }
-                .frame(minHeight: 48)
+                .frame(minHeight: Letra.pt(48))
                 .contentShape(Rectangle())
                 Divider().padding(.leading, 16)
             }
@@ -2066,12 +2066,12 @@ struct SeccionFondosMac: View {
     private var filaSuma: some View {
         columnas {
             VStack(alignment: .leading, spacing: 2) {
-                Text(L.t("Suma de los fondos", "Sum of funds")).font(.system(size: 14.5, weight: .semibold))
+                Text(L.t("Suma de los fondos", "Sum of funds")).font(.sistema(size: 14.5, weight: .semibold))
                 Label(L.t("Cuadra con el saldo de tesorería", "Matches the treasury balance"), systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 12)).foregroundStyle(Paleta.brand)
+                    .font(.sistema(size: 12)).foregroundStyle(Paleta.brand)
             }
         } _: { EmptyView() } _: { EmptyView() } _: { cifra(vm.saldoTesoreria, negrita: true) }
-        .frame(minHeight: 52)
+        .frame(minHeight: Letra.pt(52))
         .background(Color.primary.opacity(0.04))
     }
 }
@@ -2081,10 +2081,10 @@ struct PastillaFondoMac: View {
     let restringido: Bool
     var body: some View {
         HStack(spacing: 4) {
-            if restringido { Image(systemName: "lock.fill").font(.system(size: 9.5)) }
+            if restringido { Image(systemName: "lock.fill").font(.sistema(size: 9.5)) }
             Text(restringido ? L.t("Restringido", "Restricted") : L.t("Libre", "Unrestricted"))
         }
-        .font(.system(size: 11.5, weight: .semibold))
+        .font(.sistema(size: 11.5, weight: .semibold))
         .lineLimit(1)
         .foregroundStyle(restringido ? Paleta.morado : Color.secondary)
         .padding(.horizontal, 8).padding(.vertical, 3)
@@ -2152,7 +2152,7 @@ struct FichaFondoMac: View {
                             Text(L.t("Libre", "Unrestricted")).tag(false)
                             Text(L.t("Restringido", "Restricted")).tag(true)
                         }
-                        .pickerStyle(.segmented).labelsHidden().frame(width: 240)
+                        .pickerStyle(.segmented).labelsHidden().frame(width: Letra.pt(240))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -2163,7 +2163,7 @@ struct FichaFondoMac: View {
                        "The donor said what it’s for and it can’t be used for anything else. Tamio warns you if an expense takes it below zero. The opening balance is taken from the general fund.")
                  : L.t("La junta lo apartó y puede cambiar de idea. El saldo de apertura se descuenta del Fondo general.",
                        "The board set it aside and can change its mind. The opening balance is taken from the general fund."))
-                .font(.system(size: 11.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sistema(size: 11.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
             SeccionHoja(titulo: L.t("CATEGORÍAS QUE LE LLEVAN DINERO", "CATEGORIES THAT FEED IT"),
                         nota: L.t("Un ingreso o gasto de estas categorías entra a este fondo sin preguntar. En cada movimiento se puede cambiar.",
@@ -2194,7 +2194,7 @@ struct FichaFondoMac: View {
                 if usos > 0 && f.activo && saldoHoy != 0 {
                     Text(L.t("Para archivar, el saldo tiene que quedar en $0.00. Hoy tiene \(Money.saldo(saldoHoy)).",
                              "To archive it, its balance must be $0.00. Today it’s \(Money.saldo(saldoHoy))."))
-                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                 }
             }
     }
@@ -2213,9 +2213,9 @@ struct FichaFondoMac: View {
             Toggle(isOn: Binding(get: { categorias.contains(clave) },
                                  set: { if $0 { categorias.insert(clave) } else { categorias.remove(clave) } })) {
                 HStack(spacing: 6) {
-                    Text(etiqueta).font(.system(size: 13))
+                    Text(etiqueta).font(.sistema(size: 13))
                     if let otro, !categorias.contains(clave) {
-                        Text(L.t("· va a \(otro)", "· goes to \(otro)")).font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(L.t("· va a \(otro)", "· goes to \(otro)")).font(.sistema(size: 12)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -2227,9 +2227,9 @@ struct FichaFondoMac: View {
     private func filaDato(_ r: String, _ v: String) -> some View {
         ArmazonFila(alto: 34) {
             HStack {
-                Text(r).font(.system(size: 12.5)).foregroundStyle(.secondary)
+                Text(r).font(.sistema(size: 12.5)).foregroundStyle(.secondary)
                 Spacer()
-                Text(v).font(.system(size: 13)).monospacedDigit()
+                Text(v).font(.sistema(size: 13)).monospacedDigit()
             }
         }
     }
@@ -2292,7 +2292,7 @@ struct SelectorFondoMac: View {
             .accessibilityLabel(L.t("Fondo", "Fund"))
             if !tocado && fondo != nil {
                 Text(L.t("Por la categoría", "From the category"))
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
             }
         }
     }
@@ -2352,21 +2352,21 @@ struct SeccionQuickBooksMac: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L.t("Tamio trae sugerencias en inglés para cada categoría, método de pago y fondo. Prepáralas y revisa solo lo que no le cuadre al contador.",
                          "Tamio brings suggestions in English for each category, payment method and fund. Prepare them and review only what doesn’t fit the accountant."))
-                    .font(.system(size: 12.5)).foregroundStyle(.secondary)
+                    .font(.sistema(size: 12.5)).foregroundStyle(.secondary)
                 Button(L.t("Preparar el mapeo", "Prepare the mapping")) { Task { await vm.preparar() } }
                     .buttonStyle(.borderedProminent).tint(Paleta.brand).disabled(!puedeEscribir)
             }
         } else {
             Text(L.t("A qué cuenta de QuickBooks Online va cada cosa de Tamio. Vale para toda la iglesia. Escribe la cuenta como en el plan de cuentas del contador; Tab pasa a la siguiente.",
                      "Which QuickBooks Online account each thing in Tamio goes to. It’s for the whole church. Type the account as in the accountant’s chart of accounts; Tab moves to the next one."))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12)).foregroundStyle(.secondary)
             VStack(spacing: 0) {
                 HStack {
-                    Text(L.t("En Tamio", "In Tamio")).frame(width: 220, alignment: .leading)
+                    Text(L.t("En Tamio", "In Tamio")).frame(width: Letra.pt(220), alignment: .leading)
                     Text(L.t("Cuenta o Class de QuickBooks", "QuickBooks account or class")).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(L.t("Estado", "Status")).frame(width: 90, alignment: .leading)
+                    Text(L.t("Estado", "Status")).frame(width: Letra.pt(90), alignment: .leading)
                 }
-                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                .font(.sistema(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 ForEach(GrupoMapeoQB.allCases) { g in grupo(g) }
             }
@@ -2383,12 +2383,12 @@ struct SeccionQuickBooksMac: View {
         let todas = vm.filas.filter { $0.grupo == g }
         let filas = soloFaltan ? todas.filter(\.falta) : todas
         HStack {
-            Text(g.titulo.uppercased()).font(.system(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+            Text(g.titulo.uppercased()).font(.sistema(size: 10.5, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
             Spacer()
             if g == .fondos {
                 Toggle(L.t("Separar fondos con Class", "Separate funds with Class"),
                        isOn: Binding(get: { vm.separarFondos }, set: { v in Task { await vm.fijarSepararFondos(v) } }))
-                    .toggleStyle(.checkbox).font(.system(size: 11))
+                    .toggleStyle(.checkbox).font(.sistema(size: 11))
                     .disabled(!puedeEscribir)
                     .help(L.t("Las clases solo existen en QuickBooks Online Plus y Advanced.",
                               "Classes exist only in QuickBooks Online Plus and Advanced."))
@@ -2398,7 +2398,7 @@ struct SeccionQuickBooksMac: View {
         .background(Color.primary.opacity(0.04))
         if soloFaltan && filas.isEmpty {
             Label(L.t("Las \(todas.count) tienen cuenta", "All \(todas.count) have an account"), systemImage: "checkmark")
-                .font(.system(size: 12.5)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12.5)).foregroundStyle(.secondary)
                 .padding(.horizontal, 12).padding(.vertical, 8)
         } else if g != .fondos || vm.separarFondos {
             ForEach(filas) { f in FilaMapeoMac(fila: f, puedeEscribir: puedeEscribir) }
@@ -2409,25 +2409,25 @@ struct SeccionQuickBooksMac: View {
     private var exportaciones: some View {
         if vm.exportaciones.isEmpty {
             Text(L.t("Todavía no se ha exportado nada.", "Nothing has been exported yet."))
-                .font(.system(size: 12.5)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12.5)).foregroundStyle(.secondary)
         } else {
             VStack(spacing: 0) {
                 ForEach(vm.exportaciones) { e in
                     Button { abierta = e } label: {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(QuickBooksAjustesMac.periodo(e)).font(.system(size: 13, weight: .semibold))
+                                Text(QuickBooksAjustesMac.periodo(e)).font(.sistema(size: 13, weight: .semibold))
                                 Text([e.forma.etiqueta, e.asientos == 1 ? L.t("1 asiento", "1 entry") : L.t("\(e.asientos) asientos", "\(e.asientos) entries"),
                                       e.creadaPor, e.creadaEn.flatMap(Fechas.desdeISO).map { Fechas.corta($0) }]
                                         .compactMap { $0 }.joined(separator: " · "))
-                                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                                    .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if let n = vm.cambios[e.id]?.count, n > 0 {
                                 PildoraMac(texto: n == 1 ? L.t("1 cambió", "1 changed") : L.t("\(n) cambiaron", "\(n) changed"),
                                            tono: .aviso, chica: true)
                             }
-                            Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
+                            Image(systemName: "chevron.right").font(.sistema(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
                         }
                         .padding(.horizontal, 12).padding(.vertical, 9)
                         .contentShape(Rectangle())
@@ -2458,8 +2458,8 @@ private struct FilaMapeoMac: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(fila.etiqueta).font(.system(size: 13)).foregroundStyle(fila.archivada ? .secondary : .primary)
-                .frame(width: 210, alignment: .leading)
+            Text(fila.etiqueta).font(.sistema(size: 13)).foregroundStyle(fila.archivada ? .secondary : .primary)
+                .frame(width: Letra.pt(210), alignment: .leading)
             Group {
                 if puedeEscribir {
                     TextField("", text: $texto,
@@ -2475,7 +2475,7 @@ private struct FilaMapeoMac: View {
                             }
                         }
                 } else {
-                    Text(fila.cuenta.isEmpty ? "—" : fila.cuenta).font(.system(size: 13))
+                    Text(fila.cuenta.isEmpty ? "—" : fila.cuenta).font(.sistema(size: 13))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -2487,7 +2487,7 @@ private struct FilaMapeoMac: View {
                     Text(fila.estado).foregroundStyle(.secondary)
                 }
             }
-            .font(.system(size: 12)).frame(width: 90, alignment: .leading)
+            .font(.sistema(size: 12)).frame(width: Letra.pt(90), alignment: .leading)
         }
         .padding(.horizontal, 12).padding(.vertical, 5)
         .background(enfocado ? Paleta.brandFill : .clear)
@@ -2513,12 +2513,12 @@ private struct CambiosQBMac: View {
         let lista = vm.cambios[exportacion.id] ?? []
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(QuickBooksAjustesMac.periodo(exportacion)).font(.system(size: 15, weight: .bold))
+                Text(QuickBooksAjustesMac.periodo(exportacion)).font(.sistema(size: 15, weight: .bold))
                 Spacer()
                 Button(L.t("Cerrar", "Close")) { cerrar() }.keyboardShortcut(.cancelAction)
             }
             Text([exportacion.forma.etiqueta, exportacion.archivo, exportacion.creadaPor].compactMap { $0 }.joined(separator: " · "))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.sistema(size: 12)).foregroundStyle(.secondary)
             Divider()
             if lista.isEmpty {
                 Text(L.t("Nada cambió después de exportarlo.", "Nothing changed after it was exported."))
@@ -2529,15 +2529,15 @@ private struct CambiosQBMac: View {
                         ForEach(lista) { c in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text((c.tipo == .ingreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense"))
-                                     + " \(c.folio) · \(Catalogos.etiquetaDeCategoria(c.categoria))").font(.system(size: 13, weight: .semibold))
+                                     + " \(c.folio) · \(Catalogos.etiquetaDeCategoria(c.categoria))").font(.sistema(size: 13, weight: .semibold))
                                 Text(c.evento.texto + (c.evento.cuando.map { " · " + Fechas.corta($0) } ?? ""))
-                                    .font(.system(size: 12)).foregroundStyle(.secondary)
-                                if let d = c.evento.detalle { Text(d).font(.system(size: 11.5)).foregroundStyle(.secondary) }
+                                    .font(.sistema(size: 12)).foregroundStyle(.secondary)
+                                if let d = c.evento.detalle { Text(d).font(.sistema(size: 11.5)).foregroundStyle(.secondary) }
                             }
                         }
                     }
                 }
-                .frame(maxHeight: 320)
+                .frame(maxHeight: Letra.pt(320))
                 HStack {
                     Button(L.t("Mandar la lista al contador…", "Send the list to the accountant…")) {
                         NSSharingService(named: .composeEmail)?.perform(withItems: [vm.textoCambios(exportacion)])
@@ -2552,7 +2552,7 @@ private struct CambiosQBMac: View {
             }
         }
         .padding(20)
-        .frame(width: 520)
+        .frame(width: Letra.pt(520))
     }
 }
 
@@ -2578,7 +2578,7 @@ struct HojaExportarQBMac: View {
         VStack(alignment: .leading, spacing: 0) {
             if vm.configurado { exportar } else { primeraVez }
         }
-        .frame(width: 640)
+        .frame(width: Letra.pt(640))
         .task {
             // Con lo ya cargado primero: releer tarda y la hoja salía con el
             // periodo en blanco un par de segundos.
@@ -2590,14 +2590,14 @@ struct HojaExportarQBMac: View {
 
     private var primeraVez: some View {
         VStack(spacing: 12) {
-            Image(systemName: "arrow.up.doc").font(.system(size: 30)).foregroundStyle(.secondary).padding(.top, 24)
+            Image(systemName: "arrow.up.doc").font(.sistema(size: 30)).foregroundStyle(.secondary).padding(.top, 24)
             Text(L.t("Primero, a qué cuenta va cada cosa", "First, which account each thing goes to"))
-                .font(.system(size: 15, weight: .bold))
+                .font(.sistema(size: 15, weight: .bold))
             Text(L.t("Tu contador lleva las cuentas en QuickBooks Online. Dile a Tamio a qué cuenta de QuickBooks va cada categoría, cada método de pago y cada fondo. Se hace una vez y vale para toda la iglesia.",
                      "Your accountant keeps the books in QuickBooks Online. Tell Tamio which QuickBooks account each category, payment method and fund goes to. You do it once and it works for the whole church."))
-                .font(.system(size: 12.5)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .font(.sistema(size: 12.5)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Text(L.t("Ya viene relleno con sugerencias en inglés. Solo revisa.", "It comes filled in with suggestions in English. Just review."))
-                .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
             notaConexion
             HStack {
                 Spacer()
@@ -2623,7 +2623,7 @@ struct HojaExportarQBMac: View {
             Text(L.t("No es una conexión. Tamio prepara un archivo y tú se lo mandas al contador. Tamio no entra en su cuenta de QuickBooks.",
                      "It isn’t a connection. Tamio prepares a file and you send it to your accountant. Tamio doesn’t sign in to their QuickBooks account."))
         } icon: { Image(systemName: "info.circle") }
-        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+        .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -2633,10 +2633,10 @@ struct HojaExportarQBMac: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L.t("Exportar para QuickBooks", "Export for QuickBooks")).font(.system(size: 14, weight: .bold))
+                    Text(L.t("Exportar para QuickBooks", "Export for QuickBooks")).font(.sistema(size: 14, weight: .bold))
                     Text(L.t("Un archivo CSV de asientos (Journal entries) para QuickBooks Online. Tamio no entra en la cuenta del contador.",
                              "A CSV file of journal entries for QuickBooks Online. Tamio doesn’t sign in to the accountant’s account."))
-                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                        .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(L.t("Mapeo…", "Mapping…")) {
@@ -2645,29 +2645,29 @@ struct HojaExportarQBMac: View {
                 .buttonStyle(.link)
             }
             HStack(spacing: 8) {
-                Text(L.t("Periodo", "Period")).foregroundStyle(.secondary).frame(width: 70, alignment: .trailing)
+                Text(L.t("Periodo", "Period")).foregroundStyle(.secondary).frame(width: Letra.pt(70), alignment: .trailing)
                 Picker("", selection: $desde) { ForEach(vm.meses, id: \.self) { Text(Fechas.periodoLegible($0)).tag($0) } }
-                    .labelsHidden().frame(width: 160)
+                    .labelsHidden().frame(width: Letra.pt(160))
                 Text(L.t("a", "to"))
                 Picker("", selection: $hasta) { ForEach(vm.meses, id: \.self) { Text(Fechas.periodoLegible($0)).tag($0) } }
-                    .labelsHidden().frame(width: 160)
+                    .labelsHidden().frame(width: Letra.pt(160))
             }
-            .font(.system(size: 12.5))
+            .font(.sistema(size: 12.5))
             HStack(spacing: 8) {
-                Text(L.t("Forma", "Format")).foregroundStyle(.secondary).frame(width: 70, alignment: .trailing)
+                Text(L.t("Forma", "Format")).foregroundStyle(.secondary).frame(width: Letra.pt(70), alignment: .trailing)
                 Picker("", selection: $forma) {
                     Text(L.t("Resumen mensual", "Monthly summary")).tag(FormaExportacion.resumen)
                     Text(L.t("Detalle (un asiento por movimiento)", "Detail (one entry per transaction)")).tag(FormaExportacion.detalle)
                 }
                 .pickerStyle(.radioGroup).horizontalRadioGroupLayout().labelsHidden()
             }
-            .font(.system(size: 12.5))
+            .font(.sistema(size: 12.5))
             if let v = vista {
                 previa(v)
                 avisos(v)
             }
             if let hecho {
-                Label(hecho, systemImage: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(Paleta.brand)
+                Label(hecho, systemImage: "checkmark.circle.fill").font(.sistema(size: 12)).foregroundStyle(Paleta.brand)
             }
             HStack {
                 Button(L.t("Cancelar", "Cancel")) { cerrar() }.keyboardShortcut(.cancelAction)
@@ -2690,42 +2690,42 @@ struct HojaExportarQBMac: View {
     private func previa(_ v: VistaPreviaQB) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Journal No.").frame(width: 120, alignment: .leading)
+                Text("Journal No.").frame(width: Letra.pt(120), alignment: .leading)
                 Text("Account").frame(maxWidth: .infinity, alignment: .leading)
-                Text("Class").frame(width: 110, alignment: .leading)
-                Text("Debits").frame(width: 90, alignment: .trailing)
-                Text("Credits").frame(width: 90, alignment: .trailing)
+                Text("Class").frame(width: Letra.pt(110), alignment: .leading)
+                Text("Debits").frame(width: Letra.pt(90), alignment: .trailing)
+                Text("Credits").frame(width: Letra.pt(90), alignment: .trailing)
             }
-            .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.secondary).padding(.vertical, 6)
+            .font(.sistema(size: 10.5, weight: .semibold)).foregroundStyle(.secondary).padding(.vertical, 6)
             Divider()
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(Array(v.lineas.prefix(40).enumerated()), id: \.offset) { _, l in
                         HStack {
-                            Text(l.asiento).frame(width: 120, alignment: .leading)
+                            Text(l.asiento).frame(width: Letra.pt(120), alignment: .leading)
                             Text(l.cuenta).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(l.clase.isEmpty ? "—" : l.clase).lineLimit(1).frame(width: 110, alignment: .leading)
-                            Text(l.debito == 0 ? "" : Money.fmt(l.debito)).frame(width: 90, alignment: .trailing)
-                            Text(l.credito == 0 ? "" : Money.fmt(l.credito)).frame(width: 90, alignment: .trailing)
+                            Text(l.clase.isEmpty ? "—" : l.clase).lineLimit(1).frame(width: Letra.pt(110), alignment: .leading)
+                            Text(l.debito == 0 ? "" : Money.fmt(l.debito)).frame(width: Letra.pt(90), alignment: .trailing)
+                            Text(l.credito == 0 ? "" : Money.fmt(l.credito)).frame(width: Letra.pt(90), alignment: .trailing)
                         }
-                        .font(.system(size: 11.5)).monospacedDigit().padding(.vertical, 4)
+                        .font(.sistema(size: 11.5)).monospacedDigit().padding(.vertical, 4)
                     }
                     if v.lineas.count > 40 {
                         Text(L.t("\(v.lineas.count - 40) líneas más…", "\(v.lineas.count - 40) more lines…"))
-                            .font(.system(size: 11)).foregroundStyle(.secondary).padding(.vertical, 4)
+                            .font(.sistema(size: 11)).foregroundStyle(.secondary).padding(.vertical, 4)
                     }
                 }
             }
-            .frame(maxHeight: 220)
+            .frame(maxHeight: Letra.pt(220))
             Divider()
             HStack {
                 Text(v.debitos == v.creditos ? L.t("Cuadra: débitos = créditos", "Balances: debits = credits")
                                              : L.t("No cuadra", "Doesn’t balance"))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(Money.fmt(v.debitos)).frame(width: 90, alignment: .trailing)
-                Text(Money.fmt(v.creditos)).frame(width: 90, alignment: .trailing)
+                Text(Money.fmt(v.debitos)).frame(width: Letra.pt(90), alignment: .trailing)
+                Text(Money.fmt(v.creditos)).frame(width: Letra.pt(90), alignment: .trailing)
             }
-            .font(.system(size: 11.5, weight: .bold)).monospacedDigit().padding(.vertical, 6)
+            .font(.sistema(size: 11.5, weight: .bold)).monospacedDigit().padding(.vertical, 6)
         }
         .padding(.horizontal, 10)
         .tarjetaMac(10)
@@ -2751,7 +2751,7 @@ struct HojaExportarQBMac: View {
         ].compactMap { $0 }
         if !lineas.isEmpty {
             Label(lineas.joined(separator: " "), systemImage: "exclamationmark.triangle")
-                .font(.system(size: 12)).foregroundStyle(Paleta.aviso)
+                .font(.sistema(size: 12)).foregroundStyle(Paleta.aviso)
                 .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         }

@@ -42,7 +42,7 @@ struct TamioMacApp: App {
             Group {
                 if bloqueo.cerrado {
                     CandadoMac(bloqueo: bloqueo)
-                        .frame(minWidth: 520, minHeight: 360)
+                        .frame(minWidth: Letra.pt(520), minHeight: Letra.pt(360))
                 } else if estado.viendoBienvenida {
                     // **La bienvenida ANTES de las credenciales**, como en
                     // iOS y como en el handoff. Detrás del candado y no
@@ -57,7 +57,7 @@ struct TamioMacApp: App {
                             estado.viendoBienvenida = false
                         }
                     }
-                    .frame(minWidth: 880, minHeight: 640)
+                    .frame(minWidth: Letra.pt(880), minHeight: Letra.pt(640))
                     .transition(.opacity)
                 } else if estado.viendoTraerDatos {
                     // **«Trae tus datos», con la misma forma que la
@@ -72,17 +72,20 @@ struct TamioMacApp: App {
                         despues: {
                             withAnimation(.easeOut(duration: 0.2)) { estado.viendoTraerDatos = false }
                         })
-                    .frame(minWidth: 880, minHeight: 600)
+                    .frame(minWidth: Letra.pt(880), minHeight: Letra.pt(600))
                     .transition(.opacity)
                 } else {
                     contenido
                 }
             }
                 .preferredColorScheme(prefs.tema.esquema)
+                .modifier(LetraTamio(tamano: prefs.tamano))
                 // Cambiar de idioma reconstruye el árbol: `L.t` son funciones
                 // estáticas que cientos de vistas llaman dentro de su `body`,
                 // y SwiftUI no tiene forma de saber que su resultado cambió.
-                .id(prefs.idioma)
+                // Con el tamaño de letra, lo mismo: `Font.sistema` lee la
+                // preferencia, y así no queda ninguna fuente a medio cambiar.
+                .id("\(prefs.idioma.rawValue)·\(prefs.tamano.rawValue)")
                 .task {
                     // La clase de protección de los archivos, lo primero: es
                     // barato y no depende de la sesión.
@@ -102,7 +105,11 @@ struct TamioMacApp: App {
                 // que se duerma la pantalla.
                 .task { await vigilarElBloqueoDePantalla() }
         }
-        .defaultSize(width: 1280, height: 820)
+        // Con la letra: con «Muy grande» todo pide un cuarto más de sitio, y a
+        // 1280 la tabla de Depósitos ya no cabía al lado del inspector. Solo
+        // crece: con «Pequeño», una ventana más chica le quitaba sitio a la
+        // tabla de Ingresos, y letra pequeña es para ver más, no menos.
+        .defaultSize(width: 1280 * max(Letra.escala, 1), height: 820 * max(Letra.escala, 1))
         .commands { ComandosTamio(estado: estado, sesion: sesion) }
 
         // **Ventana y no hoja.** Se puede dejar abierta mientras se mira la
@@ -122,8 +129,10 @@ struct TamioMacApp: App {
                 }
             }
             .preferredColorScheme(prefs.tema.esquema)
+            .modifier(LetraTamio(tamano: prefs.tamano))
+            .id(prefs.tamano)
         }
-        .defaultSize(width: 596, height: 520)
+        .defaultSize(width: 596 * max(Letra.escala, 1), height: 520 * max(Letra.escala, 1))
         .windowResizability(.contentSize)
     }
 
@@ -150,7 +159,7 @@ struct TamioMacApp: App {
         // `-mostrarAcceso YES` enseña la pantalla de acceso sin cerrar la
         // sesión: cerrarla borra la base del Mac y pide la contraseña.
         if UserDefaults.standard.bool(forKey: "mostrarAcceso") {
-            AccesoMac(sesion: sesion).frame(minWidth: 800, minHeight: 560)
+            AccesoMac(sesion: sesion).frame(minWidth: Letra.pt(800), minHeight: Letra.pt(560))
         } else {
             contenidoSegunSesion
         }
@@ -165,16 +174,16 @@ struct TamioMacApp: App {
         case .comprobando:
             // Mientras se mira si hay sesión guardada del arranque anterior.
             ProgressView()
-                .frame(minWidth: 520, minHeight: 360)
+                .frame(minWidth: Letra.pt(520), minHeight: Letra.pt(360))
 
         case .sinSesion:
             // El panel verde (380) y el formulario caben a partir de 800.
             AccesoMac(sesion: sesion)
-                .frame(minWidth: 800, minHeight: 560)
+                .frame(minWidth: Letra.pt(800), minHeight: Letra.pt(560))
 
         case .pideCodigo:
             PantallaSegundoFactor(sesion: sesion)
-                .frame(minWidth: 520, minHeight: 460)
+                .frame(minWidth: Letra.pt(520), minHeight: Letra.pt(460))
 
         case .autenticada:
             VentanaPrincipal()
@@ -283,5 +292,85 @@ struct TamioMacApp: App {
               let todos = try? await repositorioMiembros().lista(filtro: .todos),
               todos.isEmpty else { return }
         withAnimation(.easeOut(duration: 0.2)) { estado.viendoTraerDatos = true }
+    }
+}
+
+// MARK: - El tamaño de letra de Tamio en el Mac
+
+/// **«Tamaño del texto» de Configuración, de verdad** (1-nov). En iOS lo hace
+/// `dynamicTypeSize`, pero en macOS eso no agranda nada, y además el Mac pone
+/// casi todas sus letras en puntos fijos (`.system(size: 13)`), como manda el
+/// handoff. Así que el tamaño se aplica multiplicando esos puntos: cada
+/// `.sistema(size:)` es el `.system(size:)` de siempre por esta escala.
+///
+/// **Lo que va al papel NO la usa** (`HojaDeInforme`, `HojaCarta` y las hojas
+/// de `Tamio/Support`): un PDF sale igual con cualquier tamaño de pantalla.
+extension PreferenciasApp.Tamano {
+    var escalaMac: CGFloat {
+        switch self {
+        case .pequeno:   return 0.85
+        case .compacto:  return 0.92
+        case .normal:    return 1
+        case .grande:    return 1.12
+        case .muyGrande: return 1.25
+        }
+    }
+}
+
+/// La escala de ahora y los puntos ya escalados, para lo que no es letra pero
+/// tiene que crecer con ella: anchos de columna, altos de fila.
+enum Letra {
+    static var escala: CGFloat { PreferenciasApp.compartidas.tamano.escalaMac }
+    static func pt(_ puntos: CGFloat) -> CGFloat { puntos * escala }
+}
+
+extension TableColumn {
+    /// `.width(min:ideal:max:)` con la letra: solo crece el MÁXIMO. `Table`
+    /// nace con la suma de los ideales y no la encoge, así que escalando el
+    /// ideal (o el mínimo), con «Muy grande» y el inspector abierto la tabla se
+    /// salía por la derecha —el Monto de Depósitos, el Saldo de Fondos—. Con el
+    /// ideal del diseño cabe como en «Normal»; lo que no quepa en una celda sale
+    /// con «…», como en cualquier tabla del Mac, y la columna se puede ensanchar.
+    func anchoTamio(min: CGFloat? = nil, ideal: CGFloat? = nil, max: CGFloat? = nil) -> TableColumn {
+        width(min: min, ideal: ideal, max: max.map(Letra.pt))
+    }
+
+    func anchoTamio(_ ancho: CGFloat) -> TableColumn { width(Letra.pt(ancho)) }
+}
+
+extension Font {
+    /// `.system(size:weight:design:)` con el tamaño de letra de Tamio. Lee la
+    /// preferencia al construirse, dentro del `body`: Observation redibuja la
+    /// vista cuando cambia (y la raíz, además, se reconstruye con el `.id`).
+    static func sistema(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design? = nil) -> Font {
+        .system(size: Letra.pt(size), weight: weight, design: design)
+    }
+}
+
+/// Lo que no lleva fuente propia —un `Text` suelto, un campo, un menú— toma la
+/// del sistema, 13 puntos en el Mac: se pone escalada en la raíz. Y con
+/// «Grande» y «Muy grande», los controles crecen también, o la letra no cabría
+/// en los botones y los selectores.
+private struct LetraTamio: ViewModifier {
+    let tamano: PreferenciasApp.Tamano
+
+    func body(content: Content) -> some View {
+        content
+            .font(.sistema(size: 13))
+            .controlTamio(.regular)
+    }
+}
+
+extension View {
+    /// **Los controles, un escalón arriba o abajo con la letra.** Los botones y
+    /// selectores de macOS no hacen caso a `.font`: su letra la pone el
+    /// `controlSize`. Con «Grande» y «Muy grande» suben un escalón, con
+    /// «Pequeño» bajan uno, partiendo del tamaño que pidió cada pantalla.
+    func controlTamio(_ base: ControlSize) -> some View {
+        let escalones: [ControlSize] = [.mini, .small, .regular, .large, .extraLarge]
+        let escala = Letra.escala
+        let i = escalones.firstIndex(of: base) ?? 2
+        let paso = escala > 1 ? 1 : (escala < 0.9 ? -1 : 0)
+        return controlSize(escalones[min(max(i + paso, 0), escalones.count - 1)])
     }
 }

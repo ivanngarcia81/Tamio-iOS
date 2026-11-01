@@ -175,12 +175,12 @@ struct PantallaReportes: View {
                     Picker("", selection: Binding(get: { vm.anioSel }, set: { a in Task { await vm.seleccionarAnio(a) } })) {
                         ForEach(vm.anios, id: \.self) { Text($0).tag($0) }
                     }
-                    .labelsHidden().frame(maxWidth: 220)
+                    .labelsHidden().frame(maxWidth: Letra.pt(220))
                 } else {
                     Picker("", selection: Binding(get: { vm.periodoSel }, set: { c in Task { await vm.seleccionarPeriodo(c) } })) {
                         ForEach(vm.periodos) { Text($0.etiqueta).tag($0.clave) }
                     }
-                    .labelsHidden().frame(maxWidth: 220)
+                    .labelsHidden().frame(maxWidth: Letra.pt(220))
                 }
             } else if vm.esAnual {
                 Picker("", selection: Binding(
@@ -199,7 +199,7 @@ struct PantallaReportes: View {
                 // pantalla— y entonces la ventana ya no se podía achicar ni
                 // cambiar de tamaño. Medido con `set size` en las quince
                 // secciones: Reportes era la única que no cabía.
-                .frame(maxWidth: 220)
+                .frame(maxWidth: Letra.pt(220))
             } else {
                 Picker("", selection: Binding(
                     get: { vm.periodoSel },
@@ -217,7 +217,7 @@ struct PantallaReportes: View {
                 // pantalla— y entonces la ventana ya no se podía achicar ni
                 // cambiar de tamaño. Medido con `set size` en las quince
                 // secciones: Reportes era la única que no cabía.
-                .frame(maxWidth: 220)
+                .frame(maxWidth: Letra.pt(220))
 
                 Picker("", selection: Binding(
                     get: { vm.categoriaSel ?? "" },
@@ -236,7 +236,7 @@ struct PantallaReportes: View {
                 // pantalla— y entonces la ventana ya no se podía achicar ni
                 // cambiar de tamaño. Medido con `set size` en las quince
                 // secciones: Reportes era la única que no cabía.
-                .frame(maxWidth: 220)
+                .frame(maxWidth: Letra.pt(220))
             }
             // QuickBooks: no es un reporte sino una acción, y es de Tesorería
             // (decisión 2.c): la secretaria no lo ve.
@@ -247,7 +247,7 @@ struct PantallaReportes: View {
                 .labelStyle(.iconOnly)
                 .help(L.t("Exportar para QuickBooks…", "Export for QuickBooks…"))
                 .buttonStyle(.bordered)
-                .font(.system(size: 12))
+                .font(.sistema(size: 12))
             }
             if !esPresupuesto {
                 Button(verHoja ? L.t("Resumen en pantalla", "On-screen summary")
@@ -256,7 +256,7 @@ struct PantallaReportes: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Paleta.brand)
-                .font(.system(size: 12))
+                .font(.sistema(size: 12))
             }
             Button {
                 compartirPDF()
@@ -271,7 +271,7 @@ struct PantallaReportes: View {
             .labelStyle(.iconOnly)
             .help(L.t("Compartir PDF", "Share PDF"))
             .buttonStyle(.bordered)
-            .font(.system(size: 12))
+            .font(.sistema(size: 12))
             // Sin datos no hay hoja que imprimir: un PDF con el membrete y
             // nada debajo parecería un reporte de un mes en ceros.
             .disabled(esPresupuesto ? hojaPresupuesto == nil
@@ -350,7 +350,7 @@ struct PantallaReportes: View {
                        "1 transaction is awaiting approval and isn't in these figures.")
                  : L.t("\(pendientes) movimientos esperan visto bueno y no están en estas cifras.",
                        "\(pendientes) transactions are awaiting approval and aren't in these figures."))
-                .font(.system(size: 12.5))
+                .font(.sistema(size: 12.5))
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
@@ -423,16 +423,16 @@ struct PantallaReportes: View {
             // Como las tarjetas de totales de las tablas (8d): sin la barra de
             // color, la cifra en su color. **Hasta dos líneas** el rótulo: al
             // ancho mínimo, «Income this month» salía «Income this…».
-            Text(k).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+            Text(k).font(.sistema(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             Text(v)
-                .font(.system(size: 24, weight: .bold)).kerning(-0.5).monospacedDigit()
+                .font(.sistema(size: 24, weight: .bold)).kerning(-0.5).monospacedDigit()
                 .foregroundStyle(barra)
                 .padding(.top, 2).lineLimit(1).minimumScaleFactor(0.6)
             if let nota {
                 Text(nota)
-                    .font(.system(size: 11.5))
+                    .font(.sistema(size: 11.5))
                     .foregroundStyle(notaTinta ?? .secondary)
                     // Tres: «including previous balance» no cabe en dos al mínimo.
                     .padding(.top, 4).lineLimit(3)
@@ -456,11 +456,11 @@ struct PantallaReportes: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 12) {
                         if !e.saldoSerie.isEmpty {
-                            saldoDelPeriodo(e).frame(minWidth: 360).layoutPriority(1.5)
+                            saldoDelPeriodo(e).frame(minWidth: Letra.pt(360)).layoutPriority(1.5)
                         }
                         if !bancos.isEmpty {
                             VStack(spacing: 12) { ForEach(bancos) { TarjetaBancoYLibrosMac(c: $0) } }
-                                .frame(minWidth: 320)
+                                .frame(minWidth: Letra.pt(320))
                         }
                     }
                     VStack(spacing: 12) {
@@ -485,21 +485,21 @@ struct PantallaReportes: View {
                         ForEach(e.depositos) { d in
                             HStack(spacing: 10) {
                                 Text(d.fecha.isEmpty ? "—" : Fechas.diaLegible(d.fecha))
-                                    .font(.system(size: 12)).foregroundStyle(.secondary)
-                                Text(d.cuenta).font(.system(size: 12.5, weight: .medium))
+                                    .font(.sistema(size: 12)).foregroundStyle(.secondary)
+                                Text(d.cuenta).font(.sistema(size: 12.5, weight: .medium))
                                 Spacer(minLength: 8)
                                 Text(Money.fmt(d.monto))
-                                    .font(.system(size: 12.5, weight: .semibold)).monospacedDigit()
+                                    .font(.sistema(size: 12.5, weight: .semibold)).monospacedDigit()
                             }
                             .padding(.vertical, 7)
                             .overlay(alignment: .bottom) { Divider() }
                         }
                         HStack {
                             Text(L.t("Total depositado", "Total deposited"))
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.sistema(size: 12, weight: .semibold))
                             Spacer(minLength: 0)
                             Text(Money.fmt(e.depositosTotal))
-                                .font(.system(size: 12.5, weight: .bold)).monospacedDigit()
+                                .font(.sistema(size: 12.5, weight: .bold)).monospacedDigit()
                         }
                         .padding(.top, 9)
                         // Sin esta línea, un total depositado mayor que lo
@@ -507,7 +507,7 @@ struct PantallaReportes: View {
                         // el depósito arrastra efectivo de meses anteriores.
                         Text(L.t("No suman al saldo: mueven efectivo de la caja al banco.",
                                  "Not added to the balance: they move cash from the box to the bank."))
-                            .font(.system(size: 11.5))
+                            .font(.sistema(size: 11.5))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, 8)
@@ -539,7 +539,7 @@ struct PantallaReportes: View {
                         .cornerRadius(3)
                 }
                 .chartYAxis(.hidden)
-                .frame(height: 130)
+                .frame(height: Letra.pt(130))
             }
             .padding(.top, 10)
         }
@@ -571,11 +571,11 @@ struct PantallaReportes: View {
             VStack(spacing: 0) {
                 HStack {
                     Text(L.t("Mes", "Month")).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(L.t("Ingresos", "Income")).frame(width: 110, alignment: .trailing)
-                    Text(L.t("Gastos", "Expenses")).frame(width: 110, alignment: .trailing)
-                    Text(L.t("Balance", "Balance")).frame(width: 110, alignment: .trailing)
+                    Text(L.t("Ingresos", "Income")).frame(width: Letra.pt(110), alignment: .trailing)
+                    Text(L.t("Gastos", "Expenses")).frame(width: Letra.pt(110), alignment: .trailing)
+                    Text(L.t("Balance", "Balance")).frame(width: Letra.pt(110), alignment: .trailing)
                 }
-                .font(.system(size: 11, weight: .semibold))
+                .font(.sistema(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .padding(.vertical, 7)
                 .overlay(alignment: .bottom) { Divider() }
@@ -583,14 +583,14 @@ struct PantallaReportes: View {
                 ForEach(filas) { f in
                     HStack {
                         Text(f.mes).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(Money.fmt(f.ingresos)).frame(width: 110, alignment: .trailing)
-                        Text(Money.fmt(f.gastos)).frame(width: 110, alignment: .trailing)
+                        Text(Money.fmt(f.ingresos)).frame(width: Letra.pt(110), alignment: .trailing)
+                        Text(Money.fmt(f.gastos)).frame(width: Letra.pt(110), alignment: .trailing)
                         Text(Money.fmt(f.balance))
                             .fontWeight(.semibold)
                             .foregroundStyle(f.balance >= 0 ? Paleta.brand : Paleta.negativo)
-                            .frame(width: 110, alignment: .trailing)
+                            .frame(width: Letra.pt(110), alignment: .trailing)
                     }
-                    .font(.system(size: 12))
+                    .font(.sistema(size: 12))
                     .monospacedDigit()
                     .padding(.vertical, 6)
                     .overlay(alignment: .bottom) { Divider() }
@@ -700,7 +700,7 @@ struct PantallaReportes: View {
                       : L.t("No incluye \(r.pendientes) movimientos del periodo que esperan visto bueno.",
                             "Excludes \(r.pendientes) transactions from the period awaiting approval."),
                       systemImage: "exclamationmark.circle.fill")
-                    .font(.system(size: 12.5)).foregroundStyle(Paleta.aviso)
+                    .font(.sistema(size: 12.5)).foregroundStyle(Paleta.aviso)
                     .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
@@ -717,13 +717,13 @@ struct PantallaReportes: View {
                     HStack {
                         Text(L.t("Fondo", "Fund")).frame(maxWidth: .infinity, alignment: .leading)
                         Text(r.anual ? L.t("Al 1 de enero", "As of Jan 1") : L.t("Saldo anterior", "Previous"))
-                            .frame(width: 110, alignment: .trailing)
-                        Text(L.t("Entradas", "In")).frame(width: 100, alignment: .trailing)
-                        Text(L.t("Salidas", "Out")).frame(width: 100, alignment: .trailing)
-                        Text(L.t("Traspasos", "Transfers")).frame(width: 100, alignment: .trailing)
-                        Text(L.t("Saldo final", "Ending")).frame(width: 110, alignment: .trailing)
+                            .frame(width: Letra.pt(110), alignment: .trailing)
+                        Text(L.t("Entradas", "In")).frame(width: Letra.pt(100), alignment: .trailing)
+                        Text(L.t("Salidas", "Out")).frame(width: Letra.pt(100), alignment: .trailing)
+                        Text(L.t("Traspasos", "Transfers")).frame(width: Letra.pt(100), alignment: .trailing)
+                        Text(L.t("Saldo final", "Ending")).frame(width: Letra.pt(110), alignment: .trailing)
                     }
-                    .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary).padding(.vertical, 6)
+                    .font(.sistema(size: 11.5, weight: .semibold)).foregroundStyle(.secondary).padding(.vertical, 6)
                     Divider()
                     ForEach(r.saldos) { s in
                         HStack {
@@ -731,31 +731,31 @@ struct PantallaReportes: View {
                                 Text(s.fondo.map { $0.activo ? $0.nombre : L.t("\($0.nombre) (archivado)", "\($0.nombre) (archived)") }
                                      ?? fondos.general).lineLimit(1)
                                 if s.fondo?.restringido == true {
-                                    Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Paleta.morado)
+                                    Image(systemName: "lock.fill").font(.sistema(size: 10)).foregroundStyle(Paleta.morado)
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(Money.saldo(s.anterior)).frame(width: 110, alignment: .trailing)
-                            Text(Money.fmt(s.entradas)).frame(width: 100, alignment: .trailing)
-                            Text(Money.fmt(s.salidas)).frame(width: 100, alignment: .trailing)
+                            Text(Money.saldo(s.anterior)).frame(width: Letra.pt(110), alignment: .trailing)
+                            Text(Money.fmt(s.entradas)).frame(width: Letra.pt(100), alignment: .trailing)
+                            Text(Money.fmt(s.salidas)).frame(width: Letra.pt(100), alignment: .trailing)
                             Text(s.traspasos == 0 ? "—" : (s.traspasos > 0 ? "+" : "−") + Money.fmt(abs(s.traspasos)))
-                                .foregroundStyle(.secondary).frame(width: 100, alignment: .trailing)
+                                .foregroundStyle(.secondary).frame(width: Letra.pt(100), alignment: .trailing)
                             Text(Money.saldo(s.final)).fontWeight(.semibold)
                                 .foregroundStyle(s.final < 0 ? Paleta.negativo : .primary)
-                                .frame(width: 110, alignment: .trailing)
+                                .frame(width: Letra.pt(110), alignment: .trailing)
                         }
-                        .font(.system(size: 13)).monospacedDigit().padding(.vertical, 7)
+                        .font(.sistema(size: 13)).monospacedDigit().padding(.vertical, 7)
                         Divider()
                     }
                     HStack {
                         Text(L.t("Saldo de tesorería", "Treasury balance")).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(Money.saldo(r.anterior)).frame(width: 110, alignment: .trailing)
-                        Text(Money.fmt(r.entradas)).frame(width: 100, alignment: .trailing)
-                        Text(Money.fmt(r.salidas)).frame(width: 100, alignment: .trailing)
-                        Text(Money.fmt(0)).frame(width: 100, alignment: .trailing)
-                        Text(Money.saldo(r.final)).frame(width: 110, alignment: .trailing)
+                        Text(Money.saldo(r.anterior)).frame(width: Letra.pt(110), alignment: .trailing)
+                        Text(Money.fmt(r.entradas)).frame(width: Letra.pt(100), alignment: .trailing)
+                        Text(Money.fmt(r.salidas)).frame(width: Letra.pt(100), alignment: .trailing)
+                        Text(Money.fmt(0)).frame(width: Letra.pt(100), alignment: .trailing)
+                        Text(Money.saldo(r.final)).frame(width: Letra.pt(110), alignment: .trailing)
                     }
-                    .font(.system(size: 13, weight: .bold)).monospacedDigit().padding(.vertical, 7)
+                    .font(.sistema(size: 13, weight: .bold)).monospacedDigit().padding(.vertical, 7)
                 }
             }
             if !r.traspasos.isEmpty {
@@ -765,13 +765,13 @@ struct PantallaReportes: View {
                             HStack(spacing: 10) {
                                 IconoTraspaso(lado: 24)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text("\(fondos.nombre(t.de)) → \(fondos.nombre(t.a))").font(.system(size: 13))
+                                    Text("\(fondos.nombre(t.de)) → \(fondos.nombre(t.a))").font(.sistema(size: 13))
                                     Text([Fechas.corta(t.fecha), t.motivo, fondos.folioActa(t.acta)].compactMap { $0 }
                                             .joined(separator: " · "))
-                                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                                        .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(Money.fmt(t.monto)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                                Text(Money.fmt(t.monto)).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
                             }
                             .padding(.vertical, 7)
                         }
@@ -789,7 +789,7 @@ struct PantallaReportes: View {
         Group {
             if cats.isEmpty {
                 Text(L.t("Sin ingresos en el periodo", "No income this period"))
-                    .font(.system(size: 12)).foregroundStyle(.tertiary)
+                    .font(.sistema(size: 12)).foregroundStyle(.tertiary)
                     .padding(.vertical, 26)
             } else {
                 let total = max(1, cats.reduce(0) { $0 + $1.monto })
@@ -804,22 +804,22 @@ struct PantallaReportes: View {
                             }
                         }
                     }
-                    .frame(height: 12)
+                    .frame(height: Letra.pt(12))
                     .clipShape(Capsule())
                     ForEach(cats) { c in
                         HStack(spacing: 8) {
                             RoundedRectangle(cornerRadius: 3, style: .continuous)
                                 .fill(colores[c.nombre] ?? Paleta.pizarra)
-                                .frame(width: 9, height: 9)
-                            Text(c.nombre).font(.system(size: 13)).lineLimit(1)
+                                .frame(width: Letra.pt(9), height: Letra.pt(9))
+                            Text(c.nombre).font(.sistema(size: 13)).lineLimit(1)
                             Spacer(minLength: 6)
                             Text("\(Int((Double(c.monto) / Double(total) * 100).rounded()))%")
-                                .font(.system(size: 13)).monospacedDigit()
+                                .font(.sistema(size: 13)).monospacedDigit()
                                 .foregroundStyle(.secondary)
-                                .frame(width: 40, alignment: .trailing)
+                                .frame(width: Letra.pt(40), alignment: .trailing)
                             Text(Money.fmt(c.monto))
-                                .font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                                .frame(width: 90, alignment: .trailing)
+                                .font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
+                                .frame(width: Letra.pt(90), alignment: .trailing)
                         }
                     }
                 }
@@ -832,17 +832,17 @@ struct PantallaReportes: View {
         Group {
             if cats.isEmpty {
                 Text(L.t("Sin gastos en el periodo", "No expenses this period"))
-                    .font(.system(size: 12)).foregroundStyle(.tertiary)
+                    .font(.sistema(size: 12)).foregroundStyle(.tertiary)
                     .padding(.vertical, 26)
             } else {
                 VStack(spacing: 9) {
                     ForEach(cats) { c in
                         VStack(spacing: 4) {
                             HStack {
-                                Text(c.nombre).font(.system(size: 12)).lineLimit(1)
+                                Text(c.nombre).font(.sistema(size: 12)).lineLimit(1)
                                 Spacer(minLength: 6)
                                 Text(Money.fmt(c.monto))
-                                    .font(.system(size: 12)).monospacedDigit()
+                                    .font(.sistema(size: 12)).monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
                             GeometryReader { g in
@@ -853,7 +853,7 @@ struct PantallaReportes: View {
                                                * CGFloat(c.monto) / CGFloat(max(1, total)))
                                 }
                             }
-                            .frame(height: 7)
+                            .frame(height: Letra.pt(7))
                         }
                     }
                 }
@@ -867,11 +867,11 @@ struct PantallaReportes: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text(titulo)
-                    .font(.system(size: 12, weight: .semibold)).kerning(0.4)
+                    .font(.sistema(size: 12, weight: .semibold)).kerning(0.4)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
                 if let cifra {
-                    Text(cifra).font(.system(size: 15, weight: .bold)).monospacedDigit()
+                    Text(cifra).font(.sistema(size: 15, weight: .bold)).monospacedDigit()
                         .foregroundStyle(tinta)
                 }
             }

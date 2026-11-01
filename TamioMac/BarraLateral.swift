@@ -43,27 +43,27 @@ struct BarraLateral: View {
         Button { seleccion = .config } label: {
             HStack(spacing: 10) {
                 Text(iglesia.config.iniciales)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.sistema(size: 13, weight: .bold))
                     .foregroundStyle(Paleta.sobreRelleno)
-                    .frame(width: 34, height: 34)
+                    .frame(width: Letra.pt(34), height: Letra.pt(34))
                     .background(Paleta.brand, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(nombreIglesia)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(.sistema(size: 13.5, weight: .semibold))
                         .lineLimit(1)
                     // El lugar, solo si está puesto. **Una línea que dice "·"
                     // y nada más es peor que no tener línea**: parece que algo
                     // no cargó.
                     if !lugar.isEmpty {
                         Text(lugar)
-                            .font(.system(size: 11.5))
+                            .font(.sistema(size: 11.5))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.sistema(size: 10, weight: .semibold))
                     .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 14)
@@ -144,10 +144,10 @@ struct BarraLateral: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .heavy))
+                    .font(.sistema(size: 9, weight: .heavy))
                     .rotationEffect(.degrees(plegado ? -90 : 0))
                 Text(titulo)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.sistema(size: 11, weight: .bold))
                     .kerning(0.6)
                 Spacer(minLength: 0)
             }
@@ -165,21 +165,21 @@ struct BarraLateral: View {
         return Button { seleccion = s } label: {
             HStack(spacing: 10) {
                 Image(systemName: s.icono)
-                    .font(.system(size: 13))
-                    .frame(width: 15)
+                    .font(.sistema(size: 13))
+                    .frame(width: Letra.pt(15))
                 Text(s.titulo)
-                    .font(.system(size: 13, weight: activa ? .semibold : .regular))
+                    .font(.sistema(size: 13, weight: activa ? .semibold : .regular))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if s == .banco, banco.pideLogin != nil {
                     Text("!")
-                        .font(.system(size: 11, weight: .heavy))
+                        .font(.sistema(size: 11, weight: .heavy))
                         .foregroundStyle(Paleta.sobreRelleno)
-                        .frame(width: 18, height: 18)
+                        .frame(width: Letra.pt(18), height: Letra.pt(18))
                         .background(Paleta.aviso, in: Circle())
                 } else if s == .banco, bancoCuenta > 0 {
                     Text("\(bancoCuenta)")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.sistema(size: 11, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 7)
@@ -192,21 +192,21 @@ struct BarraLateral: View {
                 // sale si es 0 (P1 nota 5).
                 if s == .presupuesto, presupuesto.sePasaronEnElAnio > 0 {
                     Text("\(presupuesto.sePasaronEnElAnio)")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.sistema(size: 11, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(Paleta.negativo)
                         .help(L.t("Categorías que se pasaron del presupuesto", "Categories over budget"))
                 }
                 if s == .fondos, !fondos.enNegativo.isEmpty {
                     Text("\(fondos.enNegativo.count)")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.sistema(size: 11, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(Paleta.aviso)
                         .help(L.t("Fondos restringidos en negativo", "Restricted funds below zero"))
                 }
                 if s == .porRevisar, revisar.porRevisarCount > 0 {
                     Text("\(revisar.porRevisarCount)")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.sistema(size: 11, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(Paleta.sobreRelleno)
                         .padding(.horizontal, 7)
@@ -216,7 +216,7 @@ struct BarraLateral: View {
             }
             .foregroundStyle(activa ? Paleta.brand : Color.primary)
             .padding(.horizontal, 8)
-            .frame(height: 30)
+            .frame(height: Letra.pt(30))
             .background(activa ? Paleta.brandFill : .clear,
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(Rectangle())
@@ -232,23 +232,23 @@ struct BarraLateral: View {
     private var pie: some View {
         HStack(spacing: 9) {
             Text(sesion?.perfil.iniciales ?? "—")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.sistema(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
-                .frame(width: 28, height: 28)
+                .frame(width: Letra.pt(28), height: Letra.pt(28))
                 .background(.quaternary, in: Circle())
             VStack(alignment: .leading, spacing: 1) {
                 Text(sesion?.perfil.firma ?? L.t("Sin sesión", "Signed out"))
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.sistema(size: 12.5, weight: .medium))
                     .lineLimit(1)
                 Text(rolEscrito)
-                    .font(.system(size: 11))
+                    .font(.sistema(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
             Circle()
                 .fill(sesion == nil ? Color.secondary : Paleta.brand)
-                .frame(width: 8, height: 8)
+                .frame(width: Letra.pt(8), height: Letra.pt(8))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)

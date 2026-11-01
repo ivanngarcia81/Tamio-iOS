@@ -11,10 +11,10 @@ struct BarraEstado: View {
             Text(estado)
             Spacer(minLength: 0)
         }
-        .font(.system(size: 11.5))
+        .font(.sistema(size: 11.5))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 16)
-        .frame(height: 26)
+        .frame(height: Letra.pt(26))
         .background(.quaternary.opacity(0.35))
         .overlay(alignment: .top) { Divider() }
     }
