@@ -24,6 +24,7 @@ struct IPhoneTesoreriaView: View {
     /// se empuja Depósitos, y Depósitos abre el corte.
     @State private var abrirDepositos = false
     @State private var fondos = FondosViewModel.compartido
+    @State private var presupuesto = PresupuestoViewModel.compartido
 
     /// **Solo iglesias en dólares**: Plaid solo cubre Estados Unidos. Es la
     /// misma regla que enseña Banco en Ajustes.
@@ -95,20 +96,32 @@ struct IPhoneTesoreriaView: View {
         .task { await depositos.cargar() }
         .task { cargarBanco() }
         .task { await fondos.cargarSaldos() }
+        .task { await presupuesto.cargar() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in cargarBanco() }
         .navigationDestination(isPresented: $abrirDepositos) { DepositosView() }
         .onChange(of: nav?.corteDestacado) { _, id in if id != nil { abrirDepositos = true } }
         .onAppear { if nav?.corteDestacado != nil { abrirDepositos = true } }
     }
 
-    @ViewBuilder
+    /// **La regla de la cuadrícula**: los cuatro de siempre, Fondos si la
+    /// iglesia separa fondos, Presupuesto y Banco si es en dólares. Si la
+    /// cuenta queda impar, el Registro entra en la cuadrícula para no dejar un
+    /// hueco; si queda par, va a lo ancho.
     private var cuadricula: some View {
-        if fondos.hayFondos {
-            CuadriculaMosaicos(entradas: mosaicos + [mosaicoFondos] + (veBanco ? [mosaicoBanco] : [registro(ancho: false)]),
-                               ancha: veBanco ? registro(ancho: true) : nil)
-        } else {
-            CuadriculaMosaicos(entradas: mosaicos + (veBanco ? [registro(ancho: false), mosaicoBanco] : []),
-                               ancha: veBanco ? nil : registro(ancho: true))
+        let entradas = mosaicos + (fondos.hayFondos ? [mosaicoFondos] : []) + [mosaicoPresupuesto]
+            + (veBanco ? [mosaicoBanco] : [])
+        let impar = entradas.count % 2 == 1
+        return CuadriculaMosaicos(entradas: entradas + (impar ? [registro(ancho: false)] : []),
+                                  ancha: impar ? nil : registro(ancho: true))
+    }
+
+    /// La insignia, en rojo: las categorías de gasto que se pasaron en el año.
+    private var mosaicoPresupuesto: EntradaMosaico {
+        EntradaMosaico(MosaicoHub(icono: "gauge.with.dots.needle.33percent",
+                                  titulo: L.t("Presupuesto", "Budget"),
+                                  degradado: .azul,
+                                  badge: presupuesto.sePasaronEnElAnio > 0 ? presupuesto.sePasaronEnElAnio : nil)) {
+            PresupuestoIOS()
         }
     }
 
@@ -944,5 +957,1147 @@ struct TarjetaFondosInicio<Enlace: View>: View {
                 .foregroundStyle(saldo < 0 ? Paleta.negativo : .primary)
         }
         .padding(.vertical, 8)
+    }
+}
+
+// MARK: - Presupuesto (P1 · P2 · P3 · P4 · P5 · P7)
+
+/// **El presupuesto del año** (P1), o el año vacío (P5). En el iPad ancho, la
+/// lista en una columna y el detalle de la fila elegida al lado (P1 nota 1 del
+/// iPad); en el teléfono y el iPad estrecho, la fila empuja su detalle.
+struct PresupuestoIOS: View {
+    /// **Reportes › Presupuesto** (P1 nota 8): solo el aprobado, sin Editar,
+    /// Aprobar ni Reabrir. Es lo que ve la secretaría.
+    var soloLectura = false
+    /// Dentro de la columna de Reportes en el iPad, que ya tiene su barra.
+    var embebido = false
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @Environment(\.horizontalSizeClass) private var clase
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
+    @State private var vista: VistaPresupuesto = .anio
+    @State private var abierta: FilaPresupuesto?
+    @State private var elegida: FilaPresupuesto?
+    @State private var editando = false
+    /// En el iPad ancho el editor no es una hoja: ocupa el panel (P3 iPad).
+    @State private var editandoEnPila = false
+    @State private var aprobando = false
+    @State private var copiando = false
+    @State private var preguntandoReabrir = false
+    @State private var pdf: PresupuestoPDFSheet.Pedido?
+    @State private var error: String?
+
+    private var permisos: Permisos { Permisos.vigentes(sesion) }
+    private var puedeEditar: Bool { !soloLectura && permisos.escribe && permisos.ve(.tesoreria) }
+    /// Lo que se puede enseñar en solo lectura: lo aprobado, también mientras
+    /// se reabre (se enseña la copia aprobada).
+    private var hayAprobado: Bool { vm.aprobado || vm.reabierto }
+    private var esAdmin: Bool { sesion?.perfil.rol == .administrador || ModoRevision.sinLogin }
+
+    var body: some View {
+        Group {
+            if soloLectura && !hayAprobado {
+                ContentUnavailableView(
+                    L.t("El presupuesto de \(String(vm.anio)) todavía no se aprueba", "The \(String(vm.anio)) budget isn’t approved yet"),
+                    systemImage: "gauge.with.dots.needle.33percent",
+                    description: Text(L.t("Sale aquí cuando el administrador lo apruebe.", "It shows up here once the administrator approves it.")))
+            } else if vm.presupuesto == nil {
+                vacio
+            } else if clase == .regular && !embebido {
+                HStack(spacing: 0) {
+                    lista.frame(width: 360)
+                    Divider()
+                    if let f = elegida ?? vm.resumen(vista).filas.first {
+                        DetallePresupuestoIOS(fila: f, vista: vista, enPanel: true).id(f.id)
+                    } else {
+                        Color(.systemGroupedBackground)
+                    }
+                }
+            } else {
+                lista
+            }
+        }
+        .modifier(EncabezadoSiNoEmbebido(embebido: embebido, titulo: L.t("Presupuesto \(String(vm.anio))", "\(String(vm.anio)) budget"),
+                                         subtitulo: vm.estadoLegible))
+        .toolbar {
+            if vm.presupuesto != nil && (!soloLectura || hayAprobado) {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        if puedeEditar && !(vm.aprobado) {
+                            Button { editar() } label: { Label(L.t("Editar", "Edit"), systemImage: "pencil") }
+                        }
+                        if puedeEditar && vm.aprobado {
+                            Button { preguntandoReabrir = true } label: {
+                                Label(L.t("Reabrir…", "Reopen…"), systemImage: "lock.open")
+                            }
+                            .disabled(!esAdmin)
+                        } else if puedeEditar {
+                            Button { aprobando = true } label: {
+                                Label(L.t("Aprobar…", "Approve…"), systemImage: "checkmark.seal")
+                            }
+                            .disabled(!esAdmin)
+                        }
+                        Button { verPDF() } label: { Label(L.t("Ver PDF", "View PDF"), systemImage: "doc.text") }
+                    } label: { Image(systemName: "ellipsis") }
+                    .accessibilityLabel(L.t("Más", "More"))
+                }
+            }
+        }
+        .task { await vm.cargar(); await fondos.cargarSaldos(); await fondos.cargarActas() }
+        .sincronizable { await vm.cargar() }
+        .navigationDestination(item: $abierta) { f in DetallePresupuestoIOS(fila: f, vista: vista) }
+        .sheet(isPresented: $editando, onDismiss: { Task { await vm.cargar() } }) { EditorPresupuestoIOS() }
+        .sheet(isPresented: $aprobando) { AprobarPresupuestoIOS() }
+        .sheet(isPresented: $copiando) { CopiarPresupuestoIOS { editar() } }
+        .navigationDestination(isPresented: $editandoEnPila) { EditorPresupuestoIPad() }
+        .onChange(of: editandoEnPila) { _, abierto in if !abierto { Task { await vm.cargar() } } }
+        .sheet(item: $pdf) { PresupuestoPDFSheet(pedido: $0) }
+        .confirmationDialog(L.t("¿Reabrir el presupuesto \(String(vm.anio))?", "Reopen the \(String(vm.anio)) budget?"),
+                            isPresented: $preguntandoReabrir, titleVisibility: .visible) {
+            Button(L.t("Reabrir", "Reopen")) {
+                Task { do { try await vm.reabrir() } catch { self.error = error.localizedDescription } }
+            }
+        } message: {
+            Text(L.t("Reabrir el presupuesto \(String(vm.anio)) aprobado. Vuelve a borrador hasta que se apruebe otra vez, y queda en el Registro.",
+                     "Reopen the approved \(String(vm.anio)) budget. It goes back to draft until it’s approved again, and it’s logged."))
+        }
+        .alert(L.t("No se pudo", "Couldn’t do it"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button(L.t("Entendido", "OK"), role: .cancel) {}
+        } message: { Text(error ?? "") }
+    }
+
+    private func editar() {
+        if clase == .regular && !embebido { editandoEnPila = true } else { editando = true }
+    }
+
+    private func verPDF() {
+        let r = vm.resumen(vista)
+        pdf = .init(hoja: PresupuestoHojaPDF(anio: vm.anio, periodo: vm.nombre(vista), resumen: r, estado: vm.estadoLegible,
+                                             nombreFondo: fondos.nombre),
+                    nombre: L.t("Presupuesto-\(vm.anio)", "Budget-\(vm.anio)"))
+    }
+
+    // MARK: P5 · el año vacío
+
+    private var vacio: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Picker(L.t("Año", "Year"), selection: $vm.anio) {
+                    let hoy = Calendar.current.component(.year, from: Date())
+                    ForEach([hoy - 1, hoy, hoy + 1], id: \.self) { Text(String($0)).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: vm.anio) { Task { await vm.cargar() } }
+                Image(systemName: "gauge.with.dots.needle.33percent").font(.system(size: 36)).foregroundStyle(.secondary)
+                    .padding(.top, 40)
+                Text(L.t("Aún no hay presupuesto para \(String(vm.anio))", "There’s no budget for \(String(vm.anio)) yet"))
+                    .font(.title2.weight(.bold)).multilineTextAlignment(.center)
+                Text(L.t("Cuánto piensa la iglesia recibir y gastar en el año, por categoría. Después Tamio lo compara con lo real cada mes.",
+                         "How much the church plans to receive and spend this year, by category. Then Tamio compares it with the actual figures each month."))
+                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                if puedeEditar {
+                    if vm.puedeCopiar {
+                        Button { copiando = true } label: {
+                            Label(L.t("Copiar de \(String(vm.anio - 1))…", "Copy from \(String(vm.anio - 1))…"), systemImage: "doc.on.doc")
+                                .fontWeight(.semibold).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glassProminent).tint(Paleta.brand).controlSize(.large)
+                    }
+                    Button {
+                        Task { try? await vm.empezarEnBlanco(); editar() }
+                    } label: {
+                        Text(L.t("Empezar en blanco", "Start blank")).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glass).controlSize(.large)
+                    if vm.puedeCopiar {
+                        Text(L.t("Al copiar eliges lo presupuestado o lo real de \(String(vm.anio - 1)) y un ajuste para todo, como +5 %.",
+                                 "When copying you pick \(String(vm.anio - 1))’s budget or actual figures and an adjustment for everything, like +5%."))
+                            .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }
+                }
+            }
+            .padding(Esp.pantalla)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    // MARK: P1 · la lista
+
+    private var lista: some View {
+        let r = vm.resumen(vista)
+        return List {
+            Section {
+                Picker(L.t("Vista", "View"), selection: $vista) {
+                    Text(vm.nombre(.mes(vm.mesActual))).tag(VistaPresupuesto.mes(vm.mesActual))
+                    Text(vm.nombre(.acumulado)).tag(VistaPresupuesto.acumulado)
+                    Text(vm.nombre(.anio)).tag(VistaPresupuesto.anio)
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+            }
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    if vista == .anio {
+                        HStack {
+                            Text(L.t("VA EL \(Int((vm.fraccionDelAnio * 100).rounded())) % DEL AÑO", "\(Int((vm.fraccionDelAnio * 100).rounded()))% OF THE YEAR GONE"))
+                                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            Spacer()
+                            Text(L.t("\(vm.diasParaCerrar) días para cerrar", "\(vm.diasParaCerrar) days to close"))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    total(L.t("Gastos", "Expenses"), r.gastosReales, r.gastosPresupuestados, ingreso: false, fraccion: r.fraccion)
+                    total(L.t("Ingresos", "Income"), r.ingresosReales, r.ingresosPresupuestados, ingreso: true, fraccion: r.fraccion)
+                    if r.pendientes > 0 {
+                        Text(L.t("No incluye \(r.pendientes) pendiente\(r.pendientes == 1 ? "" : "s") por \(Money.fmt(r.pendientesSuma)).",
+                                 "Excludes \(r.pendientes) pending for \(Money.fmt(r.pendientesSuma))."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            grupos(r.gastos, titulo: L.t("Gastos", "Expenses"), fraccion: r.fraccion)
+            grupos(r.ingresos, titulo: L.t("Ingresos", "Income"), fraccion: r.fraccion)
+        }
+        .listStyle(.insetGrouped)
+    }
+
+    private func total(_ titulo: String, _ real: Centavos, _ presu: Centavos, ingreso: Bool, fraccion: Double?) -> some View {
+        let est = CalculadoraPresupuesto.estado(ingreso: ingreso, presupuestado: presu, real: real, fraccion: fraccion)
+        let pct = presu > 0 ? Int((Double(real) / Double(presu) * 100).rounded()) : 0
+        return VStack(alignment: .leading, spacing: 6) {
+            // En la columna del iPad no cabe en un renglón: el % sube junto al
+            // título y las cifras bajan.
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    Text(titulo).font(.headline)
+                    Spacer()
+                    Text("\(Money.fmt(real))").font(.subheadline.weight(.semibold)).monospacedDigit()
+                    + Text(L.t(" de \(Money.fmt(presu)) · \(pct) %", " of \(Money.fmt(presu)) · \(pct)%")).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(titulo).font(.headline)
+                        Spacer()
+                        Text("\(pct) %").font(.subheadline.weight(.semibold)).monospacedDigit()
+                    }
+                    Text("\(Money.fmt(real))").font(.subheadline.weight(.semibold)).monospacedDigit()
+                    + Text(L.t(" de \(Money.fmt(presu))", " of \(Money.fmt(presu))")).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            BarraPresupuesto(proporcion: presu > 0 ? Double(real) / Double(presu) : 0, estado: est, fraccion: fraccion, alto: 8)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Agrupado por fondo solo si alguna línea lo usa (P1 nota 4).
+    @ViewBuilder
+    private func grupos(_ filas: [FilaPresupuesto], titulo: String, fraccion: Double?) -> some View {
+        let conFondo = fondos.hayFondos && filas.contains { $0.fondo != nil }
+        if conFondo {
+            let porFondo = Dictionary(grouping: filas) { $0.fondo ?? "" }
+            ForEach(porFondo.keys.sorted { ($0.isEmpty ? 0 : 1, $0) < ($1.isEmpty ? 0 : 1, $1) }, id: \.self) { k in
+                Section {
+                    ForEach(porFondo[k] ?? []) { f in filaBoton(f, fraccion: fraccion) }
+                } header: {
+                    HStack(spacing: 6) {
+                        Text("\(titulo) · \(fondos.nombre(k.isEmpty ? nil : k))").textCase(nil)
+                        if let fo = fondos.fondo(k), fo.restringido { PastillaFondo(restringido: true) }
+                    }
+                }
+            }
+        } else if !filas.isEmpty {
+            Section {
+                ForEach(filas) { f in filaBoton(f, fraccion: fraccion) }
+            } header: { Text(titulo).textCase(nil) }
+        }
+    }
+
+    private func filaBoton(_ f: FilaPresupuesto, fraccion: Double?) -> some View {
+        Button {
+            if clase == .regular && !embebido { elegida = f } else { abierta = f }
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(Catalogos.etiquetaDeCategoria(f.categoria)).lineLimit(1)
+                    Spacer()
+                    if f.estado == .sinPresupuesto {
+                        Text(Money.fmt(f.real)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    } else {
+                        Text(Money.fmt(f.real)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                        + Text(L.t(" de \(Money.fmt(f.presupuestado))", " of \(Money.fmt(f.presupuestado))"))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                if f.estado != .sinPresupuesto {
+                    BarraPresupuesto(proporcion: f.proporcion, estado: f.estado, fraccion: fraccion)
+                }
+                HStack(spacing: 4) {
+                    if f.estado == .sePaso { Image(systemName: "exclamationmark.triangle") }
+                    if f.estado == .sinPresupuesto {
+                        Text(f.leyenda).padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.secondary.opacity(0.15), in: Capsule())
+                    } else {
+                        Text(f.leyenda)
+                    }
+                }
+                .font(.caption).foregroundStyle(f.estado == .bien ? .secondary : f.estado.color)
+            }
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(elegida?.id == f.id && clase == .regular && !embebido ? Paleta.brandFill : nil)
+    }
+}
+
+/// El título de la pantalla, salvo dentro de Reportes en el iPad, donde la
+/// barra es de Reportes.
+private struct EncabezadoSiNoEmbebido: ViewModifier {
+    let embebido: Bool
+    let titulo: String
+    let subtitulo: String?
+    func body(content: Content) -> some View {
+        if embebido {
+            content
+        } else {
+            content.encabezadoNav(titulo, subtitulo).navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+/// **El detalle de una categoría** (P2): lo real grande, el mes a mes y los
+/// movimientos del periodo; los pendientes en gris, con «no cuenta».
+struct DetallePresupuestoIOS: View {
+    let fila: FilaPresupuesto
+    let vista: VistaPresupuesto
+    /// El panel derecho del iPad ancho (P1 nota 1): la barra es de P1, y el
+    /// mes a mes va en tabla en lugar de las barras dobles del iPhone.
+    var enPanel = false
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
+
+    var body: some View {
+        let meses = vm.porMes(fila)
+        let anual = meses.reduce((p: Centavos(0), r: Centavos(0))) { ($0.p + $1.presupuestado, $0.r + $1.real) }
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text((fila.tipo == .ingreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense"))
+                         + " · \(fondos.nombre(fila.fondo)) · \(String(vm.anio))")
+                        .font(.caption).foregroundStyle(.secondary)
+                    AmountText(cents: anual.r, size: 32)
+                    Text(L.t("de \(Money.fmt(anual.p)) presupuestados", "of \(Money.fmt(anual.p)) budgeted"))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    let est = CalculadoraPresupuesto.estado(ingreso: fila.tipo == .ingreso, presupuestado: anual.p,
+                                                            real: anual.r, fraccion: vm.fraccionDelAnio)
+                    if est == .sePaso || est == .cerca || est == .porEncima {
+                        Label(est == .sePaso ? L.t("Se pasó \(Money.fmt(anual.r - anual.p)) en el año", "Over by \(Money.fmt(anual.r - anual.p)) this year")
+                              : est == .porEncima ? L.t("Por encima \(Money.fmt(anual.r - anual.p)) en el año", "Above by \(Money.fmt(anual.r - anual.p)) this year")
+                              : L.t("Ya va en \(Int((Double(anual.r) / Double(max(anual.p, 1)) * 100).rounded())) % y el año no cierra", "Already at \(Int((Double(anual.r) / Double(max(anual.p, 1)) * 100).rounded()))% before the year ends"),
+                              systemImage: "exclamationmark.triangle")
+                            .font(.subheadline).foregroundStyle(est.color)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            Section {
+                if enPanel {
+                    tablaMeses(meses, anual: anual)
+                } else {
+                    BarrasMesAMes(meses: meses, ingreso: fila.tipo == .ingreso).padding(.vertical, 6)
+                }
+            } header: { Text(L.t("Mes a mes", "Month by month")).textCase(nil) }
+            let movs = vm.movimientos(de: fila, vista: vista)
+            Section {
+                if movs.isEmpty {
+                    Text(L.t("Nada en este periodo.", "Nothing in this period.")).foregroundStyle(.secondary)
+                }
+                ForEach(movs) { m in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(m.nota.flatMap { $0.isEmpty ? nil : $0 } ?? m.titular).lineLimit(1)
+                            // El pendiente aún no tiene folio que cuente: dice que
+                            // espera visto bueno y que no suma (P2).
+                            Text(Fechas.corta(m.fecha) + (m.estadoRevision == .aprobado
+                                 ? " · Folio \(m.folio)" : L.t(" · Por aprobar · no cuenta", " · Pending · doesn’t count")))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(Money.fmt(m.monto)).monospacedDigit()
+                            .foregroundStyle(m.estadoRevision == .aprobado ? .primary : .secondary)
+                    }
+                }
+            } header: { Text(vm.nombre(vista)).textCase(nil) }
+        }
+        .listStyle(.insetGrouped)
+        .modifier(EncabezadoSiNoEmbebido(embebido: enPanel, titulo: Catalogos.etiquetaDeCategoria(fila.categoria), subtitulo: nil))
+    }
+
+    /// Mes, presupuesto, real y diferencia; los meses que aún no llegan, con
+    /// «—»; al pie, el año.
+    @ViewBuilder
+    private func tablaMeses(_ meses: [(mes: Int, presupuestado: Centavos, real: Centavos)],
+                            anual: (p: Centavos, r: Centavos)) -> some View {
+        let hoy = Calendar.current.dateComponents([.year, .month], from: Date())
+        renglonMes(L.t("Mes", "Month"), L.t("Presupuesto", "Budget"), L.t("Real", "Actual"), L.t("Diferencia", "Difference"),
+                   cabecera: true)
+        ForEach(meses, id: \.mes) { m in
+            let futuro = vm.anio > (hoy.year ?? 0) || (vm.anio == hoy.year && m.mes > (hoy.month ?? 12))
+            let dif = m.presupuestado - m.real
+            renglonMes(Calendar.current.date(from: DateComponents(year: vm.anio, month: m.mes)).map { L.mesSuelto($0).capitalized } ?? "",
+                       Money.fmt(m.presupuestado), futuro ? "—" : Money.fmt(m.real), futuro ? "—" : Money.saldo(dif),
+                       rojo: !futuro && dif < 0 && fila.tipo == .gasto)
+        }
+        renglonMes(L.t("Año", "Year"), Money.fmt(anual.p), Money.fmt(anual.r), Money.saldo(anual.p - anual.r), negrita: true)
+    }
+
+    private func renglonMes(_ a: String, _ b: String, _ c: String, _ d: String,
+                            cabecera: Bool = false, negrita: Bool = false, rojo: Bool = false) -> some View {
+        HStack {
+            Text(a).frame(maxWidth: .infinity, alignment: .leading)
+            Text(b).frame(width: 110, alignment: .trailing)
+            Text(c).frame(width: 110, alignment: .trailing)
+            Text(d).frame(width: 110, alignment: .trailing).foregroundStyle(rojo ? Paleta.negativo : cabecera ? .secondary : .primary)
+        }
+        .font(cabecera ? .caption.weight(.semibold) : negrita ? .subheadline.weight(.bold) : .subheadline)
+        .foregroundStyle(cabecera ? .secondary : .primary)
+        .monospacedDigit()
+    }
+}
+
+/// **El editor** (P3): una lista que se edita con el pulgar —el monto es un
+/// campo grande a la derecha—, los totales siempre a la vista y el reparto al
+/// tocar el nombre. Se guarda solo, como borrador.
+struct EditorPresupuestoIOS: View {
+    /// Dentro de la pila del iPad estrecho: sin su propia pila ni la ✕.
+    var enPila = false
+    @Environment(\.dismiss) private var cerrar
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var repartiendo: LineaPresupuesto?
+    @State private var copiando = false
+
+    private var ingresos: Centavos { vm.lineas.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual } }
+    private var gastos: Centavos { vm.lineas.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual } }
+
+    var body: some View {
+        if enPila { contenido } else { NavigationStack { contenido } }
+    }
+
+    private var contenido: some View {
+            List {
+                if vm.reabierto {
+                    Section {
+                        Label(L.t("Reabierto: mientras lo editas, todo se compara con el aprobado.",
+                                  "Reopened: while you edit it, everything is compared with the approved one."),
+                              systemImage: "lock.open").font(.subheadline)
+                    }
+                }
+                seccion(.gasto, L.t("Gastos", "Expenses"))
+                seccion(.ingreso, L.t("Ingresos", "Income"))
+            }
+            .listStyle(.insetGrouped)
+            .safeAreaInset(edge: .bottom) { totales }
+            .navigationTitle(L.t("Presupuesto \(String(vm.anio))", "\(String(vm.anio)) budget"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if !enPila {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { cerrar() } label: { Image(systemName: "xmark") }.accessibilityLabel(L.t("Cerrar", "Close"))
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button { copiando = true } label: {
+                            Label(L.t("Copiar de \(String(vm.anio - 1))…", "Copy from \(String(vm.anio - 1))…"), systemImage: "doc.on.doc")
+                        }
+                    } label: { Image(systemName: "ellipsis") }
+                }
+            }
+            .navigationDestination(item: $repartiendo) { l in RepartoIOS(linea: l) }
+            .sheet(isPresented: $copiando) { CopiarPresupuestoIOS {} }
+    }
+
+    private func seccion(_ tipo: TipoMovimiento, _ titulo: String) -> some View {
+        Section {
+            ForEach(vm.lineas.filter { $0.tipoMovimiento == tipo }) { l in
+                FilaEditorIOS(linea: l) { repartiendo = l }
+            }
+            .onDelete { idx in
+                let ls = vm.lineas.filter { $0.tipoMovimiento == tipo }
+                for i in idx { Task { try? await vm.eliminar(ls[i]) } }
+            }
+            Menu {
+                ForEach(vm.sinLinea(tipo), id: \.self) { c in
+                    Button(Catalogos.etiquetaDeCategoria(c)) {
+                        let l = LineaPresupuesto(tipo: tipo, categoria: c,
+                                                 fondo: FondosViewModel.compartido.fondoPorOmision(categoria: c),
+                                                 montoAnual: 0, orden: vm.lineas.count)
+                        Task { try? await vm.guardar(l); repartiendo = l }
+                    }
+                }
+            } label: {
+                // A lo ancho: sin esto solo respondía sobre el texto, y tocar el
+                // resto de la fila no abría nada.
+                Label(L.t("Agregar categoría", "Add category"), systemImage: "plus").foregroundStyle(Paleta.brand)
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+        } header: { Text(titulo).textCase(nil) }
+    }
+
+    /// Ingresos, gastos y lo que sobra; «Falta», en rojo, si los gastos pasan
+    /// a los ingresos (P3 nota 2).
+    private var totales: some View {
+        HStack {
+            cifra(L.t("Ingresos", "Income"), ingresos, color: .primary)
+            cifra(L.t("Gastos", "Expenses"), gastos, color: .primary)
+            cifra(ingresos >= gastos ? L.t("Sobra", "Left over") : L.t("Falta", "Short"), abs(ingresos - gastos),
+                  color: ingresos >= gastos ? .primary : Paleta.negativo)
+        }
+        .padding(.horizontal, Esp.pantalla).padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private func cifra(_ t: String, _ c: Centavos, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(t).font(.caption2).foregroundStyle(.secondary)
+            Text(Money.fmt(c)).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(color)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Una línea del editor: el nombre (abre el reparto) y el monto del año en un
+/// campo grande a la derecha.
+private struct FilaEditorIOS: View {
+    let linea: LineaPresupuesto
+    let alRepartir: () -> Void
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var texto = ""
+    @FocusState private var enfocado: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: alRepartir) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Catalogos.etiquetaDeCategoria(linea.categoria)).foregroundStyle(.primary)
+                    HStack(spacing: 4) {
+                        if linea.meses != nil {
+                            Text(L.t("A mano", "By hand"))
+                            if linea.mesesDescuadrados {
+                                let falta = linea.montoAnual - (linea.meses ?? []).reduce(0, +)
+                                Text(falta > 0 ? L.t("Faltan \(Money.fmt(falta))", "\(Money.fmt(falta)) missing")
+                                               : L.t("Sobran \(Money.fmt(-falta))", "\(Money.fmt(-falta)) extra"))
+                                    .foregroundStyle(Paleta.negativo)
+                            }
+                        } else {
+                            Text(L.t("\(Money.fmt(linea.mes(1))) al mes", "\(Money.fmt(linea.mes(1))) a month"))
+                        }
+                        if let f = linea.fondo {
+                            Text("· \(FondosViewModel.compartido.nombre(f))")
+                        }
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            TextField("$0", text: $texto)
+                .font(.body.weight(.semibold)).monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .keyboardType(.decimalPad)
+                .focused($enfocado)
+                .frame(width: 120)
+                .padding(.vertical, 8).padding(.horizontal, 10)
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .onChange(of: enfocado) { _, ahora in if !ahora { guardar() } }
+                .onSubmit { guardar() }
+                // **También tras una pausa al escribir**: solo al salir del
+                // campo se perdía lo escrito si otra línea se agregaba antes
+                // (la fila se redibuja y el campo ya no avisa al soltarse).
+                .task(id: texto) {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    if !Task.isCancelled { guardar() }
+                }
+        }
+        .onAppear { texto = linea.montoAnual == 0 ? "" : Money.fmt(linea.montoAnual) }
+    }
+
+    private func guardar() {
+        let c = Money.desdeTexto(texto) ?? 0
+        guard c != linea.montoAnual else { return }
+        var l = linea
+        l.montoAnual = c
+        Task { try? await vm.guardar(l) }
+    }
+}
+
+/// **El reparto** (P3): el año, «Igual cada mes» o «A mano» con los doce
+/// meses, el aviso si no suman y el fondo de la línea.
+struct RepartoIOS: View {
+    let linea: LineaPresupuesto
+    @Environment(\.dismiss) private var cerrar
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
+    @State private var anual = ""
+    @State private var aMano = false
+    @State private var meses: [String] = Array(repeating: "", count: 12)
+    @State private var fondo: String?
+
+    private var anualC: Centavos { Money.desdeTexto(anual) ?? 0 }
+    private var mesesC: [Centavos] { meses.map { Money.desdeTexto($0) ?? 0 } }
+    private var suma: Centavos { mesesC.reduce(0, +) }
+
+    var body: some View {
+        List {
+            Section {
+                LabeledContent(L.t("En el año", "For the year")) {
+                    TextField("$0", text: $anual).multilineTextAlignment(.trailing).keyboardType(.decimalPad)
+                        .font(.body.weight(.semibold)).monospacedDigit()
+                }
+                if fondos.hayFondos {
+                    Picker(L.t("Fondo", "Fund"), selection: $fondo) {
+                        Text(fondos.general).tag(String?.none)
+                        ForEach(fondos.activos) { Text($0.nombre).tag(Optional($0.id)) }
+                    }
+                }
+            }
+            Section {
+                Picker(L.t("Reparto", "Spread"), selection: $aMano) {
+                    Text(L.t("Igual cada mes", "Same each month")).tag(false)
+                    Text(L.t("A mano", "By hand")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                if aMano {
+                    ForEach(0..<12, id: \.self) { i in
+                        LabeledContent(nombreMes(i + 1)) {
+                            TextField("$0", text: $meses[i]).multilineTextAlignment(.trailing).keyboardType(.decimalPad)
+                                .monospacedDigit()
+                        }
+                    }
+                } else {
+                    Text(L.t("\(Money.fmt(anualC / 12)) cada mes; los centavos que sobran van a diciembre.",
+                             "\(Money.fmt(anualC / 12)) each month; leftover cents go to December."))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            } header: { Text(L.t("Reparto", "Spread")).textCase(nil) }
+            if aMano && suma != anualC {
+                Section {
+                    Label(L.t("Los meses suman \(Money.fmt(suma)): \(suma < anualC ? "faltan" : "sobran") \(Money.fmt(abs(anualC - suma))) para el año.",
+                              "The months add up to \(Money.fmt(suma)): \(Money.fmt(abs(anualC - suma))) \(suma < anualC ? "short of" : "over") the year."),
+                          systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(Paleta.aviso).font(.subheadline)
+                    Button(L.t("Dejar el año en \(Money.fmt(suma))", "Set the year to \(Money.fmt(suma))")) { anual = Money.fmt(suma) }
+                    Button(L.t("Repartir los \(Money.fmt(abs(anualC - suma)))", "Spread the \(Money.fmt(abs(anualC - suma)))")) { repartirDiferencia() }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .encabezadoNav(Catalogos.etiquetaDeCategoria(linea.categoria),
+                       "\(String(vm.anio)) · " + (linea.esIngreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense")))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button { guardar() } label: { Image(systemName: "checkmark") }
+                    .buttonStyle(.glassProminent).tint(Paleta.brand).accessibilityLabel(L.t("Guardar", "Save"))
+            }
+        }
+        .onAppear {
+            anual = linea.montoAnual == 0 ? "" : Money.fmt(linea.montoAnual)
+            aMano = linea.meses != nil
+            meses = (1...12).map { Money.fmt(linea.mes($0)) }
+            fondo = linea.fondo
+        }
+    }
+
+    private func nombreMes(_ m: Int) -> String {
+        Calendar.current.date(from: DateComponents(year: vm.anio, month: m)).map { L.mesSuelto($0).capitalized } ?? "\(m)"
+    }
+
+    private func repartirDiferencia() {
+        let dif = anualC - suma
+        let cada = dif / 12
+        var ms = mesesC.map { $0 + cada }
+        ms[11] += dif - cada * 12
+        meses = ms.map { Money.fmt($0) }
+    }
+
+    private func guardar() {
+        var l = linea
+        l.montoAnual = anualC
+        l.meses = aMano ? mesesC : nil
+        l.fondo = fondo
+        Task { try? await vm.guardar(l); cerrar() }
+    }
+}
+
+/// **«Copiar de 2026…»** (P3 nota 6): lo presupuestado o lo real (proyectado
+/// al año si aún no cierra), el ajuste para todo y la vista previa.
+struct CopiarPresupuestoIOS: View {
+    let alTerminar: () -> Void
+    @Environment(\.dismiss) private var cerrar
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var loReal = false
+    @State private var ajuste: Double = 0
+
+    private var vista: [LineaPresupuesto] {
+        CalculadoraPresupuesto.copiar(desdePresupuesto: loReal ? nil : vm.lineasAnteriores,
+                                      movimientosDelAnio: vm.movimientos, anio: vm.anio - 1, ajuste: ajuste)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("", selection: $loReal) {
+                        Text(L.t("Lo presupuestado", "The budget")).tag(false)
+                        Text(L.t("Lo real (proyectado al año)", "Actual (projected to the year)")).tag(true)
+                    }
+                    .pickerStyle(.inline).labelsHidden()
+                } header: { Text(L.t("Copiar de \(String(vm.anio - 1))", "Copy from \(String(vm.anio - 1))")).textCase(nil) }
+                Section {
+                    Stepper(value: $ajuste, in: -50...50, step: 1) {
+                        LabeledContent(L.t("Ajuste para todo", "Adjust everything"),
+                                       value: "\(ajuste >= 0 ? "+" : "")\(Int(ajuste)) %")
+                    }
+                }
+                Section {
+                    let v = vista
+                    LabeledContent(L.t("Gastos", "Expenses"), value: Money.fmt(v.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual }))
+                    LabeledContent(L.t("Ingresos", "Income"), value: Money.fmt(v.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual }))
+                    LabeledContent(L.t("Categorías", "Categories"), value: "\(v.count)")
+                } header: { Text(L.t("Quedaría así", "It would look like this")).textCase(nil) } footer: {
+                    if loReal {
+                        Text(L.t("Lo real es lo aprobado; si el año no ha cerrado, se proyecta al año entero.",
+                                 "Actual is what was approved; if the year hasn’t closed, it’s projected to the full year."))
+                    }
+                }
+            }
+            .navigationTitle(L.t("Copiar del año pasado", "Copy last year"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L.t("Cancelar", "Cancel")) { cerrar() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L.t("Copiar", "Copy")) {
+                        Task {
+                            try? await vm.copiar(de: vm.anio - 1, loReal: loReal, ajuste: ajuste)
+                            cerrar()
+                            alTerminar()
+                        }
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+            .task { await vm.cargarAnterior(); if vm.lineasAnteriores.isEmpty { loReal = true } }
+        }
+    }
+}
+
+/// **Aprobar** (P4, solo el administrador): el resumen, el acta (de tipo
+/// Presupuesto, opcional) y la fecha; y la propuesta en PDF.
+struct AprobarPresupuestoIOS: View {
+    @Environment(\.dismiss) private var cerrar
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
+    @State private var acta: String?
+    @State private var fecha = Date()
+    @State private var pdf: PresupuestoPDFSheet.Pedido?
+    @State private var error: String?
+
+    private var actas: [Acta] { fondos.actas.filter { $0.tipo == .presupuesto } }
+    private var esAdmin: Bool { sesion?.perfil.rol == .administrador || ModoRevision.sinLogin }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent(L.t("Ingresos", "Income")) {
+                        Text(Money.fmt(vm.lineas.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual })).foregroundStyle(Paleta.brand)
+                    }
+                    LabeledContent(L.t("Gastos", "Expenses"), value: Money.fmt(vm.lineas.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual }))
+                    LabeledContent(L.t("Categorías", "Categories"), value: "\(vm.lineas.count)")
+                }
+                Section {
+                    Picker(L.t("Acta", "Minutes"), selection: $acta) {
+                        Text(L.t("Sin acta por ahora", "No minutes for now")).tag(String?.none)
+                        ForEach(actas) { a in Text("\(a.folio) · \(a.tipo.etiqueta)").tag(Optional(a.id)) }
+                    }
+                    DatePicker(L.t("Fecha", "Date"), selection: $fecha, displayedComponents: .date)
+                } header: { Text(L.t("Lo aprobó", "Approved by")).textCase(nil) } footer: {
+                    Text(L.t("Solo salen las actas de tipo Presupuesto. Si aún no hay acta, apruébalo sin ella y lígala después.",
+                             "Only Budget minutes show up. If there are no minutes yet, approve it without them and link them later."))
+                }
+                Section {
+                    Label(L.t("Aprobado ya no se edita. Para cambiarlo hay que reabrirlo, y eso queda en el Registro.",
+                              "Once approved it can’t be edited. To change it, reopen it, and that’s logged."),
+                          systemImage: "lock").font(.subheadline).foregroundStyle(.secondary)
+                }
+                Section {
+                    Button {
+                        Task {
+                            do { try await vm.aprobar(acta: acta, fecha: fecha, quien: sesion?.perfil.firma ?? ""); cerrar() }
+                            catch { self.error = error.localizedDescription }
+                        }
+                    } label: {
+                        Label(L.t("Aprobar", "Approve"), systemImage: "checkmark.seal").fontWeight(.semibold).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent).tint(Paleta.brand).controlSize(.large)
+                    .disabled(!esAdmin)
+                    .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                    Button { verPropuesta() } label: {
+                        Label(L.t("Ver la propuesta en PDF", "See the proposal as PDF"), systemImage: "doc.text").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glass).controlSize(.large)
+                    .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                    if !esAdmin {
+                        Text(L.t("Solo el administrador lo aprueba.", "Only the administrator approves it."))
+                            .font(.caption).foregroundStyle(.secondary).listRowBackground(Color.clear)
+                    }
+                }
+                if let error { Section { Text(error).foregroundStyle(Paleta.negativo) } }
+            }
+            .navigationTitle(L.t("Aprobar presupuesto \(String(vm.anio))", "Approve the \(String(vm.anio)) budget"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { cerrar() } label: { Image(systemName: "xmark") }.accessibilityLabel(L.t("Cerrar", "Close"))
+                }
+            }
+            .task {
+                await fondos.cargarActas()
+                await vm.cargarAnterior()
+                if let a = actas.first { acta = a.id; fecha = Fechas.desdeTexto(a.fecha) ?? Date() }
+            }
+            .onChange(of: acta) { _, a in
+                if let f = a.flatMap({ id in actas.first { $0.id == id } }).flatMap({ Fechas.desdeTexto($0.fecha) }) { fecha = f }
+            }
+            .sheet(item: $pdf) { PresupuestoPDFSheet(pedido: $0) }
+        }
+    }
+
+    private func verPropuesta() {
+        pdf = .init(hoja: PresupuestoHojaPDF(propuesta: vm.anio, lineas: vm.lineas, anterior: vm.referenciaAnterior,
+                                             nombreFondo: fondos.nombre),
+                    nombre: L.t("Propuesta-presupuesto-\(vm.anio)", "Budget-proposal-\(vm.anio)"))
+    }
+}
+
+/// **P7 · la tarjeta «Presupuesto» de Inicio**: los gastos del año contra lo
+/// presupuestado, con la raya del año corrido, y la categoría que más se pasó.
+/// Sin presupuesto aprobado del año, no sale.
+struct TarjetaPresupuestoInicio<Enlace: View>: View {
+    /// iPad y Mac: también el % gastado contra el % del año, hasta dos
+    /// categorías (la que se pasó y la que va cerca) y los ingresos.
+    var detallada = false
+    @ViewBuilder let enlace: Enlace
+    @State private var vm = PresupuestoViewModel.compartido
+
+    var body: some View {
+        let r = vm.resumen(.anio)
+        let pasadas = r.gastos.filter { $0.estado == .sePaso && $0.presupuestado > 0 }
+            .sorted { ($0.real - $0.presupuestado) > ($1.real - $1.presupuestado) }
+        let cerca = r.gastos.filter { $0.estado == .cerca }.sorted { $0.proporcion > $1.proporcion }
+        let pct = r.gastosPresupuestados > 0 ? Int((Double(r.gastosReales) / Double(r.gastosPresupuestados) * 100).rounded()) : 0
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(L.t("Presupuesto \(String(vm.anio))", "\(String(vm.anio)) budget")).font(.headline.weight(.semibold))
+                Spacer()
+                enlace
+            }
+            .padding(.vertical, -6)
+            VStack(alignment: .leading, spacing: 8) {
+                // Letra grande: la cifra baja debajo del rótulo (P6–P8 nota 9).
+                ViewThatFits(in: .horizontal) {
+                    HStack { cifraGastos(r); Spacer() }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L.t("Gastos del año", "Expenses this year")).font(.subheadline)
+                        Text(Money.fmt(r.gastosReales)).font(.subheadline.weight(.bold))
+                            + Text(L.t(" de \(Money.fmt(r.gastosPresupuestados))", " of \(Money.fmt(r.gastosPresupuestados))"))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                BarraPresupuesto(proporcion: r.gastosPresupuestados > 0 ? Double(r.gastosReales) / Double(r.gastosPresupuestados) : 0,
+                                 estado: CalculadoraPresupuesto.estado(ingreso: false, presupuestado: r.gastosPresupuestados,
+                                                                      real: r.gastosReales, fraccion: r.fraccion),
+                                 fraccion: r.fraccion, alto: 8)
+                if detallada {
+                    Text(L.t("\(pct) % gastado · \(Int((vm.fraccionDelAnio * 100).rounded())) % del año",
+                             "\(pct)% spent · \(Int((vm.fraccionDelAnio * 100).rounded()))% of the year"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                let renglones = (pasadas.prefix(1).map { ($0, true) }
+                                 + (detallada ? cerca.prefix(1).map { ($0, false) } : []))
+                if renglones.isEmpty {
+                    Text(L.t("Todo va dentro del presupuesto", "Everything is within budget")).font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(renglones, id: \.0.id) { f, paso in
+                    let nombre = Catalogos.etiquetaDeCategoria(f.categoria)
+                    Label(paso ? L.t("\(nombre) se pasó \(Money.fmt(f.real - f.presupuestado))", "\(nombre) is over by \(Money.fmt(f.real - f.presupuestado))")
+                               : L.t("\(nombre) en \(Int((f.proporcion * 100).rounded())) %", "\(nombre) at \(Int((f.proporcion * 100).rounded()))%"),
+                          systemImage: paso ? "exclamationmark.triangle" : "circle.fill")
+                        .font(.caption).foregroundStyle(paso ? Paleta.negativo : Paleta.aviso)
+                }
+                if detallada && r.ingresosPresupuestados > 0 {
+                    Text(L.t("Ingresos: \(Money.fmt(r.ingresosReales)) de \(Money.fmt(r.ingresosPresupuestados)) · \(Int((Double(r.ingresosReales) / Double(r.ingresosPresupuestados) * 100).rounded())) %",
+                             "Income: \(Money.fmt(r.ingresosReales)) of \(Money.fmt(r.ingresosPresupuestados)) · \(Int((Double(r.ingresosReales) / Double(r.ingresosPresupuestados) * 100).rounded()))%"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(Esp.tarjeta)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color(.separator), lineWidth: 0.75))
+        }
+    }
+
+    private func cifraGastos(_ r: ResumenPresupuesto) -> some View {
+        Text(L.t("Gastos del año: ", "Expenses this year: ")).font(.subheadline)
+            + Text(Money.fmt(r.gastosReales)).font(.subheadline.weight(.bold))
+            + Text(L.t(" de \(Money.fmt(r.gastosPresupuestados))", " of \(Money.fmt(r.gastosPresupuestados))"))
+                .font(.subheadline).foregroundStyle(.secondary)
+    }
+}
+
+/// **P3 en el iPad apaisado** (Faltaba iPhone/iPad, notas 6–8): ni la lista
+/// del iPhone ni la tabla del Mac, sino una tabla para el dedo, con filas de
+/// 54 pt y el monto del año como campo grande. Las dos columnas del año pasado
+/// son de referencia, en gris. En vertical o en ventana estrecha, la lista del
+/// iPhone.
+struct EditorPresupuestoIPad: View {
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
+    @State private var copiando = false
+    @State private var aprobando = false
+
+    private var esAdmin: Bool { sesion?.perfil.rol == .administrador || ModoRevision.sinLogin }
+    private var ingresos: Centavos { vm.lineas.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual } }
+    private var gastos: Centavos { vm.lineas.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual } }
+
+    var body: some View {
+        GeometryReader { geo in
+            if geo.size.width >= 760 {
+                tabla
+                    .encabezadoNav(L.t("Presupuesto \(String(vm.anio))", "\(String(vm.anio)) budget"), vm.estadoLegible)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { barra }
+            } else {
+                EditorPresupuestoIOS(enPila: true)
+            }
+        }
+        .sheet(isPresented: $copiando) { CopiarPresupuestoIOS {} }
+        .sheet(isPresented: $aprobando) { AprobarPresupuestoIOS() }
+        .task { await vm.cargarAnterior() }
+    }
+
+    @ToolbarContentBuilder
+    private var barra: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            // Con texto, como el diseño: en la barra del iPad un `Label` se
+            // queda en el icono solo, y «+» no dice que agrega una categoría.
+            Button(L.t("Copiar del año pasado", "Copy last year")) { copiando = true }
+            Menu {
+                Section(L.t("Gastos", "Expenses")) { botonesAgregar(.gasto) }
+                Section(L.t("Ingresos", "Income")) { botonesAgregar(.ingreso) }
+            } label: {
+                Text(L.t("+ Categoría", "+ Category"))
+            }
+            .accessibilityLabel(L.t("Categoría", "Category"))
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(placement: .primaryAction) {
+            // Solo el administrador (decisión 3.b): al tesorero le sale apagado.
+            Button { aprobando = true } label: { Text(L.t("Aprobar…", "Approve…")).fontWeight(.semibold) }
+                .buttonStyle(.glassProminent).tint(Paleta.brand)
+                .disabled(!esAdmin || vm.lineas.isEmpty)
+        }
+    }
+
+    private func botonesAgregar(_ tipo: TipoMovimiento) -> some View {
+        ForEach(vm.sinLinea(tipo), id: \.self) { c in
+            Button(Catalogos.etiquetaDeCategoria(c)) {
+                let l = LineaPresupuesto(tipo: tipo, categoria: c, fondo: fondos.fondoPorOmision(categoria: c),
+                                         montoAnual: 0, orden: vm.lineas.count)
+                Task { try? await vm.guardar(l) }
+            }
+        }
+    }
+
+    private var tabla: some View {
+        let presu = vm.referenciaAnterior
+        let real = vm.realAnterior
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 14) {
+                    totalTarjeta(L.t("Ingresos \(String(vm.anio))", "\(String(vm.anio)) income"), ingresos, color: Paleta.brand)
+                    totalTarjeta(L.t("Gastos \(String(vm.anio))", "\(String(vm.anio)) expenses"), gastos, color: .primary)
+                    totalTarjeta(ingresos >= gastos ? L.t("Sobra", "Left over") : L.t("Falta", "Short"), abs(ingresos - gastos),
+                                 color: ingresos >= gastos ? .primary : Paleta.negativo)
+                }
+                if vm.reabierto {
+                    Label(L.t("Reabierto: mientras lo editas, todo se compara con el aprobado.",
+                              "Reopened: while you edit it, everything is compared with the approved one."),
+                          systemImage: "lock.open").font(.subheadline).foregroundStyle(.secondary)
+                }
+                seccion(.gasto, L.t("Gastos", "Expenses"), presu: presu, real: real)
+                seccion(.ingreso, L.t("Ingresos", "Income"), presu: presu, real: real)
+                Text(L.t("* Proyectado al año: lo aprobado de \(String(vm.anio - 1)) ÷ la parte del año que ha pasado; si ya cerró, el año entero.",
+                         "* Projected to the year: what was approved in \(String(vm.anio - 1)) ÷ the share of the year gone by; if it closed, the full year."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(Esp.pantalla)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func totalTarjeta(_ t: String, _ c: Centavos, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(t).font(.subheadline).foregroundStyle(.secondary)
+            Text(Money.fmt(c)).font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(color)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Esp.tarjeta)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func seccion(_ tipo: TipoMovimiento, _ titulo: String, presu: [String: Centavos], real: [String: Centavos]) -> some View {
+        let ls = vm.lineas.filter { $0.tipoMovimiento == tipo }
+        return VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text(titulo).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                if fondos.hayFondos { cabecera(L.t("Fondo", "Fund"), ancho: FilaTablaPresupuesto.anchoFondo, izquierda: true) }
+                cabecera(L.t("\(String(vm.anio - 1)) presup.", "\(String(vm.anio - 1)) budget"), ancho: FilaTablaPresupuesto.anchoReferencia)
+                cabecera(L.t("\(String(vm.anio - 1)) real*", "\(String(vm.anio - 1)) actual*"), ancho: FilaTablaPresupuesto.anchoReferencia)
+                cabecera(String(vm.anio), ancho: FilaTablaPresupuesto.anchoCampo)
+                cabecera(L.t("Reparto", "Spread"), ancho: FilaTablaPresupuesto.anchoReparto, izquierda: true)
+            }
+            .padding(.horizontal, 14).frame(height: 44)
+            Divider()
+            ForEach(ls) { l in
+                let k = "\(l.tipo)|\(Catalogos.categoriaGuardable(l.categoria))"
+                FilaTablaPresupuesto(linea: l, presupuestoAnterior: presu[k], realAnterior: real[k])
+                if l.id != ls.last?.id { Divider().padding(.leading, 14) }
+            }
+            if ls.isEmpty {
+                Text(L.t("Sin líneas. Agrégalas con «Categoría».", "No lines. Add them with “Category”."))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(14)
+            }
+        }
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func cabecera(_ t: String, ancho: CGFloat, izquierda: Bool = false) -> some View {
+        Text(t).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+            .frame(width: ancho, alignment: izquierda ? .leading : .trailing)
+    }
+}
+
+/// Una fila de la tabla del iPad: tocar el campo abre el teclado numérico y
+/// tocar «Reparto» abre los doce meses en un popover (notas 6 y 7).
+private struct FilaTablaPresupuesto: View {
+    static let anchoFondo: CGFloat = 130
+    static let anchoReferencia: CGFloat = 100
+    static let anchoCampo: CGFloat = 150
+    static let anchoReparto: CGFloat = 150
+
+    let linea: LineaPresupuesto
+    let presupuestoAnterior: Centavos?
+    let realAnterior: Centavos?
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
+    @State private var texto = ""
+    @State private var repartiendo = false
+    @FocusState private var enfocado: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(Catalogos.etiquetaDeCategoria(linea.categoria)).lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if fondos.hayFondos {
+                Menu {
+                    Picker("", selection: Binding(get: { linea.fondo }, set: { f in
+                        var l = linea; l.fondo = f; Task { try? await vm.guardar(l) }
+                    })) {
+                        Text(fondos.general).tag(String?.none)
+                        ForEach(fondos.activos) { Text($0.nombre).tag(Optional($0.id)) }
+                    }
+                } label: {
+                    Text(fondos.nombre(linea.fondo)).lineLimit(1).foregroundStyle(.secondary)
+                }
+                .frame(width: Self.anchoFondo, alignment: .leading)
+            }
+            referencia(presupuestoAnterior)
+            referencia(realAnterior)
+            TextField("$0", text: $texto)
+                .font(.body.weight(.semibold)).monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .keyboardType(.decimalPad)
+                .focused($enfocado)
+                .padding(.vertical, 8).padding(.horizontal, 12)
+                .background(enfocado ? Color(.systemBackground) : Color(.tertiarySystemFill),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(Paleta.brand, lineWidth: enfocado ? 2 : 0))
+                .frame(width: Self.anchoCampo)
+                .onChange(of: enfocado) { _, ahora in if !ahora { guardar() } }
+                .onSubmit { guardar() }
+                // **También tras una pausa al escribir**: solo al salir del
+                // campo se perdía lo escrito si otra línea se agregaba antes
+                // (la fila se redibuja y el campo ya no avisa al soltarse).
+                .task(id: texto) {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    if !Task.isCancelled { guardar() }
+                }
+            Button { repartiendo = true } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    if linea.meses != nil {
+                        Text(L.t("A mano", "By hand")).foregroundStyle(Paleta.brand)
+                        if linea.mesesDescuadrados {
+                            let falta = linea.montoAnual - (linea.meses ?? []).reduce(0, +)
+                            Text(falta > 0 ? L.t("Faltan \(Money.fmt(falta))", "\(Money.fmt(falta)) missing")
+                                           : L.t("Sobran \(Money.fmt(-falta))", "\(Money.fmt(-falta)) extra"))
+                                .font(.caption).foregroundStyle(Paleta.negativo)
+                        }
+                    } else {
+                        Text(L.t("\(Money.fmt(linea.mes(1))) al mes", "\(Money.fmt(linea.mes(1))) a month")).foregroundStyle(Paleta.brand)
+                    }
+                }
+                .font(.subheadline)
+                .frame(width: Self.anchoReparto, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $repartiendo) {
+                NavigationStack { RepartoIOS(linea: linea) }
+                    .frame(idealWidth: 380, idealHeight: 640)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 54)
+        .contextMenu {
+            Button(role: .destructive) { Task { try? await vm.eliminar(linea) } } label: {
+                Label(L.t("Quitar la línea", "Remove line"), systemImage: "trash")
+            }
+        }
+        .onAppear { texto = linea.montoAnual == 0 ? "" : Money.fmt(linea.montoAnual) }
+        .onChange(of: linea.montoAnual) { _, c in if !enfocado { texto = c == 0 ? "" : Money.fmt(c) } }
+    }
+
+    private func referencia(_ c: Centavos?) -> some View {
+        Text(c.map { Money.fmt($0) } ?? "—").monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .frame(width: Self.anchoReferencia, alignment: .trailing)
+    }
+
+    private func guardar() {
+        let c = Money.desdeTexto(texto) ?? 0
+        guard c != linea.montoAnual else { return }
+        var l = linea
+        l.montoAnual = c
+        Task { try? await vm.guardar(l) }
     }
 }

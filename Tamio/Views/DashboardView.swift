@@ -15,6 +15,7 @@ struct DashboardView: View {
     private var esIPad: Bool { sizeClass == .regular }
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     @State private var fondos = FondosViewModel.compartido
+    @State private var presupuesto = PresupuestoViewModel.compartido
     /// La secretaria no ve la tarjeta de Fondos: le llegan por Reportes (F4 nota 8).
     private var permisos: Permisos { Permisos.vigentes(sesion) }
 
@@ -49,8 +50,9 @@ struct DashboardView: View {
                 Text(errorGuardado ?? "")
             }
             .task { await vm.cargar() }
-            .sincronizable { await vm.cargar(); await fondos.cargarSaldos() }
+            .sincronizable { await vm.cargar(); await fondos.cargarSaldos(); await presupuesto.cargar() }
             .task { await fondos.cargarSaldos() }
+            .task { await presupuesto.cargar() }
     }
 
     /// **El segmentado ocupa el lugar del título.** "Inicio" es lo mismo que ya
@@ -287,12 +289,13 @@ struct DashboardView: View {
             }
         }
 
-        // **Fondos, en su propia fila y a lo ancho** mientras no exista el
-        // presupuesto, que irá a su izquierda (P7 · F7 nota 3).
-        if fondos.hayFondos && permisos.ve(.tesoreria) {
-            TarjetaFondosInicio {
-                Button { nav?.seccion = "fondos" } label: { textoEnlace(L.t("Ver todos", "See all")) }
-                    .buttonStyle(.plain)
+        // **El presupuesto y Fondos, en la misma fila** (P7 · F7 nota 3): el
+        // presupuesto a la izquierda. Si falta uno, el otro va a lo ancho.
+        let conFondos = fondos.hayFondos && permisos.ve(.tesoreria)
+        if conFondos || muestraPresupuesto {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 16) { tarjetasPresupuestoYFondos(conFondos) }
+                VStack(spacing: 16) { tarjetasPresupuestoYFondos(conFondos) }
             }
         }
 
@@ -319,6 +322,32 @@ struct DashboardView: View {
         }
     }
 
+    /// P7 sale solo con un presupuesto aprobado del año en curso (P6–P8 nota
+    /// 1), y nunca para la secretaría (nota 7).
+    private var muestraPresupuesto: Bool {
+        permisos.ve(.tesoreria) && (presupuesto.aprobado || presupuesto.reabierto)
+            && presupuesto.anio == Calendar.current.component(.year, from: Date())
+    }
+
+    @ViewBuilder
+    private func tarjetasPresupuestoYFondos(_ conFondos: Bool) -> some View {
+        if muestraPresupuesto {
+            TarjetaPresupuestoInicio(detallada: true) {
+                Button { nav?.seccion = "presupuesto" } label: { textoEnlace(L.t("Ver presupuesto", "View budget")) }
+                    .buttonStyle(.plain)
+            }
+        }
+        // Con las dos, Fondos a 300 pt a la derecha (P7 nota 3, «iPad = Mac»);
+        // sola, a lo ancho.
+        if conFondos {
+            TarjetaFondosInicio {
+                Button { nav?.seccion = "fondos" } label: { textoEnlace(L.t("Ver todos", "See all")) }
+                    .buttonStyle(.plain)
+            }
+            .frame(maxWidth: muestraPresupuesto ? 300 : .infinity)
+        }
+    }
+
     // MARK: - iPhone
 
     @ViewBuilder
@@ -330,6 +359,12 @@ struct DashboardView: View {
                 kpiGastosCompacto(data)
             }
             porRevisarBanner(data)
+            if muestraPresupuesto {
+                TarjetaPresupuestoInicio {
+                    NavigationLink { PresupuestoIOS() } label: { textoEnlace(L.t("Ver", "View")) }
+                        .buttonStyle(.plain)
+                }
+            }
             if fondos.hayFondos && permisos.ve(.tesoreria) {
                 TarjetaFondosInicio {
                     NavigationLink { FondosTesoreriaView() } label: { textoEnlace(L.t("Ver todos", "See all")) }

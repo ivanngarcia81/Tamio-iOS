@@ -921,3 +921,818 @@ struct HojaTraspasoMac: View {
         return true
     }
 }
+
+// MARK: - Presupuesto (P1 · P3 · P4 · P5 en el Mac)
+
+/// Una fila de la tabla de P1 en el Mac: una categoría o el total de su grupo.
+struct RenglonPresupuestoMac: Identifiable {
+    let id: String
+    let nombre: String
+    let restringido: Bool
+    let presupuestado: Centavos
+    let real: Centavos
+    let estado: EstadoFilaPresupuesto
+    let ingreso: Bool
+    var esTotal = false
+    var fila: FilaPresupuesto?
+    var diferencia: Centavos { presupuestado - real }
+    var proporcion: Double { presupuestado > 0 ? Double(real) / Double(presupuestado) : 0 }
+}
+
+/// **Presupuesto en el Mac** (P1 iPad y Mac): la franja de cifras, la tabla con
+/// Gastos e Ingresos y el detalle de la fila elegida en el inspector. Sin
+/// presupuesto del año, P5; con el editor abierto, P3.
+struct PantallaPresupuestoMac: View {
+    @Binding var seleccion: String?
+
+    @Environment(EstadoVentana.self) private var estado
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
+    @State private var soloSePasaron = false
+    @State private var orden: [KeyPathComparator<RenglonPresupuestoMac>] = []
+
+    private var r: ResumenPresupuesto { vm.resumen(estado.vistaPresupuesto) }
+
+    var body: some View {
+        @Bindable var estado = estado
+        VStack(spacing: 0) {
+            barra
+            if vm.presupuesto == nil {
+                PresupuestoVacioMac()
+            } else if estado.editandoPresupuesto {
+                EditorPresupuestoMac()
+            } else {
+                lista
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: estado.recarga) {
+            await vm.cargar(); await fondos.cargarSaldos(); await fondos.cargarActas()
+            elegirPedida()
+        }
+        .onChange(of: vm.anio) { Task { await vm.cargar() } }
+        .onChange(of: estado.presupuestoCategoria) { elegirPedida() }
+        .onChange(of: vm.presupuesto == nil) { _, vacio in if vacio { estado.editandoPresupuesto = false } }
+        .sheet(isPresented: $estado.pidiendoAprobarPresupuesto) { HojaAprobarPresupuestoMac() }
+        .sheet(isPresented: $estado.pidiendoPDFPresupuesto) {
+            VistaPreviaPresupuestoMac(
+                hoja: PresupuestoHojaPDF(anio: vm.anio, periodo: vm.nombre(estado.vistaPresupuesto), resumen: r,
+                                         estado: vm.estadoLegible, nombreFondo: fondos.nombre),
+                nombre: L.t("Presupuesto-\(vm.anio)", "Budget-\(vm.anio)"))
+        }
+        .confirmationDialog(L.t("¿Reabrir el presupuesto \(String(vm.anio))?", "Reopen the \(String(vm.anio)) budget?"),
+                            isPresented: $estado.pidiendoReabrirPresupuesto) {
+            Button(L.t("Reabrir", "Reopen")) {
+                Task {
+                    try? await vm.reabrir()
+                    estado.recargar()
+                    await MotorSincronizacion.compartido.sincronizar()
+                }
+            }
+        } message: {
+            Text(L.t("Reabrir el presupuesto \(String(vm.anio)) aprobado. Vuelve a borrador hasta que se apruebe otra vez, y queda en el Registro.",
+                     "Reopen the approved \(String(vm.anio)) budget. It goes back to draft until it’s approved again, and it’s logged."))
+        }
+    }
+
+    /// **La fila de arriba, como la de Reportes** (P1 nota 2): el año y las
+    /// tres vistas; a la derecha, según el estado, Editar… y Aprobar… o
+    /// Reabrir…, y el PDF. En la barra de la ventana no cabían con el
+    /// inspector abierto: la ventana crecía de 1360 a 1532 pt.
+    private var barra: some View {
+        @Bindable var estado = estado
+        let p = Permisos.vigentes(sesion)
+        let edita = p.escribe && p.ve(.tesoreria)
+        let esAdmin = sesion?.perfil.rol == .administrador || ModoRevision.sinLogin
+        let ayudaAdmin = esAdmin ? "" : L.t("Solo el administrador", "Only the administrator")
+        return HStack(spacing: 10) {
+            Picker("", selection: $vm.anio) {
+                let hoy = Calendar.current.component(.year, from: Date())
+                ForEach([hoy - 2, hoy - 1, hoy, hoy + 1], id: \.self) { Text(String($0)).tag($0) }
+            }
+            .labelsHidden().fixedSize()
+            if vm.presupuesto != nil && !estado.editandoPresupuesto {
+                Picker("", selection: $estado.vistaPresupuesto) {
+                    Text(vm.nombre(.mes(vm.mesActual))).tag(VistaPresupuesto.mes(vm.mesActual))
+                    Text(L.t("En lo que va", "Year to date")).tag(VistaPresupuesto.acumulado)
+                    Text(L.t("Año", "Year")).tag(VistaPresupuesto.anio)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
+            Spacer(minLength: 8)
+            if vm.presupuesto != nil {
+                if estado.editandoPresupuesto {
+                    if vm.puedeCopiar {
+                        Button(L.t("Copiar de \(String(vm.anio - 1))…", "Copy from \(String(vm.anio - 1))…")) { estado.pidiendoCopiarPresupuesto = true }
+                            .popover(isPresented: $estado.pidiendoCopiarPresupuesto, arrowEdge: .bottom) { CopiarPresupuestoMac {} }
+                    }
+                    Button(L.t("Aprobar…", "Approve…")) { estado.pidiendoAprobarPresupuesto = true }
+                        .disabled(!esAdmin || vm.lineas.isEmpty).help(ayudaAdmin)
+                    Button { estado.editandoPresupuesto = false } label: { Text(L.t("Listo", "Done")).etiquetaSobreRelleno() }
+                        .buttonStyle(.borderedProminent).tint(Paleta.brand)
+                } else {
+                    Button { estado.pidiendoPDFPresupuesto = true } label: { Label("PDF", systemImage: "doc.text") }
+                        .help(L.t("Vista previa del PDF", "PDF preview"))
+                    if edita && vm.aprobado {
+                        Button(L.t("Reabrir…", "Reopen…")) { estado.pidiendoReabrirPresupuesto = true }
+                            .disabled(!esAdmin).help(ayudaAdmin)
+                    } else if edita {
+                        Button(L.t("Editar…", "Edit…")) { estado.editandoPresupuesto = true }
+                        Button { estado.pidiendoAprobarPresupuesto = true } label: { Text(L.t("Aprobar…", "Approve…")).etiquetaSobreRelleno() }
+                            .buttonStyle(.borderedProminent).tint(Paleta.brand)
+                            .disabled(!esAdmin || vm.lineas.isEmpty).help(ayudaAdmin)
+                    }
+                }
+            }
+        }
+        .font(.system(size: 12))
+        .padding(.leading, 22).padding(.trailing, 20)
+        .padding(.top, 6).padding(.bottom, 8)
+        .background(Color.suelo)
+    }
+
+    /// «Ver el presupuesto» de un aviso P8: la fila de esa categoría elegida,
+    /// con el año completo a la vista.
+    private func elegirPedida() {
+        guard let c = estado.presupuestoCategoria else { return }
+        estado.vistaPresupuesto = .anio
+        seleccion = vm.resumen(.anio).filas.first { $0.tipo == .gasto && $0.categoria == c }?.id
+        estado.presupuestoCategoria = nil
+        estado.inspectorAbierto = true
+    }
+
+    private var lista: some View {
+        VStack(spacing: 14) {
+            FranjaKPIMac(kpis: kpis)
+            VStack(spacing: 0) {
+                tabla
+                    .frame(maxHeight: AltoTablaMac.para(filas: grupos.reduce(0) { $0 + $1.1.count + 1 } + 1,
+                                                        alto: max(estado.altoDeFila, 36)))
+            }
+            .tablaEnTarjetaMac()
+            Text(notaPie)
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 0)
+        }
+        .margenPantallaMac()
+    }
+
+    private var notaPie: String {
+        var t = L.t("Lo real es lo aprobado, igual que en Reportes. Diferencia = presupuesto − real.",
+                    "Actual is what was approved, same as Reports. Difference = budget − actual.")
+        if r.pendientes > 0 {
+            t += " " + (r.pendientes == 1
+                ? L.t("No incluye 1 pendiente por \(Money.fmt(r.pendientesSuma)).", "Excludes 1 pending for \(Money.fmt(r.pendientesSuma)).")
+                : L.t("No incluye \(r.pendientes) pendientes por \(Money.fmt(r.pendientesSuma)).",
+                      "Excludes \(r.pendientes) pending for \(Money.fmt(r.pendientesSuma))."))
+        }
+        return t
+    }
+
+    private func pct(_ real: Centavos, _ presu: Centavos) -> Int {
+        presu > 0 ? Int((Double(real) / Double(presu) * 100).rounded()) : 0
+    }
+
+    private var kpis: [KPIMac] {
+        let pasadas = r.gastos.filter { $0.estado == .sePaso }
+        let estG = CalculadoraPresupuesto.estado(ingreso: false, presupuestado: r.gastosPresupuestados, real: r.gastosReales, fraccion: r.fraccion)
+        var k = [
+            KPIMac(rotulo: L.t("Va del año", "Year gone by"), valor: "\(Int((vm.fraccionDelAnio * 100).rounded())) %",
+                   detalle: L.t("\(vm.diasParaCerrar) días para cerrar", "\(vm.diasParaCerrar) days to close")),
+            KPIMac(rotulo: L.t("Gastos", "Expenses"), valor: "\(pct(r.gastosReales, r.gastosPresupuestados)) %",
+                   color: estG == .sePaso ? Paleta.negativo : .primary,
+                   detalle: L.t("\(Money.fmt(r.gastosReales)) de \(Money.fmt(r.gastosPresupuestados))",
+                                "\(Money.fmt(r.gastosReales)) of \(Money.fmt(r.gastosPresupuestados))")),
+            KPIMac(rotulo: L.t("Ingresos", "Income"), valor: "\(pct(r.ingresosReales, r.ingresosPresupuestados)) %",
+                   detalle: L.t("\(Money.fmt(r.ingresosReales)) de \(Money.fmt(r.ingresosPresupuestados))",
+                                "\(Money.fmt(r.ingresosReales)) of \(Money.fmt(r.ingresosPresupuestados))")),
+        ]
+        if !pasadas.isEmpty {
+            let n = pasadas.map { Catalogos.etiquetaDeCategoria($0.categoria) }
+            k.append(KPIMac(rotulo: L.t("Se pasaron", "Over budget"), valor: "\(pasadas.count)", color: Paleta.negativo,
+                            detalle: n.count <= 2 ? n.joined(separator: L.t(" y ", " and ")) : L.t("\(n.count) categorías", "\(n.count) categories"),
+                            elegido: soloSePasaron, accion: { soloSePasaron.toggle() }))
+        }
+        return k
+    }
+
+    /// Gastos primero (es lo que pregunta la junta), con un grupo por fondo si
+    /// alguna línea lo usa (nota 7); luego Ingresos. Cada grupo con su total.
+    private var grupos: [(String, [RenglonPresupuestoMac])] {
+        var out: [(String, [RenglonPresupuestoMac])] = []
+        func renglones(_ fs: [FilaPresupuesto]) -> [RenglonPresupuestoMac] {
+            var rs = fs.map { f in
+                RenglonPresupuestoMac(id: f.id, nombre: Catalogos.etiquetaDeCategoria(f.categoria),
+                                      restringido: fondos.fondo(f.fondo ?? "")?.restringido ?? false,
+                                      presupuestado: f.presupuestado, real: f.real, estado: f.estado,
+                                      ingreso: f.tipo == .ingreso, fila: f)
+            }
+            if !orden.isEmpty { rs.sort(using: orden) }
+            return rs
+        }
+        func total(_ titulo: String, _ fs: [FilaPresupuesto], ingreso: Bool, id: String) -> RenglonPresupuestoMac {
+            let p = fs.reduce(0) { $0 + $1.presupuestado }, re = fs.reduce(0) { $0 + $1.real }
+            return RenglonPresupuestoMac(id: id, nombre: titulo, restringido: false, presupuestado: p, real: re,
+                                         estado: CalculadoraPresupuesto.estado(ingreso: ingreso, presupuestado: p, real: re, fraccion: r.fraccion),
+                                         ingreso: ingreso, esTotal: true)
+        }
+        let gastos = soloSePasaron ? r.gastos.filter { $0.estado == .sePaso } : r.gastos
+        if fondos.hayFondos && gastos.contains(where: { $0.fondo != nil }) {
+            let porFondo = Dictionary(grouping: gastos) { $0.fondo ?? "" }
+            for k in porFondo.keys.sorted(by: { ($0.isEmpty ? 0 : 1, $0) < ($1.isEmpty ? 0 : 1, $1) }) {
+                let fs = porFondo[k] ?? []
+                out.append((L.t("GASTOS · \(fondos.nombre(k.isEmpty ? nil : k).uppercased())", "EXPENSES · \(fondos.nombre(k.isEmpty ? nil : k).uppercased())"),
+                            renglones(fs) + [total(L.t("Total \(fondos.nombre(k.isEmpty ? nil : k))", "Total \(fondos.nombre(k.isEmpty ? nil : k))"),
+                                                   fs, ingreso: false, id: "total-g-\(k)")]))
+            }
+        } else if !gastos.isEmpty {
+            out.append((L.t("GASTOS", "EXPENSES"), renglones(gastos) + [total(L.t("Total gastos", "Total expenses"), gastos, ingreso: false, id: "total-g")]))
+        }
+        if !soloSePasaron && !r.ingresos.isEmpty {
+            out.append((L.t("INGRESOS", "INCOME"),
+                        renglones(r.ingresos) + [total(L.t("Total ingresos", "Total income"), r.ingresos, ingreso: true, id: "total-i")]))
+        }
+        return out
+    }
+
+    private var tabla: some View {
+        Table(of: RenglonPresupuestoMac.self, selection: $seleccion, sortOrder: $orden) {
+            TableColumn(L.t("Categoría", "Category"), value: \.nombre) { f in
+                HStack(spacing: 6) {
+                    Text(f.nombre).font(.system(size: 13, weight: f.esTotal ? .bold : .medium)).lineLimit(1)
+                    if f.restringido {
+                        Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Paleta.morado)
+                            .help(L.t("Restringido", "Restricted"))
+                    }
+                    if f.estado == .sinPresupuesto && !f.esTotal {
+                        PildoraMac(texto: L.t("Sin presupuesto", "No budget"), tono: .neu, chica: true)
+                    }
+                }
+                .frame(height: max(estado.altoDeFila, 36))
+            }
+            .width(min: 140, ideal: 180)
+            TableColumn(L.t("Presupuesto", "Budget"), value: \.presupuestado) { f in
+                celda(f.estado == .sinPresupuesto && !f.esTotal ? "—" : Money.fmt(f.presupuestado), negrita: f.esTotal, gris: true)
+            }
+            .width(min: 90, ideal: 104)
+            TableColumn(L.t("Real", "Actual"), value: \.real) { f in celda(Money.fmt(f.real), negrita: f.esTotal) }
+                .width(min: 90, ideal: 104)
+            TableColumn(L.t("Diferencia", "Difference"), value: \.diferencia) { f in
+                // Negativa en gastos: se pasó (rojo); en ingresos: entró de más
+                // (verde). Positiva, lo que queda, sin color (nota 3).
+                let sin = f.estado == .sinPresupuesto && !f.esTotal
+                let c: Color = sin ? .secondary : f.diferencia >= 0 ? .primary : (f.ingreso ? Paleta.brand : Paleta.negativo)
+                celda(sin ? "—" : Money.saldo(f.diferencia), negrita: f.esTotal, color: c)
+            }
+            .width(min: 90, ideal: 104)
+            TableColumn("%", value: \.proporcion) { f in
+                celda(f.presupuestado > 0 ? "\(Int((f.proporcion * 100).rounded())) %" : "—", negrita: f.esTotal, gris: true)
+            }
+            .width(min: 44, ideal: 56)
+            TableColumn(L.t("Avance", "Progress")) { f in
+                // Solo la barra: «Se pasó» ya lo dicen la diferencia en rojo y
+                // el %, y con la palabra la tabla se salía a lo ancho.
+                if f.estado != .sinPresupuesto && !f.esTotal {
+                    BarraPresupuesto(proporcion: f.proporcion, estado: f.estado, fraccion: r.fraccion, alto: 6)
+                        .help(f.fila?.leyenda ?? "")
+                }
+            }
+            .width(min: 80, ideal: 120)
+        } rows: {
+            ForEach(grupos, id: \.0) { g in
+                Section {
+                    ForEach(g.1) { TableRow($0) }
+                } header: {
+                    Text(g.0).font(.system(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .contextMenu(forSelectionType: String.self) { ids in
+            if let id = ids.first, let f = r.filas.first(where: { $0.id == id }) {
+                Button(L.t("Ver movimientos", "Show transactions")) { PantallaPresupuestoMac.verMovimientos(f, anio: vm.anio, en: estado) }
+            }
+        }
+    }
+
+    private func celda(_ t: String, negrita: Bool = false, gris: Bool = false, color: Color? = nil) -> some View {
+        Text(t).monospacedDigit()
+            .font(.system(size: 13, weight: negrita ? .bold : .regular))
+            .foregroundStyle(color ?? (gris && !negrita ? .secondary : .primary))
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    /// «Ver movimientos» (nota 6): Gastos o Ingresos filtrado por la categoría,
+    /// en el año del presupuesto.
+    static func verMovimientos(_ f: FilaPresupuesto, anio: Int, en estado: EstadoVentana) {
+        estado.categoriaPedida = (f.tipo == .ingreso ? SeccionMac.ingresos : .gastos, f.categoria)
+        estado.periodo = .ano
+        estado.ancla = Calendar.current.date(from: DateComponents(year: anio, month: 6, day: 15)) ?? Date()
+        estado.seccion = f.tipo == .ingreso ? .ingresos : .gastos
+    }
+}
+
+/// **P5 en el Mac**: el año sin presupuesto, con «Empezar en blanco» y «Copiar
+/// de 2026…»; y, si el año pasado tiene uno, cuánto era y un enlace para verlo.
+struct PresupuestoVacioMac: View {
+    @Environment(EstadoVentana.self) private var estado
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var copiando = false
+
+    private var puedeEditar: Bool { Permisos.vigentes(sesion).escribe && Permisos.vigentes(sesion).ve(.tesoreria) }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "gauge.with.dots.needle.33percent").font(.system(size: 38)).foregroundStyle(.secondary)
+            Text(L.t("Aún no hay presupuesto para \(String(vm.anio))", "There’s no budget for \(String(vm.anio)) yet"))
+                .font(.system(size: 22, weight: .bold))
+            Text(L.t("Cuánto piensa la iglesia recibir y gastar en el año, por categoría. Después Tamio lo compara con lo real cada mes.",
+                     "How much the church plans to receive and spend this year, by category. Then Tamio compares it with the actual figures each month."))
+                .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
+            if puedeEditar {
+                HStack(spacing: 10) {
+                    Button(L.t("Empezar en blanco", "Start blank")) {
+                        Task { try? await vm.empezarEnBlanco(); estado.editandoPresupuesto = true }
+                    }
+                    .controlSize(.large)
+                    if vm.puedeCopiar {
+                        Button { copiando = true } label: {
+                            Text(L.t("Copiar de \(String(vm.anio - 1))…", "Copy from \(String(vm.anio - 1))…")).etiquetaSobreRelleno()
+                        }
+                        .buttonStyle(.borderedProminent).tint(Paleta.brand).controlSize(.large)
+                        .popover(isPresented: $copiando, arrowEdge: .bottom) {
+                            CopiarPresupuestoMac { estado.editandoPresupuesto = true }
+                        }
+                    }
+                }
+                .padding(.top, 6)
+            }
+            if !vm.lineasAnteriores.isEmpty {
+                let g = vm.lineasAnteriores.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual }
+                HStack(spacing: 4) {
+                    Text(L.t("\(String(vm.anio - 1)): presupuesto aprobado de \(Money.fmt(g)) en gastos.",
+                             "\(String(vm.anio - 1)): approved budget of \(Money.fmt(g)) in expenses."))
+                    Button(L.t("Verlo", "View it")) { vm.anio -= 1 }.buttonStyle(.link)
+                }
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.suelo)
+        .task(id: vm.anio) { await vm.cargarAnterior() }
+    }
+}
+
+/// **P3 en el Mac**: la tabla del año, con las columnas del año pasado de
+/// referencia en gris y la del año editable (Tab baja a la siguiente). Los
+/// totales arriba. Se guarda solo, como borrador.
+struct EditorPresupuestoMac: View {
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
+    @State private var repartiendo: LineaPresupuesto?
+
+    private var ingresos: Centavos { vm.lineas.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual } }
+    private var gastos: Centavos { vm.lineas.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual } }
+
+    private func cambio(_ ahora: Centavos, _ antes: Centavos) -> String? {
+        guard antes > 0 else { return nil }
+        let p = Int(((Double(ahora) / Double(antes) - 1) * 100).rounded())
+        return L.t("\(p >= 0 ? "+" : "")\(p) % sobre \(String(vm.anio - 1))", "\(p >= 0 ? "+" : "")\(p)% over \(String(vm.anio - 1))")
+    }
+
+    var body: some View {
+        let presu = vm.referenciaAnterior
+        let real = vm.realAnterior
+        let antesI = vm.lineasAnteriores.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual }
+        let antesG = vm.lineasAnteriores.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual }
+        ScrollView {
+            VStack(spacing: 14) {
+                FranjaKPIMac(kpis: [
+                    KPIMac(rotulo: L.t("Ingresos \(String(vm.anio))", "\(String(vm.anio)) income"), valor: Money.fmt(ingresos),
+                           color: Paleta.brand, detalle: cambio(ingresos, antesI)),
+                    KPIMac(rotulo: L.t("Gastos \(String(vm.anio))", "\(String(vm.anio)) expenses"), valor: Money.fmt(gastos),
+                           detalle: cambio(gastos, antesG)),
+                    KPIMac(rotulo: ingresos >= gastos ? L.t("Sobra", "Left over") : L.t("Falta", "Short"),
+                           valor: Money.fmt(abs(ingresos - gastos)), color: ingresos >= gastos ? .primary : Paleta.negativo,
+                           detalle: L.t("Ingresos − gastos", "Income − expenses")),
+                ])
+                if vm.reabierto {
+                    Label(L.t("Reabierto: mientras lo editas, todo se compara con el aprobado.",
+                              "Reopened: while you edit it, everything is compared with the approved one."), systemImage: "lock.open")
+                        .font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                VStack(spacing: 0) {
+                    cabecera
+                    Divider()
+                    grupo(.gasto, L.t("GASTOS", "EXPENSES"), presu: presu, real: real)
+                    grupo(.ingreso, L.t("INGRESOS", "INCOME"), presu: presu, real: real)
+                }
+                .tarjetaMac(13)
+                Text(L.t("* \(String(vm.anio - 1)) real va proyectado al año: lo aprobado ÷ la parte del año que ha pasado; si ya cerró, el año entero. Tab pasa a la siguiente celda de \(String(vm.anio)).",
+                         "* \(String(vm.anio - 1)) actual is projected to the year: what was approved ÷ the share of the year gone by; if it closed, the full year. Tab moves to the next \(String(vm.anio)) cell."))
+                    .font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            // Dentro de un `ScrollView` el Mac toma el ancho ideal como mínimo
+            // de la ventana, y la nota al pie en un renglón lo subía a 1436 pt.
+            .frame(minWidth: 0, idealWidth: 520, maxWidth: .infinity)
+            .margenPantallaMac()
+        }
+        .background(Color.suelo)
+        .task { await vm.cargarAnterior(); await fondos.cargarSaldos() }
+        .sheet(item: $repartiendo) { HojaRepartoMac(linea: $0) }
+    }
+
+    private var cabecera: some View {
+        HStack(spacing: 10) {
+            col(L.t("Categoría", "Category"), nil, izquierda: true)
+            if fondos.hayFondos { col(L.t("Fondo", "Fund"), 130, izquierda: true) }
+            col(L.t("\(String(vm.anio - 1)) presup.", "\(String(vm.anio - 1)) budget"), 100)
+            col(L.t("\(String(vm.anio - 1)) real", "\(String(vm.anio - 1)) actual"), 100)
+            col(String(vm.anio), 130)
+            col(L.t("Al mes", "Monthly"), 96)
+            col(L.t("Reparto", "Spread"), 80, izquierda: true)
+            Color.clear.frame(width: 20)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+    }
+
+    private func col(_ t: String, _ ancho: CGFloat?, izquierda: Bool = false) -> some View {
+        Text(t).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+            .frame(width: ancho, alignment: izquierda ? .leading : .trailing)
+            .frame(maxWidth: ancho == nil ? .infinity : nil, alignment: .leading)
+    }
+
+    private func grupo(_ tipo: TipoMovimiento, _ titulo: String, presu: [String: Centavos], real: [String: Centavos]) -> some View {
+        let ls = vm.lineas.filter { $0.tipoMovimiento == tipo }
+        let suma = ls.reduce(0) { $0 + $1.montoAnual }
+        let sumaAntes = ls.reduce(0) { $0 + (presu["\($1.tipo)|\(Catalogos.categoriaGuardable($1.categoria))"] ?? 0) }
+        return VStack(spacing: 0) {
+            HStack {
+                Text(titulo).font(.system(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
+                Spacer()
+                Menu {
+                    ForEach(vm.sinLinea(tipo), id: \.self) { c in
+                        Button(Catalogos.etiquetaDeCategoria(c)) { agregar(tipo, c) }
+                    }
+                } label: { Label(L.t("Agregar categoría", "Add category"), systemImage: "plus") }
+                .menuStyle(.borderlessButton).fixedSize().font(.system(size: 12))
+            }
+            .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
+            ForEach(ls) { l in
+                let k = "\(l.tipo)|\(Catalogos.categoriaGuardable(l.categoria))"
+                FilaEditorPresupuestoMac(linea: l, presupuestoAnterior: presu[k], realAnterior: real[k]) { repartiendo = l }
+                Divider().padding(.leading, 14)
+            }
+            HStack(spacing: 10) {
+                Text(tipo == .ingreso ? L.t("Total ingresos", "Total income") : L.t("Total gastos", "Total expenses"))
+                    .font(.system(size: 13, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
+                if fondos.hayFondos { Color.clear.frame(width: 130) }
+                Text(sumaAntes > 0 ? Money.fmt(sumaAntes) : "—").monospacedDigit().foregroundStyle(.secondary).frame(width: 100, alignment: .trailing)
+                Text("—").foregroundStyle(.secondary).frame(width: 100, alignment: .trailing)
+                Text(Money.fmt(suma)).font(.system(size: 13, weight: .bold)).monospacedDigit().frame(width: 130, alignment: .trailing)
+                Text(Money.fmt(suma / 12)).monospacedDigit().foregroundStyle(.secondary).frame(width: 96, alignment: .trailing)
+                Color.clear.frame(width: 80 + 20 + 10)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 9)
+        }
+    }
+
+    private func agregar(_ tipo: TipoMovimiento, _ c: String) {
+        let l = LineaPresupuesto(tipo: tipo, categoria: c, fondo: fondos.fondoPorOmision(categoria: c),
+                                 montoAnual: 0, orden: vm.lineas.count)
+        Task { try? await vm.guardar(l) }
+    }
+}
+
+/// Una línea de P3 en el Mac: solo la celda del año se edita; el fondo, en su
+/// columna; doble clic en «Reparto» abre los doce meses.
+private struct FilaEditorPresupuestoMac: View {
+    let linea: LineaPresupuesto
+    let presupuestoAnterior: Centavos?
+    let realAnterior: Centavos?
+    let alRepartir: () -> Void
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
+    @State private var texto = ""
+    @FocusState private var enfocado: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(Catalogos.etiquetaDeCategoria(linea.categoria)).font(.system(size: 13)).lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if fondos.hayFondos {
+                Picker("", selection: Binding(get: { linea.fondo }, set: { f in
+                    var l = linea; l.fondo = f; Task { try? await vm.guardar(l) }
+                })) {
+                    Text(fondos.general).tag(String?.none)
+                    ForEach(fondos.activos) { Text($0.nombre).tag(Optional($0.id)) }
+                }
+                .labelsHidden().frame(width: 130)
+            }
+            Text(presupuestoAnterior.map { Money.fmt($0) } ?? "—").monospacedDigit().foregroundStyle(.secondary)
+                .frame(width: 100, alignment: .trailing)
+            Text(realAnterior.map { Money.fmt($0) + "*" } ?? "—").monospacedDigit().foregroundStyle(.secondary)
+                .frame(width: 100, alignment: .trailing)
+            TextField("$0.00", text: $texto)
+                .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).monospacedDigit()
+                .font(.system(size: 13, weight: .semibold))
+                .focused($enfocado)
+                .frame(width: 130)
+                .onChange(of: enfocado) { _, ahora in if !ahora { guardar() } }
+                .onSubmit { guardar() }
+                // **También tras una pausa al escribir**: solo al salir del
+                // campo se perdía lo escrito si otra línea se agregaba antes
+                // (la fila se redibuja y el campo ya no avisa al soltarse).
+                .task(id: texto) {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    if !Task.isCancelled { guardar() }
+                }
+            Text(linea.meses == nil ? Money.fmt(linea.mes(1)) : L.t("varía", "varies"))
+                .monospacedDigit().foregroundStyle(.secondary).frame(width: 96, alignment: .trailing)
+            Button(action: alRepartir) {
+                HStack(spacing: 3) {
+                    Text(linea.meses == nil ? L.t("Igual", "Even") : L.t("A mano", "By hand"))
+                    if linea.mesesDescuadrados {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Paleta.negativo)
+                            .help(L.t("Los meses no suman el año", "The months don’t add up to the year"))
+                    }
+                }
+                .font(.system(size: 12)).foregroundStyle(Paleta.brand)
+                .frame(width: 80, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(L.t("Los doce meses", "The twelve months"))
+            Button { Task { try? await vm.eliminar(linea) } } label: { Image(systemName: "minus.circle") }
+                .buttonStyle(.borderless).foregroundStyle(.secondary).frame(width: 20)
+                .help(L.t("Quitar la línea", "Remove line"))
+        }
+        .padding(.horizontal, 14).frame(minHeight: 36)
+        .onAppear { texto = linea.montoAnual == 0 ? "" : Money.fmt(linea.montoAnual) }
+        .onChange(of: linea.montoAnual) { _, c in if !enfocado { texto = c == 0 ? "" : Money.fmt(c) } }
+    }
+
+    private func guardar() {
+        let c = Money.desdeTexto(texto) ?? 0
+        guard c != linea.montoAnual else { return }
+        var l = linea
+        l.montoAnual = c
+        Task { try? await vm.guardar(l) }
+    }
+}
+
+/// **El reparto en el Mac** (P3 nota 3): igual cada mes o a mano, los doce
+/// meses en dos columnas, y si no suman el año, las dos salidas.
+struct HojaRepartoMac: View {
+    let linea: LineaPresupuesto
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var anual = ""
+    @State private var aMano = false
+    @State private var meses: [String] = Array(repeating: "", count: 12)
+
+    private var anualC: Centavos { Money.desdeTexto(anual) ?? 0 }
+    private var mesesC: [Centavos] { meses.map { Money.desdeTexto($0) ?? 0 } }
+    private var suma: Centavos { mesesC.reduce(0, +) }
+
+    var body: some View {
+        HojaMac(titulo: "\(Catalogos.etiquetaDeCategoria(linea.categoria)) · \(String(vm.anio))",
+                rotuloGuardar: L.t("Guardar", "Save"), faltan: [], intentoGuardar: false, alGuardar: guardar) {
+            SeccionHoja(titulo: L.t("EL AÑO", "THE YEAR")) {
+                FilaTexto(rotulo: L.t("En el año", "For the year"), valor: $anual, marcador: "$0.00")
+            }
+            Picker("", selection: $aMano) {
+                Text(L.t("Igual cada mes", "Same each month")).tag(false)
+                Text(L.t("A mano", "By hand")).tag(true)
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            if aMano {
+                Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 8) {
+                    ForEach(0..<6, id: \.self) { i in
+                        GridRow { mes(i); mes(i + 6) }
+                    }
+                }
+                if suma != anualC {
+                    Label(L.t("Los meses suman \(Money.fmt(suma)): \(suma < anualC ? "faltan" : "sobran") \(Money.fmt(abs(anualC - suma))) para el año.",
+                              "The months add up to \(Money.fmt(suma)): \(Money.fmt(abs(anualC - suma))) \(suma < anualC ? "short of" : "over") the year."),
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12)).foregroundStyle(Paleta.aviso)
+                    HStack {
+                        Button(L.t("Dejar el año en \(Money.fmt(suma))", "Set the year to \(Money.fmt(suma))")) { anual = Money.fmt(suma) }
+                        Button(L.t("Repartir los \(Money.fmt(abs(anualC - suma)))", "Spread the \(Money.fmt(abs(anualC - suma)))")) {
+                            let dif = anualC - suma, cada = dif / 12
+                            var ms = mesesC.map { $0 + cada }
+                            ms[11] += dif - cada * 12
+                            meses = ms.map { Money.fmt($0) }
+                        }
+                    }
+                    .controlSize(.small)
+                }
+            } else {
+                Text(L.t("\(Money.fmt(anualC / 12)) cada mes; los centavos que sobran van a diciembre.",
+                         "\(Money.fmt(anualC / 12)) each month; leftover cents go to December."))
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+        }
+        .onAppear {
+            anual = linea.montoAnual == 0 ? "" : Money.fmt(linea.montoAnual)
+            aMano = linea.meses != nil
+            meses = (1...12).map { Money.fmt(linea.mes($0)) }
+        }
+    }
+
+    private func mes(_ i: Int) -> some View {
+        HStack(spacing: 8) {
+            Text(Calendar.current.date(from: DateComponents(year: vm.anio, month: i + 1)).map { L.mesSuelto($0).capitalized } ?? "")
+                .font(.system(size: 12.5)).frame(width: 84, alignment: .leading)
+            TextField("$0.00", text: $meses[i]).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
+                .monospacedDigit().frame(width: 110)
+        }
+    }
+
+    private func guardar() -> Bool {
+        var l = linea
+        l.montoAnual = anualC
+        l.meses = aMano ? mesesC : nil
+        Task { try? await vm.guardar(l) }
+        return true
+    }
+}
+
+/// **«Copiar del año pasado…» en el Mac** (P3 nota 6): un popover con lo
+/// presupuestado o lo real proyectado, el ajuste y la vista previa.
+struct CopiarPresupuestoMac: View {
+    let alTerminar: () -> Void
+    @Environment(\.dismiss) private var cerrar
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var loReal = false
+    @State private var ajuste: Double = 0
+
+    private var vista: [LineaPresupuesto] {
+        CalculadoraPresupuesto.copiar(desdePresupuesto: loReal ? nil : vm.lineasAnteriores,
+                                      movimientosDelAnio: vm.movimientos, anio: vm.anio - 1, ajuste: ajuste)
+    }
+
+    private func suma(_ ls: [LineaPresupuesto], _ ingreso: Bool) -> Centavos {
+        ls.filter { $0.esIngreso == ingreso }.reduce(0) { $0 + $1.montoAnual }
+    }
+
+    var body: some View {
+        let base = CalculadoraPresupuesto.copiar(desdePresupuesto: loReal ? nil : vm.lineasAnteriores,
+                                                 movimientosDelAnio: vm.movimientos, anio: vm.anio - 1, ajuste: 0)
+        let v = vista
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L.t("Copiar de \(String(vm.anio - 1))", "Copy from \(String(vm.anio - 1))")).font(.system(size: 13, weight: .semibold))
+            Picker("", selection: $loReal) {
+                Text(L.t("Lo presupuestado", "The budget")).tag(false).disabled(vm.lineasAnteriores.isEmpty)
+                Text(L.t("Lo real (proyectado al año)", "Actual (projected to the year)")).tag(true)
+            }
+            .pickerStyle(.radioGroup).labelsHidden()
+            HStack {
+                Text(L.t("Ajuste para todo", "Adjust everything"))
+                Spacer()
+                Stepper("\(ajuste >= 0 ? "+" : "")\(Int(ajuste)) %", value: $ajuste, in: -50...50, step: 1).monospacedDigit()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L.t("Gastos \(Money.fmt(suma(base, false))) → \(Money.fmt(suma(v, false)))",
+                         "Expenses \(Money.fmt(suma(base, false))) → \(Money.fmt(suma(v, false)))"))
+                Text(L.t("Ingresos \(Money.fmt(suma(base, true))) → \(Money.fmt(suma(v, true)))",
+                         "Income \(Money.fmt(suma(base, true))) → \(Money.fmt(suma(v, true)))"))
+            }
+            .font(.system(size: 12)).monospacedDigit()
+            if !vm.lineas.isEmpty {
+                Text(L.t("Reemplaza los montos de \(String(vm.anio)) que ya escribiste.",
+                         "Replaces the \(String(vm.anio)) amounts you already wrote."))
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button(L.t("Cancelar", "Cancel")) { cerrar() }.keyboardShortcut(.cancelAction)
+                Button {
+                    Task {
+                        try? await vm.copiar(de: vm.anio - 1, loReal: loReal, ajuste: ajuste)
+                        cerrar()
+                        alTerminar()
+                    }
+                } label: { Text(L.t("Copiar", "Copy")).etiquetaSobreRelleno() }
+                .buttonStyle(.borderedProminent).tint(Paleta.brand).keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(16)
+        .frame(width: 320)
+        .task { await vm.cargarAnterior(); if vm.lineasAnteriores.isEmpty { loReal = true } }
+    }
+}
+
+/// **P4 en el Mac**: el resumen, el acta de tipo Presupuesto (opcional) y la
+/// fecha, que por omisión es la del acta.
+struct HojaAprobarPresupuestoMac: View {
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @Environment(EstadoVentana.self) private var estado
+    @State private var vm = PresupuestoViewModel.compartido
+    @State private var fondos = FondosViewModel.compartido
+    @State private var acta: String?
+    @State private var fecha = Date()
+    @State private var propuesta = false
+
+    private var actas: [Acta] { fondos.actas.filter { $0.tipo == .presupuesto } }
+
+    var body: some View {
+        HojaMac(titulo: L.t("Aprobar presupuesto \(String(vm.anio))", "Approve the \(String(vm.anio)) budget"),
+                rotuloGuardar: L.t("Aprobar", "Approve"),
+                faltan: sesion?.perfil.rol == .administrador || ModoRevision.sinLogin ? [] : [L.t("ser administrador", "being the administrator")],
+                intentoGuardar: false, alGuardar: aprobar) {
+            SeccionHoja(titulo: L.t("RESUMEN", "SUMMARY")) {
+                fila(L.t("Ingresos", "Income"), Money.fmt(vm.lineas.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual }))
+                fila(L.t("Gastos", "Expenses"), Money.fmt(vm.lineas.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual }))
+                fila(L.t("Categorías", "Categories"), "\(vm.lineas.count)")
+            }
+            SeccionHoja(titulo: L.t("LO APROBÓ", "APPROVED BY"),
+                        nota: L.t("Solo salen las actas de tipo Presupuesto. Si aún no hay acta, apruébalo sin ella y lígala después.",
+                                  "Only Budget minutes show up. If there are no minutes yet, approve it without them and link them later.")) {
+                ArmazonFila {
+                    HStack(spacing: 12) {
+                        RotuloFila(texto: L.t("Acta", "Minutes"))
+                        Picker("", selection: $acta) {
+                            Text(L.t("Sin acta por ahora", "No minutes for now")).tag(String?.none)
+                            ForEach(actas) { a in Text("\(a.folio) · \(a.tipo.etiqueta)").tag(Optional(a.id)) }
+                        }
+                        .labelsHidden().frame(maxWidth: 280, alignment: .leading)
+                        Spacer(minLength: 0)
+                    }
+                }
+                FilaFecha(rotulo: L.t("Fecha", "Date"), valor: $fecha)
+            }
+            Label(L.t("Aprobado ya no se edita. Para cambiarlo hay que reabrirlo, y eso queda en el Registro.",
+                      "Once approved it can’t be edited. To change it, reopen it, and that’s logged."), systemImage: "lock")
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+            Button(L.t("Ver la propuesta en PDF", "See the proposal as PDF")) { propuesta = true }
+        }
+        .task {
+            await fondos.cargarActas(); await vm.cargarAnterior()
+            if let a = actas.first { acta = a.id; fecha = Fechas.desdeTexto(a.fecha) ?? Date() }
+        }
+        .onChange(of: acta) { _, a in
+            if let f = a.flatMap({ id in actas.first { $0.id == id } }).flatMap({ Fechas.desdeTexto($0.fecha) }) { fecha = f }
+        }
+        .sheet(isPresented: $propuesta) {
+            VistaPreviaPresupuestoMac(
+                hoja: PresupuestoHojaPDF(propuesta: vm.anio, lineas: vm.lineas, anterior: vm.referenciaAnterior, nombreFondo: fondos.nombre),
+                nombre: L.t("Propuesta-presupuesto-\(vm.anio)", "Budget-proposal-\(vm.anio)"))
+        }
+    }
+
+    private func fila(_ r: String, _ v: String) -> some View {
+        ArmazonFila {
+            HStack { RotuloFila(texto: r); Spacer(); Text(v).monospacedDigit() }
+        }
+    }
+
+    private func aprobar() -> Bool {
+        let quien = sesion?.perfil.firma ?? ""
+        Task {
+            try? await vm.aprobar(acta: acta, fecha: fecha, quien: quien)
+            estado.editandoPresupuesto = false
+            estado.recargar()
+            await MotorSincronizacion.compartido.sincronizar()
+        }
+        return true
+    }
+}
+
+/// La hoja del presupuesto (P6) a tamaño de papel, con Compartir: lo que se
+/// mira es lo que se comparte, como `VistaPreviaCorteMac`.
+struct VistaPreviaPresupuestoMac: View {
+    let hoja: PresupuestoHojaPDF
+    let nombre: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var ancla = AnclaCompartir()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text(L.t("Vista previa PDF", "PDF preview")).font(.system(size: 13, weight: .semibold))
+                Spacer(minLength: 0)
+                Button {
+                    guard let url = PDFExport.render(hoja, nombre: nombre), let vista = ancla.vista else { return }
+                    NSSharingServicePicker(items: [url]).show(relativeTo: vista.bounds, of: vista, preferredEdge: .minY)
+                } label: { Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up") }
+                .background(VistaAncla(ancla: ancla))
+                Button(L.t("Cerrar", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            .overlay(alignment: .bottom) { Divider() }
+            ScrollView {
+                VStack(spacing: 20) {
+                    ForEach(0..<hoja.numeroDePaginas, id: \.self) { i in
+                        hoja.pagina(i).compositingGroup().shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+                    }
+                }
+                .padding(28).frame(maxWidth: .infinity)
+            }
+            .background(Color.suelo)
+        }
+        .frame(minWidth: PDFExport.anchoCarta + 56 + 40, idealWidth: 760, minHeight: 560, idealHeight: 820)
+    }
+}

@@ -177,6 +177,8 @@ struct RootView: View {
             conPermiso(.tesoreria) { MovimientosView(tipo: .gasto) }
         case "fondos":
             conPermiso(.tesoreria) { FondosTesoreriaView() }
+        case "presupuesto":
+            conPermiso(.tesoreria) { PresupuestoIOS() }
         case "reportes":
             conPermiso(.reportes) { ReportesView() }
         case "depositos":

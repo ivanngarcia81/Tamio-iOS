@@ -16,6 +16,7 @@ struct PantallaInicio: View {
 
     private var d: DashboardData? { vm.data }
     @State private var fondos = FondosViewModel.compartido
+    @State private var presupuesto = PresupuestoViewModel.compartido
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
 
     var body: some View {
@@ -23,9 +24,21 @@ struct PantallaInicio: View {
             VStack(alignment: .leading, spacing: 14) {
                 saludo
                 tarjetas
-                // **Fondos, en su fila y a lo ancho** mientras no exista el
-                // presupuesto, que irá a su izquierda (P7 · F7 nota 3).
-                if fondos.hayFondos && Permisos.vigentes(sesion).ve(.tesoreria) { tarjetaFondos }
+                // **P7 y F7, una fila nueva bajo las cuatro tarjetas** (nota 3):
+                // Presupuesto a lo ancho y Fondos a 300 pt a la derecha. Si
+                // solo hay una de las dos, ocupa la fila entera; sin ninguna,
+                // la fila no existe.
+                let conFondos = fondos.hayFondos && Permisos.vigentes(sesion).ve(.tesoreria)
+                if muestraPresupuesto && conFondos {
+                    HStack(alignment: .top, spacing: 14) {
+                        tarjetaPresupuesto.frame(maxWidth: .infinity)
+                        tarjetaFondos.frame(width: 300)
+                    }
+                } else if muestraPresupuesto {
+                    tarjetaPresupuesto
+                } else if conFondos {
+                    tarjetaFondos
+                }
                 HStack(alignment: .top, spacing: 14) {
                     grafica.frame(maxWidth: .infinity)
                     dona.frame(width: 300)
@@ -43,6 +56,65 @@ struct PantallaInicio: View {
         .background(Color.suelo)
         .task { await vm.cargar() }
         .task { await fondos.cargarSaldos() }
+        .task { await presupuesto.cargar() }
+    }
+
+    // MARK: - Presupuesto (P7)
+
+    /// Solo con un presupuesto aprobado del año en curso, y nunca para la
+    /// secretaría (P6–P8 notas 1 y 7).
+    private var muestraPresupuesto: Bool {
+        Permisos.vigentes(sesion).ve(.tesoreria) && (presupuesto.aprobado || presupuesto.reabierto)
+            && presupuesto.anio == Calendar.current.component(.year, from: Date())
+    }
+
+    /// Los gastos del año contra lo presupuestado, con la raya del año
+    /// corrido; la categoría que más se pasó y la que va cerca; los ingresos.
+    private var tarjetaPresupuesto: some View {
+        let r = presupuesto.resumen(.anio)
+        let pct = r.gastosPresupuestados > 0 ? Int((Double(r.gastosReales) / Double(r.gastosPresupuestados) * 100).rounded()) : 0
+        let pasada = r.gastos.filter { $0.estado == .sePaso && $0.presupuestado > 0 }
+            .max { ($0.real - $0.presupuestado) < ($1.real - $1.presupuestado) }
+        let cerca = r.gastos.filter { $0.estado == .cerca }.max { $0.proporcion < $1.proporcion }
+        return Tarjeta(titulo: L.t("Presupuesto \(String(presupuesto.anio))", "\(String(presupuesto.anio)) budget"),
+                       enlace: L.t("Ver presupuesto", "View budget"), accion: { ir(.presupuesto) }) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    (Text(L.t("Gastos del año: ", "Expenses this year: ")) + Text(Money.fmt(r.gastosReales)).bold()
+                     + Text(L.t(" de \(Money.fmt(r.gastosPresupuestados))", " of \(Money.fmt(r.gastosPresupuestados))")).foregroundStyle(.secondary))
+                        .font(.system(size: 13))
+                    Spacer()
+                    Text(L.t("\(pct) % gastado · \(Int((presupuesto.fraccionDelAnio * 100).rounded())) % del año",
+                             "\(pct)% spent · \(Int((presupuesto.fraccionDelAnio * 100).rounded()))% of the year"))
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                BarraPresupuesto(proporcion: r.gastosPresupuestados > 0 ? Double(r.gastosReales) / Double(r.gastosPresupuestados) : 0,
+                                 estado: CalculadoraPresupuesto.estado(ingreso: false, presupuestado: r.gastosPresupuestados,
+                                                                      real: r.gastosReales, fraccion: r.fraccion),
+                                 fraccion: r.fraccion, alto: 8)
+                if pasada == nil && cerca == nil {
+                    Text(L.t("Todo va dentro del presupuesto", "Everything is within budget")).font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                if let p = pasada {
+                    Label(L.t("\(Catalogos.etiquetaDeCategoria(p.categoria)) se pasó \(Money.fmt(p.real - p.presupuestado))",
+                              "\(Catalogos.etiquetaDeCategoria(p.categoria)) is over by \(Money.fmt(p.real - p.presupuestado))"),
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12)).foregroundStyle(Paleta.negativo)
+                }
+                if let c = cerca {
+                    Label(L.t("\(Catalogos.etiquetaDeCategoria(c.categoria)) en \(Int((c.proporcion * 100).rounded())) %",
+                              "\(Catalogos.etiquetaDeCategoria(c.categoria)) at \(Int((c.proporcion * 100).rounded()))%"),
+                          systemImage: "circle.fill")
+                        .font(.system(size: 12)).foregroundStyle(Paleta.aviso)
+                }
+                if r.ingresosPresupuestados > 0 {
+                    Text(L.t("Ingresos: \(Money.fmt(r.ingresosReales)) de \(Money.fmt(r.ingresosPresupuestados)) · \(Int((Double(r.ingresosReales) / Double(r.ingresosPresupuestados) * 100).rounded())) %",
+                             "Income: \(Money.fmt(r.ingresosReales)) of \(Money.fmt(r.ingresosPresupuestados)) · \(Int((Double(r.ingresosReales) / Double(r.ingresosPresupuestados) * 100).rounded()))%"))
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.top, 8)
+        }
     }
 
     // MARK: - Fondos (F7)

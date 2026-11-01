@@ -277,4 +277,144 @@ final class FondosUITests: XCTestCase {
         exportar.tap(); sleep(4)
         foto("qb-6-compartir")
     }
+
+    // MARK: - Presupuesto (P1–P8)
+
+    /// Del año vacío (P5) al borrador con dos líneas (P3), y aprobado (P4).
+    /// Con la maqueta, el presupuesto vive en memoria: cada corrida empieza vacía.
+    private func armarPresupuesto(prefijo: String) {
+        foto("\(prefijo)-1-vacio")
+        let blanco = boton("Empezar en blanco")
+        XCTAssertTrue(blanco.waitForExistence(timeout: 8), "### P5 sin «Empezar en blanco»")
+        blanco.tap(); sleep(3)
+        foto("\(prefijo)-2-editor")
+        for (n, monto) in [(0, "24000"), (1, "60000")] {
+            let agregar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Agregar categoría")).element(boundBy: n)
+            bajarHasta(agregar)
+            XCTAssertTrue(agregar.exists, "### el editor sin «Agregar categoría»")
+            agregar.tap(); sleep(2)
+            if n == 0 {
+                foto("\(prefijo)-2b-categorias")
+                try? app.debugDescription.write(toFile: "/tmp/pres-arbol.txt", atomically: true, encoding: .utf8)
+            }
+            let primera = app.collectionViews.buttons.firstMatch
+            XCTAssertTrue(primera.waitForExistence(timeout: 3), "### «Agregar categoría» no abrió el menú")
+            primera.tap(); sleep(2)
+            let anual = app.textFields.firstMatch
+            XCTAssertTrue(anual.waitForExistence(timeout: 5), "### el reparto sin el campo del año")
+            anual.tap(); app.typeText(monto)
+            if n == 0 { foto("\(prefijo)-3-reparto") }
+            app.buttons["Guardar"].firstMatch.tap(); sleep(2)
+        }
+        foto("\(prefijo)-4-editor-con-lineas")
+        XCTAssertTrue(app.staticTexts["Sobra"].exists || app.staticTexts["Falta"].exists, "### el editor sin la barra de totales")
+        app.buttons["Cerrar"].firstMatch.tap(); sleep(2)
+        foto("\(prefijo)-5-borrador")
+
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        boton("Aprobar").tap(); sleep(2)
+        foto("\(prefijo)-6-aprobar")
+        let aprobar = app.buttons.matching(NSPredicate(format: "label == %@", "Aprobar")).firstMatch
+        bajarHasta(aprobar)
+        aprobar.tap(); sleep(3)
+        foto("\(prefijo)-7-aprobado")
+    }
+
+    func testPresupuestoEnElIPhone() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        app.launchArguments += ["-modoRevision", "YES", "-bloqueo.biometrico", "NO",
+                                "-prefs.idioma", "espanol", "-prefs.tema", "claro"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Tesorería"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Tesorería"].tap(); sleep(2)
+        foto("pres-0-hub")
+        let mosaico = boton("Presupuesto")
+        bajarHasta(mosaico)
+        XCTAssertTrue(mosaico.exists, "### el hub sin el mosaico «Presupuesto»")
+        mosaico.tap(); sleep(3)
+        armarPresupuesto(prefijo: "pres")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Aprobado")).firstMatch.exists,
+                      "### el subtítulo no dice «Aprobado»")
+
+        // El primer segmento es el mes en curso, se llame como se llame.
+        app.segmentedControls.firstMatch.buttons.element(boundBy: 0).tap(); sleep(2)
+        foto("pres-8-mes")
+        app.buttons["Año completo"].firstMatch.tap(); sleep(1)
+        let fila = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " de $")).element(boundBy: 2)
+        if fila.exists { fila.tap(); sleep(2); foto("pres-9-detalle"); app.navigationBars.buttons.firstMatch.tap(); sleep(2) }
+
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        boton("Ver PDF").tap(); sleep(4)
+        foto("pres-10-pdf")
+        app.buttons["Cerrar"].firstMatch.tap(); sleep(2)
+
+        app.tabBars.buttons["Inicio"].tap(); sleep(3)
+        let tarjeta = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Gastos del año")).firstMatch
+        bajarHasta(tarjeta, veces: 3)
+        foto("pres-11-inicio")
+        XCTAssertTrue(tarjeta.exists, "### Inicio sin la tarjeta del presupuesto (P7)")
+
+        app.tabBars.buttons["Tesorería"].tap(); sleep(1)
+        app.tabBars.buttons["Tesorería"].tap(); sleep(2)
+        boton("Reportes").tap(); sleep(3)
+        foto("pres-12-reportes")
+        let carta = boton("Presupuesto contra lo real")
+        bajarHasta(carta)
+        XCTAssertTrue(carta.exists, "### Reportes sin «Presupuesto contra lo real»")
+        carta.tap(); sleep(3)
+        foto("pres-13-reporte")
+    }
+
+    func testPresupuestoEnElIPad() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "solo iPad")
+        app.launchArguments += ["-modoRevision", "YES", "-bloqueo.biometrico", "NO",
+                                "-prefs.idioma", "espanol", "-prefs.tema", "claro"]
+        app.launch()
+        XCTAssertTrue(boton("Inicio").waitForExistence(timeout: 30))
+        let fila = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Presupuesto")).allElementsBoundByIndex
+            .first { $0.frame.minX < 200 }
+        XCTAssertNotNil(fila, "### no hay fila «Presupuesto» en la barra lateral del iPad")
+        fila?.tap(); sleep(3)
+        foto("pres-ipad-1-vacio")
+        boton("Empezar en blanco").tap(); sleep(3)
+        // P3 en el iPad apaisado: la tabla para el dedo, con «Categoría» en la barra.
+        for (n, monto) in [(0, "24000"), (1, "60000")] {
+            if n == 1 { app.staticTexts["Gastos"].firstMatch.tap(); sleep(1) }
+            boton("Categoría").tap(); sleep(1)
+            if !app.collectionViews.firstMatch.exists { boton("Categoría").tap(); sleep(1) }
+            let item = app.collectionViews.buttons.firstMatch
+            if n == 0 { foto("pres-ipad-2-menu") }
+            if n == 1 {
+                // La primera de Ingresos: después de las de gastos.
+                let diezmo = app.buttons["Diezmo"].firstMatch
+                if diezmo.exists { diezmo.tap() } else { item.tap() }
+            } else { item.tap() }
+            sleep(2)
+            let campo = app.textFields.element(boundBy: n)
+            XCTAssertTrue(campo.waitForExistence(timeout: 5), "### la tabla del iPad sin el campo del año")
+            campo.tap(); app.typeText(monto)
+            if n == 0 { foto("pres-ipad-3-campo") }
+        }
+        app.staticTexts["Ingresos"].firstMatch.tap(); sleep(2)
+        foto("pres-ipad-3b-tabla")
+        try? app.debugDescription.write(toFile: "/tmp/pres-arbol-ipad.txt", atomically: true, encoding: .utf8)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "al mes")).firstMatch.tap(); sleep(2)
+        foto("pres-ipad-4-reparto")
+        app.buttons["A mano"].firstMatch.tap(); sleep(1)
+        foto("pres-ipad-5-a-mano")
+        app.buttons["Guardar"].firstMatch.tap(); sleep(2)
+        foto("pres-ipad-6-tabla")
+        boton("Aprobar").tap(); sleep(2)
+        foto("pres-ipad-7-aprobar")
+        let aprobar = app.buttons.matching(NSPredicate(format: "label == %@", "Aprobar")).firstMatch
+        bajarHasta(aprobar)
+        aprobar.tap(); sleep(3)
+        app.navigationBars.buttons.firstMatch.tap(); sleep(3)
+        foto("pres-ipad-7b-aprobado")
+        boton("Inicio").tap(); sleep(3)
+        foto("pres-ipad-8-inicio")
+        boton("Reportes").tap(); sleep(3)
+        boton("Presupuesto contra lo real").tap(); sleep(3)
+        foto("pres-ipad-9-reporte")
+    }
 }

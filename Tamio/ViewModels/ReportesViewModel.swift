@@ -13,9 +13,13 @@ final class ReportesViewModel {
     private(set) var conFondos = false
     /// El reporte de fondos, del mes elegido o del año elegido.
     var fondosAnual = false
+    /// **«Presupuesto contra lo real», siempre, el último** (F8 nota 1): es
+    /// por donde la secretaría ve el presupuesto aprobado (P1 nota 8).
     var tipos: [ReporteTipo] {
         base + (conFondos ? [ReporteTipo(id: "fondos", titulo: L.t("Saldos por fondo", "Fund balances"),
                                          subtitulo: L.t("Cada fondo y su saldo", "Each fund and its balance"))] : [])
+             + [ReporteTipo(id: "presupuesto", titulo: L.t("Presupuesto contra lo real", "Budget vs. actual"),
+                            subtitulo: L.t("Lo que se planeó y lo que pasó", "What was planned and what happened"))]
     }
 
     /// **Los periodos salen de los datos**, así que ya no se pueden saber al
@@ -675,7 +679,7 @@ enum EstadoFilaPresupuesto {
 
 /// Una fila de P1: una línea del presupuesto con lo real del periodo, o lo
 /// real de una categoría sin línea.
-struct FilaPresupuesto: Identifiable, Equatable {
+struct FilaPresupuesto: Identifiable, Hashable {
     let tipo: TipoMovimiento
     let categoria: String
     let fondo: String?
@@ -967,6 +971,76 @@ final class PresupuestoViewModel {
                                                    vista: .mes(m), anio: anio).filas.first { $0.id == f.id }
             return (m, r?.presupuestado ?? 0, r?.real ?? 0)
         }
+    }
+
+    /// «Octubre», «En lo que va», «Año completo».
+    func nombre(_ v: VistaPresupuesto) -> String {
+        switch v {
+        case .mes(let m):
+            return (Calendar.current.date(from: DateComponents(year: anio, month: m)).map { L.mesSuelto($0) } ?? "").capitalized
+        case .acumulado: return L.t("En lo que va", "Year to date")
+        case .anio:      return L.t("Año completo", "Full year")
+        }
+    }
+
+    /// La vista del mes en curso, o diciembre si el año ya pasó.
+    var mesActual: Int {
+        let cal = Calendar.current
+        if cal.component(.year, from: Date()) == anio { return cal.component(.month, from: Date()) }
+        return cal.component(.year, from: Date()) > anio ? 12 : 1
+    }
+
+    /// «Aprobado · ACT-2026-0003», «Borrador», «Reabierto».
+    var estadoLegible: String {
+        guard let p = presupuesto else { return L.t("Sin presupuesto", "No budget") }
+        if reabierto { return L.t("Reabierto · se compara con el aprobado", "Reopened · compared with the approved one") }
+        if p.estado == .borrador { return L.t("Borrador · se guarda solo", "Draft · saves itself") }
+        let folio = p.acta.flatMap { a in FondosViewModel.compartido.actas.first { $0.id == a }?.folio }
+        let fecha = p.aprobadoEn.map(Fechas.diaLegible)
+        return ([L.t("Aprobado", "Approved")] + [fecha, folio].compactMap { $0 }).joined(separator: " · ")
+    }
+
+    /// Cuánto del año pasó y cuántos días quedan (P1 nota 1).
+    var fraccionDelAnio: Double { CalculadoraPresupuesto.periodo(.anio, anio: anio).fraccion ?? 1 }
+    var diasParaCerrar: Int {
+        let cal = Calendar.current
+        guard let fin = cal.date(from: DateComponents(year: anio + 1)) else { return 0 }
+        return max(0, cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: fin).day ?? 0)
+    }
+
+    /// Lo del año anterior, cargado aparte para la propuesta y la copia.
+    private(set) var lineasAnteriores: [LineaPresupuesto] = []
+    func cargarAnterior() async {
+        guard let p = presupuesto(de: anio - 1) else { lineasAnteriores = []; return }
+        let suyas = (try? await repo.lineas(de: p.id)) ?? []
+        lineasAnteriores = p.estado == .aprobado ? suyas : (p.aprobadoLineas ?? suyas)
+    }
+    var referenciaAnterior: [String: Centavos] {
+        var out: [String: Centavos] = [:]
+        for l in lineasAnteriores { out["\(l.tipo)|\(Catalogos.categoriaGuardable(l.categoria))", default: 0] += l.montoAnual }
+        return out
+    }
+    /// Lo real del año anterior, proyectado al año si aún no cierra: la
+    /// columna «real*» del editor del iPad y del Mac (P3 nota 7). Mismas
+    /// claves que `referenciaAnterior`.
+    var realAnterior: [String: Centavos] {
+        var out: [String: Centavos] = [:]
+        for l in CalculadoraPresupuesto.copiar(desdePresupuesto: nil, movimientosDelAnio: movimientos, anio: anio - 1, ajuste: 0) {
+            out["\(l.tipo)|\(Catalogos.categoriaGuardable(l.categoria))", default: 0] += l.montoAnual
+        }
+        return out
+    }
+    /// Si hay de dónde copiar: un presupuesto del año anterior o movimientos.
+    var puedeCopiar: Bool {
+        presupuesto(de: anio - 1) != nil
+            || movimientos.contains { Calendar.current.component(.year, from: $0.fecha) == anio - 1 }
+    }
+
+    /// Las categorías de gasto que se pasaron en el año: el número rojo de la
+    /// barra lateral y del mosaico (P1 nota 5). Solo con un presupuesto aprobado.
+    var sePasaronEnElAnio: Int {
+        guard aprobado || reabierto else { return 0 }
+        return resumen(.anio).sePasaron
     }
 
     // MARK: Crear y editar (P3 · P5)

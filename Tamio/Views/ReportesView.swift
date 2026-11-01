@@ -13,6 +13,7 @@ import Charts
 struct ReportesView: View {
     @State private var vm = ReportesViewModel()
     @State private var fondos = FondosViewModel.compartido
+    @State private var presupuesto = PresupuestoViewModel.compartido
     /// «Exportar para QuickBooks…» (Q1): administrador y tesorero (decisión 2.c).
     @State private var exportandoQB = false
     @State private var mostrarPDF = false
@@ -49,6 +50,7 @@ struct ReportesView: View {
             .encabezadoNav(L.t("Reportes", "Reports"), L.t("Listos para imprimir o compartir", "Ready to print or share"))
             .navigationBarTitleDisplayMode(.large)
             .task { bancoYLibros = BancoRepository.conciliaciones(); await vm.cargar() }
+            .task { await presupuesto.cargar() }
             .recargaAlSincronizar { bancoYLibros = BancoRepository.conciliaciones() }
             .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in
                 bancoYLibros = BancoRepository.conciliaciones()
@@ -150,6 +152,8 @@ struct ReportesView: View {
                 ReporteAnualPDFSheet(a: a)
             } else if vm.seleccionId == "fondos", let r = reporteFondos {
                 SaldosFondoPDFSheet(r: r)
+            } else if vm.seleccionId == "presupuesto", let h = hojaPresupuesto {
+                PresupuestoPDFSheet(pedido: .init(hoja: h, nombre: L.t("Presupuesto-\(presupuesto.anio)", "Budget-\(presupuesto.anio)")))
             } else if let e = vm.estado {
                 ReportePDFSheet(e: e)
             }
@@ -326,7 +330,17 @@ struct ReportesView: View {
     }
 
     private func hayHoja(_ t: ReporteTipo) -> Bool {
-        t.id == "anual" ? vm.anual != nil : t.id == "fondos" ? reporteFondos != nil : vm.estado != nil
+        t.id == "anual" ? vm.anual != nil : t.id == "fondos" ? reporteFondos != nil
+            : t.id == "presupuesto" ? hojaPresupuesto != nil : vm.estado != nil
+    }
+
+    /// El año completo contra lo real (P6), solo si hay uno aprobado: la
+    /// secretaría no ve borradores (P1 nota 8).
+    private var hojaPresupuesto: PresupuestoHojaPDF? {
+        guard presupuesto.aprobado || presupuesto.reabierto else { return nil }
+        return PresupuestoHojaPDF(anio: presupuesto.anio, periodo: presupuesto.nombre(.anio),
+                                  resumen: presupuesto.resumen(.anio), estado: presupuesto.estadoLegible,
+                                  nombreFondo: fondos.nombre)
     }
 
     /// El de fondos, del mes o del año elegido (F8).
@@ -346,6 +360,9 @@ struct ReportesView: View {
                 .frame(width: 320)
         } else if t.id == "fondos", let r = reporteFondos {
             HojaCartaEscalada { SaldosFondoHojaPDF(r: r, folioActa: fondos.folioActa).pagina(0) }
+                .frame(width: 320)
+        } else if t.id == "presupuesto", let h = hojaPresupuesto {
+            HojaCartaEscalada { h.pagina(0) }
                 .frame(width: 320)
         } else if t.id == "estado", let e = vm.estado {
             HojaCartaEscalada { ReporteHojaPDF(e: e).pagina(0) }
@@ -379,11 +396,13 @@ struct ReportesView: View {
     /// Cartas. Lo que no se reconozca cae en el verde de marca y el icono de
     /// estado, que es el reporte por omisión del view model.
     private func color(de t: ReporteTipo) -> Color {
-        t.id == "anual" ? Paleta.morado : t.id == "fondos" ? Paleta.placaTeal : Paleta.brand
+        t.id == "anual" ? Paleta.morado : t.id == "fondos" ? Paleta.placaTeal
+            : t.id == "presupuesto" ? Paleta.placaAzul : Paleta.brand
     }
 
     private func icono(de t: ReporteTipo) -> String {
-        t.id == "anual" ? "calendar" : t.id == "fondos" ? "chart.pie" : "chart.bar.doc.horizontal"
+        t.id == "anual" ? "calendar" : t.id == "fondos" ? "chart.pie"
+            : t.id == "presupuesto" ? "gauge.with.dots.needle.33percent" : "chart.bar.doc.horizontal"
     }
 
     // MARK: - Lista de reportes
@@ -449,11 +468,17 @@ struct ReportesView: View {
     /// dice qué se está viendo, que es justo para lo que está arriba. El
     /// nombre pasa a encabezar el contenido, como en el detalle de un
     /// movimiento.
+    @ViewBuilder
     private func detalleCompacto(_ t: ReporteTipo) -> some View {
-        contenido(t, titulo: t.titulo, empujado: true)
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { barraCompacta }
+        if t.id == "presupuesto" {
+            // P1 en solo lectura, con su propia barra (año, estado y Ver PDF).
+            PresupuestoIOS(soloLectura: true)
+        } else {
+            contenido(t, titulo: t.titulo, empujado: true)
+                .navigationTitle("")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { barraCompacta }
+        }
     }
 
     /// **Todo arriba: el filtro y las dos acciones.** Estaban repartidos entre
@@ -746,7 +771,14 @@ struct ReportesView: View {
     @ViewBuilder
     private func contenido(_ t: ReporteTipo, titulo: String? = nil,
                            empujado: Bool = false) -> some View {
-        if vm.sinDatos {
+        if t.id == "presupuesto" {
+            // No depende de que haya movimientos: un presupuesto aprobado sin
+            // nada gastado todavía se enseña igual.
+            VStack(alignment: .leading, spacing: 0) {
+                if !empujado { selectorReporte.padding(Esp.panel) }
+                PresupuestoIOS(soloLectura: true, embebido: true)
+            }
+        } else if vm.sinDatos {
             // No es que el reporte esté vacío: es que no hay movimientos
             // aprobados con los que hacerlo.
             ContentUnavailableView(

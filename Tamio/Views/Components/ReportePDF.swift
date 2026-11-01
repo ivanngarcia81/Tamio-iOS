@@ -654,3 +654,45 @@ struct SaldosFondoPDFSheet: View {
         .hojaDocumento()
     }
 }
+
+/// **La vista previa del PDF del presupuesto** (P6), contra lo real o en
+/// propuesta: la hoja ya armada entra hecha, porque las dos vienen de sitios
+/// distintos (P1, Reportes y P4).
+struct PresupuestoPDFSheet: View {
+    /// La hoja y el nombre del archivo, con identidad para `.sheet(item:)`.
+    struct Pedido: Identifiable {
+        let id = UUID()
+        let hoja: PresupuestoHojaPDF
+        let nombre: String
+    }
+    let pedido: Pedido
+    private var hoja: PresupuestoHojaPDF { pedido.hoja }
+    private var nombre: String { pedido.nombre }
+    @Environment(\.dismiss) private var dismiss
+    @State private var pdfURL: URL?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView { PaginasPrevia(hoja: hoja) }
+                .background(Color(.systemGroupedBackground))
+                .scrollEdgeEffectStyle(.soft, for: .all)
+                .navigationTitle(L.t("Vista previa PDF", "PDF preview"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L.t("Cerrar", "Close")) { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        if let pdfURL {
+                            ShareLink(item: pdfURL) {
+                                Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up")
+                            }
+                            .tint(Paleta.brand)
+                        }
+                    }
+                }
+        }
+        .onAppear { pdfURL = PDFExport.render(hoja, nombre: nombre) }
+        .hojaDocumento()
+    }
+}

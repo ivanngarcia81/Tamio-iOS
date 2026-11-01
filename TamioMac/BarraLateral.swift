@@ -16,6 +16,7 @@ struct BarraLateral: View {
     @State private var banco = BancoRepository.Estado(conexiones: [], cuentas: [])
     @State private var bancoCuenta = 0
     @State private var fondos = FondosViewModel.compartido
+    @State private var presupuesto = PresupuestoViewModel.compartido
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,6 +28,7 @@ struct BarraLateral: View {
         .task { await revisar.cargar() }
         .task { leerBanco() }
         .task { await fondos.cargarSaldos() }
+        .task { await presupuesto.cargar() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in leerBanco() }
         // La ventana arranca en Inicio, que la secretaria no tiene; y un
         // cambio de rol o del padrón del tesorero puede dejarla fuera de donde
@@ -186,6 +188,15 @@ struct BarraLateral: View {
                 }
                 // Los restringidos en negativo, en naranja y sin cápsula: no es
                 // algo por hacer y se va solo al volver a $0.00 (F4 nota 6).
+                // Las categorías de gasto que se pasaron en el año, en rojo; no
+                // sale si es 0 (P1 nota 5).
+                if s == .presupuesto, presupuesto.sePasaronEnElAnio > 0 {
+                    Text("\(presupuesto.sePasaronEnElAnio)")
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Paleta.negativo)
+                        .help(L.t("Categorías que se pasaron del presupuesto", "Categories over budget"))
+                }
                 if s == .fondos, !fondos.enNegativo.isEmpty {
                     Text("\(fondos.enNegativo.count)")
                         .font(.system(size: 11, weight: .semibold))

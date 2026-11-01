@@ -1282,3 +1282,156 @@ struct ComoSubirloQBHojaPDF: HojaPaginadaPDF {
         return h
     }
 }
+
+// MARK: - Presupuesto contra lo real y la propuesta (P6)
+
+/// **«Presupuesto contra lo real»** para la junta y la asamblea, o **la
+/// propuesta** para aprobarla (P6). Gastos primero (es lo que pregunta la
+/// junta); «SE PASÓ» y «POR ENCIMA» escritos, para leerse en blanco y negro.
+struct PresupuestoHojaPDF: HojaPaginadaPDF {
+    let repartida: HojaRepartida
+
+    /// Contra lo real: el resumen de la vista elegida.
+    init(anio: Int, periodo: String, resumen: ResumenPresupuesto, estado: String,
+         nombreFondo: @escaping (String?) -> String,
+         iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config) {
+        var h = ArmadoHoja()
+        Self.membrete(&h, L.t("Presupuesto contra lo real", "Budget vs. actual"), "\(anio) · \(periodo)", estado, iglesia)
+        h.poner(HStack(spacing: 10) {
+            Self.cifra(L.t("Gastos", "Expenses"), resumen.gastosReales, de: resumen.gastosPresupuestados)
+            Self.cifra(L.t("Ingresos", "Income"), resumen.ingresosReales, de: resumen.ingresosPresupuestados)
+            Self.cifra(L.t("Resultado", "Result"), resumen.ingresosReales - resumen.gastosReales, de: nil)
+        })
+        for (titulo, filas) in [(L.t("Gastos", "Expenses"), resumen.gastos), (L.t("Ingresos", "Income"), resumen.ingresos)] {
+            h.poner(Text(titulo).font(.headline), arrastra: true)
+            Self.cabecera(&h, de: titulo, [L.t("CATEGORÍA", "CATEGORY"), L.t("PRESUPUESTO", "BUDGET"),
+                                           L.t("REAL", "ACTUAL"), L.t("DIFERENCIA", "DIFFERENCE"), "%"])
+            for f in filas {
+                // Los restringidos, con la palabra y sin color (P6 nota 5).
+                let restringido = f.fondo.flatMap { FondosViewModel.compartido.fondo($0) }?.restringido == true
+                let nombre = Catalogos.etiquetaDeCategoria(f.categoria)
+                    + (f.fondo.map { " · \(nombreFondo($0))" } ?? "")
+                    + (restringido ? L.t(" (restringido)", " (restricted)") : "")
+                let marca: String = f.estado == .sePaso ? L.t("SE PASÓ", "OVER")
+                    : f.estado == .porEncima ? L.t("POR ENCIMA", "ABOVE")
+                    : f.estado == .sinPresupuesto ? L.t("SIN PRESUPUESTO", "NO BUDGET") : ""
+                // Sin línea no hay presupuesto ni diferencia que leer: «—»,
+                // como en pantalla, y no un $0.00 que parece una cifra.
+                let sin = f.estado == .sinPresupuesto
+                Self.fila(&h, de: titulo, [nombre, sin ? "—" : Money.fmt(f.presupuestado), Money.fmt(f.real),
+                                           sin ? "—" : Money.saldo(f.diferencia),
+                                           f.presupuestado > 0 ? "\(Int((f.proporcion * 100).rounded())) %" : "—"],
+                          marca: marca)
+            }
+            Self.fila(&h, de: titulo, [L.t("Total", "Total"),
+                                       Money.fmt(filas.reduce(0) { $0 + $1.presupuestado }),
+                                       Money.fmt(filas.reduce(0) { $0 + $1.real }),
+                                       Money.saldo(filas.reduce(0) { $0 + $1.diferencia }), ""], negrita: true)
+        }
+        if resumen.pendientes > 0 {
+            let n = resumen.pendientes, suma = Money.fmt(resumen.pendientesSuma)
+            h.poner(Text(n == 1
+                         ? L.t("No incluye 1 movimiento del periodo que espera visto bueno (\(suma)).",
+                               "Excludes 1 transaction from the period awaiting approval (\(suma)).")
+                         : L.t("No incluye \(n) movimientos del periodo que esperan visto bueno (\(suma)).",
+                               "Excludes \(n) transactions from the period awaiting approval (\(suma))."))
+                .font(.caption).foregroundStyle(.secondary))
+        }
+        h.poner(FirmasPDF(iglesia: iglesia))
+        h.poner(PieInstitucionalPDF(iglesia: iglesia))
+        repartida = h.repartir()
+    }
+
+    /// La propuesta: el año pasado de referencia, el año nuevo en negrita y
+    /// el cambio en %; al pie, renglones para el acta y la fecha.
+    init(propuesta anio: Int, lineas: [LineaPresupuesto], anterior: [String: Centavos],
+         nombreFondo: @escaping (String?) -> String,
+         iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config) {
+        var h = ArmadoHoja()
+        Self.membrete(&h, L.t("Propuesta de presupuesto", "Budget proposal"), String(anio),
+                      L.t("Borrador para aprobar", "Draft for approval"), iglesia)
+        for (titulo, ingreso) in [(L.t("Gastos", "Expenses"), false), (L.t("Ingresos", "Income"), true)] {
+            let ls = lineas.filter { $0.esIngreso == ingreso }
+            guard !ls.isEmpty else { continue }
+            h.poner(Text(titulo).font(.headline), arrastra: true)
+            Self.cabecera(&h, de: titulo, [L.t("CATEGORÍA", "CATEGORY"), String(anio - 1), String(anio), L.t("AL MES", "MONTHLY"),
+                                           L.t("CAMBIO", "CHANGE")])
+            for l in ls {
+                let antes = anterior["\(l.tipo)|\(Catalogos.categoriaGuardable(l.categoria))"] ?? 0
+                let cambio = antes > 0 ? "\(Int(((Double(l.montoAnual) / Double(antes) - 1) * 100).rounded())) %" : "—"
+                Self.fila(&h, de: titulo, [Catalogos.etiquetaDeCategoria(l.categoria) + (l.fondo.map { " · \(nombreFondo($0))" } ?? ""),
+                                           antes > 0 ? Money.fmt(antes) : "—", Money.fmt(l.montoAnual),
+                                           l.meses == nil ? Money.fmt(l.mes(1)) : L.t("varía", "varies"), cambio], marca: "")
+            }
+            Self.fila(&h, de: titulo, [L.t("Total", "Total"),
+                                       { let t = ls.reduce(0) { $0 + (anterior["\($1.tipo)|\(Catalogos.categoriaGuardable($1.categoria))"] ?? 0) }
+                                         return t > 0 ? Money.fmt(t) : "—" }(),
+                                       Money.fmt(ls.reduce(0) { $0 + $1.montoAnual }), "", ""], negrita: true)
+        }
+        h.poner(VStack(alignment: .leading, spacing: 18) {
+            Text(L.t("Aprobado en el acta: ________________________   Fecha: ______________",
+                     "Approved in minutes: ________________________   Date: ______________"))
+        }.font(.subheadline))
+        h.poner(FirmasPDF(iglesia: iglesia))
+        repartida = h.repartir()
+    }
+
+    var body: some View { juntas }
+
+    private static let anchos: [CGFloat] = [90, 90, 90, 56]
+
+    private static func membrete(_ h: inout ArmadoHoja, _ titulo: String, _ periodo: String, _ estado: String,
+                                 _ iglesia: ConfiguracionIglesia) {
+        h.poner(HStack(alignment: .top, spacing: 14) {
+            LogoMembrete()
+            VStack(alignment: .leading, spacing: 4) {
+                Text(titulo).font(.system(.title, design: .serif).weight(.bold))
+                Text(periodo).font(.headline).foregroundStyle(.secondary)
+                Text(estado).font(.caption).foregroundStyle(.secondary)
+                if !iglesia.membrete.isEmpty { Text(iglesia.membrete).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 0)
+        }, margen: 0)
+        h.poner(Divider())
+    }
+
+    private static func cifra(_ titulo: String, _ c: Centavos, de: Centavos?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(titulo).font(.caption).foregroundStyle(.secondary)
+            Text(Money.saldo(c)).font(.title3.weight(.bold)).monospacedDigit()
+            if let de { Text(L.t("de \(Money.fmt(de))", "of \(Money.fmt(de))")).font(.caption).foregroundStyle(.secondary) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.secondary.opacity(0.3)))
+    }
+
+    private static func cabecera(_ h: inout ArmadoHoja, de tabla: String, _ t: [String]) {
+        h.cabecera(VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Text(t[0]).frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(1..<t.count, id: \.self) { i in Text(t[i]).frame(width: anchos[i - 1], alignment: .trailing) }
+            }
+            .font(.caption2.weight(.semibold)).foregroundStyle(.secondary).padding(.bottom, 6)
+            Divider()
+        }, de: tabla)
+    }
+
+    private static func fila(_ h: inout ArmadoHoja, de tabla: String, _ c: [String], marca: String = "", negrita: Bool = false) {
+        h.poner(VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(c[0]).lineLimit(2)
+                    if !marca.isEmpty { Text(marca).font(.caption2.weight(.bold)) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(1..<c.count, id: \.self) { i in
+                    Text(c[i]).cifraEnHoja().frame(width: anchos[i - 1], alignment: .trailing)
+                }
+            }
+            .font(negrita ? .caption.weight(.bold) : .caption).monospacedDigit()
+            .padding(.vertical, 6)
+            Divider()
+        }, margen: 0, tabla: tabla)
+    }
+}

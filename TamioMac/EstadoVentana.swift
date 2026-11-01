@@ -112,6 +112,20 @@ final class EstadoVentana {
     /// «Exportar para QuickBooks…» (Q1): lo piden Reportes y Archivo; la hoja
     /// cuelga de la ventana.
     var pidiendoExportarQB = false
+    /// **Presupuesto (P1–P8)**: la vista elegida en la barra, si la pantalla
+    /// está en el editor (P3) y las hojas que pide la barra.
+    var vistaPresupuesto: VistaPresupuesto = .anio
+    var editandoPresupuesto = false
+    var pidiendoAprobarPresupuesto = false
+    var pidiendoReabrirPresupuesto = false
+    var pidiendoPDFPresupuesto = false
+    var pidiendoCopiarPresupuesto = false
+    var verDoceMesesPresupuesto = false
+    /// La categoría que pide «Ver el presupuesto» de un aviso P8.
+    var presupuestoCategoria: String?
+    /// «Ver movimientos» del presupuesto (nota 6): a qué tabla y qué
+    /// categoría buscar.
+    var categoriaPedida: (seccion: SeccionMac, categoria: String)?
     /// Abrir Configuración en una sección concreta (el «Mapeo…» de Q1).
     var ajustePedido: SeccionAjustes?
     /// Y para «Importar movimientos…» (docs/PLAN-IMPORTAR-MOVIMIENTOS.md).

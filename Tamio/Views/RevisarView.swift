@@ -20,6 +20,9 @@ struct RevisarView: View {
     /// F10: el traspaso que pide el aviso de fondo, y el gasto que se abre
     /// para cambiarle el fondo.
     @State private var traspaso: PedidoTraspaso?
+    /// «Ver el presupuesto» de un aviso P8, en el teléfono: el detalle de la
+    /// categoría que se pasó, empujado en la pila de Por revisar.
+    @State private var filaPresupuesto: FilaPresupuesto?
     @State private var cambiandoFondo: Movimiento?
     /// La bandeja del iPad ancho (handoff 7, 4m): Pendientes o Archivados.
     /// Archivado es lo que ya no pide nada —`Revision.archivado`—, que hoy son
@@ -63,6 +66,7 @@ struct RevisarView: View {
                     if sizeClass == .compact { listaPhone } else { listaAncha }
                 }
                     .background(Color(.systemGroupedBackground))
+                    .navigationDestination(item: $filaPresupuesto) { f in DetallePresupuestoIOS(fila: f, vista: .anio) }
                     .navigationDestination(item: $abierto) { a in
                         // **El asunto se busca por id, no se usa la copia que
                         // se empujó.** `abierto` guarda el valor que había al
@@ -655,9 +659,14 @@ struct RevisarView: View {
             if SoloLectura.activo { SoloLectura.avisar(); return }
             Task { await vm.resolver(a, kind: .enterado); await subir() }
         case .verPresupuesto:
-            // La pantalla del presupuesto llega con P1; hasta entonces el aviso
-            // no puede nacer (hace falta un presupuesto aprobado).
-            break
+            // En el iPad, a la sección (la barra lateral la marca); en el
+            // teléfono, el detalle de la categoría dentro de Por revisar.
+            if sizeClass == .compact {
+                let p = PresupuestoViewModel.compartido
+                filaPresupuesto = p.resumen(.anio).filas.first { $0.tipo == .gasto && $0.categoria == a.presupuestoCategoria }
+            } else {
+                nav?.seccion = "presupuesto"
+            }
         }
     }
 

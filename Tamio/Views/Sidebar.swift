@@ -97,6 +97,7 @@ struct Sidebar: View {
     /// bandeja se calcula UNA vez y lo leen todos.
     @State private var revisarVM = RevisarViewModel.compartido
     @State private var fondos = FondosViewModel.compartido
+    @State private var presupuesto = PresupuestoViewModel.compartido
     /// **Los otros dos badges también se CARGAN.** Iban como
     /// `MockMiembrosRepository.activosCount` y `MockAgendaRepository.pendientesCount`,
     /// leídos de la maqueta directamente y saltándose las fábricas, así que con
@@ -160,6 +161,8 @@ struct Sidebar: View {
         .recargaAlSincronizar { cargarBanco() }
         .task { await fondos.cargarSaldos() }
         .recargaAlSincronizar { await fondos.cargarSaldos() }
+        .task { await presupuesto.cargar() }
+        .recargaAlSincronizar { await presupuesto.cargar() }
         // Una actividad nueva, hecha o borrada mueve el número de Agenda.
         .recargaAlSincronizar { agenda = await repositorioAgenda().resumen() }
         .onChange(of: seleccion) { cargarBanco() }
@@ -228,6 +231,10 @@ struct Sidebar: View {
             ("gastos", L.t("Gastos", "Expenses"), "arrow.up", nil, false),
         ] + (fondos.hayFondos ? [("fondos", L.t("Fondos", "Funds"), "chart.pie",
                                   fondos.enNegativo.isEmpty ? nil : fondos.enNegativo.count, false)] : []) + [
+            // El número rojo: las categorías de gasto que se pasaron en el
+            // año; no sale si es 0 (P1 nota 5).
+            ("presupuesto", L.t("Presupuesto", "Budget"), "gauge.with.dots.needle.33percent",
+             presupuesto.sePasaronEnElAnio > 0 ? presupuesto.sePasaronEnElAnio : nil, true),
             ("miembros", L.t("Aportantes", "Contributors"), "person.2",
              aportantesActivos, false),
             ("reportes", L.t("Reportes", "Reports"), "chart.bar", nil, false),

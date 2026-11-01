@@ -362,3 +362,108 @@ extension FondosViewModel {
         return ultimosMeses(fondo: fondo, n).map { (f.string(from: $0.mes).replacingOccurrences(of: ".", with: ""), $0.saldo) }
     }
 }
+
+// MARK: - Presupuesto: lo que dibujan igual los tres aparatos
+
+extension EstadoFilaPresupuesto {
+    /// Verde va bien, naranja cerca, rojo se pasó; en ingresos, pasar es verde.
+    var color: Color {
+        switch self {
+        case .bien, .porEncima: return Paleta.brand
+        case .cerca:            return Paleta.aviso
+        case .sePaso:           return Paleta.negativo
+        case .sinPresupuesto:   return .secondary
+        }
+    }
+}
+
+extension FilaPresupuesto {
+    /// **Lo que dice la fila con palabras** (P1 nota 2): no solo el color.
+    var leyenda: String {
+        switch estado {
+        case .sePaso:
+            return presupuestado == 0 ? L.t("Sin presupuesto", "No budget")
+                                      : L.t("Se pasó \(Money.fmt(real - presupuestado))", "Over by \(Money.fmt(real - presupuestado))")
+        case .porEncima: return L.t("Por encima \(Money.fmt(real - presupuestado))", "Above by \(Money.fmt(real - presupuestado))")
+        case .sinPresupuesto: return L.t("Sin presupuesto", "No budget")
+        case .bien, .cerca:
+            let pct = Int((proporcion * 100).rounded())
+            return tipo == .ingreso
+                ? L.t("Faltan \(Money.fmt(max(0, diferencia))) · \(pct) %", "\(Money.fmt(max(0, diferencia))) to go · \(pct) %")
+                : L.t("Queda \(Money.fmt(max(0, diferencia))) · \(pct) %", "\(Money.fmt(max(0, diferencia))) left · \(pct) %")
+        }
+    }
+}
+
+/// **La barra de una fila** (P1): lo real sobre lo presupuestado, con el
+/// color de su estado, y la raya fina de «hoy» cuando la vista la lleva.
+struct BarraPresupuesto: View {
+    let proporcion: Double
+    let estado: EstadoFilaPresupuesto
+    var fraccion: Double? = nil
+    var alto: CGFloat = 6
+
+    @Environment(\.colorScheme) private var esquema
+
+    /// **Un `Canvas` y no un `GeometryReader`.** Dentro de las celdas de la
+    /// tabla del Mac, el `GeometryReader` le devolvía su ancho a la maqueta y
+    /// la celda volvía a medirse: un bucle de restricciones que acabó en un
+    /// cierre (1-nov). El `Canvas` dibuja con el tamaño que le dan y no opina.
+    var body: some View {
+        Canvas { ctx, size in
+            // La barra al centro; la raya de hoy sobresale 3 pt arriba y abajo.
+            let barra = CGRect(x: 0, y: 3, width: size.width, height: size.height - 6)
+            let r = barra.height / 2
+            ctx.fill(Path(roundedRect: barra, cornerRadius: r), with: .color(Color.secondary.opacity(0.18)))
+            let w = barra.width * min(max(proporcion, 0), 1)
+            if w > 0 {
+                ctx.fill(Path(roundedRect: CGRect(x: 0, y: barra.minY, width: max(w, barra.height), height: barra.height),
+                              cornerRadius: r),
+                         with: .color(estado.color))
+            }
+            if let f = fraccion {
+                let x = barra.width * min(max(f, 0), 1)
+                // Blanca al 60 % en oscuro, visible sobre verde, naranja y rojo (P1 nota 9).
+                ctx.fill(Path(CGRect(x: min(max(x - 0.75, 0), size.width - 1.5), y: 0, width: 1.5, height: size.height)),
+                         with: .color(esquema == .dark ? Color.white.opacity(0.6) : Color.primary.opacity(0.6)))
+            }
+        }
+        // Mide `alto` para la maqueta; dibuja 3 pt de más por cada lado.
+        .frame(height: alto + 6)
+        .padding(.vertical, -3)
+        .accessibilityElement(children: .ignore)
+        .accessibilityValue("\(Int((proporcion * 100).rounded())) %")
+    }
+}
+
+/// **El mes a mes de una fila** (P2): el presupuesto como barra hueca y lo
+/// real llena encima, roja si se pasó.
+struct BarrasMesAMes: View {
+    let meses: [(mes: Int, presupuestado: Centavos, real: Centavos)]
+    let ingreso: Bool
+    var alto: CGFloat = 130
+
+    var body: some View {
+        let tope = Double(max(1, meses.map { max($0.presupuestado, $0.real) }.max() ?? 1))
+        HStack(alignment: .bottom, spacing: 6) {
+            ForEach(meses, id: \.mes) { m in
+                VStack(spacing: 4) {
+                    ZStack(alignment: .bottom) {
+                        RoundedRectangle(cornerRadius: 3)
+                            .strokeBorder(Color.secondary.opacity(0.5), lineWidth: 1)
+                            .frame(height: alto * Double(m.presupuestado) / tope)
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(!ingreso && m.real > m.presupuestado ? Paleta.negativo : Paleta.brand)
+                            .frame(height: alto * Double(m.real) / tope)
+                    }
+                    .frame(height: alto, alignment: .bottom)
+                    Text(String(L.formateador("MMMMM").string(from: Calendar.current.date(from: DateComponents(year: 2026, month: m.mes)) ?? Date())))
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.t("Mes a mes", "Month by month"))
+    }
+}

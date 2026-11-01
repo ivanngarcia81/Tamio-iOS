@@ -264,6 +264,9 @@ enum Paleta {
     static let placaEsmeralda = placa(claro: 0x0B7F59, oscuro: 0x10B981)
     /// Aportantes. Claro 5.05:1 · oscuro 6.15:1.
     static let placaCielo     = placa(claro: 0x0A76A7, oscuro: 0x0EA5E9)
+    /// Presupuesto (F8 nota 1: «azul para Presupuesto»). Blanco encima: claro
+    /// 5.17:1; en oscuro, el mismo azul del mosaico.
+    static let placaAzul      = placa(claro: 0x2563EB, oscuro: 0x4C8DFF)
 
     // MARK: - Categorías
 

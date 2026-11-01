@@ -54,6 +54,8 @@ struct VentanaPrincipal: View {
     @State private var fondoAbierto: FondoElegido?
     @State private var selTraspaso: String?
     @State private var fondos = FondosViewModel.compartido
+    @State private var selPresupuesto: String?
+    @State private var presupuesto = PresupuestoViewModel.compartido
 
     var body: some View {
         @Bindable var estado = estado
@@ -167,6 +169,15 @@ struct VentanaPrincipal: View {
             estado.inspectorAbierto = true
             estado.abrirGasto = nil
         }
+        // «Ver movimientos» del presupuesto: la tabla con la categoría en el
+        // buscador de la barra, que se ve y se borra (un filtro escondido
+        // dejaría Gastos a medias sin decirlo). La clave guardada encuentra
+        // también lo que se guardó con su nombre.
+        .onChange(of: estado.categoriaPedida?.categoria) {
+            guard let p = estado.categoriaPedida else { return }
+            (p.seccion == .ingresos ? ingresos : gastos).busqueda = Catalogos.categoriaGuardable(p.categoria)
+            estado.categoriaPedida = nil
+        }
         .onChange(of: intervalo, initial: true) { _, i in
             ingresos.intervalo = i
             gastos.intervalo = i
@@ -223,6 +234,8 @@ struct VentanaPrincipal: View {
             TablaMovimientos(vm: gastos, seleccion: $selGastos)
         case .fondos:
             PantallaFondosMac(seleccion: $selFondo, abierto: $fondoAbierto, selTraspaso: $selTraspaso)
+        case .presupuesto:
+            PantallaPresupuestoMac(seleccion: $selPresupuesto)
         case .registro:
             TablaRegistro(vm: registro, seleccion: $selRegistro)
         case .servicios:
@@ -381,9 +394,91 @@ struct VentanaPrincipal: View {
             return .corte(c)
         case .fondos:
             return fichaDeFondos()
+        case .presupuesto:
+            return fichaDePresupuesto()
         default:
             return .nada
         }
+    }
+
+    /// **Presupuesto** (nota 6): la fila elegida, los meses que se pasaron (o
+    /// los doce) y «Ver movimientos».
+    private func fichaDePresupuesto() -> FichaInspector {
+        let vista = estado.vistaPresupuesto
+        guard presupuesto.presupuesto != nil else { return .nada }
+        if estado.editandoPresupuesto {
+            // En el editor: los totales y qué falta para aprobarlo.
+            let i = presupuesto.lineas.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual }
+            let g = presupuesto.lineas.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual }
+            let descuadradas = presupuesto.lineas.filter(\.mesesDescuadrados).count
+            return .resumen(.init(
+                antetitulo: L.t("PRESUPUESTO \(String(presupuesto.anio))", "\(String(presupuesto.anio)) BUDGET"),
+                titulo: L.t("Borrador", "Draft"),
+                subtitulo: L.t("Se guarda solo", "Saves itself"),
+                campos: [(L.t("Ingresos", "Income"), Money.fmt(i)), (L.t("Gastos", "Expenses"), Money.fmt(g)),
+                         (i >= g ? L.t("Sobra", "Left over") : L.t("Falta", "Short"), Money.fmt(abs(i - g))),
+                         (L.t("Categorías", "Categories"), "\(presupuesto.lineas.count)")],
+                tintas: i < g ? [L.t("Falta", "Short"): Paleta.negativo] : [:],
+                nota: descuadradas > 0
+                    ? L.t("\(descuadradas) línea\(descuadradas == 1 ? "" : "s") con meses que no suman el año.",
+                          "\(descuadradas) line\(descuadradas == 1 ? "" : "s") whose months don’t add up to the year.")
+                    : L.t("Cuando esté listo, «Aprobar…» (solo el administrador).", "When it’s ready, “Approve…” (administrator only).")))
+        }
+        guard let id = selPresupuesto, let f = presupuesto.resumen(vista).filas.first(where: { $0.id == id }) else {
+            // Sin fila elegida, el año en cifras y cómo seguir.
+            let r = presupuesto.resumen(vista)
+            return .resumen(.init(
+                antetitulo: L.t("PRESUPUESTO \(String(presupuesto.anio))", "\(String(presupuesto.anio)) BUDGET"),
+                titulo: presupuesto.nombre(vista),
+                subtitulo: presupuesto.estadoLegible,
+                campos: [(L.t("Gastos", "Expenses"), "\(Money.fmt(r.gastosReales)) / \(Money.fmt(r.gastosPresupuestados))"),
+                         (L.t("Ingresos", "Income"), "\(Money.fmt(r.ingresosReales)) / \(Money.fmt(r.ingresosPresupuestados))"),
+                         (L.t("Se pasaron", "Over budget"), "\(r.sePasaron)")],
+                tintas: r.sePasaron > 0 ? [L.t("Se pasaron", "Over budget"): Paleta.negativo] : [:],
+                nota: L.t("Elige una categoría para ver su mes a mes y sus movimientos.",
+                          "Pick a category to see its month by month and its transactions.")))
+        }
+        let meses = presupuesto.porMes(f)
+        let mostrados = estado.verDoceMesesPresupuesto ? meses
+            : meses.filter { f.tipo == .gasto ? $0.real > $0.presupuestado && $0.presupuestado > 0 : false }
+        let nombreMes: (Int) -> String = { m in
+            Calendar.current.date(from: DateComponents(year: presupuesto.anio, month: m)).map { L.mesSuelto($0).capitalized } ?? "\(m)"
+        }
+        var tintas: [String: Color] = [:]
+        for m in mostrados where m.real > m.presupuestado && m.presupuestado > 0 && f.tipo == .gasto { tintas[nombreMes(m.mes)] = Paleta.negativo }
+        let subtitulo: String = {
+            switch f.estado {
+            case .sePaso: return L.t("Se pasó \(Money.fmt(f.real - f.presupuestado)) de \(Money.fmt(f.presupuestado))",
+                                     "Over by \(Money.fmt(f.real - f.presupuestado)) of \(Money.fmt(f.presupuestado))")
+            case .porEncima: return L.t("Por encima \(Money.fmt(f.real - f.presupuestado)) de \(Money.fmt(f.presupuestado))",
+                                        "Above by \(Money.fmt(f.real - f.presupuestado)) of \(Money.fmt(f.presupuestado))")
+            case .sinPresupuesto: return L.t("Sin presupuesto", "No budget")
+            default: return L.t("De \(Money.fmt(f.presupuestado)) · queda \(Money.fmt(f.presupuestado - f.real))",
+                                "Of \(Money.fmt(f.presupuestado)) · \(Money.fmt(f.presupuestado - f.real)) left")
+            }
+        }()
+        return .resumen(.init(
+            antetitulo: (f.tipo == .ingreso ? L.t("INGRESO", "INCOME") : L.t("GASTO", "EXPENSE")) + " · " + fondos.nombre(f.fondo).uppercased(),
+            titulo: Catalogos.etiquetaDeCategoria(f.categoria),
+            subtitulo: Money.fmt(f.real) + " · " + subtitulo,
+            campos: [],
+            estado: f.estado == .sePaso ? L.t("Se pasó", "Over") : f.estado == .cerca ? L.t("Cerca del tope", "Near the limit") : nil,
+            tono: f.estado == .sePaso ? .neg : f.estado == .cerca ? .aviso : .ok,
+            tintas: tintas,
+            titulo2: L.t("MES A MES · PRES. / REAL", "MONTH BY MONTH · BUDGET / ACTUAL"),
+            campos2: mostrados.map { (nombreMes($0.mes), "\(Money.fmt($0.presupuestado)) / \(Money.fmt($0.real))") },
+            nota: estado.verDoceMesesPresupuesto ? nil
+                : mostrados.isEmpty ? L.t("Ningún mes se pasó.", "No month went over.")
+                : L.t("Solo los meses que se pasaron.", "Only the months that went over."),
+            acciones: [
+                AccionInspector(titulo: estado.verDoceMesesPresupuesto ? L.t("Solo los que se pasaron", "Only the ones over")
+                                                                       : L.t("Ver los 12", "See all 12")) {
+                    estado.verDoceMesesPresupuesto.toggle()
+                },
+                AccionInspector(titulo: L.t("Ver movimientos", "Show transactions"), principal: true) {
+                    PantallaPresupuestoMac.verMovimientos(f, anio: presupuesto.anio, en: estado)
+                },
+            ]))
     }
 
     /// **Fondos**: con el detalle abierto y un traspaso elegido, el traspaso
@@ -427,7 +522,7 @@ struct VentanaPrincipal: View {
     /// (`campos`, y en un duplicado el otro movimiento) y las dos decisiones
     /// que el Mac ya toma en la tarjeta, Aprobar y Devolver.
     private func fichaDeRevision(_ r: Revision) -> FichaInspector {
-        let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo, .enterado].contains($0.kind) }
+        let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo, .verPresupuesto, .enterado].contains($0.kind) }
         let escribe = Permisos.vigentes(sesion).escribe
         let tinta: (CampoRevision) -> Color? = {
             $0.resalte == .verde ? Paleta.brand : $0.resalte == .rojo ? Paleta.negativo : nil
@@ -449,8 +544,8 @@ struct VentanaPrincipal: View {
             acciones: botones.map { ac in
                 let deFondo = ac.kind == .traspaso || ac.kind == .cambiarFondo
                 return AccionInspector(titulo: ac.label, principal: ac.kind == .aprobar || ac.kind == .traspaso,
-                                       activa: !deFondo || escribe) {
-                    if deFondo { PantallaRevisar.abrir(r, ac.kind, en: estado); return }
+                                       activa: (!deFondo && ac.kind != .enterado) || escribe) {
+                    if deFondo || ac.kind == .verPresupuesto { PantallaRevisar.abrir(r, ac.kind, en: estado); return }
                     Task {
                         await registroDeRevisiones.resolver(r, kind: ac.kind)
                         await MotorSincronizacion.compartido.sincronizar()
@@ -719,7 +814,8 @@ struct VentanaPrincipal: View {
         ToolbarItem(placement: .navigation) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(estado.seccion == .fondos ? (fondoAbierto.map { fondos.nombre($0.id) } ?? estado.seccion.titulo)
-                                               : estado.seccion.titulo)
+                     : estado.seccion == .presupuesto ? L.t("Presupuesto \(String(presupuesto.anio))", "\(String(presupuesto.anio)) budget")
+                     : estado.seccion.titulo)
                     .font(.system(size: 20, weight: .bold))
                     .kerning(-0.3)
                 if !subtitulo.isEmpty {
@@ -899,6 +995,7 @@ struct VentanaPrincipal: View {
     /// inventan nada.
     private var subtitulo: String {
         if estado.seccion == .fondos { return estado.tituloPeriodo }
+        if estado.seccion == .presupuesto { return presupuesto.estadoLegible }
         if let vm = vmActual {
             let n = vm.itemsFiltrados.count
             let registros = n == 1 ? L.t("registro", "record") : L.t("registros", "records")

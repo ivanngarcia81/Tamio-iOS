@@ -28,6 +28,15 @@ struct PantallaReportes: View {
     private static let minimoContenido: CGFloat = 560
 
     private var esFondos: Bool { vm.seleccionId == "fondos" }
+    /// «Presupuesto contra lo real» (P1 nota 8): solo el aprobado, también
+    /// para la secretaría, como la hoja del año completo.
+    private var esPresupuesto: Bool { vm.seleccionId == "presupuesto" }
+    @State private var presupuesto = PresupuestoViewModel.compartido
+    private var hojaPresupuesto: PresupuestoHojaPDF? {
+        guard presupuesto.aprobado || presupuesto.reabierto else { return nil }
+        return PresupuestoHojaPDF(anio: presupuesto.anio, periodo: presupuesto.nombre(.anio), resumen: presupuesto.resumen(.anio),
+                                  estado: presupuesto.estadoLegible, nombreFondo: fondos.nombre)
+    }
     /// «Saldos por fondo» del mes o del año elegido (F8).
     private var reporteFondos: ReporteFondos? {
         fondos.reporte(clave: vm.fondosAnual ? vm.anioSel : vm.periodoSel, anual: vm.fondosAnual)
@@ -42,6 +51,8 @@ struct PantallaReportes: View {
             .frame(minWidth: Self.minimoContenido, idealWidth: Self.minimoContenido,
                    maxWidth: .infinity, maxHeight: .infinity)
         .task { await vm.cargar() }
+        .task { await presupuesto.cargar(); await fondos.cargarActas() }
+        .onChange(of: presupuesto.anio) { Task { await presupuesto.cargar() } }
     }
 
     // MARK: - Resumen u hoja
@@ -55,7 +66,28 @@ struct PantallaReportes: View {
 
     @ViewBuilder
     private var cuerpo: some View {
-        if vm.cargando {
+        if esPresupuesto {
+            if let h = hojaPresupuesto {
+                ScrollView {
+                    VStack(spacing: 20) {
+                        ForEach(0..<h.numeroDePaginas, id: \.self) { i in
+                            h.pagina(i).compositingGroup().shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+                        }
+                    }
+                    .padding(28)
+                }
+                .background(Color.suelo)
+            } else {
+                ContentUnavailableView {
+                    Label(L.t("El presupuesto de \(String(presupuesto.anio)) todavía no se aprueba",
+                              "The \(String(presupuesto.anio)) budget isn’t approved yet"),
+                          systemImage: "gauge.with.dots.needle.33percent")
+                } description: {
+                    Text(L.t("Sale aquí cuando el administrador lo apruebe.", "It shows up here once the administrator approves it."))
+                }
+                .frame(maxHeight: .infinity)
+            }
+        } else if vm.cargando {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if vm.sinDatos {
             ContentUnavailableView {
@@ -111,7 +143,11 @@ struct PantallaReportes: View {
                 get: { vm.seleccionId },
                 set: { vm.seleccionId = $0 }
             )) {
-                ForEach(vm.tipos) { t in Text(t.titulo).tag(t.id) }
+                // «Presupuesto», corto: con su nombre entero la fila obligaba a
+                // la ventana a 1436 pt, y ya no cabía en 1360.
+                ForEach(vm.tipos) { t in
+                    Text(t.id == "presupuesto" ? L.t("Presupuesto", "Budget") : t.titulo).tag(t.id)
+                }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -121,7 +157,13 @@ struct PantallaReportes: View {
             // texto porque una maqueta no navega; aquí los periodos y los años
             // salen de los datos (`repo.periodos()`, `repo.anios()`), así que
             // elegir uno recarga el reporte.
-            if esFondos {
+            if esPresupuesto {
+                Picker("", selection: $presupuesto.anio) {
+                    let hoy = Calendar.current.component(.year, from: Date())
+                    ForEach([hoy - 2, hoy - 1, hoy, hoy + 1], id: \.self) { Text(String($0)).tag($0) }
+                }
+                .labelsHidden().fixedSize()
+            } else if esFondos {
                 // Mes o año, y cuál; sin el selector de categoría (F8, nota 1
                 // del Mac).
                 Picker("", selection: Binding(get: { vm.fondosAnual }, set: { vm.fondosAnual = $0 })) {
@@ -207,13 +249,15 @@ struct PantallaReportes: View {
                 .buttonStyle(.bordered)
                 .font(.system(size: 12))
             }
-            Button(verHoja ? L.t("Resumen en pantalla", "On-screen summary")
-                           : L.t("Vista previa PDF", "PDF preview")) {
-                verHoja.toggle()
+            if !esPresupuesto {
+                Button(verHoja ? L.t("Resumen en pantalla", "On-screen summary")
+                               : L.t("Vista previa PDF", "PDF preview")) {
+                    verHoja.toggle()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Paleta.brand)
+                .font(.system(size: 12))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Paleta.brand)
-            .font(.system(size: 12))
             Button {
                 compartirPDF()
             } label: {
@@ -230,7 +274,8 @@ struct PantallaReportes: View {
             .font(.system(size: 12))
             // Sin datos no hay hoja que imprimir: un PDF con el membrete y
             // nada debajo parecería un reporte de un mes en ceros.
-            .disabled(vm.cargando || vm.sinDatos
+            .disabled(esPresupuesto ? hojaPresupuesto == nil
+                      : vm.cargando || vm.sinDatos
                       || (esFondos ? reporteFondos == nil : vm.esAnual ? vm.anual == nil : vm.estado == nil))
             .background(VistaAncla(ancla: anclaCompartir))
         }
@@ -260,7 +305,9 @@ struct PantallaReportes: View {
             ? "Reporte-anual-\(vm.anioSel)"
             : "Estado-financiero-\(vm.estado?.periodo.clave ?? vm.periodoSel)"
         let url: URL?
-        if esFondos, let r = reporteFondos {
+        if esPresupuesto, let h = hojaPresupuesto {
+            url = PDFExport.render(h, nombre: L.t("Presupuesto-\(presupuesto.anio)", "Budget-\(presupuesto.anio)"))
+        } else if esFondos, let r = reporteFondos {
             url = PDFExport.render(SaldosFondoHojaPDF(r: r, folioActa: fondos.folioActa), nombre: nombre)
         } else {
             url = PDFExport.render(hoja, nombre: nombre)

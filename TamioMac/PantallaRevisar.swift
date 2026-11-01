@@ -136,7 +136,8 @@ struct PantallaRevisar: View {
             // Decidido por Iván el 23-sep.
             // F10: el aviso de fondo trae las suyas, que abren el traspaso o
             // el gasto (F10 nota 2).
-            let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo, .enterado].contains($0.kind) }
+            // P8: «Ver el presupuesto» lleva a P1 con la categoría elegida.
+            let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo, .verPresupuesto, .enterado].contains($0.kind) }
             if !botones.isEmpty || !r.detalleLista.isEmpty {
                 HStack(spacing: 8) {
                     ForEach(botones) { ac in
@@ -207,6 +208,8 @@ struct PantallaRevisar: View {
     /// que dispare la sincronización, y sin esto el visto bueno se quedaba en
     /// la cola hasta el próximo arranque, igual que le pasaba a Membresía.
     private func resolver(_ r: Revision, _ kind: AccionKind) {
+        if kind == .verPresupuesto { Self.abrir(r, kind, en: estado); return }
+        if kind == .enterado && SoloLectura.activo { SoloLectura.avisar(); return }
         if kind == .traspaso || kind == .cambiarFondo {
             if SoloLectura.activo { SoloLectura.avisar(); return }
             Self.abrir(r, kind, en: estado)
@@ -221,7 +224,11 @@ struct PantallaRevisar: View {
     /// Las dos del aviso de fondo: el traspaso con este fondo en «A» y lo que
     /// falta, o el gasto que lo dejó así. Las usa también el inspector.
     static func abrir(_ r: Revision, _ kind: AccionKind, en estado: EstadoVentana) {
-        if kind == .traspaso {
+        if kind == .verPresupuesto {
+            estado.presupuestoCategoria = r.presupuestoCategoria
+            estado.editandoPresupuesto = false
+            estado.seccion = .presupuesto
+        } else if kind == .traspaso {
             estado.traspasoPedido = PedidoTraspaso(a: r.fondoId, monto: r.faltante)
         } else if let id = r.movimientoId {
             Task { estado.abrirGasto = try? await repositorioMovimientos().porId(id) }
