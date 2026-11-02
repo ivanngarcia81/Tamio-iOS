@@ -104,6 +104,32 @@ archivos distintos; luego «Haz commit y empújalo y continúa con el 2 y el res
   se rechaza (42501) lo que cambiaría lo aprobado. Iván corrió la prueba en el editor.
 - Las seis filas de prueba del Registro (2-nov 02:00–02:25 UTC): borradas por Iván en el editor (el
   borrado por MCP pide su confirmación y caduca a los 2 minutos si no está delante).
+- **La barrera contra la cola de verdad, VISTA** (después de `2de43b8`, Iglesia de prueba, simulador iPhone
+  17 Pro Max): `PresupuestoContraElServidorTests` 5/5. Nuevas: `test3CopiarYDeshacer` (2026 → 2027 con +5 %
+  y redondeo encima de la línea que había: sube con la misma línea reemplazada, y deshacer devuelve en el
+  servidor la cifra de antes y da de baja las creadas) y `test4AprobadoSinConexion` (la cola con el
+  presupuesto aprobado PRIMERO y las líneas detrás: todo sube, la cola queda vacía, y una cifra aprobada
+  cambiada directo en el servidor da 42501 con el mensaje de la barrera). Con la barrera puesta, test1
+  (aprobar, reabrir, reaprobar) sigue pasando. `test9Limpiar` reabre ANTES de borrar (si no, la barrera
+  de la app no borra nada). Ojo: `copiar(…, ajuste:)` va en por ciento (5), no en fracción.
+- Quedan en la Iglesia de prueba, de las corridas: lápidas (18 líneas, 2027 y 2028 con `deleted`, fondos
+  y gastos de prueba dados de baja) y diez filas de `registro` del 2-nov desde las 14:00 UTC
+  (`presupuestoReabierto`, `movEliminado`, `traspasoEliminado`). No estorban a la siguiente corrida.
+- **QuickBooks: el balance de cada fondo no cuadraba** (sandbox, Balance Sheet con columnas por Class —en
+  Plus no hay «Balance Sheet by Class» aparte: es el Balance Sheet con «Display columns by: Class»—). Con
+  lo importado el 1-nov, General daba activos $47,953.87 contra pasivo + patrimonio $48,953.87 y Misiones
+  $1,940 contra $940: los dos traspasos de $500 movían el Checking de una Class a otra sin tocar el
+  patrimonio. **Decidido por Iván (2-nov), cambia lo del plan §2** («el mismo monto en la misma cuenta, de
+  una Class a otra»): el traspaso lleva además su contrapartida en «Transfers Between Funds», una cuenta
+  de patrimonio (Equity), haber en la Class que recibe y debe en la que da (4 renglones en detalle; en
+  resumen, sumados). Suma cero en la iglesia; el P&L no cambia. `ExportadorQuickBooks.cuentaTraspasos`;
+  la guía PDF la lista sola y un paso nuevo dice crearla de tipo Equity. Unitarias 21/21 (la del traspaso
+  comprueba que cada Class cuadra sola). **Visto en el sandbox**: cuenta creada (Equity › Accumulated
+  Adjustment), un traspaso del 15-ene-2027 sacado del exportador (prueba temporal, ya quitada) importado
+  con las columnas emparejadas solas, y un ajuste a mano para los dos viejos: al 31-ene-2027 General
+  $47,453.87 = $47,453.87 y Misiones $2,440 = $2,440, «Transfers Between Funds» −$1,500 / +$1,500 / $0.
+  Ningún archivo viejo anda suelto: exportar a QuickBooks aún no está en ninguna versión publicada.
+  Sigue sin hacerse: exportar desde la ventana del Mac (el exportador es el mismo, compartido).
 
 ---
 

@@ -260,19 +260,30 @@ final class ExportarQuickBooksTests: XCTestCase {
     func testElTraspasoYSinClass() {
         let t = TraspasoFondo(fecha: dia(2026, 10, 15), de: nil, a: "mis", monto: 500_00)
         let con = lineas([], [t], forma: .resumen)
-        XCTAssertEqual(con.count, 2)
+        XCTAssertEqual(con.count, 4)
         XCTAssertTrue(cuadra(con))
-        XCTAssertEqual(Set(con.map(\.cuenta)), ["Checking"])
-        XCTAssertEqual(con.first { $0.debito > 0 }?.clase, "Missions Fund")
+        XCTAssertEqual(Set(con.map(\.cuenta)), ["Checking", ExportadorQuickBooks.cuentaTraspasos])
+        XCTAssertEqual(con.first { $0.debito > 0 && $0.cuenta == "Checking" }?.clase, "Missions Fund")
+        // Cada fondo cuadra solo: el banco y el patrimonio se mueven juntos
+        // (sin la contrapartida, el sandbox daba General −$1,000 y Misiones
+        // +$1,000 en el Balance Sheet por Class, 2-nov).
+        for clase in Set(con.map(\.clase)) {
+            XCTAssertTrue(cuadra(con.filter { $0.clase == clase }), "### la Class \(clase) no cuadra sola")
+        }
         // En detalle lleva su propio asiento, y el número cabe en QuickBooks:
         // con 23 caracteres el sandbox lo rechazó (1-nov).
         let detalle = lineas(octubre, [t], forma: .detalle)
-        XCTAssertTrue(detalle.contains { $0.asiento.hasPrefix("TAMIO-T-20261015-") })
+        let delTraspaso = detalle.filter { $0.asiento.hasPrefix("TAMIO-T-20261015-") }
+        XCTAssertEqual(delTraspaso.count, 4)
+        for clase in Set(delTraspaso.map(\.clase)) {
+            XCTAssertTrue(cuadra(delTraspaso.filter { $0.clase == clase }), "### en detalle, la Class \(clase) no cuadra sola")
+        }
         XCTAssertTrue(detalle.allSatisfy { $0.asiento.count <= ExportadorQuickBooks.largoNumero },
                       "### un número de asiento pasa de 21 caracteres")
         let sin = lineas(octubre, [t], forma: .resumen, separar: false)
         XCTAssertTrue(sin.allSatisfy { $0.clase.isEmpty })
         XCTAssertFalse(sin.contains { $0.descripcion.contains("Transfer") })
+        XCTAssertFalse(sin.contains { $0.cuenta == ExportadorQuickBooks.cuentaTraspasos })
         XCTAssertTrue(cuadra(sin))
     }
 

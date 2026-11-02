@@ -25,7 +25,8 @@ sigamos».
 > `TEST_RUNNER_TAMIO_SERVIDOR=1`) y `PresupuestoServidorUITests`. Empujado en `87698f0`. Después: el año
 > desde el ⋯ de P1 del iPhone y los `DatePicker` del Mac con `L.locale`. La barrera del servidor
 > `20261102_lo_aprobado_no_se_edita.sql` APLICADA por Iván (prueba `supabase/pruebas/presupuesto-aprobado.sql`);
-> las seis filas de prueba del Registro, borradas.
+> las seis filas de prueba del Registro, borradas. QuickBooks: los traspasos ahora llevan su contrapartida en
+> «Transfers Between Funds» (Equity) y el balance de cada fondo cuadra, visto en el sandbox (§0.-64).
 >
 > **Al 1-nov, noche: el sandbox de QuickBooks, probado.** Importa, cuadra al centavo por Class
 > con dos fondos, «Undeposited Funds» vale. Un arreglo (`e21dbb6`): el número del traspaso pasaba de 21

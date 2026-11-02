@@ -1254,6 +1254,10 @@ struct ComoSubirloQBHojaPDF: HojaPaginadaPDF {
         }
         pasos.append(t("Revise que todas las cuentas de la lista de abajo existan en su plan de cuentas, escritas igual. Una subcuenta va como Cuenta:Subcuenta.",
                        "Make sure every account listed below exists in your chart of accounts, spelled the same. A sub-account is written Account:Sub-account."))
+        if cuentas.contains(ExportadorQuickBooks.cuentaTraspasos) {
+            pasos.append(t("Los traspasos entre fondos usan la cuenta «\(ExportadorQuickBooks.cuentaTraspasos)». Si no existe, créela de tipo Equity (patrimonio). En el total de la iglesia suma cero; sirve para que el balance de cada fondo cuadre.",
+                           "Transfers between funds use the account “\(ExportadorQuickBooks.cuentaTraspasos)”. If it doesn’t exist, create it as an Equity account. It nets to zero for the church; it keeps each fund’s balance sheet in balance."))
+        }
         pasos.append(t("Si usa números de cuenta, apáguelos mientras importa: Configuración › Cuenta y ajustes › Avanzado › Plan de cuentas.",
                        "If you use account numbers, turn them off while importing: Settings › Account and settings › Advanced › Chart of accounts."))
         pasos.append(t("Vaya a Configuración › Importar datos › Asientos de diario, elija el archivo y empareje las columnas: Journal No., Journal Date, Account Name, Debits, Credits, Description, Name y Class.",

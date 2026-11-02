@@ -19,8 +19,16 @@ import Supabase
 /// 2. `test2BajarComoOtroAparato`: vacía la base del aparato (`limpiar`, lo
 ///    que hace cerrar sesión) y sincroniza desde cero: lo que baja tiene que
 ///    ser lo mismo que subió.
-/// 3. `test9Limpiar`: borra lo que dejó la 1 (y deja el presupuesto del año
-///    en curso como estaba: borrador vacío y sin copia aprobada).
+/// 3. `test3CopiarYDeshacer` (2-nov): copia lo aprobado del año en curso al que
+///    viene, con +5 % y «Redondear a $10», encima de la línea que ya tenía; y lo
+///    deshace. En el servidor: la copia sube y deshacer devuelve lo de antes.
+/// 4. `test4AprobadoSinConexion` (2-nov): la barrera del servidor
+///    (`20261102_lo_aprobado_no_se_edita.sql`) contra la cola de verdad. La
+///    operación del presupuesto conserva la hora de cuando se empezó el año, así
+///    que aprobado sin conexión sube ANTES que las líneas: tienen que pasar, y la
+///    cola quedar vacía. Y cambiar una cifra aprobada directo en el servidor, no.
+/// 9. `test9Limpiar`: borra lo que dejaron las otras (y deja el presupuesto del
+///    año en curso como estaba: borrador vacío y sin copia aprobada).
 final class PresupuestoContraElServidorTests: XCTestCase {
 
     private static let iglesiaDePrueba = "84c92ad0-5362-49f8-8962-0c7b8c34b858"
@@ -268,6 +276,103 @@ final class PresupuestoContraElServidorTests: XCTestCase {
         XCTAssertNotNil(vm.presupuesto(de: anio + 1), "### el presupuesto del año que viene no bajó")
     }
 
+    // MARK: - 3. Copiar y deshacer
+
+    @MainActor
+    func test3CopiarYDeshacer() async throws {
+        await vuelta("antes de copiar")
+        let vm = PresupuestoViewModel.compartido
+        vm.anio = anio + 1
+        await vm.cargar()
+        let antes = vm.lineas
+        print("QA-COPIA-ANTES: \(antes)")
+        XCTAssertEqual(antes.count, 1, "### el año que viene no tiene su línea de misiones: correr antes test1Subir")
+        XCTAssertNotNil(vm.presupuesto(de: anio), "### no está el año en curso para copiarlo")
+
+        try await vm.copiar(de: anio, loReal: false, ajuste: 5, redondear: true)   // en %, no en fracción
+        XCTAssertNotNil(vm.copiaDeshacible, "### copiar no dejó nada que deshacer")
+        await vuelta("copiar")
+        var srv = try await lineasSrv(anio + 1).filter { !$0.deleted }
+        print("QA-SRV-COPIA: \(srv)")
+        XCTAssertEqual(srv.count, 3, "### la copia no dejó tres líneas vivas en el servidor (¿duplicó misiones?)")
+        let misiones = srv.first { $0.categoria == "misiones" }
+        XCTAssertEqual(misiones?.uid, antes.first?.id, "### la copia no reemplazó la línea que ya había")
+        XCTAssertNotEqual(misiones?.monto_anual, 240_000, "### la línea de misiones conserva la cifra de antes")
+        XCTAssertEqual((misiones?.monto_anual ?? 1) % 1_000, 0, "### sin redondear a $10")
+        XCTAssertEqual(srv.first { $0.categoria == "diezmo" }?.monto_anual, 9_450_000)
+        XCTAssertEqual(srv.first { $0.categoria == "mantenimiento" }?.monto_anual, 315_000)
+
+        try await vm.deshacerCopia()
+        await vuelta("deshacer")
+        srv = try await lineasSrv(anio + 1)
+        print("QA-SRV-DESHECHO: \(srv)")
+        let vivas = srv.filter { !$0.deleted }
+        XCTAssertEqual(vivas.count, 1, "### deshacer no dio de baja en el servidor las líneas creadas")
+        XCTAssertEqual(vivas.first?.uid, antes.first?.id)
+        XCTAssertEqual(vivas.first?.monto_anual, 240_000, "### deshacer no devolvió la cifra de antes al servidor")
+        vm.anio = anio
+        await vm.cargar()
+    }
+
+    // MARK: - 4. Aprobado sin conexión
+
+    @MainActor
+    func test4AprobadoSinConexion() async throws {
+        await vuelta("antes")
+        let vm = PresupuestoViewModel.compartido
+        let a = anio + 2
+        vm.anio = a
+        await vm.cargar()
+        if vm.presupuesto == nil { try await vm.empezarEnBlanco() }
+        await vuelta("empezar")
+        let empezado = try await presupuestoSrv(a)
+        XCTAssertEqual(empezado?.estado, "borrador")
+
+        // Sin red: dos líneas y aprobar. Se aprueba escribiendo la base local
+        // (como `aprobar`, pero sin su `sincronizar()` del momento, que es justo
+        // lo que no hay sin conexión), y la operación del presupuesto queda la
+        // más vieja de la cola, como cuando se empezó el año sin red.
+        let l1 = LineaPresupuesto(tipo: .gasto, categoria: "mantenimiento", montoAnual: 120_000, orden: 0)
+        var l2 = LineaPresupuesto(tipo: .ingreso, categoria: "diezmo", montoAnual: 1_200_000, orden: 1)
+        l2.meses = [100_000, 100_000, 100_000, 100_000, 100_000, 100_000, 100_000, 100_000, 100_000, 100_000, 100_000, 100_000]
+        for l in [l1, l2] { try await vm.guardar(l) }
+        guard var p = vm.presupuesto else { return XCTFail("### sin presupuesto local") }
+        p.estado = .aprobado; p.aprobadoEn = Fechas.claveDia(Date()); p.aprobadoPor = "Prueba del aparato"
+        p.aprobadoLineas = vm.lineas
+        try await BaseLocal.compartida.cola.write { db in
+            try PresupuestoFila(p).save(db)
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "presupuesto", id: p.id, operacion: .actualizar)
+            try db.execute(sql: "update outbox set creadoEn = 0 where entidad = 'presupuesto' and registroId = ?",
+                           arguments: [p.id])
+        }
+        let orden = try await BaseLocal.compartida.cola.read { db in
+            try String.fetchAll(db, sql: "select entidad from outbox order by creadoEn")
+        }
+        print("QA-ORDEN-COLA: \(orden)")
+        XCTAssertEqual(orden.first, "presupuesto", "### la prueba no armó el caso: el presupuesto no va primero")
+
+        await vuelta("aprobado sin conexión")   // falla si algo se quedó en la cola
+        let srvP = try await presupuestoSrv(a)
+        let srv = try await lineasSrv(a).filter { !$0.deleted }
+        print("QA-SRV-SIN-CONEXION: \(srvP?.estado ?? "-") \(srv)")
+        XCTAssertEqual(srvP?.estado, "aprobado")
+        XCTAssertEqual(srv.count, 2, "### la barrera rechazó las líneas que llegaron después de aprobar")
+        XCTAssertEqual(srv.first { $0.uid == l2.id }?.meses, l2.meses)
+
+        // Y lo que sí tiene que frenar: otra cifra en lo aprobado.
+        do {
+            try await supabase.from("presupuesto_lineas").update(["monto_anual": 999_000])
+                .eq("uid", value: l1.id).execute()
+            XCTFail("### el servidor dejó cambiar una cifra aprobada")
+        } catch {
+            print("QA-BARRERA: \(error)")
+        }
+        let tras = try await lineasSrv(a)
+        XCTAssertEqual(tras.first { $0.uid == l1.id }?.monto_anual, 120_000, "### la cifra aprobada cambió en el servidor")
+        vm.anio = anio
+        await vm.cargar()
+    }
+
     // MARK: - 9. Limpiar
 
     /// Da de baja lo de la 1 por el camino de la app (lápidas que suben) y
@@ -278,13 +383,15 @@ final class PresupuestoContraElServidorTests: XCTestCase {
         await vuelta("antes de limpiar")
         let vm = PresupuestoViewModel.compartido
         let repo = OfflinePresupuestoRepository()
-        for a in [anio, anio + 1] {
+        for a in [anio, anio + 1, anio + 2] {
             vm.anio = a
             await vm.cargar()
+            // Reabrir ANTES de borrar: lo aprobado ya no se edita (ni en la app
+            // ni en el servidor), y borrar las líneas no haría nada.
+            if vm.aprobado { try await vm.reabrir() }
             for l in vm.lineas { try await vm.eliminar(l) }
             guard var p = vm.presupuesto else { continue }
             if a == anio {
-                if p.estado == .aprobado { try await vm.reabrir() }
                 p = vm.presupuesto ?? p
                 p.estado = .borrador; p.aprobadoEn = nil; p.aprobadoPor = nil; p.acta = nil; p.aprobadoLineas = nil
                 try await repo.guardar(p)

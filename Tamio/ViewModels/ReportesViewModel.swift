@@ -175,7 +175,10 @@ struct ArchivoQB: Identifiable {
 ///   categoría. Gasto: cargo a la de su categoría y abono a la de su método. El
 ///   fondo va de Class en los dos renglones.
 /// - Traspaso entre fondos: el mismo monto en la cuenta del banco, de una Class
-///   a otra. Sin Class no se exporta: no movería nada.
+///   a otra, y su contrapartida en «Transfers Between Funds» (patrimonio) en las
+///   dos. Sin ella el banco cambiaba de fondo pero el patrimonio no, y el balance
+///   de cada fondo no cuadraba (sandbox, 2-nov: General −$1,000, Misiones
+///   +$1,000). Sin Class no se exporta: no movería nada.
 /// - Sin cuenta, «Uncategorized Income / Expense / Asset», que existen en todo
 ///   QuickBooks Online: el archivo sube igual (diseño, Q1 nota 5).
 /// - Más de 1,000 renglones: un archivo por mes, y nunca se parte un asiento.
@@ -183,6 +186,10 @@ enum ExportadorQuickBooks {
     static let sinCuentaIngreso = "Uncategorized Income"
     static let sinCuentaGasto = "Uncategorized Expense"
     static let sinCuentaPago = "Uncategorized Asset"
+    /// La cuenta de patrimonio (Equity) de los traspasos entre fondos. Suma
+    /// cero en la iglesia; cuadra el balance de cada Class. El importador no
+    /// crea cuentas: sale en la lista de la guía.
+    static let cuentaTraspasos = "Transfers Between Funds"
     static let limite = 1000
     /// El largo máximo del «Journal No.» en QuickBooks Online.
     static let largoNumero = 21
@@ -276,6 +283,10 @@ enum ExportadorQuickBooks {
                     let desc = "Transfer \(nombreFondo(t.de)) → \(nombreFondo(t.a))"
                     out += [LineaQB(asiento: asiento, fecha: t.fecha, cuenta: banco, debito: t.monto, credito: 0,
                                     descripcion: desc, clase: clase(t.a)),
+                            LineaQB(asiento: asiento, fecha: t.fecha, cuenta: cuentaTraspasos, debito: 0, credito: t.monto,
+                                    descripcion: desc, clase: clase(t.a)),
+                            LineaQB(asiento: asiento, fecha: t.fecha, cuenta: cuentaTraspasos, debito: t.monto, credito: 0,
+                                    descripcion: desc, clase: clase(t.de)),
                             LineaQB(asiento: asiento, fecha: t.fecha, cuenta: banco, debito: 0, credito: t.monto,
                                     descripcion: desc, clase: clase(t.de))]
                 }
@@ -311,6 +322,8 @@ enum ExportadorQuickBooks {
                 for t in traspasos {
                     let mes = Fechas.claveMes(t.fecha), fin = finDeMes(t.fecha)
                     sumar(mes, fin, Llave(cuenta: banco, clase: clase(t.a), debe: true), t.monto)
+                    sumar(mes, fin, Llave(cuenta: cuentaTraspasos, clase: clase(t.a), debe: false), t.monto)
+                    sumar(mes, fin, Llave(cuenta: cuentaTraspasos, clase: clase(t.de), debe: true), t.monto)
                     sumar(mes, fin, Llave(cuenta: banco, clase: clase(t.de), debe: false), t.monto)
                 }
             }
