@@ -131,6 +131,33 @@ archivos distintos; luego «Haz commit y empújalo y continúa con el 2 y el res
   Ningún archivo viejo anda suelto: exportar a QuickBooks aún no está en ninguna versión publicada.
   Sigue sin hacerse: exportar desde la ventana del Mac (el exportador es el mismo, compartido).
 
+### Después (2-nov, tarde), tras `6424788`
+- **El historial del iPhone NO era deuda.** Se le ofreció a Iván como pendiente por una línea vieja
+  de la memoria; está hecho desde §0.-57 (la tarjeta «HISTORIAL» usa `eventosHistorial`, como el iPad
+  y el Mac). `Movimiento.auditoria` es un campo en memoria que ya no enseña nadie.
+- **Instalada la Debug de `6424788`** en el iPhone (`00008150-0005793E3EC0401C`) y el iPad Pro
+  (`00008103-001439A91E6B001E`) con `devicectl`, compilada desde una copia (rsync + xcodegen fuera del
+  repo); las dos arrancan (capturas). El Mac, con el arreglo de abajo, en `/Applications`.
+- **La cámara de verdad, VISTA**: Iván fotografió un recibo en el iPhone al crear un gasto (Folio 203,
+  Alimentos, $39.22). En Supabase: `comprobantes/84c92ad0…/AD1B2389-….jpg`, 1.4 MB, `image/jpeg`,
+  ligado por `transactions.comprobante_path`, e historial «creado · Ivan Garcia». El Mac lo bajó.
+- **Mac: «Prepare the mapping…» colgaba la app** (Iván, Iglesia de prueba: 100 % de CPU y la memoria
+  subiendo a 4 GB; hubo que matarla). `sample`: bucle de maquetación de
+  `AppKitTextInputSuggestionsBridge` — cada fila de `FilaMapeoMac` llevaba `.textInputSuggestions`; el
+  puente rehacía su ventanita, eso pedía `minSize` a la ventana y medirla volvía a rehacerlas. Pasa con
+  la lista de sugerencias VACÍA, y sin pasar por la hoja (Ajustes › QuickBooks › «Prepare the mapping»
+  directo). **Existía desde `b9ac262`**: `7c648a2` también se cuelga. (Ojo al biseccionar:
+  `-modoRevision.seccion` no existe antes de `27c10ed`; una prueba que no llega a la pantalla sale
+  «sin cuelgue» en falso.) Arreglo: fuera `.textInputSuggestions`; una ⌄ por fila con «Ya usadas en
+  Tamio» (las de otras filas y la sugerida de esta), lo mismo que el iPhone; elegir rellena y guarda.
+  **Visto**: maqueta con el camino de Iván (Archivo › Export for QuickBooks… › Prepare the mapping…),
+  CPU a 0 %; la ⌄ de Events eligió «Tithes» y la fila pasó a «Changed»; y con los datos de Iván,
+  Ajustes › QuickBooks abre normal (35 filas, 2 «Missing»).
+- **Exportar desde la ventana del Mac, VISTO** (Iván, con su app): octubre de 2026 en detalle,
+  `~/Documents/tamio-quickbooks-2026-10.csv` + `how-to-upload-to-quickbooks.pdf` (con la app en inglés
+  solo va la guía en inglés). 31 asientos, 62 renglones, todos cuadran, $15,787.36, todo General Fund
+  (octubre no tiene traspasos); la fila en `exportacionContable`.
+
 ---
 
 ## 0.-63 Las hojas con el tamaño de letra de Tamio · 1 de noviembre, tarde

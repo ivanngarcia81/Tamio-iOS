@@ -27,6 +27,13 @@ sigamos».
 > `20261102_lo_aprobado_no_se_edita.sql` APLICADA por Iván (prueba `supabase/pruebas/presupuesto-aprobado.sql`);
 > las seis filas de prueba del Registro, borradas. QuickBooks: los traspasos ahora llevan su contrapartida en
 > «Transfers Between Funds» (Equity) y el balance de cada fondo cuadra, visto en el sandbox (§0.-64).
+> **Al cierre del 2-nov:** Debug de `6424788` INSTALADA en el iPhone y el iPad; la cámara de verdad,
+> VISTA (Folio 203, la foto en Supabase); exportar a QuickBooks desde la ventana del Mac, VISTO. Y un
+> arreglo: «Prepare the mapping…» colgaba el Mac (`.textInputSuggestions` en las filas del mapeo, un
+> bucle de maquetación desde `b9ac262`); ahora una ⌄ «Ya usadas en Tamio». El Mac de `/Applications`
+> lleva ese arreglo. El historial del iPhone no era deuda (hecho en §0.-57). Detalle en §0.-64, «Después
+> (2-nov, tarde)». **Siguiente, a elegir:** lo de «Queda» de §0.-64 (deshacer la copia contra el
+> servidor, la copia con fondos, ⌘Z del Mac con un monto enfocado) y las tres decisiones de P1/P7.
 >
 > **Al 1-nov, noche: el sandbox de QuickBooks, probado.** Importa, cuadra al centavo por Class
 > con dos fondos, «Undeposited Funds» vale. Un arreglo (`e21dbb6`): el número del traspaso pasaba de 21

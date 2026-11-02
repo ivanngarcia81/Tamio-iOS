@@ -2460,7 +2460,7 @@ private struct FilaMapeoMac: View {
         HStack(spacing: 10) {
             Text(fila.etiqueta).font(.sistema(size: 13)).foregroundStyle(fila.archivada ? .secondary : .primary)
                 .frame(width: Letra.pt(210), alignment: .leading)
-            Group {
+            HStack(spacing: 6) {
                 if puedeEscribir {
                     TextField("", text: $texto,
                               prompt: Text(fila.tipo == .fondo ? L.t("Escribe la Class…", "Type the class…")
@@ -2469,11 +2469,26 @@ private struct FilaMapeoMac: View {
                         .focused($enfocado)
                         .onSubmit { guardar() }
                         .onChange(of: enfocado) { _, ahora in if !ahora { guardar() } }
-                        .textInputSuggestions {
-                            ForEach(vm.cuentasUsadas.filter { texto.isEmpty || $0.localizedCaseInsensitiveContains(texto) }.prefix(8), id: \.self) {
-                                Text($0).textInputCompletion($0)
+                    // **Las ya usadas, en un menú y no en `.textInputSuggestions`.**
+                    // Con las sugerencias puestas en las filas, al preparar el
+                    // mapeo la ventana entraba en un bucle de maquetación (2-nov,
+                    // en el Mac de Iván: 100 % de CPU y 4 GB sin parar): cada
+                    // puente de sugerencias rehacía su ventanita, eso pedía medir
+                    // la ventana y medirla volvía a rehacerlas. Pasaba con la
+                    // lista vacía también, y desde que se hizo la pantalla. Es lo
+                    // mismo que ofrece el iPhone: «Ya usadas en Tamio».
+                    if fila.tipo != .fondo, !usadas.isEmpty {
+                        Menu {
+                            Section(L.t("Ya usadas en Tamio", "Already used in Tamio")) {
+                                ForEach(usadas, id: \.self) { c in
+                                    Button(c) { texto = c; guardar() }
+                                }
                             }
-                        }
+                        } label: { Image(systemName: "chevron.down") }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                        .help(L.t("Ya usadas en Tamio", "Already used in Tamio"))
+                        .accessibilityLabel(L.t("Ya usadas en Tamio", "Already used in Tamio"))
+                    }
                 } else {
                     Text(fila.cuenta.isEmpty ? "—" : fila.cuenta).font(.sistema(size: 13))
                 }
@@ -2493,6 +2508,12 @@ private struct FilaMapeoMac: View {
         .background(enfocado ? Paleta.brandFill : .clear)
         .onAppear { texto = fila.cuenta }
         .onChange(of: fila.cuenta) { _, c in if !enfocado { texto = c } }
+    }
+
+    /// Como en el iPhone: las cuentas ya puestas en otras filas y la sugerida
+    /// de esta, sin repetir.
+    private var usadas: [String] {
+        Array(Set(vm.cuentasUsadas + (fila.sugerencia.isEmpty ? [] : [fila.sugerencia]))).sorted()
     }
 
     private func guardar() {
