@@ -40,6 +40,11 @@ sigamos».
 > `tamio-manual`, el iOS DeviceSupport y seis simuladores vaciados: 51 GB libres. La próxima
 > `pruebas/aparato.sh` compila desde cero. Detalle en §0.-62.
 >
+> **Al 1-nov, noche: el sandbox de QuickBooks, probado.** Importa, cuadra al centavo por Class con dos
+> fondos, «Undeposited Funds» vale. Un arreglo: el número del traspaso pasaba de 21 caracteres y
+> QuickBooks lo rechazaba. El importador no crea cuentas ni clases (la guía PDF ya lo dice). Detalle en
+> §0.-61, «El sandbox de QuickBooks».
+>
 > **Al 31-oct, más noche (último): QuickBooks Q1–Q5** (servidor y código `4fbaefa`, pantallas en el
 > commit de estas notas). Falta probar con una compañía sandbox de QuickBooks Online. Siguiente:
 > presupuesto. Detalle en §0.-61.

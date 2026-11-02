@@ -264,6 +264,12 @@ final class ExportarQuickBooksTests: XCTestCase {
         XCTAssertTrue(cuadra(con))
         XCTAssertEqual(Set(con.map(\.cuenta)), ["Checking"])
         XCTAssertEqual(con.first { $0.debito > 0 }?.clase, "Missions Fund")
+        // En detalle lleva su propio asiento, y el número cabe en QuickBooks:
+        // con 23 caracteres el sandbox lo rechazó (1-nov).
+        let detalle = lineas(octubre, [t], forma: .detalle)
+        XCTAssertTrue(detalle.contains { $0.asiento.hasPrefix("TAMIO-T-20261015-") })
+        XCTAssertTrue(detalle.allSatisfy { $0.asiento.count <= ExportadorQuickBooks.largoNumero },
+                      "### un número de asiento pasa de 21 caracteres")
         let sin = lineas(octubre, [t], forma: .resumen, separar: false)
         XCTAssertTrue(sin.allSatisfy { $0.clase.isEmpty })
         XCTAssertFalse(sin.contains { $0.descripcion.contains("Transfer") })

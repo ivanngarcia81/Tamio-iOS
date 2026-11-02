@@ -161,7 +161,7 @@ con las pantallas P1–P8.
 - **No visto**: el presupuesto sincronizado contra el servidor (tablas de v37); con fondos creados
   (grupos por fondo, la columna Fondo del editor).
 - «Redondear a $10» del popover de copiar y el «Deshacer» de la copia (P3) no están.
-- Lo de §0.-61 sigue: el sandbox de QuickBooks.
+- Lo de §0.-61: el sandbox de QuickBooks, hecho el 1-nov (ver §0.-61).
 - Menudencias del Mac vistas en el repaso, sin tocar: la fecha de Inicio sale en inglés («Sunday,
   November 1»); el editor de un presupuesto reabierto ofrece «Copiar de 2025…»; la hoja de aprobar
   tiene a la vez «Cerrar» y «Cancelar».
@@ -208,9 +208,33 @@ migración («Ya lo corrí»); «Si» a commitear el código compartido y seguir
 ### Queda
 - **No visto**: el iPad; la sincronización del mapeo y lo exportado contra el servidor; «cambiaron
   después» con historial de verdad; oscuro y letra grande.
-- **Probar con una compañía sandbox de QuickBooks Online** (plan §2, «Cómo se verifica»): que importe el
-  CSV, y si deja asentar en «Undeposited Funds» desde un asiento de diario (si no, Efectivo debería
-  sugerir otra cuenta de caja).
+- ~~Probar con una compañía sandbox de QuickBooks Online~~ **Hecho el 1-nov**, ver abajo.
+
+### El sandbox de QuickBooks · 1 de noviembre, noche
+- Compañía «Sandbox Company US 00ba» (Plus, EE. UU.) de la cuenta de Intuit Developer de Iván, en
+  developer.intuit.com › Sandbox. No se instala nada: es QuickBooks Online en el navegador. Claude la
+  manejó con el Chrome de Playwright después de que Iván entrara con su cuenta.
+- **El importador NO crea cuentas ni clases**: el primer intento falló con «Class invalid» y «Line
+  Account invalid». Hay que encender Track classes, crear las clases y tener las cuentas escritas
+  igual, que es justo lo que dice la guía en PDF (pasos 1 y 2). Se crearon por CSV (Import data ›
+  Chart of Accounts) y a mano (Classes).
+- **Las 8 columnas se emparejan solas** (Class incluida) y la fecha M/D/YYYY.
+- **«Undeposited Funds» SÍ se puede usar en un asiento de diario**: Efectivo se queda como está.
+- **Octubre de la maqueta** (resumen, 14 renglones): «General Fund» del P&L by Class = ingresos
+  $53,383.00, gastos $6,918.87, neto $46,464.13, igual que el CSV.
+- **Dos fondos** (CSV sacado de `ExportadorQuickBooks` con una prueba temporal, ya quitada): noviembre
+  en resumen y diciembre en detalle, cada uno con diezmo, ofrenda, misiones ($620 a Misiones), eventos
+  sin cuenta, renta, un gasto de Misiones ($150), uno pendiente y un traspaso de $500. P&L by Class
+  nov–dic: General $2,300.00, Missions Fund $940.00 (2 × $1,150 y 2 × $470), lo pendiente fuera.
+  «·» y «→» en las descripciones entran bien.
+- **Encontrado y arreglado:** el número del traspaso en detalle (`TAMIO-T-2026-12-15-BFA4`, 23
+  caracteres) lo rechazó QuickBooks: «You cannot enter more than 21 characters in the doc_num field».
+  La vista previa decía «7 will be imported» y entraron 6: **el mes queda a medias y no se deshace**.
+  Ahora el día va sin guiones (`TAMIO-T-20261215-BFA4`, 21 justos); `ExportadorQuickBooks.largoNumero`
+  y la unitaria del traspaso lo comprueban (5/5). Subido a mano con el número nuevo: entró. Los folios
+  de movimientos son números que no reinician por año (`TAMIO-I-1043`): caben.
+- **No visto:** el Balance Sheet by Class (dónde queda el Checking de cada fondo tras el traspaso); el
+  Mac sin compilar con el arreglo (solo el iPhone, al correr las unitarias).
 - Después: presupuesto (P1–P8).
 
 ---

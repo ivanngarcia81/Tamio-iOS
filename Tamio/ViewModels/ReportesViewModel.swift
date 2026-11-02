@@ -184,6 +184,8 @@ enum ExportadorQuickBooks {
     static let sinCuentaGasto = "Uncategorized Expense"
     static let sinCuentaPago = "Uncategorized Asset"
     static let limite = 1000
+    /// El largo máximo del «Journal No.» en QuickBooks Online.
+    static let largoNumero = 21
 
     /// El `origen` de una categoría: con su tipo delante, porque «misiones» y
     /// «otro» existen como ingreso y como gasto, y van a cuentas distintas.
@@ -266,7 +268,11 @@ enum ExportadorQuickBooks {
             }
             if separarFondos {
                 for t in traspasos.sorted(by: { $0.fecha < $1.fecha }) {
-                    let asiento = "TAMIO-T-\(Fechas.claveDia(t.fecha))-\(t.id.prefix(4))"
+                    // El día sin guiones: QuickBooks no acepta más de 21
+                    // caracteres en el número, y con ellos eran 23 (el
+                    // sandbox lo rechazó y el resto del archivo sí entró).
+                    let dia = Fechas.claveDia(t.fecha).replacingOccurrences(of: "-", with: "")
+                    let asiento = "TAMIO-T-\(dia)-\(t.id.prefix(4))"
                     let desc = "Transfer \(nombreFondo(t.de)) → \(nombreFondo(t.a))"
                     out += [LineaQB(asiento: asiento, fecha: t.fecha, cuenta: banco, debito: t.monto, credito: 0,
                                     descripcion: desc, clase: clase(t.a)),
