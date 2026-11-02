@@ -233,8 +233,9 @@ migración («Ya lo corrí»); «Si» a commitear el código compartido y seguir
   Ahora el día va sin guiones (`TAMIO-T-20261215-BFA4`, 21 justos); `ExportadorQuickBooks.largoNumero`
   y la unitaria del traspaso lo comprueban (5/5). Subido a mano con el número nuevo: entró. Los folios
   de movimientos son números que no reinician por año (`TAMIO-I-1043`): caben.
-- **No visto:** el Balance Sheet by Class (dónde queda el Checking de cada fondo tras el traspaso); el
-  Mac sin compilar con el arreglo (solo el iPhone, al correr las unitarias).
+- **No visto:** el Balance Sheet by Class (dónde queda el Checking de cada fondo tras el traspaso).
+  Compilado: el iPhone (al correr las unitarias) y el Mac (`TamioMac` Debug, BUILD SUCCEEDED); en el Mac
+  no se exportó un CSV con el arreglo.
 - Después: presupuesto (P1–P8).
 
 ---
