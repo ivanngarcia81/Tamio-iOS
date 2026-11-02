@@ -22,9 +22,10 @@ sigamos».
 > reabierto sin «Copiar de…»; aprobar con solo «Cancelar» en el Mac; lo aprobado ya no se edita. En el
 > Mac, la fecha de Inicio y la de Captura rápida en el idioma de Tamio y la ventanita vacía era el
 > Autorrelleno de macOS. Pruebas nuevas: `PresupuestoContraElServidorTests` (con
-> `TEST_RUNNER_TAMIO_SERVIDOR=1`) y `PresupuestoServidorUITests`. **Siguiente, ya pedido por Iván:** el
-> selector de año en P1 del iPhone; el disparador del servidor contra editar lo aprobado (DDL para Iván);
-> borrar las seis filas de prueba del Registro; los otros cuatro `DatePicker` del Mac con `L.locale`.
+> `TEST_RUNNER_TAMIO_SERVIDOR=1`) y `PresupuestoServidorUITests`. Empujado en `87698f0`. Después: el año
+> desde el ⋯ de P1 del iPhone y los `DatePicker` del Mac con `L.locale`. La barrera del servidor
+> `20261102_lo_aprobado_no_se_edita.sql` APLICADA por Iván (prueba `supabase/pruebas/presupuesto-aprobado.sql`);
+> las seis filas de prueba del Registro, borradas.
 >
 > **Al 1-nov, noche: el sandbox de QuickBooks, probado.** Importa, cuadra al centavo por Class
 > con dos fondos, «Undeposited Funds» vale. Un arreglo (`e21dbb6`): el número del traspaso pasaba de 21

@@ -153,6 +153,7 @@ struct PantallaInformes: View {
             ), in: ...vm.rangoHasta, displayedComponents: .date)
                 .labelsHidden()
                 .datePickerStyle(.field)
+                .environment(\.locale, L.locale)  // si no, el formato del sistema
                 .fixedSize()
             Text(L.t("Hasta", "To")).font(.sistema(size: 12))
             DatePicker("", selection: Binding(
@@ -161,6 +162,7 @@ struct PantallaInformes: View {
             ), in: vm.rangoDesde..., displayedComponents: .date)
                 .labelsHidden()
                 .datePickerStyle(.field)
+                .environment(\.locale, L.locale)  // si no, el formato del sistema
                 .fixedSize()
             Spacer(minLength: 8)
             Text(L.t("Cada fecha limita a la otra, así que el rango nunca puede quedar al revés.",

@@ -276,6 +276,7 @@ struct FilaFecha: View {
                 RotuloFila(texto: rotulo)
                 DatePicker("", selection: $valor, displayedComponents: .date)
                     .labelsHidden()
+                    .environment(\.locale, L.locale)  // si no, el formato del sistema
                     .accessibilityLabel(rotulo)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -455,6 +456,7 @@ struct FilaFechaOpcional: View {
                 if conocida {
                     DatePicker("", selection: $valor, displayedComponents: .date)
                         .labelsHidden()
+                        .environment(\.locale, L.locale)  // si no, el formato del sistema
                         .accessibilityLabel(rotulo)
                 }
                 Spacer(minLength: 0)

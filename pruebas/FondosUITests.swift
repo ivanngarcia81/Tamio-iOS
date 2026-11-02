@@ -634,6 +634,29 @@ final class FondosUITests: XCTestCase {
         app.buttons["Cancelar"].firstMatch.tap(); sleep(2)
     }
 
+    /// Con el año de hoy creado, el ⋯ de P1 lleva a otro año (antes solo P5
+    /// tenía selector) y P5 devuelve al de hoy.
+    func testOtroAnioDesdeP1() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        lanzarConPresupuesto("aprobado")
+        abrirPresupuestoDesdeTesoreria()
+        let hoy = Calendar.current.component(.year, from: Date())
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        let anio = boton("Año")
+        XCTAssertTrue(anio.waitForExistence(timeout: 3), "### el ⋯ de P1 sin «Año»")
+        foto("anio-1-menu")
+        anio.tap(); sleep(1)
+        foto("anio-2-submenu")
+        app.buttons[String(hoy + 1)].firstMatch.tap(); sleep(3)
+        foto("anio-3-siguiente")
+        XCTAssertTrue(app.staticTexts["Aún no hay presupuesto para \(hoy + 1)"].waitForExistence(timeout: 5),
+                      "### elegir \(hoy + 1) en el ⋯ no llevó a su P5")
+        app.segmentedControls.firstMatch.buttons[String(hoy)].tap(); sleep(3)
+        foto("anio-4-de-vuelta")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Aprobado")).firstMatch.exists,
+                      "### al volver a \(hoy) no salió el aprobado")
+    }
+
     /// iPad apaisado: copiar desde P5 abre la tabla con el aviso y «Deshacer»;
     /// y reabierto, la barra ya no lleva «Copiar del año pasado».
     func testCopiarYDeshacerEnElIPad() throws {

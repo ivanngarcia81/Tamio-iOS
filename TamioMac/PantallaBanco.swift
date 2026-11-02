@@ -1643,7 +1643,7 @@ struct HojaCrearDesdeBanco: View {
                     HStack { TextField("", text: $filas[i].monto).labelsHidden(); insignia }
                 }
                 LabeledContent(L.t("Fecha:", "Date:")) {
-                    HStack { DatePicker("", selection: $filas[i].fecha, displayedComponents: .date).labelsHidden(); Spacer(); insignia }
+                    HStack { DatePicker("", selection: $filas[i].fecha, displayedComponents: .date).labelsHidden().environment(\.locale, L.locale); Spacer(); insignia }
                 }
                 LabeledContent(L.t("Descripción:", "Description:")) {
                     HStack { TextField("", text: $filas[i].descripcion).labelsHidden(); insignia }

@@ -85,7 +85,25 @@ archivos distintos; luego «Haz commit y empújalo y continúa con el 2 y el res
   presupuesto).
 - Para que Iván decida (no son fallos): el total de Gastos de P1/P7 suma las categorías sin línea («1013 %»
   en rojo con un presupuesto parcial); los gastos viejos sin fondo salen «Sin presupuesto» aparte; sin
-  ingresos sale «de $0.00 · 0 %».
+  ingresos sale «de $0.00 · 0 %». **El primero es lo que pide el diseño** (P1, nota 4: lo gastado en una
+  categoría sin línea «sale igual, con la pastilla "Sin presupuesto" y sin barra, y suma al total»).
+
+### Después (2-nov), tras commitear y empujar `87698f0`
+- **El año desde P1 del iPhone**: el selector solo estaba en P5; con el año de hoy creado no se llegaba al
+  siguiente. Ahora es un submenú «Año» en el ⋯ de P1 (el diseño no lo dibuja en P1; así la pantalla no
+  cambia), con el mismo año pasado/este/siguiente. `testOtroAnioDesdeP1` verde, y las cuatro del ⋯
+  (`…EnElIPhone`, `…OscuroLetraGrandeYReabrir`, `…ComoTesorero`, `testReabiertoSin…`) siguen verdes.
+- **Los otros cinco `DatePicker` del Mac con `L.locale`** (`FilaFecha` y la fecha opcional de `HojaMac`,
+  la fila del Banco y el rango de Informes). Compilado; el mismo cambio que se vio en Captura rápida, sin
+  ver pantalla por pantalla.
+- **La barrera de lo aprobado en el servidor**: `supabase/migrations/20261102_lo_aprobado_no_se_edita.sql`
+  y su prueba `supabase/pruebas/presupuesto-aprobado.sql` (9 casos). **APLICADA por Iván el 2-nov** (comprobado: disparador `a3_presupuesto_linea_no_toca_lo_aprobado` y su función en la base; la prueba no dejó restos).
+  No es un «si está aprobado, rechazar»: la cola sube por `creadoEn` y la operación del presupuesto
+  conserva la de cuando se empezó el año, así que aprobado sin conexión sube ANTES que las últimas líneas
+  tecleadas. Pasa la línea que coincide con `aprobado_lineas` y la baja de una que no está en la copia;
+  se rechaza (42501) lo que cambiaría lo aprobado. Iván corrió la prueba en el editor.
+- Las seis filas de prueba del Registro (2-nov 02:00–02:25 UTC): borradas por Iván en el editor (el
+  borrado por MCP pide su confirmación y caduca a los 2 minutos si no está delante).
 
 ---
 

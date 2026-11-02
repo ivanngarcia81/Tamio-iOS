@@ -1023,6 +1023,18 @@ struct PresupuestoIOS: View {
             if vm.presupuesto != nil && (!soloLectura || hayAprobado) {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
+                        // **El año, también con uno creado.** El selector solo
+                        // estaba en P5 (el año vacío): con 2026 hecho no había
+                        // forma de llegar a 2027 en el iPhone. El diseño no lo
+                        // dibuja en P1; aquí no cambia la pantalla.
+                        if !soloLectura {
+                            Picker(selection: $vm.anio) {
+                                ForEach(aniosElegibles, id: \.self) { Text(String($0)).tag($0) }
+                            } label: {
+                                Label(L.t("Año", "Year"), systemImage: "calendar")
+                            }
+                            .pickerStyle(.menu)
+                        }
                         if puedeEditar && !(vm.aprobado) {
                             Button { editar() } label: { Label(L.t("Editar", "Edit"), systemImage: "pencil") }
                         }
@@ -1045,6 +1057,7 @@ struct PresupuestoIOS: View {
         }
         .task { await vm.cargar(); await fondos.cargarSaldos(); await fondos.cargarActas() }
         .sincronizable { await vm.cargar() }
+        .onChange(of: vm.anio) { elegida = nil; Task { await vm.cargar() } }
         .navigationDestination(item: $abierta) { f in DetallePresupuestoIOS(fila: f, vista: vista) }
         // Al cerrar el editor la copia ya no se deshace (aquí y no en el
         // `onDisappear` del editor, que salta también al abrir un reparto).
@@ -1072,6 +1085,12 @@ struct PresupuestoIOS: View {
         if clase == .regular && !embebido { editandoEnPila = true } else { editando = true }
     }
 
+    /// El año pasado, este y el que viene, como el selector de P5 y el del Mac.
+    private var aniosElegibles: [Int] {
+        let hoy = Calendar.current.component(.year, from: Date())
+        return [hoy - 1, hoy, hoy + 1]
+    }
+
     private func verPDF() {
         let r = vm.resumen(vista)
         pdf = .init(hoja: PresupuestoHojaPDF(anio: vm.anio, periodo: vm.nombre(vista), resumen: r, estado: vm.estadoLegible,
@@ -1085,11 +1104,9 @@ struct PresupuestoIOS: View {
         ScrollView {
             VStack(spacing: 16) {
                 Picker(L.t("Año", "Year"), selection: $vm.anio) {
-                    let hoy = Calendar.current.component(.year, from: Date())
-                    ForEach([hoy - 1, hoy, hoy + 1], id: \.self) { Text(String($0)).tag($0) }
+                    ForEach(aniosElegibles, id: \.self) { Text(String($0)).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .onChange(of: vm.anio) { Task { await vm.cargar() } }
                 Image(systemName: "gauge.with.dots.needle.33percent").font(.system(size: 36)).foregroundStyle(.secondary)
                     .padding(.top, 40)
                 Text(L.t("Aún no hay presupuesto para \(String(vm.anio))", "There’s no budget for \(String(vm.anio)) yet"))
