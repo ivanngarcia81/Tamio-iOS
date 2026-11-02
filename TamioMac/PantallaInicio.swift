@@ -189,7 +189,9 @@ struct PantallaInicio: View {
     }
 
     private var subtituloDelDia: String {
-        let hoy = Date().formatted(.dateTime.weekday(.wide).day().month(.wide))
+        // **Con `L.locale`.** `formatted` a secas usa el idioma del sistema, y
+        // con el Mac en inglés y Tamio en español salía «Sunday, November 1».
+        let hoy = Date().formatted(.dateTime.weekday(.wide).day().month(.wide).locale(L.locale))
         guard let dias = d?.corteDias, dias > 0 else { return hoy }
         // Con un día, «en 1 días» salía el penúltimo día de cada mes.
         if dias == 1 { return L.t("\(hoy) · el mes cierra mañana", "\(hoy) · month closes tomorrow") }

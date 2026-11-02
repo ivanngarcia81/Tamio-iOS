@@ -104,6 +104,7 @@ struct CapturaRapida: View {
                             .monospacedDigit()
                             .foregroundStyle(centavos == nil ? .primary : tipo.tinta)
                             .focused($foco, equals: .importe)
+                            .sinAutorrelleno()
                     }
                     campo(L.t("Folio (automático)", "Folio (auto)")) {
                         Text(folio.isEmpty ? L.t("Se asigna al guardar", "Assigned on save")
@@ -134,6 +135,7 @@ struct CapturaRapida: View {
                                                : L.t("A quién se le pagó", "Who was paid")))
                             .textFieldStyle(.roundedBorder)
                             .focused($foco, equals: .quien)
+                            .sinAutorrelleno()
                     }
                 }
                 if fondos.hayFondos {
@@ -161,8 +163,11 @@ struct CapturaRapida: View {
                         .labelsHidden()
                     }
                     campo(L.t("Fecha", "Date")) {
+                        // Con `L.locale`: a secas toma el formato del sistema y,
+                        // con el Mac en inglés y Tamio en español, salía «11/ 1/2026».
                         DatePicker("", selection: $fecha, displayedComponents: .date)
                             .labelsHidden()
+                            .environment(\.locale, L.locale)
                     }
                 }
             }
@@ -175,6 +180,7 @@ struct CapturaRapida: View {
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(2...4)
                     .focused($foco, equals: .nota)
+                    .sinAutorrelleno()
             }
 
             if !importe.isEmpty && centavos == nil {
@@ -425,5 +431,23 @@ struct CapturaRapida: View {
                 foco = .importe
             }
         }
+    }
+}
+
+private extension View {
+    /// **Sin el Autorrelleno del sistema.** Al abrir la ventana salía, pegada
+    /// bajo el Importe, una ventanita vacía de 226×110: el panel de
+    /// Autorrelleno de macOS (`NSAutoFillHeuristicController`, una
+    /// `SPRoundedWindow` de SafariPlatformSupport con la lista en otro
+    /// proceso). Con la casilla sin tipo de contenido AppKit adivina qué se
+    /// escribe y abre el panel aunque no tenga nada que ofrecer; también salía
+    /// en Aportante y en Nota al darles el foco.
+    ///
+    /// Un tipo propio le dice que la casilla no es de contactos, claves ni
+    /// tarjetas, y el panel ya no se abre. Medido al abrir la ventana: sin él
+    /// salía cada vez; con él, ninguna. `.textContentType(nil)` no sirve: nil
+    /// es lo que ya tenía.
+    func sinAutorrelleno() -> some View {
+        textContentType(NSTextContentType(rawValue: "church.tamio.sinAutorrelleno"))
     }
 }

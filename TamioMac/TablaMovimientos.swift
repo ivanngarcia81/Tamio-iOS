@@ -952,6 +952,7 @@ struct PantallaPresupuestoMac: View {
     @Binding var seleccion: String?
 
     @Environment(EstadoVentana.self) private var estado
+    @Environment(\.undoManager) private var deshacer
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     @State private var vm = PresupuestoViewModel.compartido
     @State private var fondos = FondosViewModel.compartido
@@ -980,6 +981,9 @@ struct PantallaPresupuestoMac: View {
         .onChange(of: vm.anio) { Task { await vm.cargar() } }
         .onChange(of: estado.presupuestoCategoria) { elegirPedida() }
         .onChange(of: vm.presupuesto == nil) { _, vacio in if vacio { estado.editandoPresupuesto = false } }
+        // Aprobado (aquí o en otro aparato, al sincronizar), el editor se cierra:
+        // aprobado ya no se edita sin reabrir.
+        .onChange(of: vm.aprobado) { _, aprobado in if aprobado { estado.editandoPresupuesto = false } }
         .sheet(isPresented: $estado.pidiendoAprobarPresupuesto) { HojaAprobarPresupuestoMac() }
         .sheet(isPresented: $estado.pidiendoPDFPresupuesto) {
             VistaPreviaPresupuestoMac(
@@ -1029,9 +1033,13 @@ struct PantallaPresupuestoMac: View {
             Spacer(minLength: 8)
             if vm.presupuesto != nil {
                 if estado.editandoPresupuesto {
-                    if vm.puedeCopiar {
+                    // Reabierto, no: es el de este año ya aprobado, y copiar el
+                    // del año pasado encima lo pisaría (repaso del 1-nov).
+                    if vm.puedeCopiar && !vm.reabierto {
                         Button(L.t("Copiar de \(String(vm.anio - 1))…", "Copy from \(String(vm.anio - 1))…")) { estado.pidiendoCopiarPresupuesto = true }
-                            .popover(isPresented: $estado.pidiendoCopiarPresupuesto, arrowEdge: .bottom) { CopiarPresupuestoMac {} }
+                            .popover(isPresented: $estado.pidiendoCopiarPresupuesto, arrowEdge: .bottom) {
+                                CopiarPresupuestoMac(deshacer: deshacer) {}
+                            }
                     }
                     Button(L.t("Aprobar…", "Approve…")) { estado.pidiendoAprobarPresupuesto = true }
                         .disabled(!esAdmin || vm.lineas.isEmpty).help(ayudaAdmin)
@@ -1244,6 +1252,7 @@ struct PantallaPresupuestoMac: View {
 struct PresupuestoVacioMac: View {
     @Environment(EstadoVentana.self) private var estado
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @Environment(\.undoManager) private var deshacer
     @State private var vm = PresupuestoViewModel.compartido
     @State private var copiando = false
 
@@ -1269,7 +1278,7 @@ struct PresupuestoVacioMac: View {
                         }
                         .buttonStyle(.borderedProminent).tint(Paleta.brand).controlTamio(.large)
                         .popover(isPresented: $copiando, arrowEdge: .bottom) {
-                            CopiarPresupuestoMac { estado.editandoPresupuesto = true }
+                            CopiarPresupuestoMac(deshacer: deshacer) { estado.editandoPresupuesto = true }
                         }
                     }
                 }
@@ -1298,12 +1307,14 @@ struct EditorPresupuestoMac: View {
     @State private var vm = PresupuestoViewModel.compartido
     @State private var fondos = FondosViewModel.compartido
     @State private var repartiendo: LineaPresupuesto?
+    @Environment(\.undoManager) private var deshacer
 
     private var ingresos: Centavos { vm.lineas.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual } }
     private var gastos: Centavos { vm.lineas.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual } }
 
     private func cambio(_ ahora: Centavos, _ antes: Centavos) -> String? {
-        guard antes > 0 else { return nil }
+        // Sin montos (en blanco, o tras deshacer la copia) decía «−100 % sobre 2025».
+        guard antes > 0, ahora > 0 else { return nil }
         let p = Int(((Double(ahora) / Double(antes) - 1) * 100).rounded())
         return L.t("\(p >= 0 ? "+" : "")\(p) % sobre \(String(vm.anio - 1))", "\(p >= 0 ? "+" : "")\(p)% over \(String(vm.anio - 1))")
     }
@@ -1324,6 +1335,7 @@ struct EditorPresupuestoMac: View {
                            valor: Money.fmt(abs(ingresos - gastos)), color: ingresos >= gastos ? .primary : Paleta.negativo,
                            detalle: L.t("Ingresos − gastos", "Income − expenses")),
                 ])
+                if let c = vm.copiaDeshacible { avisoCopia(c) }
                 if vm.reabierto {
                     Label(L.t("Reabierto: mientras lo editas, todo se compara con el aprobado.",
                               "Reopened: while you edit it, everything is compared with the approved one."), systemImage: "lock.open")
@@ -1348,6 +1360,27 @@ struct EditorPresupuestoMac: View {
         .background(Color.suelo)
         .task { await vm.cargarAnterior(); await fondos.cargarSaldos() }
         .sheet(item: $repartiendo) { HojaRepartoMac(linea: $0) }
+        // «Listo» cierra el editor: la copia ya no se deshace, ni con ⌘Z.
+        .onDisappear { vm.olvidarCopia(); deshacer?.removeAllActions(withTarget: vm) }
+    }
+
+    /// **«Copiado de lo presupuestado en 2026, +5 %. Deshacer»**: el aviso del
+    /// editor del iPhone también aquí, con el ⌘Z que promete el popover (P3).
+    private func avisoCopia(_ c: PresupuestoViewModel.CopiaDeshacible) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "doc.on.doc").foregroundStyle(Paleta.brand)
+            Text(c.descripcion)
+            Button(L.t("Deshacer", "Undo")) {
+                deshacer?.removeAllActions(withTarget: vm)
+                Task { try? await vm.deshacerCopia(c.id) }
+            }
+            .buttonStyle(.link)
+            Text("⌘Z").foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+        .font(.sistema(size: 12.5))
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .background(Paleta.brandFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private var cabecera: some View {
@@ -1569,15 +1602,21 @@ struct HojaRepartoMac: View {
 /// **«Copiar del año pasado…» en el Mac** (P3 nota 6): un popover con lo
 /// presupuestado o lo real proyectado, el ajuste y la vista previa.
 struct CopiarPresupuestoMac: View {
+    /// El de la VENTANA, que lo pasa quien abre el popover: el del popover
+    /// muere con él, y el ⌘Z que promete la nota tiene que vivir en la ventana.
+    let deshacer: UndoManager?
     let alTerminar: () -> Void
     @Environment(\.dismiss) private var cerrar
     @State private var vm = PresupuestoViewModel.compartido
     @State private var loReal = false
     @State private var ajuste: Double = 0
+    /// Encendido de entrada, como lo dibuja el diseño.
+    @State private var redondear = true
 
     private var vista: [LineaPresupuesto] {
         CalculadoraPresupuesto.copiar(desdePresupuesto: loReal ? nil : vm.lineasAnteriores,
-                                      movimientosDelAnio: vm.movimientos, anio: vm.anio - 1, ajuste: ajuste)
+                                      movimientosDelAnio: vm.movimientos, anio: vm.anio - 1, ajuste: ajuste,
+                                      redondear: redondear)
     }
 
     private func suma(_ ls: [LineaPresupuesto], _ ingreso: Bool) -> Centavos {
@@ -1607,17 +1646,28 @@ struct CopiarPresupuestoMac: View {
                          "Income \(Money.fmt(suma(base, true))) → \(Money.fmt(suma(v, true)))"))
             }
             .font(.sistema(size: 12)).monospacedDigit()
-            if !vm.lineas.isEmpty {
-                Text(L.t("Reemplaza los montos de \(String(vm.anio)) que ya escribiste.",
-                         "Replaces the \(String(vm.anio)) amounts you already wrote."))
-                    .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
-            }
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            Toggle(L.t("Redondear a $10", "Round to $10"), isOn: $redondear).toggleStyle(.checkbox)
+            Text(vm.lineas.isEmpty
+                 ? L.t("Se puede deshacer con ⌘Z.", "You can undo it with ⌘Z.")
+                 : L.t("Reemplaza los montos de \(String(vm.anio)) que ya escribiste. Se puede deshacer con ⌘Z.",
+                       "Replaces the \(String(vm.anio)) amounts you already wrote. You can undo it with ⌘Z."))
+                .font(.sistema(size: 11.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button(L.t("Cancelar", "Cancel")) { cerrar() }.keyboardShortcut(.cancelAction)
                 Button {
                     Task {
-                        try? await vm.copiar(de: vm.anio - 1, loReal: loReal, ajuste: ajuste)
+                        try? await vm.copiar(de: vm.anio - 1, loReal: loReal, ajuste: ajuste, redondear: redondear)
+                        if let c = vm.copiaDeshacible, let deshacer {
+                            let vm = vm
+                            deshacer.registerUndo(withTarget: vm) { _ in
+                                Task { @MainActor in try? await vm.deshacerCopia(c.id) }
+                            }
+                            deshacer.setActionName(L.t("Copiar de \(String(vm.anio - 1))", "Copy from \(String(vm.anio - 1))"))
+                        }
                         cerrar()
                         alTerminar()
                     }
@@ -1648,7 +1698,7 @@ struct HojaAprobarPresupuestoMac: View {
         HojaMac(titulo: L.t("Aprobar presupuesto \(String(vm.anio))", "Approve the \(String(vm.anio)) budget"),
                 rotuloGuardar: L.t("Aprobar", "Approve"),
                 faltan: (sesion?.perfil.rol ?? .administrador) == .administrador ? [] : [L.t("ser administrador", "being the administrator")],
-                intentoGuardar: false, alGuardar: aprobar) {
+                intentoGuardar: false, alGuardar: aprobar, cerrarArriba: false) {
             SeccionHoja(titulo: L.t("RESUMEN", "SUMMARY")) {
                 fila(L.t("Ingresos", "Income"), Money.fmt(vm.lineas.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual }))
                 fila(L.t("Gastos", "Expenses"), Money.fmt(vm.lineas.filter { !$0.esIngreso }.reduce(0) { $0 + $1.montoAnual }))

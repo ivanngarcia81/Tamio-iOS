@@ -45,6 +45,11 @@ struct HojaMac<C: View>: View {
     /// Devolver `false` es lo que hace una hoja a la que le faltan campos: se
     /// queda abierta enseñando el aviso.
     let alGuardar: () -> Bool
+    /// El «Cerrar» de la cabecera. Apagado en las hojas cuyo diseño dibuja una
+    /// sola forma de salir (P4, aprobar el presupuesto): con «Cerrar» arriba y
+    /// «Cancelar» abajo había dos botones para lo mismo. Queda «Cancelar», que
+    /// es el que lleva el Esc.
+    var cerrarArriba = true
     @ViewBuilder let contenido: () -> C
 
     @Environment(\.dismiss) private var cerrar
@@ -76,10 +81,12 @@ struct HojaMac<C: View>: View {
             Text(titulo)
                 .font(.sistema(size: 13.5, weight: .semibold))
             Spacer(minLength: 0)
-            Button(L.t("Cerrar", "Close")) { cerrar() }
-                .buttonStyle(.plain)
-                .font(.sistema(size: 12.5))
-                .foregroundStyle(Paleta.enlace)
+            if cerrarArriba {
+                Button(L.t("Cerrar", "Close")) { cerrar() }
+                    .buttonStyle(.plain)
+                    .font(.sistema(size: 12.5))
+                    .foregroundStyle(Paleta.enlace)
+            }
         }
         .padding(.horizontal, 16)
         .frame(height: Letra.pt(46))

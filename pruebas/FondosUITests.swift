@@ -409,7 +409,9 @@ final class FondosUITests: XCTestCase {
         let aprobar = app.buttons.matching(NSPredicate(format: "label == %@", "Aprobar")).firstMatch
         bajarHasta(aprobar)
         aprobar.tap(); sleep(3)
-        app.navigationBars.buttons.firstMatch.tap(); sleep(3)
+        // Aprobado, el editor se cierra solo (antes había que volver a mano y
+        // mientras tanto seguía editable).
+        XCTAssertFalse(app.buttons["Categoría"].exists, "### aprobado y el editor del iPad sigue abierto")
         foto("pres-ipad-7b-aprobado")
         boton("Inicio").tap(); sleep(3)
         foto("pres-ipad-8-inicio")
@@ -538,5 +540,152 @@ final class FondosUITests: XCTestCase {
             foto("sec-4-menu")
             XCTAssertFalse(boton("Reabrir").exists || boton("Aprobar").exists, "### la secretaria ve Aprobar/Reabrir")
         }
+    }
+
+    // MARK: - P3: «Redondear a $10», «Deshacer» la copia, y lo reabierto sin «Copiar de»
+
+    private var aviso: XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Copiado de")).firstMatch
+    }
+
+    /// Los montos del año que se ven, como texto («$1,230.00»).
+    private func montos() -> [String] {
+        app.textFields.allElementsBoundByIndex.map { ($0.value as? String) ?? "" }.filter { $0.hasPrefix("$") }
+    }
+
+    /// En la hoja de copiar: el ajuste, la casilla y «Copiar».
+    private func copiarEnLaHoja(subir: Int, redondear: Bool = true, foto nombre: String? = nil) {
+        let casilla = app.switches.matching(NSPredicate(format: "label == %@", "Redondear a $10")).firstMatch
+        XCTAssertTrue(casilla.waitForExistence(timeout: 5), "### la hoja de copiar sin «Redondear a $10»")
+        XCTAssertEqual(casilla.value as? String, "1", "### «Redondear a $10» no viene encendido")
+        if !redondear { casilla.switches.firstMatch.tap(); sleep(1) }
+        let mas = app.steppers.firstMatch.buttons.element(boundBy: 1)
+        for _ in 0..<subir { mas.tap() }
+        if let nombre { foto(nombre) }
+        app.buttons.matching(NSPredicate(format: "label == %@", "Copiar")).firstMatch.tap(); sleep(3)
+    }
+
+    /// iPhone: copiar +5 % redondeado, deshacer, copiar otra vez, copiar
+    /// encima (reemplaza, no duplica) y deshacer esa, que devuelve lo de antes.
+    func testCopiarRedondearYDeshacerEnElIPhone() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        lanzarConPresupuesto("anterior")
+        abrirPresupuestoDesdeTesoreria()
+        boton("Copiar de").tap(); sleep(2)
+        copiarEnLaHoja(subir: 5, foto: "cop-1-hoja")
+        foto("cop-2-copiado")
+        XCTAssertTrue(aviso.waitForExistence(timeout: 5), "### tras copiar no sale el aviso «Copiado de…»")
+        XCTAssertEqual(aviso.label, "Copiado de lo presupuestado en \(Calendar.current.component(.year, from: Date()) - 1), +5 %.")
+        let primera = montos()
+        XCTAssertFalse(primera.isEmpty, "### el editor sin montos tras copiar")
+        for m in primera { XCTAssertTrue(m.hasSuffix("0.00"), "### «\(m)» no está redondeado a $10") }
+
+        app.buttons["Deshacer"].firstMatch.tap(); sleep(2)
+        foto("cop-3-deshecho")
+        XCTAssertFalse(aviso.exists, "### el aviso sigue tras deshacer")
+        XCTAssertTrue(montos().isEmpty, "### deshacer no quitó las líneas copiadas: \(montos())")
+
+        // Desde el ⋯ del editor, sin ajuste ni redondeo: los montos del año pasado tal cual.
+        app.buttons["Más acciones"].firstMatch.tap(); sleep(1)
+        boton("Copiar de").tap(); sleep(2)
+        copiarEnLaHoja(subir: 0, redondear: false)
+        let base = montos()
+        XCTAssertEqual(base.count, primera.count, "### la segunda copia no trajo las mismas líneas")
+        // Encima, +10 %: reemplaza los montos, no agrega líneas.
+        app.buttons["Más acciones"].firstMatch.tap(); sleep(1)
+        boton("Copiar de").tap(); sleep(2)
+        foto("cop-4-hoja-encima")
+        copiarEnLaHoja(subir: 10)
+        foto("cop-5-encima")
+        XCTAssertEqual(montos().count, base.count, "### copiar encima duplicó líneas: \(montos())")
+        XCTAssertNotEqual(montos(), base, "### copiar encima no cambió los montos")
+        XCTAssertTrue(aviso.label.contains("+10"), "### el aviso no dice +10 %: \(aviso.label)")
+        app.buttons["Deshacer"].firstMatch.tap(); sleep(2)
+        foto("cop-6-deshecho-encima")
+        // La lista es perezosa: sin el aviso caben más filas, así que se
+        // comparan las que se ven en las dos.
+        let despues = montos(), n = min(despues.count, base.count)
+        XCTAssertGreaterThan(n, 3)
+        XCTAssertEqual(Array(despues.prefix(n)), Array(base.prefix(n)), "### deshacer no devolvió los montos de antes de copiar encima")
+        XCTAssertFalse(aviso.exists, "### el aviso sigue tras deshacer")
+        app.buttons["Cerrar"].firstMatch.tap(); sleep(2)
+    }
+
+    /// Reabierto, el editor ya no ofrece «Copiar de…»; y la hoja de aprobar
+    /// tiene una sola salida, «Cancelar» (P4).
+    func testReabiertoSinCopiarYAprobarConUnaSalida() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        lanzarConPresupuesto("aprobado")
+        abrirPresupuestoDesdeTesoreria()
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        boton("Reabrir").tap(); sleep(1)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Reabrir")).firstMatch.tap(); sleep(3)
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        boton("Editar").tap(); sleep(3)
+        foto("reab-1-editor")
+        XCTAssertFalse(app.buttons["Más acciones"].exists, "### el editor reabierto sigue con el ⋯ de «Copiar de…»")
+        XCTAssertFalse(boton("Copiar de").exists, "### el editor reabierto ofrece «Copiar de…»")
+        app.buttons["Cerrar"].firstMatch.tap(); sleep(2)
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        boton("Aprobar").tap(); sleep(2)
+        foto("reab-2-aprobar")
+        XCTAssertTrue(app.buttons["Cancelar"].exists, "### la hoja de aprobar sin «Cancelar»")
+        XCTAssertFalse(app.buttons["Cerrar"].exists, "### la hoja de aprobar tiene «Cerrar» además de «Cancelar»")
+        app.buttons["Cancelar"].firstMatch.tap(); sleep(2)
+    }
+
+    /// iPad apaisado: copiar desde P5 abre la tabla con el aviso y «Deshacer»;
+    /// y reabierto, la barra ya no lleva «Copiar del año pasado».
+    func testCopiarYDeshacerEnElIPad() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "solo iPad")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        lanzarConPresupuesto("anterior")
+        XCTAssertTrue(boton("Inicio").waitForExistence(timeout: 30))
+        let fila = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Presupuesto")).allElementsBoundByIndex
+            .first { $0.frame.minX < 200 }
+        fila?.tap(); sleep(3)
+        boton("Copiar de").tap(); sleep(2)
+        copiarEnLaHoja(subir: 5, foto: "cop-ipad-1-hoja")
+        foto("cop-ipad-2-copiado")
+        XCTAssertTrue(aviso.waitForExistence(timeout: 5), "### el iPad sin el aviso «Copiado de…»")
+        XCTAssertTrue(boton("Copiar del año pasado").exists, "### la tabla del iPad sin «Copiar del año pasado»")
+        let copiados = montos()
+        XCTAssertFalse(copiados.isEmpty)
+        for m in copiados { XCTAssertTrue(m.hasSuffix("0.00"), "### «\(m)» no está redondeado a $10") }
+        app.buttons["Deshacer"].firstMatch.tap(); sleep(2)
+        foto("cop-ipad-3-deshecho")
+        XCTAssertFalse(aviso.exists, "### el aviso sigue tras deshacer")
+        XCTAssertTrue(montos().isEmpty, "### deshacer no quitó las líneas copiadas: \(montos())")
+    }
+
+    func testReabiertoSinCopiarEnElIPad() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "solo iPad")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        lanzarConPresupuesto("aprobado")
+        XCTAssertTrue(boton("Inicio").waitForExistence(timeout: 30))
+        let fila = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Presupuesto")).allElementsBoundByIndex
+            .first { $0.frame.minX < 200 }
+        fila?.tap(); sleep(3)
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        boton("Reabrir").tap(); sleep(1)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Reabrir")).firstMatch.tap(); sleep(3)
+        app.buttons["Más"].firstMatch.tap(); sleep(1)
+        boton("Editar").tap(); sleep(3)
+        foto("reab-ipad-1-editor")
+        XCTAssertFalse(boton("Copiar del año pasado").exists, "### el editor reabierto del iPad ofrece «Copiar del año pasado»")
+        boton("Aprobar").tap(); sleep(2)
+        foto("reab-ipad-2-aprobar")
+        XCTAssertTrue(app.buttons["Cancelar"].exists, "### la hoja de aprobar sin «Cancelar»")
+        XCTAssertFalse(app.buttons["Cerrar"].exists, "### la hoja de aprobar tiene «Cerrar» además de «Cancelar»")
+        // Aprobar desde la barra del editor: se cierra y vuelve a P1, sin
+        // dejar editar lo aprobado.
+        let aprobar = app.buttons.matching(NSPredicate(format: "label == %@", "Aprobar")).firstMatch
+        bajarHasta(aprobar)
+        aprobar.tap(); sleep(3)
+        foto("reab-ipad-3-aprobado")
+        XCTAssertFalse(app.buttons["Categoría"].exists, "### aprobado y el editor del iPad sigue abierto")
+        XCTAssertFalse(app.textFields.firstMatch.exists, "### aprobado y quedan campos editables")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Aprobado")).firstMatch.exists,
+                      "### tras aprobar, P1 no dice «Aprobado»")
     }
 }

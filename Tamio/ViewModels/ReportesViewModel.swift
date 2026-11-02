@@ -824,10 +824,18 @@ enum CalculadoraPresupuesto {
 
     /// **«Copiar de 2026…»** (P3 nota 6): lo presupuestado ese año, o lo real
     /// (aprobado), proyectado al año entero si aún no cierra; con el ajuste
-    /// en % para todo.
+    /// en % para todo y, si se pide, **redondeado a $10** (la casilla del
+    /// popover): con +5 % salen montos como $6,723.45 que nadie aprueba así.
     static func copiar(desdePresupuesto previas: [LineaPresupuesto]?, movimientosDelAnio: [Movimiento],
-                       anio: Int, ajuste: Double, hoy: Date = Date(), cal: Calendar = .current) -> [LineaPresupuesto] {
-        func ajustar(_ c: Centavos) -> Centavos { Centavos((Double(c) * (1 + ajuste / 100)).rounded()) }
+                       anio: Int, ajuste: Double, redondear: Bool = false,
+                       hoy: Date = Date(), cal: Calendar = .current) -> [LineaPresupuesto] {
+        // A $10 = 1.000 centavos, al más cercano. El año y cada mes a mano se
+        // redondean por separado y lo que no cuadre va a diciembre, que así
+        // también queda en decenas.
+        func ajustar(_ c: Centavos) -> Centavos {
+            let a = Centavos((Double(c) * (1 + ajuste / 100)).rounded())
+            return redondear ? Centavos((Double(a) / 1_000).rounded()) * 1_000 : a
+        }
         if let previas {
             return previas.enumerated().map { i, l in
                 LineaPresupuesto(tipo: l.tipoMovimiento, categoria: l.categoria, fondo: l.fondo,
@@ -1064,9 +1072,31 @@ final class PresupuestoViewModel {
         _ = try await asegurar()
     }
 
-    /// «Copiar de 2026…»: lo presupuestado o lo real, con el ajuste en %.
-    func copiar(de anterior: Int, loReal: Bool, ajuste: Double) async throws {
+    /// **Lo que hace falta para deshacer la última copia** (P3: «Copiado de lo
+    /// presupuestado en 2026, +5 %. Deshacer» en el iPhone y el iPad; ⌘Z en el
+    /// Mac). Solo lo que la copia tocó: lo que se agregó después a mano no se
+    /// pierde al deshacer.
+    struct CopiaDeshacible: Equatable {
+        let id = UUID()
+        let anio: Int
+        /// «Copiado de lo presupuestado en 2026, +5 %.»
+        let descripcion: String
+        /// Las líneas que la copia pisó, como estaban antes.
+        let pisadas: [LineaPresupuesto]
+        /// Las que la copia creó: deshacer las quita.
+        let creadas: [String]
+    }
+    private var copiaHecha: CopiaDeshacible?
+    /// La copia que se puede deshacer, si es de este año.
+    var copiaDeshacible: CopiaDeshacible? { copiaHecha?.anio == anio ? copiaHecha : nil }
+
+    /// «Copiar de 2026…»: lo presupuestado o lo real, con el ajuste en % y el
+    /// redondeo a $10. **Reemplaza** los montos de las categorías que ya
+    /// tenían línea («Reemplaza los montos de 2027 que ya escribiste», P3):
+    /// antes las sumaba como líneas nuevas y la categoría salía dos veces.
+    func copiar(de anterior: Int, loReal: Bool, ajuste: Double, redondear: Bool = false) async throws {
         try SoloLectura.comprobar()
+        guard !aprobado else { return }
         let previas: [LineaPresupuesto]?
         if loReal {
             previas = nil
@@ -1077,15 +1107,62 @@ final class PresupuestoViewModel {
             previas = []
         }
         let nuevas = CalculadoraPresupuesto.copiar(desdePresupuesto: previas, movimientosDelAnio: movimientos,
-                                                   anio: anterior, ajuste: ajuste)
+                                                   anio: anterior, ajuste: ajuste, redondear: redondear)
         let p = try await asegurar()
-        for l in nuevas { try await repo.guardar(l, en: p.id) }
+        var libres = lineas
+        var pisadas: [LineaPresupuesto] = []
+        var creadas: [String] = []
+        func misma(_ a: LineaPresupuesto, _ b: LineaPresupuesto) -> Bool {
+            a.tipo == b.tipo && Catalogos.categoriaGuardable(a.categoria) == Catalogos.categoriaGuardable(b.categoria)
+        }
+        for var l in nuevas {
+            // Primero la del mismo fondo; si no, la de la misma categoría, que
+            // conserva el fondo que se le eligió a mano.
+            if let i = libres.firstIndex(where: { misma($0, l) && $0.fondo == l.fondo })
+                ?? libres.firstIndex(where: { misma($0, l) }) {
+                let vieja = libres.remove(at: i)
+                l.id = vieja.id
+                l.orden = vieja.orden
+                l.fondo = l.fondo ?? vieja.fondo
+                pisadas.append(vieja)
+            } else {
+                l.orden = lineas.count + creadas.count
+                creadas.append(l.id)
+            }
+            try await repo.guardar(l, en: p.id)
+        }
+        let fuente = loReal ? L.t("Copiado de lo real de \(String(anterior))", "Copied from \(String(anterior)) actuals")
+                            : L.t("Copiado de lo presupuestado en \(String(anterior))", "Copied from the \(String(anterior)) budget")
+        let pct = ajuste == 0 ? "" : ", \(ajuste > 0 ? "+" : "")\(Int(ajuste))" + L.t(" %", "%")
+        copiaHecha = CopiaDeshacible(anio: anio, descripcion: fuente + pct + ".", pisadas: pisadas, creadas: creadas)
         await cargar()
     }
 
+    /// **Deshacer la copia**: quita lo que creó y devuelve lo que pisó como
+    /// estaba. Con `id`, solo si sigue siendo esa copia (el ⌘Z del Mac puede
+    /// llegar tarde, cuando ya hubo otra o se aprobó).
+    func deshacerCopia(_ id: UUID? = nil) async throws {
+        guard let c = copiaDeshacible, id == nil || c.id == id, let p = presupuesto, !aprobado else { return }
+        try SoloLectura.comprobar()
+        copiaHecha = nil
+        for l in c.creadas { try await repo.eliminar(linea: l) }
+        for l in c.pisadas { try await repo.guardar(l, en: p.id) }
+        await cargar()
+    }
+
+    /// Al cerrar el editor la copia ya no se deshace: el aviso no volvería
+    /// a salir y no se sabría qué deshace.
+    func olvidarCopia() { copiaHecha = nil }
+
     /// Guarda una línea (se guarda sola, como borrador: P3 nota 1).
+    ///
+    /// **Aprobado no se edita** (P4): si llega una escritura con el
+    /// presupuesto ya aprobado —el editor del iPad se quedaba abierto tras
+    /// aprobar, o el guardado de 700 ms de un campo llega tarde—, no hace nada.
+    /// Cambiarlo pide reabrirlo, que queda en el Registro.
     func guardar(_ l: LineaPresupuesto) async throws {
         try SoloLectura.comprobar()
+        guard !aprobado else { return }
         let p = try await asegurar()
         try await repo.guardar(l, en: p.id)
         await cargar()
@@ -1093,6 +1170,7 @@ final class PresupuestoViewModel {
 
     func eliminar(_ l: LineaPresupuesto) async throws {
         try SoloLectura.comprobar()
+        guard !aprobado else { return }
         try await repo.eliminar(linea: l.id)
         await cargar()
     }
@@ -1114,6 +1192,7 @@ final class PresupuestoViewModel {
         p.aprobadoPor = quien.isEmpty ? nil : quien
         p.aprobadoLineas = lineas
         try await repo.guardar(p)
+        copiaHecha = nil
         await cargar()
     }
 
@@ -1124,6 +1203,7 @@ final class PresupuestoViewModel {
         guard var p = presupuesto else { return }
         p.estado = .borrador
         try await repo.guardar(p)
+        copiaHecha = nil
         await anotarSuceso(.presupuestoReabierto, ["anio": String(p.anio), "aprobadoEn": p.aprobadoEn ?? ""])
         await cargar()
     }

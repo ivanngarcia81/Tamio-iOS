@@ -1046,11 +1046,13 @@ struct PresupuestoIOS: View {
         .task { await vm.cargar(); await fondos.cargarSaldos(); await fondos.cargarActas() }
         .sincronizable { await vm.cargar() }
         .navigationDestination(item: $abierta) { f in DetallePresupuestoIOS(fila: f, vista: vista) }
-        .sheet(isPresented: $editando, onDismiss: { Task { await vm.cargar() } }) { EditorPresupuestoIOS() }
+        // Al cerrar el editor la copia ya no se deshace (aquí y no en el
+        // `onDisappear` del editor, que salta también al abrir un reparto).
+        .sheet(isPresented: $editando, onDismiss: { vm.olvidarCopia(); Task { await vm.cargar() } }) { EditorPresupuestoIOS() }
         .sheet(isPresented: $aprobando) { AprobarPresupuestoIOS() }
         .sheet(isPresented: $copiando) { CopiarPresupuestoIOS { editar() } }
         .navigationDestination(isPresented: $editandoEnPila) { EditorPresupuestoIPad() }
-        .onChange(of: editandoEnPila) { _, abierto in if !abierto { Task { await vm.cargar() } } }
+        .onChange(of: editandoEnPila) { _, abierto in if !abierto { vm.olvidarCopia(); Task { await vm.cargar() } } }
         .sheet(item: $pdf) { PresupuestoPDFSheet(pedido: $0) }
         .confirmationDialog(L.t("¿Reabrir el presupuesto \(String(vm.anio))?", "Reopen the \(String(vm.anio)) budget?"),
                             isPresented: $preguntandoReabrir, titleVisibility: .visible) {
@@ -1398,6 +1400,9 @@ struct EditorPresupuestoIOS: View {
 
     private var contenido: some View {
             List {
+                if let c = vm.copiaDeshacible {
+                    Section { AvisoCopiaIOS(copia: c) }.listRowBackground(Paleta.brandFill)
+                }
                 if vm.reabierto {
                     Section {
                         Label(L.t("Reabierto: mientras lo editas, todo se compara con el aprobado.",
@@ -1418,16 +1423,25 @@ struct EditorPresupuestoIOS: View {
                         Button { cerrar() } label: { Image(systemName: "xmark") }.accessibilityLabel(L.t("Cerrar", "Close"))
                     }
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button { copiando = true } label: {
-                            Label(L.t("Copiar de \(String(vm.anio - 1))…", "Copy from \(String(vm.anio - 1))…"), systemImage: "doc.on.doc")
-                        }
-                    } label: { Image(systemName: "ellipsis") }
+                // Reabierto, no: es el presupuesto de este año que ya se aprobó,
+                // y copiar el del año pasado encima lo pisaría.
+                if vm.puedeCopiar && !vm.reabierto {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            Button { copiando = true } label: {
+                                Label(L.t("Copiar de \(String(vm.anio - 1))…", "Copy from \(String(vm.anio - 1))…"), systemImage: "doc.on.doc")
+                            }
+                        } label: { Image(systemName: "ellipsis") }
+                        .accessibilityLabel(L.t("Más acciones", "More actions"))
+                    }
                 }
             }
             .navigationDestination(item: $repartiendo) { l in RepartoIOS(linea: l) }
             .sheet(isPresented: $copiando) { CopiarPresupuestoIOS {} }
+            // Si se aprueba en otro aparato mientras está abierto (llega al
+            // sincronizar), se cierra: aprobado ya no se edita. En la pila del
+            // iPad lo cierra `EditorPresupuestoIPad`.
+            .onChange(of: vm.aprobado) { _, aprobado in if aprobado && !enPila { cerrar() } }
     }
 
     private func seccion(_ tipo: TipoMovimiento, _ titulo: String) -> some View {
@@ -1548,6 +1562,10 @@ private struct FilaEditorIOS: View {
                 }
         }
         .onAppear { texto = linea.montoAnual == 0 ? "" : Money.fmt(linea.montoAnual) }
+        // Copiar sobre una línea que ya estaba, o deshacer la copia, le cambia
+        // el monto sin rehacer la fila: sin esto el campo enseñaba el de antes
+        // y, al soltarlo, lo volvía a guardar encima.
+        .onChange(of: linea.montoAnual) { _, c in if !enfocado { texto = c == 0 ? "" : Money.fmt(c) } }
     }
 
     private func guardar() {
@@ -1556,6 +1574,23 @@ private struct FilaEditorIOS: View {
         var l = linea
         l.montoAnual = c
         Task { try? await vm.guardar(l) }
+    }
+}
+
+/// **«Copiado de lo presupuestado en 2026, +5 %. Deshacer»** (P3, el aviso
+/// verde de arriba del editor): vuelve a como estaba antes de copiar.
+struct AvisoCopiaIOS: View {
+    let copia: PresupuestoViewModel.CopiaDeshacible
+    @State private var vm = PresupuestoViewModel.compartido
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "doc.on.doc").foregroundStyle(Paleta.brand)
+            Text(copia.descripcion).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+            Button(L.t("Deshacer", "Undo")) { Task { try? await vm.deshacerCopia(copia.id) } }
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Paleta.brand)
+                .buttonStyle(.borderless).fixedSize()
+        }
     }
 }
 
@@ -1666,10 +1701,13 @@ struct CopiarPresupuestoIOS: View {
     @State private var vm = PresupuestoViewModel.compartido
     @State private var loReal = false
     @State private var ajuste: Double = 0
+    /// Encendido de entrada, como lo dibuja el diseño.
+    @State private var redondear = true
 
     private var vista: [LineaPresupuesto] {
         CalculadoraPresupuesto.copiar(desdePresupuesto: loReal ? nil : vm.lineasAnteriores,
-                                      movimientosDelAnio: vm.movimientos, anio: vm.anio - 1, ajuste: ajuste)
+                                      movimientosDelAnio: vm.movimientos, anio: vm.anio - 1, ajuste: ajuste,
+                                      redondear: redondear)
     }
 
     var body: some View {
@@ -1687,6 +1725,7 @@ struct CopiarPresupuestoIOS: View {
                         LabeledContent(L.t("Ajuste para todo", "Adjust everything"),
                                        value: "\(ajuste >= 0 ? "+" : "")\(Int(ajuste)) %")
                     }
+                    Toggle(L.t("Redondear a $10", "Round to $10"), isOn: $redondear)
                 }
                 Section {
                     let v = vista
@@ -1694,9 +1733,15 @@ struct CopiarPresupuestoIOS: View {
                     LabeledContent(L.t("Ingresos", "Income"), value: Money.fmt(v.filter(\.esIngreso).reduce(0) { $0 + $1.montoAnual }))
                     LabeledContent(L.t("Categorías", "Categories"), value: "\(v.count)")
                 } header: { Text(L.t("Quedaría así", "It would look like this")).textCase(nil) } footer: {
-                    if loReal {
-                        Text(L.t("Lo real es lo aprobado; si el año no ha cerrado, se proyecta al año entero.",
-                                 "Actual is what was approved; if the year hasn’t closed, it’s projected to the full year."))
+                    VStack(alignment: .leading, spacing: 6) {
+                        if loReal {
+                            Text(L.t("Lo real es lo aprobado; si el año no ha cerrado, se proyecta al año entero.",
+                                     "Actual is what was approved; if the year hasn’t closed, it’s projected to the full year."))
+                        }
+                        Text(vm.lineas.isEmpty
+                             ? L.t("Se puede deshacer.", "You can undo it.")
+                             : L.t("Reemplaza los montos de \(String(vm.anio)) que ya escribiste. Se puede deshacer.",
+                                   "Replaces the \(String(vm.anio)) amounts you already wrote. You can undo it."))
                     }
                 }
             }
@@ -1707,7 +1752,7 @@ struct CopiarPresupuestoIOS: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L.t("Copiar", "Copy")) {
                         Task {
-                            try? await vm.copiar(de: vm.anio - 1, loReal: loReal, ajuste: ajuste)
+                            try? await vm.copiar(de: vm.anio - 1, loReal: loReal, ajuste: ajuste, redondear: redondear)
                             cerrar()
                             alTerminar()
                         }
@@ -1788,7 +1833,7 @@ struct AprobarPresupuestoIOS: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { cerrar() } label: { Image(systemName: "xmark") }.accessibilityLabel(L.t("Cerrar", "Close"))
+                    Button { cerrar() } label: { Image(systemName: "xmark") }.accessibilityLabel(L.t("Cancelar", "Cancel"))
                 }
             }
             .task {
@@ -1893,6 +1938,7 @@ struct TarjetaPresupuestoInicio<Enlace: View>: View {
 /// iPhone.
 struct EditorPresupuestoIPad: View {
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @Environment(\.dismiss) private var cerrar
     @State private var vm = PresupuestoViewModel.compartido
     @State private var fondos = FondosViewModel.compartido
     @State private var copiando = false
@@ -1916,6 +1962,10 @@ struct EditorPresupuestoIPad: View {
         .sheet(isPresented: $copiando) { CopiarPresupuestoIOS {} }
         .sheet(isPresented: $aprobando) { AprobarPresupuestoIOS() }
         .task { await vm.cargarAnterior() }
+        // **Aprobado, el editor se cierra** (vuelve a P1): se quedaba abierto,
+        // con «Aprobar…» encendido y las cifras editables sin reabrir, y P1
+        // comparaba contra la cifra nueva sin pasar por el Registro.
+        .onChange(of: vm.aprobado) { _, aprobado in if aprobado { cerrar() } }
     }
 
     @ToolbarContentBuilder
@@ -1923,7 +1973,9 @@ struct EditorPresupuestoIPad: View {
         ToolbarItemGroup(placement: .primaryAction) {
             // Con texto, como el diseño: en la barra del iPad un `Label` se
             // queda en el icono solo, y «+» no dice que agrega una categoría.
-            Button(L.t("Copiar del año pasado", "Copy last year")) { copiando = true }
+            if vm.puedeCopiar && !vm.reabierto {
+                Button(L.t("Copiar del año pasado", "Copy last year")) { copiando = true }
+            }
             Menu {
                 Section(L.t("Gastos", "Expenses")) { botonesAgregar(.gasto) }
                 Section(L.t("Ingresos", "Income")) { botonesAgregar(.ingreso) }
@@ -1961,6 +2013,11 @@ struct EditorPresupuestoIPad: View {
                     totalTarjeta(L.t("Gastos \(String(vm.anio))", "\(String(vm.anio)) expenses"), gastos, color: .primary)
                     totalTarjeta(ingresos >= gastos ? L.t("Sobra", "Left over") : L.t("Falta", "Short"), abs(ingresos - gastos),
                                  color: ingresos >= gastos ? .primary : Paleta.negativo)
+                }
+                if let c = vm.copiaDeshacible {
+                    AvisoCopiaIOS(copia: c)
+                        .padding(.horizontal, 14).padding(.vertical, 12)
+                        .background(Paleta.brandFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 if vm.reabierto {
                     Label(L.t("Reabierto: mientras lo editas, todo se compara con el aprobado.",

@@ -549,6 +549,14 @@ struct OfflinePresupuestoRepository: PresupuestoRepository {
             try OfflineMovimientosRepository.encolarOtra(db, entidad: "presupuesto", id: p.id,
                                                          operacion: vivo == nil ? .crear : .actualizar)
         }
+        // **Aprobar, reabrir o empezar el año sube en el momento**, con las
+        // líneas que esperaban en la cola. En el iPhone y el iPad la cola solo
+        // sale al arrancar o al volver al frente: el 1-nov, aprobado desde la
+        // pantalla contra la Iglesia de prueba, seguía sin llegar al servidor
+        // un minuto después, y la secretaria no lo veía en Reportes. Como la
+        // segunda firma del corte (`DepositosViewModel.subirYa`). Las líneas
+        // no lo hacen: se guardan solas al teclear.
+        Task { await MotorSincronizacion.compartido.sincronizar() }
     }
 
     func guardar(_ l: LineaPresupuesto, en presupuesto: String) async throws {

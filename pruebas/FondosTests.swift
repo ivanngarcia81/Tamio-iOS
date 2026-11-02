@@ -399,6 +399,28 @@ final class PresupuestoTests: XCTestCase {
         XCTAssertFalse(copia[0].mesesDescuadrados, "### el redondeo va a diciembre")
     }
 
+    /// «Redondear a $10» (P3): el año y cada mes a mano en decenas, y lo que
+    /// no cuadre a diciembre, que también queda en decenas. Apagado, como antes.
+    func testCopiarRedondeaADiez() {
+        let igual = LineaPresupuesto(tipo: .gasto, categoria: "renta", montoAnual: 6_403_17)
+        var aMano = LineaPresupuesto(tipo: .gasto, categoria: "mantenimiento", montoAnual: 4_986_60)
+        aMano.meses = Array(repeating: 415_55, count: 12)
+        let c = CalculadoraPresupuesto.copiar(desdePresupuesto: [igual, aMano], movimientosDelAnio: [], anio: 2026,
+                                              ajuste: 5, redondear: true)
+        XCTAssertEqual(c[0].montoAnual, 6_720_00, "### 6,403.17 × 1.05 = 6,723.33 → 6,720")
+        XCTAssertNil(c[0].meses)
+        XCTAssertEqual(c[1].montoAnual, 5_240_00, "### 4,986.60 × 1.05 = 5,235.93 → 5,240")
+        XCTAssertTrue((c[1].meses ?? []).allSatisfy { $0 % 1_000 == 0 }, "### algún mes no quedó en decenas: \(c[1].meses ?? [])")
+        XCTAssertFalse(c[1].mesesDescuadrados, "### los meses redondeados no suman el año")
+        let sin = CalculadoraPresupuesto.copiar(desdePresupuesto: [igual], movimientosDelAnio: [], anio: 2026, ajuste: 5)
+        XCTAssertEqual(sin[0].montoAnual, 6_723_33, "### sin la casilla no se redondea")
+
+        let movs = [mov(.gasto, 1_234_56, dia(2026, 3, 1), categoria: "renta")]
+        let reales = CalculadoraPresupuesto.copiar(desdePresupuesto: nil, movimientosDelAnio: movs, anio: 2026,
+                                                   ajuste: 0, redondear: true, hoy: dia(2027, 1, 5))
+        XCTAssertEqual(reales[0].montoAnual, 1_230_00, "### lo real del año cerrado, redondeado")
+    }
+
     /// P8: un aviso por categoría y mes que se pasó, y «Enterado» lo quita.
     func testElAvisoDePresupuesto() {
         let lineas = [LineaPresupuesto(tipo: .gasto, categoria: "mantenimiento", montoAnual: 4_800_00)]
