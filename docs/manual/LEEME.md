@@ -40,6 +40,27 @@ el texto se escribe sobre el PDF publicado con PyMuPDF, con Helvetica Neue sacad
 Después: comparar el texto de todas las páginas con el publicado (solo deben cambiar las
 tocadas), mirar las páginas renderizadas y publicar como arriba.
 
+## Capítulos nuevos, con fuentes de verdad (3-nov)
+
+Fondos (18), Presupuesto (19) y Exportar a QuickBooks (20) no cabían en los huecos, así que
+se escribieron **en HTML dentro de `capitulos_nuevos.py`**, que es su fuente: Chrome sin
+interfaz los imprime con la maqueta medida sobre el PDF publicado y el guion los pega antes de
+Preguntas frecuentes (que pasa a ser la 21), rehace el índice a 21 filas, pone «Lo que la
+iglesia dona» al pie de la página 12 y cambia el número de la última. Ninguna página vieja se
+mueve. Pasos:
+
+1. Capturas: `docs/manual/capturar.sh telefono testManualCapitulosNuevos es` (y `en`); pasarlas
+   a JPEG de 644×1400 (`sips -s format jpeg -z 1400 644`), como las del resto del manual.
+2. `python capitulos_nuevos.py <fuentes HN> <capturas> <PDF publicado> <salida> es|en`, con
+   PyMuPDF y fontTools en un entorno aparte (HN.ttf y HN-Bold.ttf de la colección del sistema).
+   **Siempre sobre el de 35 páginas** (Tamio-app `pages` en `9cf7ad7`: `git -C ~/Desktop/Tamio-app show
+   9cf7ad7:docs/manual/Tamio-Manual-de-uso.pdf > viejo.pdf`), no sobre uno ya parchado: el guion
+   lo comprueba (busca «CAPÍTULO 18» en la última).
+3. Comparar el texto de las páginas 1–34 con el publicado (solo cambian la 2 y la 12), mirar
+   las páginas renderizadas y publicar como arriba.
+
+Para un capítulo nuevo más, lo mismo: una página HTML más en `paginas_es`/`paginas_en`.
+
 ## Reglas del manual
 
 - **No dice dónde se paga** (3.1.3(f), `docs/APP-STORE.md`): la app lo abre, y cuenta como

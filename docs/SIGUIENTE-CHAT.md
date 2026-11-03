@@ -16,7 +16,18 @@ sigamos».
 
 > **Resumen corto del chat del 22 al 25-oct:** `docs/RESUMEN-CHAT-22-AL-25-OCT.md`.
 >
-> **Al 2-nov, noche (último): tres agentes a la vez** (§0.-64). El presupuesto y los fondos contra
+> **Al 3-nov (último): el manual con Fondos, Presupuesto y QuickBooks** (§0.-66): 41 páginas ES/EN en
+> Tamio-app `docs/manual/`, SIN COMMITEAR NI PUBLICAR (lo empuja Iván). Y un fallo de la 1.1.0 en el
+> iPhone: en Reportes, con fondos, «Exportar para QuickBooks…» quedaba debajo de la barra de pestañas
+> sin forma de llegar; arreglado en `Tamio/Views/ReportesView.swift` (SIN COMMITEAR), va en la siguiente.
+>
+> **Al 2-nov, más noche: las versiones 1.1.0 (2026110201), SUBIDAS por Iván el 3-nov** (§0.-65).
+> iOS en `~/Desktop/Tamio-ipa/Tamio.ipa`, Mac en `~/Desktop/Tamio-mac/Tamio.pkg` y el DMG notarizado en
+> `~/Desktop/Tamio-mac/subir/Tamio_universal.dmg`, todo de `507c450`; las 1.0.10/1.0.9 en
+> `anterior-2026102701`. What's New ES/EN en §0.-65. iOS y Mac SUBIDAS a la tienda por Iván el 3-nov. El DMG ya está PUBLICADO (3-nov, SHA comprobado desde `releases/latest`). **Siguiente build > 2026110201.**
+> Después: (b) el manual con fondos, presupuesto, QuickBooks y los donativos; (c) limpiar la Iglesia de prueba.
+>
+> **Al 2-nov, noche: tres agentes a la vez** (§0.-64). El presupuesto y los fondos contra
 > Supabase, VISTOS (suben, bajan, grupos por fondo) y un arreglo: aprobar sube en el momento.
 > «Redondear a $10» y «Deshacer» de la copia en los tres aparatos; copiar ya no duplica líneas; el
 > reabierto sin «Copiar de…»; aprobar con solo «Cancelar» en el Mac; lo aprobado ya no se edita. En el

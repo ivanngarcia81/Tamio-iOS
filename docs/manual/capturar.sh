@@ -45,6 +45,10 @@ parchar("Tamio/Views/RootView.swift",
 parchar("Tamio/Support/SesionSupabase.swift",
         'Perfil(nombre: "Iván García", correo: "ig07644@gmail.com",',
         'Perfil(nombre: "Abel Ramos", correo: "pastor@newlifechurch.org",')
+# El tesorero de la iglesia de ejemplo también se llama como Iván, y firma los
+# papeles (el comprobante de donativo entregado, 3-nov): otro nombre en la copia.
+parchar("Tamio/Data/ConfiguracionIglesiaRepository.swift",
+        'tesoreroNombre: "Iván García",', 'tesoreroNombre: "Samuel Ortiz",')
 # Las pruebas del manual, pegadas al final de CapturasTienda (cierran su llave).
 extra = pathlib.Path(sys.argv[2]).read_text()
 extra = extra[extra.index("    // MARK: - Manual"):]
