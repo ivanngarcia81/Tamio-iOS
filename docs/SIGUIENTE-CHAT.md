@@ -38,6 +38,12 @@ sigamos».
 > (solo USD). Instalado todo en el iPhone, el iPad y el Mac. P1 sin ingresos y P2 sin línea, VISTOS en simulador
 > (iPhone y iPad). **El Mac que se instala se compila con el `Tamio.xcodeproj` del repo**, nunca con uno
 > regenerado por `xcodegen`: sale SIN icono (§0.-64, 2-nov).
+> **Estado al cerrar el 2-nov:** TODO EMPUJADO hasta `7daed06`; la Debug de `7daed06` instalada en el
+> iPhone, el iPad y el Mac (con icono). Nada pendiente de Iván en el SQL. **Siguiente, a elegir:**
+> (a) versiones nuevas para la tienda (iOS > 1.0.10 y Mac > 1.0.9, build > 2026102701): fondos,
+> presupuesto, QuickBooks y los donativos no están en ninguna publicada; (b) el comprobante de donativo
+> entregado y la frase del IRS en el manual (tamio.church/manual); (c) limpiar en la Iglesia de prueba las
+> lápidas y las filas de `registro` de las corridas (no estorban).
 >
 > **Al 1-nov, noche: el sandbox de QuickBooks, probado.** Importa, cuadra al centavo por Class
 > con dos fondos, «Undeposited Funds» vale. Un arreglo (`e21dbb6`): el número del traspaso pasaba de 21
