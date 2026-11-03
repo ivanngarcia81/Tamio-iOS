@@ -191,6 +191,13 @@ archivos distintos; luego «Haz commit y empújalo y continúa con el 2 y el res
   - Visto: el comprobante en el iPhone (`testComprobanteDeDonativoEntregado`, maqueta en español) y en el
     Mac (maqueta, inglés). `PapelesDeDonativosTests` 2/2 (leen el texto del PDF: la frase del IRS en USD
     y no en MXN; los datos del comprobante y la letra). Instalado en el iPhone, el iPad y el Mac.
+- **El icono del Mac en blanco** (Iván, 2-nov): lo causé yo. Las Debug del Mac de ese día se compilaron
+  en una copia con `xcodegen generate`, y `Tamio/AppIcon.icon` (Icon Composer) está añadido A MANO al
+  `.pbxproj` en los dos targets pero `project.yml` no lo lista para `TamioMac` (el target iOS lo coge por su
+  carpeta): el `.app` salía sin `AppIcon.icns` ni `CFBundleIconName`. **Para instalar el Mac: copia del repo
+  CON `Tamio.xcodeproj` y sin `xcodegen`**; comprobar `Contents/Resources/AppIcon.icns` antes del `ditto`.
+  `xcodegen` en copia, solo para las pruebas. Reinstalado así (`ca1a110`): el icono vuelve (visto con
+  `NSWorkspace.icon(forFile:)`, tras `lsregister -f` y reiniciar el Dock). El iPhone y el iPad no se afectan.
 
 ---
 

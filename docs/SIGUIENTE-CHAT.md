@@ -36,7 +36,8 @@ sigamos».
 > vistos) y las tres decisiones de P1/P7 hechas (§0.-64). Y los papeles de los donativos: el
 > comprobante de donativo ENTREGADO desde un gasto (tres aparatos) y la frase del IRS en la constancia
 > (solo USD). Instalado todo en el iPhone, el iPad y el Mac. **Siguiente:** ver P1 sin ingresos y P2 sin
-> línea en pantalla; el icono del Mac en blanco al instalar (Iván, 2-nov).
+> línea en pantalla. **El Mac que se instala se compila con el `Tamio.xcodeproj` del repo**, nunca con uno
+> regenerado por `xcodegen`: sale SIN icono (§0.-64, 2-nov).
 >
 > **Al 1-nov, noche: el sandbox de QuickBooks, probado.** Importa, cuadra al centavo por Class
 > con dos fondos, «Undeposited Funds» vale. Un arreglo (`e21dbb6`): el número del traspaso pasaba de 21
