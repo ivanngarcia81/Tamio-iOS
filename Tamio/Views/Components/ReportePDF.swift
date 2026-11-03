@@ -655,6 +655,43 @@ struct SaldosFondoPDFSheet: View {
     }
 }
 
+/// **La vista previa del comprobante de donativo entregado** (Iván, 2-nov):
+/// una hoja, con «Compartir» para imprimirla o mandarla.
+struct DonativoEntregadoPDFSheet: View {
+    let hoja: DonativoEntregadoHojaPDF
+    @Environment(\.dismiss) private var dismiss
+    @State private var pdfURL: URL?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                HojaCartaEscalada { hoja }
+                    .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+                    .padding(Esp.panel)
+            }
+            .background(Color(.systemGroupedBackground))
+            .scrollEdgeEffectStyle(.soft, for: .all)
+            .navigationTitle(L.t("Donativo entregado", "Donation given"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.t("Cerrar", "Close")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if let pdfURL {
+                        ShareLink(item: pdfURL) {
+                            Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up")
+                        }
+                        .tint(Paleta.brand)
+                    }
+                }
+            }
+        }
+        .onAppear { pdfURL = PDFExport.render(hoja, nombre: DonativoEntregadoHojaPDF.nombreArchivo(hoja.m)) }
+        .hojaDocumento()
+    }
+}
+
 /// **La vista previa del PDF del presupuesto** (P6), contra lo real o en
 /// propuesta: la hoja ya armada entra hecha, porque las dos vienen de sitios
 /// distintos (P1, Reportes y P4).

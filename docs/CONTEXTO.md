@@ -174,6 +174,23 @@ archivos distintos; luego «Haz commit y empújalo y continúa con el 2 y el res
     `TablaMovimientos`. Visto en el Mac (maqueta, «Start blank»); en el iPhone NO visto en pantalla.
   - Unitarias de presupuesto, fondos y QuickBooks verdes (`PresupuestoTests` 22/22); `FondosUITests`
     9 verdes y las 4 de iPad saltadas en el iPhone 17.
+- **Los papeles de los donativos (Iván, 2-nov, noche):**
+  - **Comprobante de donativo entregado** (la iglesia DA una ayuda): `DonativoEntregadoHojaPDF` en
+    `PiezasPDF` (compartida). Sale de un gasto: membrete, «hace constar que el … entregó a … la cantidad
+    de $X (con letra)», tabla (a quién, importe, concepto, forma, fondo, ID fiscal si hay, folio), las
+    firmas de Ajustes y una raya «Recibí: …». Se imprime, firma quien recibe y la foto se adjunta al
+    gasto. iPhone/iPad: Compartir de un GASTO pasa a menú («Compartir resumen» / «Comprobante de
+    donativo entregado…») → `DonativoEntregadoPDFSheet` (`ReportePDF.swift`). Mac: botón al pie del
+    inspector del gasto (`BotonDonativoMac`, `InspectorTamio.swift`) con vista previa, «Abrir PDF» y
+    Compartir. Con letra en español apocopa: «un peso», «veintiún dólares».
+  - **La constancia anual con la frase del IRS** (Pub. 1771, donativos de $250 o más): «No goods or
+    services were provided … other than intangible religious benefits». Solo si la iglesia está en USD.
+  - **P2 de una categoría sin línea**: «Sin presupuesto» en vez de «de $0.00 presupuestados» y sin el
+    «Se pasó» rojo; en la tabla del iPad, Presupuesto y Diferencia con «—». El Mac ya decía «No budget».
+    NO visto en pantalla.
+  - Visto: el comprobante en el iPhone (`testComprobanteDeDonativoEntregado`, maqueta en español) y en el
+    Mac (maqueta, inglés). `PapelesDeDonativosTests` 2/2 (leen el texto del PDF: la frase del IRS en USD
+    y no en MXN; los datos del comprobante y la letra). Instalado en el iPhone, el iPad y el Mac.
 
 ---
 

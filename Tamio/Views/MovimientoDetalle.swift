@@ -43,6 +43,8 @@ struct MovimientoDetalle: View {
     /// aprobaciones…), ya bajado a la base.
     @State private var eventos: [EventoMovimiento] = []
     @State private var fondos = FondosViewModel.compartido
+    /// El comprobante de donativo entregado (Iván, 2-nov), solo en gastos.
+    @State private var viendoDonativo = false
 
     /// «Fondo general» o el nombre del fondo, con «(restringido)» si lo es.
     /// Solo sale si la iglesia separa fondos (F3 nota 9).
@@ -79,6 +81,11 @@ struct MovimientoDetalle: View {
         // Una edición se apunta en el servidor y baja en la vuelta siguiente:
         // sin esto, la ficha abierta no la enseñaba hasta volver a entrar.
         .onChange(of: MotorSincronizacion.compartido.ultimaSincronizacion) { cargarRecorrido() }
+        .sheet(isPresented: $viendoDonativo) {
+            DonativoEntregadoPDFSheet(hoja: DonativoEntregadoHojaPDF(
+                m: m, iglesia: ConfiguracionIglesiaViewModel.compartido.config,
+                fondo: m.fondo == nil ? nil : fondos.fondo(m.fondo)?.nombre))
+        }
         .elegirComprobante(isPresented: $mostrarImportador) { resultado in
             // **Se sube, no solo se apunta el nombre.** Se guardaba
             // `lastPathComponent` sin subir nada al almacén, así que el
@@ -247,11 +254,30 @@ struct MovimientoDetalle: View {
         abriendoComprobante = false
     }
 
+    /// En un gasto, compartir abre un menú: el resumen de siempre o el
+    /// comprobante de donativo entregado, para cuando la iglesia dio una ayuda
+    /// y quien la recibe tiene que firmar que la recibió.
+    @ViewBuilder
     private var botonCompartir: some View {
-        ShareLink(item: textoCompartir) {
-            etiquetaAccion(L.t("Compartir", "Share"), icono: "square.and.arrow.up")
+        if m.tipo == .gasto {
+            Menu {
+                ShareLink(item: textoCompartir) {
+                    Label(L.t("Compartir resumen", "Share summary"), systemImage: "text.alignleft")
+                }
+                Button { viendoDonativo = true } label: {
+                    Label(L.t("Comprobante de donativo entregado…", "Receipt for a donation given…"),
+                          systemImage: "doc.text")
+                }
+            } label: {
+                etiquetaAccion(L.t("Compartir", "Share"), icono: "square.and.arrow.up")
+            }
+            .tint(Color.secondary)
+        } else {
+            ShareLink(item: textoCompartir) {
+                etiquetaAccion(L.t("Compartir", "Share"), icono: "square.and.arrow.up")
+            }
+            .tint(Color.secondary)
         }
-        .tint(Color.secondary)
     }
 
     /// Editar va en `.glass` con el verde de marca, no en `.borderedProminent`:

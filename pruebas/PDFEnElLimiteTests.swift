@@ -1,5 +1,6 @@
 import XCTest
 import PDFKit
+import SwiftUI
 @testable import Tamio
 
 /// **Z3: los PDF en el límite.** Sin tocar desde que existen.
@@ -299,5 +300,60 @@ final class PDFEnElLimiteTests: XCTestCase {
         XCTAssertTrue(t.contains("Ana Lucía Torres Menchaca"),
                       "la constancia no lleva el nombre de quien aportó")
         print("QA-LIMITE-CONSTANCIA: \(m.paginas) páginas, \(m.bytes) bytes")
+    }
+}
+
+/// **Los papeles de los donativos** (Iván, 2-nov): la constancia anual con la
+/// frase del IRS en las iglesias en dólares, y el comprobante del donativo que
+/// la iglesia entrega. Se lee el TEXTO del PDF, que es lo que se imprime.
+final class PapelesDeDonativosTests: XCTestCase {
+
+    @MainActor
+    private func texto(_ vista: some View, _ nombre: String) throws -> String {
+        let u = try XCTUnwrap(PDFExport.render(vista, nombre: nombre))
+        let doc = try XCTUnwrap(PDFDocument(url: u))
+        return (0..<doc.pageCount).map { doc.page(at: $0)?.string ?? "" }.joined(separator: "\n")
+            .replacingOccurrences(of: "\n", with: " ")
+    }
+
+    private func iglesia(_ moneda: String) -> ConfiguracionIglesia {
+        var c = ConfiguracionIglesia()
+        c.nombre = "Iglesia de las pruebas"; c.moneda = moneda
+        return c
+    }
+
+    @MainActor
+    func testLaConstanciaLlevaLaFraseDelIRSSoloEnDolares() throws {
+        let a = Aportante(id: "a1", nombre: "María", estado: .activo, rol: "diezmo",
+                          miembroDesde: "2018", telefono: "", correo: "", nacimiento: "",
+                          direccion: "", estadoCivil: "", idFiscal: "", congregaDesde: "2016",
+                          frecuencia: .mensual,
+                          aportes: [Aporte(id: "ap1", concepto: "Diezmo", fecha: Date(), monto: 300_00)],
+                          familia: [])
+        let frase = L.t("salvo beneficios religiosos intangibles", "other than intangible religious benefits")
+        let usd = try texto(ConstanciaHojaPDF(aportante: a, aportes: a.aportes, anio: 2026, iglesia: iglesia("USD")), "qa-constancia-usd")
+        XCTAssertTrue(usd.contains(frase), "### la constancia en dólares no trae la frase del IRS: \(usd)")
+        let mxn = try texto(ConstanciaHojaPDF(aportante: a, aportes: a.aportes, anio: 2026, iglesia: iglesia("MXN")), "qa-constancia-mxn")
+        XCTAssertFalse(mxn.contains(frase), "### la frase del IRS salió en una iglesia en pesos")
+    }
+
+    @MainActor
+    func testElComprobanteDelDonativoEntregado() throws {
+        var m = Movimiento(id: "g1", tipo: .gasto, categoria: "benevolencia", persona: nil, folio: "77",
+                           metodo: "Cheque", monto: 1_500_50, hora: "10:00", fecha: Date(),
+                           registradoPor: "Prueba", miembro: nil, categoriaCompleta: "benevolencia",
+                           nota: "Ayuda por el incendio", sinDepositar: false, comprobante: nil, auditoria: [],
+                           estadoRevision: .aprobado)
+        m.pagadoA = "Familia Pérez"
+        let t = try texto(DonativoEntregadoHojaPDF(m: m, iglesia: iglesia("USD"), fondo: "Benevolencia"), "qa-donativo")
+        print("QA-DONATIVO: \(t)")
+        for esperado in ["Familia Pérez", Money.fmt(1_500_50), "Ayuda por el incendio", "77", "Benevolencia",
+                         L.t("Recibí", "Received by"), L.t("50/100", "50/100")] {
+            XCTAssertTrue(t.contains(esperado), "### falta «\(esperado)» en el comprobante")
+        }
+        XCTAssertEqual(DonativoEntregadoHojaPDF.conLetra(1_500_50, moneda: "USD"),
+                       L.t("mil quinientos dólares 50/100", "one thousand five hundred dollars and 50/100"))
+        XCTAssertEqual(DonativoEntregadoHojaPDF.conLetra(1_00, moneda: "MXN"), L.t("un peso 00/100", "one peso and 00/100"))
+        XCTAssertEqual(DonativoEntregadoHojaPDF.conLetra(21_00, moneda: "USD"), L.t("veintiún dólares 00/100", "twenty-one dollars and 00/100"))
     }
 }

@@ -1323,11 +1323,14 @@ struct DetallePresupuestoIOS: View {
                          + " · \(fondos.nombre(fila.fondo)) · \(String(vm.anio))")
                         .font(.caption).foregroundStyle(.secondary)
                     AmountText(cents: anual.r, size: 32)
-                    Text(L.t("de \(Money.fmt(anual.p)) presupuestados", "of \(Money.fmt(anual.p)) budgeted"))
+                    // **Sin línea, sin comparación** (Iván, 2-nov): decía «de $0.00
+                    // presupuestados» y «Se pasó» en rojo por todo lo gastado.
+                    Text(anual.p > 0 ? L.t("de \(Money.fmt(anual.p)) presupuestados", "of \(Money.fmt(anual.p)) budgeted")
+                                     : L.t("Sin presupuesto", "No budget"))
                         .font(.subheadline).foregroundStyle(.secondary)
                     let est = CalculadoraPresupuesto.estado(ingreso: fila.tipo == .ingreso, presupuestado: anual.p,
                                                             real: anual.r, fraccion: vm.fraccionDelAnio)
-                    if est == .sePaso || est == .cerca || est == .porEncima {
+                    if anual.p > 0 && (est == .sePaso || est == .cerca || est == .porEncima) {
                         Label(est == .sePaso ? L.t("Se pasó \(Money.fmt(anual.r - anual.p)) en el año", "Over by \(Money.fmt(anual.r - anual.p)) this year")
                               : est == .porEncima ? L.t("Por encima \(Money.fmt(anual.r - anual.p)) en el año", "Above by \(Money.fmt(anual.r - anual.p)) this year")
                               : L.t("Ya va en \(Int((Double(anual.r) / Double(max(anual.p, 1)) * 100).rounded())) % y el año no cierra", "Already at \(Int((Double(anual.r) / Double(max(anual.p, 1)) * 100).rounded()))% before the year ends"),
@@ -1381,11 +1384,14 @@ struct DetallePresupuestoIOS: View {
         ForEach(meses, id: \.mes) { m in
             let futuro = vm.anio > (hoy.year ?? 0) || (vm.anio == hoy.year && m.mes > (hoy.month ?? 12))
             let dif = m.presupuestado - m.real
+            let sin = anual.p == 0
             renglonMes(Calendar.current.date(from: DateComponents(year: vm.anio, month: m.mes)).map { L.mesSuelto($0).capitalized } ?? "",
-                       Money.fmt(m.presupuestado), futuro ? "—" : Money.fmt(m.real), futuro ? "—" : Money.saldo(dif),
-                       rojo: !futuro && dif < 0 && fila.tipo == .gasto)
+                       sin ? "—" : Money.fmt(m.presupuestado), futuro ? "—" : Money.fmt(m.real),
+                       futuro || sin ? "—" : Money.saldo(dif),
+                       rojo: !futuro && !sin && dif < 0 && fila.tipo == .gasto)
         }
-        renglonMes(L.t("Año", "Year"), Money.fmt(anual.p), Money.fmt(anual.r), Money.saldo(anual.p - anual.r), negrita: true)
+        renglonMes(L.t("Año", "Year"), anual.p == 0 ? "—" : Money.fmt(anual.p), Money.fmt(anual.r),
+                   anual.p == 0 ? "—" : Money.saldo(anual.p - anual.r), negrita: true)
     }
 
     private func renglonMes(_ a: String, _ b: String, _ c: String, _ d: String,

@@ -25,6 +25,42 @@ final class FondosUITests: XCTestCase {
         for _ in 0..<veces where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
     }
 
+    /// **El comprobante de donativo entregado** (Iván, 2-nov), desde la ficha
+    /// de un gasto: Compartir › «Comprobante de donativo entregado…» abre la
+    /// hoja con su vista previa y Compartir.
+    func testComprobanteDeDonativoEntregado() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        app.launchArguments += ["-modoRevision", "YES", "-bloqueo.biometrico", "NO",
+                                "-prefs.idioma", "espanol", "-prefs.tema", "claro"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Tesorería"].waitForExistence(timeout: 30))
+        app.tabBars.buttons["Tesorería"].tap(); sleep(2)
+        boton("Movimientos").tap(); sleep(3)
+        app.buttons["Gastos"].firstMatch.tap(); sleep(2)
+        let fila = app.staticTexts.allElementsBoundByIndex.first { $0.label == "Luz CFE" || $0.label == "PSE&G" }
+        guard let fila else {
+            foto("donativo-0-lista")
+            print("TEXTOS:" + app.staticTexts.allElementsBoundByIndex.prefix(40).map(\.label).joined(separator: "|"))
+            print("BOTONES:" + app.buttons.allElementsBoundByIndex.prefix(40).map(\.label).joined(separator: "|"))
+            return XCTFail("### no hay ningún gasto en la lista")
+        }
+        fila.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap(); sleep(3)
+        foto("donativo-1-ficha")
+
+        let compartir = app.buttons["Compartir"].firstMatch
+        XCTAssertTrue(compartir.waitForExistence(timeout: 5), "### la ficha del gasto no tiene Compartir")
+        compartir.tap(); sleep(2)
+        foto("donativo-2-menu")
+        let opcion = boton("Comprobante de donativo entregado")
+        XCTAssertTrue(opcion.waitForExistence(timeout: 5), "### el menú de Compartir no ofrece el comprobante")
+        opcion.tap(); sleep(4)
+        XCTAssertTrue(app.navigationBars["Donativo entregado"].waitForExistence(timeout: 8), "### no se abrió la hoja")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "hace constar")).firstMatch.exists,
+                      "### la hoja no enseña el texto del comprobante")
+        foto("donativo-3-hoja")
+        app.buttons["Cerrar"].tap(); sleep(1)
+    }
+
     func testCrearUnFondoRestringido() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
         app.launchArguments += ["-modoRevision", "YES", "-bloqueo.biometrico", "NO",

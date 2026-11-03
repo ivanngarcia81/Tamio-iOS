@@ -1036,6 +1036,140 @@ struct SeccionPorFondoPDF: View {
     }
 }
 
+// MARK: - Donativo entregado
+
+/// **El comprobante de un donativo que DA la iglesia** (Iván, 2-nov): una ayuda,
+/// una ofrenda a un misionero. Sale de un gasto ya capturado —el gasto es el
+/// asiento; esto es el papel—: se imprime, quien lo recibe firma «Recibí» y su
+/// foto se adjunta al mismo gasto como comprobante. Una hoja.
+struct DonativoEntregadoHojaPDF: View {
+    let m: Movimiento
+    let iglesia: ConfiguracionIglesia
+    /// El nombre del fondo, o nada si es del General.
+    var fondo: String? = nil
+
+    static func nombreArchivo(_ m: Movimiento) -> String {
+        L.t("Donativo-entregado-folio-\(m.folio)", "Donation-given-folio-\(m.folio)")
+    }
+
+    /// A quién se le dio: el «Pagado a» del gasto, y si no, la persona.
+    private var quien: String {
+        [m.pagadoA, m.persona].compactMap { $0?.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty } ?? "—"
+    }
+
+    private var concepto: String {
+        let cat = Catalogos.etiquetaDeCategoria(m.categoria)
+        guard let nota = m.nota?.trimmingCharacters(in: .whitespacesAndNewlines), !nota.isEmpty else { return cat }
+        return "\(cat) · \(nota)"
+    }
+
+    /// «mil quinientos dólares 00/100» · «one thousand five hundred dollars and 00/100».
+    static func conLetra(_ c: Centavos, moneda: String) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .spellOut
+        f.locale = L.locale
+        let enteros = abs(c) / 100, cent = abs(c) % 100
+        var numero = f.string(from: NSNumber(value: enteros)) ?? "\(enteros)"
+        // Delante del nombre de la moneda, «uno» se apocopa: «un peso»,
+        // «veintiún dólares», «treinta y un pesos».
+        if L.esEspanol {
+            if numero.hasSuffix("veintiuno") { numero = String(numero.dropLast(4)) + "ún" }
+            else if numero.hasSuffix("uno") { numero.removeLast() }
+        }
+        let unidad: String
+        switch moneda {
+        case "MXN": unidad = L.t(enteros == 1 ? "peso" : "pesos", enteros == 1 ? "peso" : "pesos")
+        case "USD": unidad = L.t(enteros == 1 ? "dólar" : "dólares", enteros == 1 ? "dollar" : "dollars")
+        default: unidad = moneda
+        }
+        return L.t("\(numero) \(unidad) \(String(format: "%02d", cent))/100",
+                   "\(numero) \(unidad) and \(String(format: "%02d", cent))/100")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack(alignment: .top, spacing: 14) {
+                LogoMembrete()
+                VStack(alignment: .leading, spacing: 4) {
+                    if !iglesia.nombre.isEmpty {
+                        Text(iglesia.nombre).font(.system(.title2, design: .serif).weight(.bold))
+                    }
+                    if !iglesia.ubicacionLegible.isEmpty {
+                        Text(iglesia.ubicacionLegible).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if !iglesia.idFiscal.isEmpty {
+                        Text(L.t("ID fiscal: \(iglesia.idFiscal)", "Tax ID: \(iglesia.idFiscal)"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("Folio \(m.folio)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Text(Fechas.diaLegibleLargo(m.fecha)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
+            Divider()
+
+            Text(L.t("Comprobante de donativo entregado", "Receipt for a donation given"))
+                .font(.system(.title3, design: .serif).weight(.bold))
+
+            Text(L.t("\(iglesia.nombre.isEmpty ? "La iglesia" : iglesia.nombre) hace constar que el \(Fechas.diaLegibleLargo(m.fecha)) entregó a \(quien) la cantidad de \(Money.fmt(m.monto)) (\(Self.conLetra(m.monto, moneda: iglesia.moneda))) como donativo.",
+                     "\(iglesia.nombre.isEmpty ? "The church" : iglesia.nombre) certifies that on \(Fechas.diaLegibleLargo(m.fecha)) it gave \(quien) the amount of \(Money.fmt(m.monto)) (\(Self.conLetra(m.monto, moneda: iglesia.moneda))) as a donation."))
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(spacing: 0) {
+                renglon(L.t("Entregado a", "Given to"), quien)
+                renglon(L.t("Importe", "Amount"), Money.fmt(m.monto), cifra: true)
+                renglon(L.t("Concepto", "Purpose"), concepto)
+                renglon(L.t("Forma de entrega", "Paid by"), Catalogos.etiquetaDeMetodo(m.metodo))
+                if let fondo { renglon(L.t("Fondo", "Fund"), fondo) }
+                if let rfc = m.rfc?.trimmingCharacters(in: .whitespaces), !rfc.isEmpty {
+                    renglon(L.t("ID fiscal de quien recibe", "Recipient’s tax ID"), rfc)
+                }
+                renglon(L.t("Folio del gasto", "Expense folio"), m.folio, ultimo: true)
+            }
+
+            // Las dos firmas: la de la iglesia (las de Ajustes, como en las
+            // constancias) y la de quien recibe, que es la que hace de recibo.
+            FirmasPDF(iglesia: iglesia)
+            VStack(spacing: 6) {
+                Color.clear.frame(height: 34)
+                Rectangle().fill(.secondary.opacity(0.5)).frame(height: 0.75)
+                Text(L.t("Recibí: \(quien)", "Received by: \(quien)")).font(.caption.weight(.semibold))
+                Text(L.t("Nombre y firma", "Name and signature")).font(.caption2).foregroundStyle(.secondary)
+            }
+            .frame(width: 240)
+            .frame(maxWidth: .infinity, alignment: .center)
+
+            PieInstitucionalPDF(iglesia: iglesia)
+        }
+        .padding(Esp.hoja)
+        .frame(width: PDFExport.anchoCarta, alignment: .leading)
+        .background(.white)
+        .environment(\.colorScheme, .light)
+    }
+
+    private func renglon(_ a: String, _ b: String, cifra: Bool = false, ultimo: Bool = false) -> some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(a).foregroundStyle(.secondary).frame(width: 190, alignment: .leading)
+                if cifra {
+                    Text(b).fontWeight(.semibold).monospacedDigit().cifraEnHoja()
+                } else {
+                    Text(b)
+                }
+                Spacer(minLength: 0)
+            }
+            .font(.subheadline)
+            .padding(.vertical, 7)
+            if !ultimo { Divider() }
+        }
+    }
+}
+
 // MARK: - Constancia anual (fiscal)
 
 /// Comprobante de lo aportado en un año. A diferencia del reporte, este sí
@@ -1174,6 +1308,16 @@ struct ConstanciaHojaPDF: View {
             // **F9: por fondo, solo si dio a más de uno.** Con uno solo la
             // constancia queda como siempre; los conceptos y el total no cambian.
             if desglosar && porFondo.count > 1 { seccionPorFondo }
+
+            // **La frase que pide el IRS** (Iván, 2-nov): para deducir un donativo
+            // de $250 o más, el recibo tiene que decir si la iglesia dio algo a
+            // cambio (Pub. 1771). Solo en las iglesias en dólares, que son las de
+            // EE. UU.: en México no aplica.
+            if iglesia.moneda == "USD" {
+                Text(L.t("La iglesia no entregó bienes ni servicios a cambio de estas aportaciones, salvo beneficios religiosos intangibles.",
+                         "No goods or services were provided in exchange for these contributions other than intangible religious benefits."))
+                    .font(.subheadline)
+            }
 
             FirmasPDF(iglesia: iglesia)
             PieInstitucionalPDF(iglesia: iglesia)

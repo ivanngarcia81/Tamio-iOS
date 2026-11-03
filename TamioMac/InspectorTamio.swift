@@ -157,12 +157,10 @@ struct InspectorTamio: View {
         // salía nunca.
         HistorialMovimientoMac(m: m).padding(.top, 18)
 
-        // **Sin botones todavía, y a propósito.** La maqueta pone aquí
-        // "Aprobar" y "Exportar recibo (PDF)". Aprobar mueve el estado de
-        // revisión de un movimiento y exportar necesita `ReportePDF`, que vive
-        // en `Views` y no entra en este target. Un botón verde que no hace
-        // nada, en la ficha de un apunte de dinero, promete una acción que no
-        // existe.
+        // «Aprobar» de la maqueta sigue sin ponerse: mueve el estado de revisión
+        // y su sitio es Por revisar. El papel de un gasto sí: el comprobante de
+        // donativo entregado (Iván, 2-nov), con la hoja compartida de `PiezasPDF`.
+        if m.tipo == .gasto { BotonDonativoMac(m: m).padding(.top, 18) }
     }
 
     private func campo(_ rotulo: String, _ valor: String,
@@ -854,5 +852,64 @@ private struct FichaFondoInspectorMac: View {
             }
             .padding(.top, 22)
         }
+    }
+}
+
+
+// MARK: - El comprobante de donativo entregado
+
+/// **«Comprobante de donativo entregado…»** en la ficha de un gasto (Iván,
+/// 2-nov): la iglesia dio una ayuda y quien la recibe firma que la recibió.
+private struct BotonDonativoMac: View {
+    let m: Movimiento
+    @State private var viendo = false
+
+    var body: some View {
+        Button { viendo = true } label: {
+            Label(L.t("Comprobante de donativo entregado…", "Receipt for a donation given…"), systemImage: "doc.text")
+                .frame(maxWidth: .infinity)
+        }
+        .controlTamio(.large)
+        .buttonStyle(.bordered)
+        .sheet(isPresented: $viendo) {
+            VistaPreviaDonativoMac(hoja: DonativoEntregadoHojaPDF(
+                m: m, iglesia: ConfiguracionIglesiaViewModel.compartido.config,
+                fondo: m.fondo == nil ? nil : FondosViewModel.compartido.fondo(m.fondo)?.nombre))
+        }
+    }
+}
+
+/// La hoja como saldrá, con «Abrir PDF» (Vista Previa imprime) y Compartir:
+/// lo mismo que la vista previa de las cartas.
+private struct VistaPreviaDonativoMac: View {
+    let hoja: DonativoEntregadoHojaPDF
+    @Environment(\.dismiss) private var cerrar
+    @Environment(\.openURL) private var abrir
+    @State private var url: URL?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text(L.t("Donativo entregado · Folio \(hoja.m.folio)", "Donation given · Folio \(hoja.m.folio)"))
+                    .font(.sistema(size: 13, weight: .semibold))
+                Spacer(minLength: 0)
+                if let url {
+                    Button(L.t("Abrir PDF", "Open PDF")) { abrir(url) }
+                    ShareLink(item: url) {
+                        Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up")
+                    }
+                }
+                Button(L.t("Cerrar", "Close")) { cerrar() }
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            Divider()
+            ScrollView {
+                hoja.padding(24).frame(maxWidth: .infinity)
+            }
+            .background(Color.suelo)
+        }
+        .frame(width: PDFExport.anchoCarta + 88, height: Letra.pt(760))
+        .onAppear { url = PDFExport.render(hoja, nombre: DonativoEntregadoHojaPDF.nombreArchivo(hoja.m)) }
     }
 }
