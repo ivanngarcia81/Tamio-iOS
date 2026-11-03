@@ -1105,6 +1105,14 @@ struct PantallaPresupuestoMac: View {
         return t
     }
 
+    /// **Sin nada presupuestado, sin comparación** (Iván, 2-nov): decía «0 %» y
+    /// «$X de $0.00». Sale solo lo que entró o se gastó.
+    private func comparacion(_ rotulo: String, _ real: Centavos, _ presu: Centavos, color: Color = .primary) -> KPIMac {
+        guard presu > 0 else { return KPIMac(rotulo: rotulo, valor: Money.fmt(real)) }
+        return KPIMac(rotulo: rotulo, valor: "\(pct(real, presu)) %", color: color,
+                      detalle: L.t("\(Money.fmt(real)) de \(Money.fmt(presu))", "\(Money.fmt(real)) of \(Money.fmt(presu))"))
+    }
+
     private func pct(_ real: Centavos, _ presu: Centavos) -> Int {
         presu > 0 ? Int((Double(real) / Double(presu) * 100).rounded()) : 0
     }
@@ -1115,13 +1123,9 @@ struct PantallaPresupuestoMac: View {
         var k = [
             KPIMac(rotulo: L.t("Va del año", "Year gone by"), valor: "\(Int((vm.fraccionDelAnio * 100).rounded())) %",
                    detalle: L.t("\(vm.diasParaCerrar) días para cerrar", "\(vm.diasParaCerrar) days to close")),
-            KPIMac(rotulo: L.t("Gastos", "Expenses"), valor: "\(pct(r.gastosReales, r.gastosPresupuestados)) %",
-                   color: estG == .sePaso ? Paleta.negativo : .primary,
-                   detalle: L.t("\(Money.fmt(r.gastosReales)) de \(Money.fmt(r.gastosPresupuestados))",
-                                "\(Money.fmt(r.gastosReales)) of \(Money.fmt(r.gastosPresupuestados))")),
-            KPIMac(rotulo: L.t("Ingresos", "Income"), valor: "\(pct(r.ingresosReales, r.ingresosPresupuestados)) %",
-                   detalle: L.t("\(Money.fmt(r.ingresosReales)) de \(Money.fmt(r.ingresosPresupuestados))",
-                                "\(Money.fmt(r.ingresosReales)) of \(Money.fmt(r.ingresosPresupuestados))")),
+            comparacion(L.t("Gastos", "Expenses"), r.gastosReales, r.gastosPresupuestados,
+                        color: estG == .sePaso ? Paleta.negativo : .primary),
+            comparacion(L.t("Ingresos", "Income"), r.ingresosReales, r.ingresosPresupuestados),
         ]
         if !pasadas.isEmpty {
             let n = pasadas.map { Catalogos.etiquetaDeCategoria($0.categoria) }

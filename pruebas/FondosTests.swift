@@ -393,6 +393,29 @@ final class PresupuestoTests: XCTestCase {
         XCTAssertEqual(r.filas.first { $0.fondo == nil }?.real, 50_00)
     }
 
+    /// Iván, 2-nov: con la categoría presupuestada SOLO para un fondo, lo gastado
+    /// en ella sin fondo (de antes de crear los fondos) va a esa línea y no a
+    /// «Sin presupuesto». Con dos líneas de fondo no hay a cuál: sigue aparte.
+    func testLaUnicaLineaDeFondoSeLlevaLoSinFondo() {
+        let movs = [mov(.gasto, 80_00, dia(2026, 3, 1), categoria: "misiones", fondo: "mis"),
+                    mov(.gasto, 30_00, dia(2026, 3, 2), categoria: "misiones"),
+                    mov(.gasto, 20_00, dia(2026, 3, 3), categoria: "misiones", fondo: "otro")]
+        let una = CalculadoraPresupuesto.resumen(
+            lineas: [LineaPresupuesto(tipo: .gasto, categoria: "misiones", fondo: "mis", montoAnual: 1_200_00)],
+            movimientos: movs, vista: .anio, anio: 2026, hoy: dia(2027, 1, 5))
+        XCTAssertEqual(una.filas.first { $0.fondo == "mis" }?.real, 110_00, "### lo sin fondo no fue a la única línea")
+        XCTAssertNil(una.filas.first { $0.fondo == nil }, "### lo sin fondo siguió en «Sin presupuesto»")
+        XCTAssertEqual(una.filas.first { $0.fondo == "otro" }?.estado, .sinPresupuesto, "### lo de otro fondo sí va aparte")
+        XCTAssertEqual(una.gastosReales, 130_00)
+
+        let dos = CalculadoraPresupuesto.resumen(
+            lineas: [LineaPresupuesto(tipo: .gasto, categoria: "misiones", fondo: "mis", montoAnual: 1_200_00),
+                     LineaPresupuesto(tipo: .gasto, categoria: "misiones", fondo: "otro", montoAnual: 600_00)],
+            movimientos: movs, vista: .anio, anio: 2026, hoy: dia(2027, 1, 5))
+        XCTAssertEqual(dos.filas.first { $0.fondo == "mis" }?.real, 80_00)
+        XCTAssertEqual(dos.filas.first { $0.fondo == nil }?.estado, .sinPresupuesto)
+    }
+
     /// Copiar lo real del año que no ha cerrado lo proyecta al año entero, con
     /// el ajuste; copiar lo presupuestado ajusta y cuadra los meses.
     func testCopiarElAnioPasado() {

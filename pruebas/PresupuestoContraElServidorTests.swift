@@ -21,7 +21,8 @@ import Supabase
 ///    ser lo mismo que subió.
 /// 3. `test3CopiarYDeshacer` (2-nov): copia lo aprobado del año en curso al que
 ///    viene, con +5 % y «Redondear a $10», encima de la línea que ya tenía; y lo
-///    deshace. En el servidor: la copia sube y deshacer devuelve lo de antes.
+///    deshace. En el servidor: la copia sube (la línea del fondo, con su fondo)
+///    y deshacer devuelve lo de antes.
 /// 4. `test4AprobadoSinConexion` (2-nov): la barrera del servidor
 ///    (`20261102_lo_aprobado_no_se_edita.sql`) contra la cola de verdad. La
 ///    operación del presupuesto conserva la hora de cuando se empezó el año, así
@@ -281,6 +282,7 @@ final class PresupuestoContraElServidorTests: XCTestCase {
     @MainActor
     func test3CopiarYDeshacer() async throws {
         await vuelta("antes de copiar")
+        await FondosViewModel.compartido.cargarSaldos()
         let vm = PresupuestoViewModel.compartido
         vm.anio = anio + 1
         await vm.cargar()
@@ -298,6 +300,10 @@ final class PresupuestoContraElServidorTests: XCTestCase {
         let misiones = srv.first { $0.categoria == "misiones" }
         XCTAssertEqual(misiones?.uid, antes.first?.id, "### la copia no reemplazó la línea que ya había")
         XCTAssertNotEqual(misiones?.monto_anual, 240_000, "### la línea de misiones conserva la cifra de antes")
+        // Con fondos creados: la línea del fondo llega al servidor con su fondo.
+        XCTAssertNotNil(fondoDePrueba(), "### sin el fondo de prueba: correr antes test1Subir")
+        XCTAssertEqual(misiones?.fondo, fondoDePrueba()?.id, "### la copia subió la línea del fondo sin su fondo")
+        XCTAssertEqual(srv.filter { $0.fondo != nil }.count, 1, "### la copia le puso fondo a otra línea")
         XCTAssertEqual((misiones?.monto_anual ?? 1) % 1_000, 0, "### sin redondear a $10")
         XCTAssertEqual(srv.first { $0.categoria == "diezmo" }?.monto_anual, 9_450_000)
         XCTAssertEqual(srv.first { $0.categoria == "mantenimiento" }?.monto_anual, 315_000)
@@ -310,6 +316,7 @@ final class PresupuestoContraElServidorTests: XCTestCase {
         XCTAssertEqual(vivas.count, 1, "### deshacer no dio de baja en el servidor las líneas creadas")
         XCTAssertEqual(vivas.first?.uid, antes.first?.id)
         XCTAssertEqual(vivas.first?.monto_anual, 240_000, "### deshacer no devolvió la cifra de antes al servidor")
+        XCTAssertEqual(vivas.first?.fondo, fondoDePrueba()?.id, "### deshacer devolvió la línea sin su fondo")
         vm.anio = anio
         await vm.cargar()
     }

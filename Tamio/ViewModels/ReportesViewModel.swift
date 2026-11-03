@@ -791,11 +791,21 @@ enum CalculadoraPresupuesto {
         for (cat, ls) in porCategoria {
             let fondosConLinea = Set(ls.compactMap(\.fondo))
             for l in ls {
-                let r: Centavos
+                var r: Centavos
                 if let f = l.fondo {
                     let k = Llave(tipo: cat.tipo, cat: cat.cat, fondo: f)
                     r = real[k] ?? 0
                     usado.insert(k)
+                    // **Lo de esa categoría sin fondo, a su única línea** (Iván,
+                    // 2-nov). Con Misiones presupuestada solo para el fondo
+                    // Misiones, los gastos de antes de crear los fondos salían
+                    // sueltos en «Sin presupuesto». Si hay dos líneas de fondo y
+                    // ninguna sin fondo, no hay a cuál dárselo: siguen aparte.
+                    if ls.count == 1 {
+                        let sinFondo = Llave(tipo: cat.tipo, cat: cat.cat, fondo: nil)
+                        r += real[sinFondo] ?? 0
+                        usado.insert(sinFondo)
+                    }
                 } else {
                     let ks = real.keys.filter { $0.tipo == cat.tipo && $0.cat == cat.cat
                         && !($0.fondo.map(fondosConLinea.contains) ?? false) }

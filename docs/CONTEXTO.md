@@ -157,6 +157,23 @@ archivos distintos; luego «Haz commit y empújalo y continúa con el 2 y el res
   `~/Documents/tamio-quickbooks-2026-10.csv` + `how-to-upload-to-quickbooks.pdf` (con la app en inglés
   solo va la guía en inglés). 31 asientos, 62 renglones, todos cuadran, $15,787.36, todo General Fund
   (octubre no tiene traspasos); la fila en `exportacionContable`.
+- **Lo de «Queda» del presupuesto, cerrado** (después de `238b238`):
+  - Deshacer la copia contra el servidor ya lo cubría `test3CopiarYDeshacer`. **La copia con fondos**:
+    test3 ahora comprueba que la línea del fondo sube CON su fondo (y ninguna otra se lo lleva) y que
+    deshacer la devuelve con él. `PresupuestoContraElServidorTests` 5/5 (Pro Max, Iglesia de prueba).
+  - **⌘Z del Mac con un monto enfocado, VISTO** (maqueta, «Copy from 2025…» › Copy): con el foco en el
+    campo de Maintenance, Edit › Undo sigue activo y deshace la copia; sin foco, igual. Ojo al probarlo:
+    con la app en segundo plano Edit › Undo sale APAGADO (no hay ventana clave); hay que traerla al frente.
+- **Las tres decisiones de P1/P7 (Iván, 2-nov):**
+  - El total de Gastos suma lo de las categorías sin línea, como pide el diseño: **se queda**.
+  - **La única línea de fondo de una categoría se lleva lo gastado sin fondo** en ella (lo de antes de
+    crear los fondos ya no sale suelto en «Sin presupuesto»). Con dos líneas de fondo y ninguna sin
+    fondo, sigue aparte. `CalculadoraPresupuesto.resumen`; `testLaUnicaLineaDeFondoSeLlevaLoSinFondo`.
+  - **Sin nada presupuestado, sin comparación**: fuera «de $0.00 · 0 %» y la barra vacía; sale solo lo
+    real. iPhone/iPad `total(...)` de `IPhoneTesoreriaView`, Mac `comparacion(...)` en los totales de
+    `TablaMovimientos`. Visto en el Mac (maqueta, «Start blank»); en el iPhone NO visto en pantalla.
+  - Unitarias de presupuesto, fondos y QuickBooks verdes (`PresupuestoTests` 22/22); `FondosUITests`
+    9 verdes y las 4 de iPad saltadas en el iPhone 17.
 
 ---
 

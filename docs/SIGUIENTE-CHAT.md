@@ -32,8 +32,9 @@ sigamos».
 > arreglo: «Prepare the mapping…» colgaba el Mac (`.textInputSuggestions` en las filas del mapeo, un
 > bucle de maquetación desde `b9ac262`); ahora una ⌄ «Ya usadas en Tamio». El Mac de `/Applications`
 > lleva ese arreglo. El historial del iPhone no era deuda (hecho en §0.-57). Detalle en §0.-64, «Después
-> (2-nov, tarde)». **Siguiente, a elegir:** lo de «Queda» de §0.-64 (deshacer la copia contra el
-> servidor, la copia con fondos, ⌘Z del Mac con un monto enfocado) y las tres decisiones de P1/P7.
+> (2-nov, tarde)». Después, lo de «Queda» del presupuesto cerrado (la copia con fondos y ⌘Z del Mac,
+> vistos) y las tres decisiones de P1/P7 hechas (§0.-64). **Siguiente:** ver en el iPhone P1 sin
+> ingresos; instalar en los aparatos lo de hoy; lo demás de §6.
 >
 > **Al 1-nov, noche: el sandbox de QuickBooks, probado.** Importa, cuadra al centavo por Class
 > con dos fondos, «Undeposited Funds» vale. Un arreglo (`e21dbb6`): el número del traspaso pasaba de 21

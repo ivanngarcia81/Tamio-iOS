@@ -1192,20 +1192,25 @@ struct PresupuestoIOS: View {
                     Text(titulo).font(.headline)
                     Spacer()
                     Text("\(Money.fmt(real))").font(.subheadline.weight(.semibold)).monospacedDigit()
-                    + Text(L.t(" de \(Money.fmt(presu)) · \(pct) %", " of \(Money.fmt(presu)) · \(pct)%")).font(.subheadline).foregroundStyle(.secondary)
+                    + Text(presu > 0 ? L.t(" de \(Money.fmt(presu)) · \(pct) %", " of \(Money.fmt(presu)) · \(pct)%") : "").font(.subheadline).foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Text(titulo).font(.headline)
                         Spacer()
-                        Text("\(pct) %").font(.subheadline.weight(.semibold)).monospacedDigit()
+                        if presu > 0 { Text("\(pct) %").font(.subheadline.weight(.semibold)).monospacedDigit() }
                     }
                     Text("\(Money.fmt(real))").font(.subheadline.weight(.semibold)).monospacedDigit()
-                    + Text(L.t(" de \(Money.fmt(presu))", " of \(Money.fmt(presu))")).font(.subheadline).foregroundStyle(.secondary)
+                    + Text(presu > 0 ? L.t(" de \(Money.fmt(presu))", " of \(Money.fmt(presu))") : "").font(.subheadline).foregroundStyle(.secondary)
                 }
             }
-            BarraPresupuesto(proporcion: presu > 0 ? Double(real) / Double(presu) : 0, estado: est, fraccion: fraccion, alto: 8)
+            // **Sin nada presupuestado, sin comparación** (Iván, 2-nov): decía
+            // «de $0.00 · 0 %» con la barra vacía. Sale solo lo que entró, como
+            // una categoría sin línea.
+            if presu > 0 {
+                BarraPresupuesto(proporcion: Double(real) / Double(presu), estado: est, fraccion: fraccion, alto: 8)
+            }
         }
         .accessibilityElement(children: .combine)
     }
