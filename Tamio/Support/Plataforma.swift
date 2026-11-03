@@ -445,6 +445,10 @@ struct BarrasMesAMes: View {
 
     var body: some View {
         let tope = Double(max(1, meses.map { max($0.presupuestado, $0.real) }.max() ?? 1))
+        // Sin línea (nada presupuestado en el año) no hay de qué pasarse: la barra
+        // va en verde, no en rojo (Iván, 2-nov). Un mes en 0 de una línea
+        // repartida a mano sí se pasa si se gastó en él.
+        let sinPresupuesto = meses.allSatisfy { $0.presupuestado == 0 }
         HStack(alignment: .bottom, spacing: 6) {
             ForEach(meses, id: \.mes) { m in
                 VStack(spacing: 4) {
@@ -453,7 +457,7 @@ struct BarrasMesAMes: View {
                             .strokeBorder(Color.secondary.opacity(0.5), lineWidth: 1)
                             .frame(height: alto * Double(m.presupuestado) / tope)
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(!ingreso && m.real > m.presupuestado ? Paleta.negativo : Paleta.brand)
+                            .fill(!ingreso && !sinPresupuesto && m.real > m.presupuestado ? Paleta.negativo : Paleta.brand)
                             .frame(height: alto * Double(m.real) / tope)
                     }
                     .frame(height: alto, alignment: .bottom)

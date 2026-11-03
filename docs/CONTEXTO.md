@@ -187,7 +187,10 @@ archivos distintos; luego «Haz commit y empújalo y continúa con el 2 y el res
     services were provided … other than intangible religious benefits». Solo si la iglesia está en USD.
   - **P2 de una categoría sin línea**: «Sin presupuesto» en vez de «de $0.00 presupuestados» y sin el
     «Se pasó» rojo; en la tabla del iPad, Presupuesto y Diferencia con «—». El Mac ya decía «No budget».
-    NO visto en pantalla.
+    **VISTO** después (iPhone 17 y iPad Pro 13, `testSinNadaPresupuestado`, borrador en blanco de la
+    maqueta): P1 sin «de $0.00» y cada categoría «Sin presupuesto»; P2 «Sin presupuesto» y la tabla del
+    iPad con «—». De paso: la barra de `BarrasMesAMes` salía ROJA sin línea; ahora verde si no hay nada
+    presupuestado en el año (un mes en 0 de una línea repartida a mano sí sigue en rojo).
   - Visto: el comprobante en el iPhone (`testComprobanteDeDonativoEntregado`, maqueta en español) y en el
     Mac (maqueta, inglés). `PapelesDeDonativosTests` 2/2 (leen el texto del PDF: la frase del IRS en USD
     y no en MXN; los datos del comprobante y la letra). Instalado en el iPhone, el iPad y el Mac.

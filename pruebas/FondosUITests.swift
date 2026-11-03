@@ -401,6 +401,47 @@ final class FondosUITests: XCTestCase {
         foto("pres-13-reporte")
     }
 
+    /// **Sin nada presupuestado** (Iván, 2-nov): un borrador en blanco, así que
+    /// no hay ingresos presupuestados y ninguna categoría tiene línea. P1 no
+    /// compara contra $0.00 y el detalle de una categoría dice «Sin presupuesto»,
+    /// sin «Se pasó» en rojo. En el iPhone y en el iPad.
+    func testSinNadaPresupuestado() throws {
+        app.launchArguments += ["-modoRevision", "YES", "-bloqueo.biometrico", "NO",
+                                "-prefs.idioma", "espanol", "-prefs.tema", "claro"]
+        app.launch()
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        let p = pad ? "vacio-ipad" : "vacio-iphone"
+        if pad {
+            XCTAssertTrue(boton("Inicio").waitForExistence(timeout: 30))
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Presupuesto")).allElementsBoundByIndex
+                .first { $0.frame.minX < 200 }?.tap()
+        } else {
+            XCTAssertTrue(app.tabBars.buttons["Tesorería"].waitForExistence(timeout: 30))
+            app.tabBars.buttons["Tesorería"].tap(); sleep(2)
+            let mosaico = boton("Presupuesto"); bajarHasta(mosaico); mosaico.tap()
+        }
+        sleep(3)
+        boton("Empezar en blanco").tap(); sleep(3)
+        for b in ["Cerrar", "Listo"] where app.buttons[b].firstMatch.exists { app.buttons[b].firstMatch.tap(); sleep(2); break }
+        // En el iPad el editor se cierra con la flecha de atrás.
+        if app.buttons["Categoría"].exists { app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(3) }
+        foto("\(p)-1-resumen")
+        let vistos = app.staticTexts.allElementsBoundByIndex.map(\.label)
+        print("TEXTOS-P1:" + vistos.prefix(60).joined(separator: "|"))
+        XCTAssertFalse(vistos.contains { $0.contains("de $0.00") }, "### P1 todavía compara contra $0.00")
+
+        // Una categoría sin línea: la primera fila con lo gastado.
+        let fila = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sin presupuesto")).firstMatch
+        if !fila.exists { print("BOTONES-P1:" + app.buttons.allElementsBoundByIndex.prefix(60).map(\.label).joined(separator: "|")) }
+        XCTAssertTrue(fila.waitForExistence(timeout: 5), "### no hay ninguna categoría «Sin presupuesto» que abrir")
+        fila.tap(); sleep(3)
+        foto("\(p)-2-detalle")
+        let detalle = app.staticTexts.allElementsBoundByIndex.map(\.label)
+        print("TEXTOS-P2:" + detalle.prefix(80).joined(separator: "|"))
+        XCTAssertFalse(detalle.contains { $0.contains("presupuestados") }, "### el detalle todavía dice «de $0.00 presupuestados»")
+        XCTAssertFalse(detalle.contains { $0.hasPrefix("Se pasó") }, "### el detalle pinta «Se pasó» sin presupuesto")
+    }
+
     func testPresupuestoEnElIPad() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "solo iPad")
         app.launchArguments += ["-modoRevision", "YES", "-bloqueo.biometrico", "NO",
