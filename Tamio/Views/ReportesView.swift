@@ -115,7 +115,41 @@ struct ReportesView: View {
     ///
     /// Si algún día son cinco o más, el carrusel de `CartasView` se copia tal
     /// cual: la tarjeta es la misma pieza.
+    ///
+    /// **Y en un `ScrollView`.** Eran dos tarjetas y cabían siempre; con
+    /// «Saldos por fondo» y «Presupuesto contra lo real» son cuatro más la fila
+    /// de QuickBooks, y el `VStack` suelto no cabía en el iPhone 17 Pro Max:
+    /// se salía por arriba (tapaba el título) y por abajo, con «Exportar para
+    /// QuickBooks…» debajo de la barra de pestañas y sin forma de bajar (visto
+    /// el 3-nov al sacar las capturas del manual). El alto mínimo de la
+    /// pantalla deja que los `Spacer` las sigan centrando cuando caben.
     private var tarjetasReportes: some View {
+        GeometryReader { geo in
+            ScrollView {
+                tarjetasApiladas
+                    .frame(minHeight: geo.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background(Color(.systemGroupedBackground))
+        // **La hoja de PDF necesita su propio `sheet` aquí.** Los que ya
+        // existen cuelgan de `estadoFinanciero` y `reporteAnual`, o sea del
+        // reporte ya abierto: desde las tarjetas no hay ninguno montado, y
+        // encender `mostrarPDF` desde el menú no habría hecho nada.
+        .sheet(isPresented: $mostrarPDF) {
+            if vm.seleccionId == "anual", let a = vm.anual {
+                ReporteAnualPDFSheet(a: a)
+            } else if vm.seleccionId == "fondos", let r = reporteFondos {
+                SaldosFondoPDFSheet(r: r)
+            } else if vm.seleccionId == "presupuesto", let h = hojaPresupuesto {
+                PresupuestoPDFSheet(pedido: .init(hoja: h, nombre: L.t("Presupuesto-\(presupuesto.anio)", "Budget-\(presupuesto.anio)")))
+            } else if let e = vm.estado {
+                ReportePDFSheet(e: e)
+            }
+        }
+    }
+
+    private var tarjetasApiladas: some View {
         VStack(spacing: 16) {
             // Centradas, que es lo que hace el carrusel de Cartas: al dejar de
             // estirarse el par necesita decidir dónde se apoya, y pegarlas
@@ -141,23 +175,7 @@ struct ReportesView: View {
         }
         .padding(.horizontal, Esp.pantalla)
         .padding(.vertical, Esp.pantalla)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground))
-        // **La hoja de PDF necesita su propio `sheet` aquí.** Los que ya
-        // existen cuelgan de `estadoFinanciero` y `reporteAnual`, o sea del
-        // reporte ya abierto: desde las tarjetas no hay ninguno montado, y
-        // encender `mostrarPDF` desde el menú no habría hecho nada.
-        .sheet(isPresented: $mostrarPDF) {
-            if vm.seleccionId == "anual", let a = vm.anual {
-                ReporteAnualPDFSheet(a: a)
-            } else if vm.seleccionId == "fondos", let r = reporteFondos {
-                SaldosFondoPDFSheet(r: r)
-            } else if vm.seleccionId == "presupuesto", let h = hojaPresupuesto {
-                PresupuestoPDFSheet(pedido: .init(hoja: h, nombre: L.t("Presupuesto-\(presupuesto.anio)", "Budget-\(presupuesto.anio)")))
-            } else if let e = vm.estado {
-                ReportePDFSheet(e: e)
-            }
-        }
+        .frame(maxWidth: .infinity)
     }
 
     private func tarjetaReporte(_ t: ReporteTipo) -> some View {
