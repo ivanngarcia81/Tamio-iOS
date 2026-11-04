@@ -14,7 +14,8 @@ sigamos».
 
 ## Dónde está todo
 
-> **Resumen corto del chat del 22 al 25-oct:** `docs/RESUMEN-CHAT-22-AL-25-OCT.md`.
+> **Resumen corto del chat del 2 y 3-nov:** `docs/RESUMEN-CHAT-2-AL-3-NOV.md`. Del 22 al 25-oct:
+> `docs/RESUMEN-CHAT-22-AL-25-OCT.md`.
 >
 > **Al 3-nov (último): el manual con Fondos, Presupuesto y QuickBooks** (§0.-66): 41 páginas ES/EN en
 > Tamio-app `docs/manual/`, SIN COMMITEAR NI PUBLICAR (lo empuja Iván). Y un fallo de la 1.1.0 en el
