@@ -33,7 +33,11 @@ func repositorioMovimientos() -> MovimientosRepository {
 /// un almacén ESTÁTICO compartido, para que crear/editar/eliminar persistan
 /// durante la sesión y se reflejen entre Ingresos y Gastos.
 struct MockMovimientosRepository: MovimientosRepository {
-    private static var almacen: [Movimiento] = MockMovimientosRepository.semilla
+    /// Con `-modoRevision.vacia YES` la maqueta arranca sin un solo
+    /// movimiento: es la iglesia recién creada, y así se ven los estados vacíos
+    /// (el estante de Reportes, «Aún no hay nada que imprimir»).
+    private static var almacen: [Movimiento] = UserDefaults.standard.bool(forKey: "modoRevision.vacia")
+        ? [] : MockMovimientosRepository.semilla
     /// Un contador por serie, igual que en Supabase.
     /// El contador de gastos iba en 1044 mientras la semilla de gastos usaba
     /// folios 05xx: el primer gasto nuevo saltaba de "0518" a "1045".

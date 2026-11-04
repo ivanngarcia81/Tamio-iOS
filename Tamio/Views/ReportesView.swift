@@ -25,8 +25,10 @@ struct ReportesView: View {
     @Environment(Navegacion.self) private var nav: Navegacion?
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     @Environment(\.horizontalSizeClass) private var sizeClass
-    /// `Paleta.sobre` no lo puede leer solo: ver su comentario.
-    @Environment(\.colorScheme) private var esquema
+    /// «Crear presupuesto», desde la hoja punteada del estante.
+    @State private var creandoPresupuesto = false
+    /// Con letra de Accesibilidad el estante va en una columna.
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     /// Ver `MovimientosView`: la barra es de la pantalla entera, así que subir
     /// los controles solo tiene sentido cuando la pantalla ES el reporte.
@@ -73,9 +75,17 @@ struct ReportesView: View {
     @ViewBuilder
     private var pantalla: some View {
         if esTelefono {
-            tarjetasReportes
+            estante
                 .navigationDestination(item: $abierto) { t in
                     detalleCompacto(t)
+                }
+                // «Crear presupuesto» del estante: el presupuesto de Tesorería,
+                // el de verdad (P5 si el año está vacío), no el de solo lectura.
+                .navigationDestination(isPresented: $creandoPresupuesto) {
+                    PresupuestoIOS()
+                }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { pastillaMes }
                 }
         } else {
             columnas
@@ -104,38 +114,48 @@ struct ReportesView: View {
         }
     }
 
-    // MARK: - Tarjetas (teléfono)
+    // MARK: - El estante de hojas (teléfono)
 
-    /// **Dos tarjetas, no un carrusel.** Cartas tiene dieciséis plantillas y
-    /// por eso allí se arrastra; aquí los reportes son DOS. Un carrusel con dos
-    /// tarjetas promete una colección que no existe: esconde la mitad de la
-    /// pantalla para que la busques, y sus flechas y sus puntos ocupan sitio
-    /// para decir "hay dos". Se ven las dos a la vez, que es lo que el carrusel
-    /// haría si cupiera.
+    /// **«C · Paper shelf, native iOS»** (diseño del 3-nov, artifact «Tamio ·
+    /// Reports redesign»). Sustituye a las tarjetas de cristal de color: arriba
+    /// la banda del mes (Ingresos · Gastos · Saldo final), que abre el Estado
+    /// financiero; debajo, una hoja por reporte. **Tocar la hoja enseña el PDF;
+    /// tocar el nombre abre el reporte.** Mantener pulsada la hoja sigue
+    /// enseñando su primera página de verdad.
     ///
-    /// Si algún día son cinco o más, el carrusel de `CartasView` se copia tal
-    /// cual: la tarjeta es la misma pieza.
+    /// El orden es el del dibujo: Estado, Anual, Presupuesto, Fondos y
+    /// QuickBooks. Si quedan impares, la última ocupa el ancho entero en
+    /// horizontal; con letra de Accesibilidad, todas, en una columna.
     ///
-    /// **Y en un `ScrollView`.** Eran dos tarjetas y cabían siempre; con
-    /// «Saldos por fondo» y «Presupuesto contra lo real» son cuatro más la fila
-    /// de QuickBooks, y el `VStack` suelto no cabía en el iPhone 17 Pro Max:
-    /// se salía por arriba (tapaba el título) y por abajo, con «Exportar para
-    /// QuickBooks…» debajo de la barra de pestañas y sin forma de bajar (visto
-    /// el 3-nov al sacar las capturas del manual). El alto mínimo de la
-    /// pantalla deja que los `Spacer` las sigan centrando cuando caben.
-    private var tarjetasReportes: some View {
-        GeometryReader { geo in
-            ScrollView {
-                tarjetasApiladas
-                    .frame(minHeight: geo.size.height)
+    /// El iPad y el Mac no lo llevan (el diseño solo dibuja el iPhone).
+    private var estante: some View {
+        Group {
+            // **El `ScrollView` nace con los datos ya cargados.** Montado desde
+            // el primer instante, entraba desde el hub de Tesorería (título
+            // pequeño) ya desplazado y con el título encogido, no con el título
+            // grande del dibujo (visto en el simulador). El
+            // `defaultScrollAnchor` y el `GeometryReader` de antes no lo
+            // arreglaban; la pantalla vieja no lo sufría porque cabía entera.
+            if vm.cargando {
+                Color.clear
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        seccionMes
+                        seccionHojas
+                            .padding(.top, 8)
+                    }
+                    .padding(.horizontal, Esp.pantalla)
+                    .padding(.top, 6)
+                    .padding(.bottom, 24)
+                }
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemGroupedBackground))
         // **La hoja de PDF necesita su propio `sheet` aquí.** Los que ya
         // existen cuelgan de `estadoFinanciero` y `reporteAnual`, o sea del
-        // reporte ya abierto: desde las tarjetas no hay ninguno montado, y
-        // encender `mostrarPDF` desde el menú no habría hecho nada.
+        // reporte ya abierto: desde el estante no hay ninguno montado.
         .sheet(isPresented: $mostrarPDF) {
             if vm.seleccionId == "anual", let a = vm.anual {
                 ReporteAnualPDFSheet(a: a)
@@ -149,204 +169,472 @@ struct ReportesView: View {
         }
     }
 
-    private var tarjetasApiladas: some View {
-        VStack(spacing: 16) {
-            // Centradas, que es lo que hace el carrusel de Cartas: al dejar de
-            // estirarse el par necesita decidir dónde se apoya, y pegarlas
-            // arriba deja todo el hueco de una vez al fondo.
-            Spacer(minLength: 12)
-            ForEach(vm.tipos) { t in
-                tarjetaReporte(t)
-            }
-            if Permisos.vigentes(sesion).ve(.tesoreria) {
-                Button { exportandoQB = true } label: {
-                    HStack {
-                        Label(L.t("Exportar para QuickBooks…", "Export for QuickBooks…"), systemImage: "arrow.up.doc")
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    .padding(Esp.tarjeta)
-                    .background(Color(.secondarySystemGroupedBackground),
-                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
-            Spacer(minLength: 12)
-        }
-        .padding(.horizontal, Esp.pantalla)
-        .padding(.vertical, Esp.pantalla)
-        .frame(maxWidth: .infinity)
+    private var grande: Bool { tamanoLetra.isAccessibilitySize }
+
+    /// La clave del mes que enseña el estante: el elegido, o el de hoy si la
+    /// iglesia aún no tiene nada aprobado.
+    private var claveMes: String {
+        vm.estado?.periodo.clave ?? (vm.periodoSel.isEmpty ? Fechas.claveMes() : vm.periodoSel)
     }
 
-    private func tarjetaReporte(_ t: ReporteTipo) -> some View {
-        let tono = color(de: t)
-        // **Sin botón dentro.** "Ver reporte" hacía exactamente lo mismo que
-        // tocar la tarjeta, y no nombraba nada que el título no dijera ya: la
-        // tarjeta se llama "Reporte anual" y tocarla lleva al reporte anual.
-        // Un botón dentro de una tarjeta que ya es tocable se gana el sitio
-        // cuando hace algo DISTINTO —"Redactar" en Cartas sí, porque dice el
-        // verbo que la tarjeta no dice—, y además esa misma orden ya está en
-        // el menú de mantener pulsado: estaba tres veces en la misma tarjeta.
-        // **Un `Button` de verdad.** Traía el botón rehecho a mano, como la
-        // tarjeta de Cartas: `contentShape` + `onTapGesture` para el toque, y
-        // `accessibilityAddTraits(.isButton)` + `accessibilityAction` para que
-        // VoiceOver la diera por activable.
-        //
-        // **Pero no comparte el hundido, y eso importa.** Aquí la pulsación
-        // larga la tiene el `contextMenu` —que enseña la previa del PDF—, y el
-        // menú trae su propia vibración y su propia animación de levantar la
-        // tarjeta. Por eso este botón va con `.tarjeta(hunde: false)`: necesita
-        // la semántica, no el efecto. Un `.plain` tampoco valdría, porque pinta
-        // su propio apagado al apretar.
-        // **La tarjeta ES el color, y el contenido va encima.** Es el patrón de
-        // los widgets de color de iOS —el de Música— que trajo Iván, en vez del
-        // de los grises de Claude y Grok: aquel es un racimo de tres controles
-        // y estas tarjetas tienen una acción, y además perdería el color por
-        // tipo, que aquí significa algo.
-        //
-        // **La tinta no se elige, se calcula.** `Paleta.sobre` la saca de la
-        // luminancia del fondo, igual que en las placas de icono. Aquí los dos
-        // tonos dan blanco —medido: 6.28:1 el verde de la casa y 5.70:1 el
-        // morado, contra la meta de 5— pero escribir `.white` a mano sería
-        // atarlo a que los reportes sigan siendo estos dos: de los siete tonos
-        // de Cartas, CUATRO piden tinta negra.
-        //
-        // **Y sin degradado encima del material.** Un velo blanco aclara el
-        // fondo y tira abajo el contraste que se acaba de medir, y un velo
-        // negro rompe los tonos claros. Lo medido es el tono liso; que sea eso
-        // lo que se pinta.
-        let tinta = Paleta.sobre(tono, esquema)
-        return Button { abrir(t) } label: {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
-                Image(systemName: icono(de: t))
-                    .font(.system(size: 26))
-                    .frame(width: 60, height: 60)
-                    .background(tinta.opacity(0.18),
-                                in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(t.titulo)
-                        .font(.title3.weight(.bold))
-                        .lineLimit(2).minimumScaleFactor(0.8)
-                    Text(t.subtitulo)
-                        .font(.subheadline).opacity(0.85)
-                        .lineLimit(2)
+    /// «Octubre» · «October», con mayúscula: va solo, no dentro de una frase.
+    private func nombreMes(_ clave: String) -> String {
+        guard let d = Fechas.fechaDePeriodo(clave) else { return clave }
+        let s = L.formateador("LLLL").string(from: d)
+        return s.prefix(1).uppercased() + s.dropFirst()
+    }
+
+    /// «oct 2026» · «Oct 2026», la pastilla.
+    private func mesCortoConAnio(_ clave: String) -> String {
+        guard let d = Fechas.fechaDePeriodo(clave) else { return clave }
+        let m = L.mesCorto(d)
+        return (L.esEspanol ? m.lowercased() : m) + " " + clave.prefix(4)
+    }
+
+    private func mesCortoSuelto(_ clave: String) -> String {
+        guard let d = Fechas.fechaDePeriodo(clave) else { return clave }
+        let m = L.mesCorto(d)
+        return L.esEspanol ? m.lowercased() : m
+    }
+
+    // MARK: La pastilla del mes
+
+    /// **Una sola pastilla manda en todo el estante.** El mes cambia la banda,
+    /// el Estado financiero y los Saldos por fondo; su AÑO cambia el anual. El
+    /// selector de año propio sigue dentro del reporte anual.
+    private var pastillaMes: some View {
+        Menu {
+            ForEach(aniosDelMenu, id: \.self) { anio in
+                Section(anio) {
+                    ForEach(vm.periodos.filter { $0.clave.hasPrefix(anio) }) { p in
+                        Button { Task { await elegirMes(p.clave) } } label: {
+                            if p.clave == vm.periodoSel {
+                                Label(nombreMes(p.clave), systemImage: "checkmark")
+                            } else {
+                                Text(nombreMes(p.clave))
+                            }
+                        }
+                    }
                 }
-                Spacer(minLength: 0)
             }
-            // **Nada de `Spacer` aquí.** Un `Spacer` es voraz: con él la
-            // tarjeta se comía todo el alto que el padre le ofreciera y
-            // quedaba medio vacía en el centro, aunque el suelo fuera 170.
-            // Medido en el simulador, no leído: con `Spacer` la tarjeta salía
-            // de 470 pt para 180 de contenido.
-            botonPrevia(t, tono: tono, tinta: tinta)
+        } label: {
+            HStack(spacing: 5) {
+                Text(mesCortoConAnio(claveMes))
+                Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
+            }
         }
-        // A la izquierda y no centrado: con una cápsula de acción abajo, el
-        // texto centrado sobre un botón alineado deja la tarjeta descuadrada
-        // —es lo mismo que ya se anotó en la tarjeta de Cartas, al revés—.
-        .foregroundStyle(tinta)
-        .padding(20)
+        // Negra, como el botón de volver: en el dibujo la pastilla no es un
+        // enlace verde, es un control más de la barra.
+        .tint(.primary)
+        .disabled(vm.periodos.isEmpty)
+        .accessibilityLabel(L.t("Periodo: \(Fechas.periodoLegible(claveMes).lowercased())",
+                                "Period: \(Fechas.periodoLegible(claveMes))"))
+    }
+
+    private var aniosDelMenu: [String] {
+        var vistos: [String] = []
+        for p in vm.periodos {
+            let a = String(p.clave.prefix(4))
+            if !vistos.contains(a) { vistos.append(a) }
+        }
+        return vistos
+    }
+
+    @MainActor
+    private func elegirMes(_ clave: String) async {
+        await vm.seleccionarPeriodo(clave)
+        let anio = String(clave.prefix(4))
+        if vm.anios.contains(anio) && vm.anioSel != anio {
+            await vm.seleccionarAnio(anio)
+        }
+    }
+
+    // MARK: La banda del mes
+
+    private var seccionMes: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            cabecera(Fechas.periodoLegible(claveMes))
+            Button { abrirTipo("estado") } label: {
+                if grande { bandaGrande } else { bandaCompacta }
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(L.t("Abre el estado financiero de \(nombreMes(claveMes).lowercased())",
+                                   "Opens the \(nombreMes(claveMes)) financial statement"))
+            if vm.sinDatos {
+                Text(L.t("Todavía no hay movimientos aprobados en \(nombreMes(claveMes).lowercased()).",
+                         "No approved transactions in \(nombreMes(claveMes)) yet."))
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+            }
+        }
+    }
+
+    private func cabecera(_ texto: String) -> some View {
+        Text(texto.uppercased())
+            .font(grande ? .body : .footnote)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 16)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var cifrasMes: (ingresos: Centavos, gastos: Centavos, saldo: Centavos) {
+        guard let e = vm.estado else { return (0, 0, 0) }
+        return (e.ingresosMes, e.gastosMes, e.saldoFinal)
+    }
+
+    /// «$12,480»: en la banda caben sin centavos; con letra grande van enteros.
+    private func cifraEntera(_ c: Centavos) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.maximumFractionDigits = 0
+        let cuerpo = f.string(from: NSNumber(value: (Double(abs(c)) / 100).rounded())) ?? "0"
+        return (c < 0 ? "−" : "") + Money.moneda.simbolo + cuerpo
+    }
+
+    private var bandaCompacta: some View {
+        let c = cifrasMes
+        let vacio = vm.sinDatos
+        return HStack(spacing: 6) {
+            HStack(spacing: 0) {
+                celdaBanda(L.t("Ingresos", "Income"), cifraEntera(c.ingresos),
+                           vacio ? .secondary : Paleta.brand)
+                Divider().padding(.trailing, 12)
+                celdaBanda(L.t("Gastos", "Expenses"), cifraEntera(c.gastos),
+                           vacio ? .secondary : Paleta.negativo)
+                Divider().padding(.trailing, 12)
+                celdaBanda(L.t("Saldo final", "Ending"), cifraEntera(c.saldo),
+                           vacio ? .secondary : .primary)
+            }
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, 12).padding(.leading, 16).padding(.trailing, 12)
+        .background(Color(.secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private func celdaBanda(_ titulo: String, _ cifra: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(titulo).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            Text(cifra).font(.body.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(color)
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // **Alto por contenido, no repartido.** Antes llevaban
-        // `maxHeight: .infinity` y se estiraban a todo el alto de la pantalla:
-        // con el contenido arriba y la cápsula abajo quedaba media tarjeta
-        // vacía en medio. El suelo se queda para que con el texto grande de
-        // Accesibilidad no se aplaste.
-        .frame(minHeight: 170)
-        // **Cristal con nuestro tono, igual que Cartas.** Decisión de Iván el
-        // 19-sep, con los dos materiales medidos EN EL iPHONE sobre el mismo
-        // verde: el cristal devuelve el tono al píxel en la P3 —(19,109,67) por
-        // (19,110,68)—, el título queda en 6.37:1 en claro y 7.08 en oscuro, y
-        // en oscuro su filo (+0.321) supera al trazo dibujado (+0.268). En claro
-        // el trazo brillaba el doble (+0.344 contra +0.167); se acepta a cambio
-        // de UN material para las tarjetas de toda la app. La sombra sigue
-        // siendo la nuestra: la del cristal es de un ~19 %.
-        //
-        // Sin `rotation3DEffect`: cristal + giro 3D infla la tarjeta y la
-        // oscurece (probado en Cartas, escrito allí).
-        .glassEffect(.regular.tint(tono), in: .rect(cornerRadius: 28, style: .continuous))
-        .sombraFlotante()
-        .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        // **Mantener pulsado enseña la hoja del PDF.** Aquí sí gana a abrir
-        // directamente —que es lo que hace la tarjeta de Cartas—: el reporte
-        // se imprime y se comparte, así que ojear la hoja antes de entrar es
-        // la pregunta que uno trae. Una plantilla de carta, en cambio, se
-        // rellena; verla en pequeño no adelanta nada.
-        //
-        // El `contextMenu` se queda con la pulsación larga, así que NO puede
-        // convivir con un `onLongPressGesture` propio. También trae su propia
-        // vibración y su propia animación de levantar la tarjeta, que es por
-        // lo que aquí no hay `sensoryFeedback` ni `scaleEffect` a mano.
-        .contextMenu {
-            Button { abrir(t) } label: {
-                Label(L.t("Ver reporte", "View report"),
-                      systemImage: "chart.bar.doc.horizontal")
+    }
+
+    /// Con letra de Accesibilidad las tres cifras no caben en fila: tres
+    /// renglones, y con centavos, que ahora sí hay sitio.
+    private var bandaGrande: some View {
+        let c = cifrasMes
+        let vacio = vm.sinDatos
+        return VStack(spacing: 0) {
+            renglonBanda(L.t("Ingresos", "Income"), Money.saldo(c.ingresos),
+                         vacio ? .secondary : Paleta.brand, negrita: false)
+            Divider().padding(.leading, 16)
+            renglonBanda(L.t("Gastos", "Expenses"), Money.saldo(c.gastos),
+                         vacio ? .secondary : Paleta.negativo, negrita: false)
+            Divider().padding(.leading, 16)
+            HStack(spacing: 10) {
+                renglonBanda(L.t("Saldo final", "Ending balance"), Money.saldo(c.saldo),
+                             vacio ? .secondary : .primary, negrita: true)
+                    .padding(.trailing, -16)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    .padding(.trailing, 16)
             }
-            Button { vm.seleccionId = t.id; mostrarPDF = true } label: {
-                Label(L.t("Vista previa PDF", "PDF preview"),
-                      systemImage: "doc.richtext")
+        }
+        .background(Color(.secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private func renglonBanda(_ titulo: String, _ cifra: String, _ color: Color, negrita: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                Text(titulo).fontWeight(negrita ? .semibold : .regular)
+                Spacer(minLength: 8)
+                Text(cifra).fontWeight(.semibold).monospacedDigit().foregroundStyle(color)
             }
-            .disabled(!hayHoja(t))
-        } preview: {
-            hojaPrevia(t)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titulo).fontWeight(negrita ? .semibold : .regular)
+                Text(cifra).fontWeight(.semibold).monospacedDigit().foregroundStyle(color)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // **La tarjeta entera se lee de una pieza.** Lo que ya no hace falta es
-        // decir que es un botón ni darle una acción a mano: lo es de verdad
-        // desde que el envoltorio es un `Button`.
+        .padding(.horizontal, 16).padding(.vertical, 6)
+        .frame(minHeight: 58)
+    }
+
+    // MARK: Las hojas
+
+    private var seccionHojas: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            cabecera(L.t("Toca una hoja para ver el PDF", "Tap a sheet to preview the PDF"))
+            VStack(spacing: 12) {
+                ForEach(Array(filasDeHojas.enumerated()), id: \.offset) { _, fila in
+                    if fila.count == 2 {
+                        HStack(alignment: .top, spacing: 12) {
+                            hojaVertical(fila[0])
+                            hojaVertical(fila[1])
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    } else if let h = fila.first {
+                        hojaAncha(h)
+                    }
+                }
+            }
         }
-        .buttonStyle(.tarjeta(hunde: false))
-        .accessibilityElement(children: .combine)
-        // La segunda acción de la tarjeta, la que la cápsula hace con el dedo.
-        // Con `children: .combine` este es el único sitio desde el que
-        // VoiceOver puede alcanzarla.
-        .accessibilityAction(named: Text(L.t("Vista previa PDF", "PDF preview"))) {
-            guard hayHoja(t) else { return }
-            vm.seleccionId = t.id
-            mostrarPDF = true
+    }
+
+    /// De dos en dos; la impar, sola. Con letra grande, una por fila.
+    private var filasDeHojas: [[HojaEstante]] {
+        let l = hojas
+        guard !grande else { return l.map { [$0] } }
+        return stride(from: 0, to: l.count, by: 2).map { Array(l[$0..<min($0 + 2, l.count)]) }
+    }
+
+    private func tipo(_ id: String) -> ReporteTipo? { vm.tipos.first { $0.id == id } }
+
+    private var hojas: [HojaEstante] {
+        let vacio = vm.sinDatos
+        let nada = L.t("Aún no hay nada que imprimir", "Nothing to print yet")
+        var l: [HojaEstante] = []
+
+        l.append(HojaEstante(id: "estado", dibujo: vacio ? .blanco : .estado,
+                             titulo: tipo("estado")?.titulo ?? L.t("Estado financiero", "Financial statement"),
+                             sub: vacio ? nada : nombreMes(claveMes), tono: .verde))
+
+        l.append(HojaEstante(id: "anual", dibujo: vacio ? .blanco : .anual(barrasAnual),
+                             titulo: tipo("anual")?.titulo ?? L.t("Reporte anual", "Annual report"),
+                             sub: vacio ? nada : subAnual, tono: .morado))
+
+        let tituloP = tipo("presupuesto")?.titulo ?? L.t("Presupuesto contra lo real", "Budget vs. actual")
+        let anioP = String(presupuesto.anio)
+        if hojaPresupuesto != nil && !vacio {
+            let r = presupuesto.resumen(.anio)
+            var sub = anioP
+            if r.gastosPresupuestados > 0 {
+                let pct = Int((Double(r.gastosReales) / Double(r.gastosPresupuestados) * 100).rounded())
+                sub += L.t(" · \(pct)\u{00A0}% gastado", " · \(pct)% spent")
+            }
+            l.append(HojaEstante(id: "presupuesto", dibujo: .presupuesto(barrasPresupuesto(r)),
+                                 titulo: tituloP, sub: sub, tono: .azul))
+        } else if puedeCrearPresupuesto {
+            let sub = presupuesto.presupuesto != nil
+                ? L.t("Borrador de \(anioP) sin aprobar", "\(anioP) draft, not approved")
+                : L.t("Sin presupuesto para \(anioP)", "Not set up for \(anioP)")
+            l.append(HojaEstante(id: "presupuesto", dibujo: .presupuestoNuevo, titulo: tituloP, sub: sub, tono: .azul))
+        } else {
+            l.append(HojaEstante(id: "presupuesto", dibujo: .presupuestoNinguno, titulo: tituloP,
+                                 sub: L.t("Sin presupuesto aprobado", "No budget approved yet"), tono: .azul))
         }
+
+        if vm.conFondos && !vacio {
+            l.append(HojaEstante(id: "fondos", dibujo: .fondos(partesFondos),
+                                 titulo: tipo("fondos")?.titulo ?? L.t("Saldos por fondo", "Fund balances"),
+                                 sub: tipo("fondos")?.subtitulo ?? L.t("Cada fondo y su saldo", "Each fund and its balance"),
+                                 tono: .teal))
+        }
+
+        if Permisos.vigentes(sesion).ve(.tesoreria) {
+            l.append(HojaEstante(id: "quickbooks", dibujo: .quickbooks(lleno: !vacio), titulo: "QuickBooks",
+                                 sub: vacio ? L.t("Nada que exportar todavía", "Nothing to export yet")
+                                            : L.t("Exportar para el contador", "Export for accountant"),
+                                 tono: .gris))
+        }
+        return l
+    }
+
+    /// Crear o seguir el presupuesto: quien escribe en Tesorería (P1).
+    private var puedeCrearPresupuesto: Bool {
+        let p = Permisos.vigentes(sesion)
+        return p.escribe && p.ve(.tesoreria)
+    }
+
+    /// «2026 · ene–oct»: del primer al último mes con movimientos del año.
+    private var subAnual: String {
+        guard let a = vm.anual else { return vm.anioSel }
+        guard let primero = a.meses.map(\.clave).min(), let ultimo = a.meses.map(\.clave).max() else { return a.anio }
+        let tramo = primero == ultimo ? mesCortoSuelto(primero)
+            : mesCortoSuelto(primero) + "–" + mesCortoSuelto(ultimo)
+        return a.anio + " · " + tramo
+    }
+
+    /// Los doce meses del anual, lo ingresado de cada uno contra el mejor.
+    private var barrasAnual: [Double] {
+        guard let a = vm.anual else { return [] }
+        var porMes = Array(repeating: 0, count: 12)
+        for f in a.meses {
+            if let m = Int(f.clave.suffix(2)), (1...12).contains(m) { porMes[m - 1] = f.ingresos }
+        }
+        let tope = max(porMes.max() ?? 0, 1)
+        return porMes.map { Double($0) / Double(tope) }
+    }
+
+    /// Hasta seis categorías de gasto del presupuesto, las más grandes.
+    private func barrasPresupuesto(_ r: ResumenPresupuesto) -> [MiniHojaReporte.Barra] {
+        r.gastos.filter { $0.presupuestado > 0 }
+            .sorted { $0.presupuestado > $1.presupuestado }
+            .prefix(6)
+            .map { MiniHojaReporte.Barra(valor: min($0.proporcion, 1), sePaso: $0.estado == .sePaso) }
+    }
+
+    /// Los fondos con saldo, de mayor a menor, para la barra repartida.
+    private var partesFondos: [Double] {
+        guard let r = reporteFondos else { return [] }
+        let finales = r.saldos.map(\.final).filter { $0 > 0 }.sorted(by: >)
+        let total = Double(finales.reduce(0, +))
+        guard total > 0 else { return [] }
+        return finales.prefix(4).map { Double($0) / total }
+    }
+
+    // MARK: Una hoja
+
+    private func hojaVertical(_ h: HojaEstante) -> some View {
+        VStack(spacing: 2) {
+            botonDeHoja(h, escala: 1)
+                .frame(maxWidth: .infinity)
+                .frame(height: 158)
+            etiquetaDeHoja(h)
+                .frame(minHeight: 48)
+                .padding(.horizontal, 6)
+        }
+        .padding(EdgeInsets(top: 10, leading: 10, bottom: 4, trailing: 10))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(h.tono.fondo, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private func hojaAncha(_ h: HojaEstante) -> some View {
+        HStack(spacing: 2) {
+            botonDeHoja(h, escala: grande ? 0.66 : 0.58)
+                .frame(width: grande ? 92 : 84, height: grande ? 112 : 96)
+            etiquetaDeHoja(h)
+                .frame(minHeight: 44)
+                .padding(.leading, 10).padding(.trailing, 4)
+        }
+        .padding(grande ? EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)
+                        : EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(h.tono.fondo, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    /// La hoja dibujada, como botón: enseña el PDF (o crea el presupuesto, o
+    /// exporta). Mantener pulsado enseña la primera página de verdad.
+    @ViewBuilder
+    private func botonDeHoja(_ h: HojaEstante, escala: CGFloat) -> some View {
+        let dibujo = MiniHojaReporte(dibujo: h.dibujo, rotulo: escala == 1,
+                                     textoNuevo: L.t("Crear presupuesto", "Set up budget"),
+                                     textoNinguno: L.t("Sin presupuesto", "No budget"))
+            .frame(width: 110, height: 142)
+            .scaleEffect(escala, anchor: .topLeading)
+            .frame(width: 110 * escala, height: 142 * escala, alignment: .topLeading)
+        let boton = Button { tocarHoja(h) } label: {
+            dibujo.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(rotuloDeHoja(h))
+        if !hojaActiva(h) {
+            // **Sin botón, no un botón apagado.** El `.disabled` atenuaba el
+            // papel: la hoja en blanco salía gris, y en oscuro casi negra,
+            // cuando en el dibujo es papel blanco (visto en el simulador).
+            dibujo
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityElement()
+                .accessibilityLabel(rotuloDeHoja(h))
+        } else if h.dibujo.esPapel, let t = tipo(h.id) {
+            boton.contextMenu {
+                Button { abrir(t) } label: {
+                    Label(L.t("Ver reporte", "View report"), systemImage: "chart.bar.doc.horizontal")
+                }
+                Button { previa(h.id) } label: {
+                    Label(L.t("Vista previa PDF", "PDF preview"), systemImage: "doc.richtext")
+                }
+            } preview: {
+                hojaPrevia(t)
+            }
+        } else {
+            boton
+        }
+    }
+
+    @ViewBuilder
+    private func etiquetaDeHoja(_ h: HojaEstante) -> some View {
+        let textos = VStack(alignment: .leading, spacing: 2) {
+            Text(h.titulo).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+            Text(h.sub).font(.footnote).foregroundStyle(h.tono.subtexto)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.leading)
+        if case .presupuestoNinguno = h.dibujo {
+            textos
+                .accessibilityElement(children: .combine)
+        } else {
+            Button { tocarNombre(h) } label: {
+                HStack(spacing: 6) {
+                    textos
+                    Image(systemName: "chevron.right")
+                        .font(grande ? .body.weight(.semibold) : .footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func rotuloDeHoja(_ h: HojaEstante) -> String {
+        switch h.dibujo {
+        case .presupuestoNuevo: return L.t("Crear presupuesto", "Set up budget")
+        case .presupuestoNinguno: return L.t("Sin presupuesto", "No budget")
+        case .quickbooks: return L.t("Exportar para QuickBooks", "Export for QuickBooks")
+        default: return L.t("Vista previa PDF, \(h.titulo)", "PDF preview, \(h.titulo)")
+        }
+    }
+
+    private func hojaActiva(_ h: HojaEstante) -> Bool {
+        switch h.dibujo {
+        case .presupuestoNinguno: return false
+        case .presupuestoNuevo, .quickbooks: return true
+        case .blanco: return false
+        default: return tipo(h.id).map(hayHoja) ?? false
+        }
+    }
+
+    private func tocarHoja(_ h: HojaEstante) {
+        switch h.dibujo {
+        case .presupuestoNuevo: creandoPresupuesto = true
+        case .quickbooks: exportandoQB = true
+        case .presupuestoNinguno, .blanco: break
+        default: previa(h.id)
+        }
+    }
+
+    private func tocarNombre(_ h: HojaEstante) {
+        switch h.dibujo {
+        case .presupuestoNuevo: creandoPresupuesto = true
+        case .quickbooks: exportandoQB = true
+        case .presupuestoNinguno: break
+        default: abrirTipo(h.id)
+        }
+    }
+
+    private func previa(_ id: String) {
+        vm.seleccionId = id
+        mostrarPDF = true
+    }
+
+    private func abrirTipo(_ id: String) {
+        if let t = tipo(id) { abrir(t) }
     }
 
     /// Si hay cifras con las que dibujar la hoja. **La ventana se abre igual
     /// cuando no las hay** —el sistema no deja negarse a enseñarla—, así que en
     /// vez de una ventana en blanco dice por qué está vacía, que es lo mismo
     /// que hace el reporte al abrirse.
-    /// **La cápsula de acción del estilo de widget** —el "Play" del de Música—.
-    ///
-    /// Hace algo DISTINTO de tocar la tarjeta, que es la condición que este
-    /// mismo archivo le puso en su día a "Ver reporte" antes de quitarlo por
-    /// repetirse: la tarjeta abre el reporte y la cápsula enseña la hoja del
-    /// PDF. Y de paso saca a la luz lo que hasta ahora solo salía manteniendo
-    /// pulsado, que no se descubre solo.
-    ///
-    /// **Rellena de `tinta`, con el rótulo en `tono`; no translúcida.** Una
-    /// cápsula de `tinta.opacity(0.2)` sobre el color aclara el fondo y hunde
-    /// el contraste del rótulo por debajo del mínimo. Así se queda en la misma
-    /// cifra ya medida de la tarjeta. Es además la píldora blanca con texto
-    /// verde que ya usa la pantalla de acceso.
-    private func botonPrevia(_ t: ReporteTipo, tono: Color, tinta: Color) -> some View {
-        Button { vm.seleccionId = t.id; mostrarPDF = true } label: {
-            Label(L.t("Vista previa PDF", "PDF preview"), systemImage: "doc.richtext")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(tono)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 44)
-                .background(tinta, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .disabled(!hayHoja(t))
-        .opacity(hayHoja(t) ? 1 : 0.45)
-        // **Oculta para el lector, y su orden va como ACCIÓN de la tarjeta.**
-        // La tarjeta se lee de una pieza (`children: .combine`), y eso mete a
-        // los hijos DENTRO del elemento padre: la cápsula dejaba de ser
-        // alcanzable con VoiceOver y su rótulo se pegaba al final de la
-        // parrafada de la tarjeta. Aquí no da igual, porque la cápsula hace
-        // algo DISTINTO de tocar la tarjeta —en Cartas "Redactar" hace lo
-        // mismo que la tarjeta, así que allí no se pierde nada—.
-        //
-        // Lo introduje yo al añadir la cápsula; no estaba antes.
-        .accessibilityHidden(true)
-    }
-
     private func hayHoja(_ t: ReporteTipo) -> Bool {
         t.id == "anual" ? vm.anual != nil : t.id == "fondos" ? reporteFondos != nil
             : t.id == "presupuesto" ? hojaPresupuesto != nil : vm.estado != nil
@@ -404,23 +692,6 @@ struct ReportesView: View {
     private func abrir(_ t: ReporteTipo) {
         vm.seleccionId = t.id
         abierto = t
-    }
-
-    /// Color e icono por reporte. **Los dos símbolos ya se usan en el
-    /// proyecto**, que es como se comprueba que existen: aquí ya hubo un
-    /// `doc.badge.checkmark` inventado que salía en blanco.
-    ///
-    /// Los acentos son los de la paleta de categorías, como en las tarjetas de
-    /// Cartas. Lo que no se reconozca cae en el verde de marca y el icono de
-    /// estado, que es el reporte por omisión del view model.
-    private func color(de t: ReporteTipo) -> Color {
-        t.id == "anual" ? Paleta.morado : t.id == "fondos" ? Paleta.placaTeal
-            : t.id == "presupuesto" ? Paleta.placaAzul : Paleta.brand
-    }
-
-    private func icono(de t: ReporteTipo) -> String {
-        t.id == "anual" ? "calendar" : t.id == "fondos" ? "chart.pie"
-            : t.id == "presupuesto" ? "gauge.with.dots.needle.33percent" : "chart.bar.doc.horizontal"
     }
 
     // MARK: - Lista de reportes
@@ -1453,5 +1724,297 @@ private extension View {
         lineLimit(1)
             .minimumScaleFactor(0.75)
             .frame(width: ancho, alignment: .trailing)
+    }
+}
+
+// MARK: - El estante de Reportes del iPhone: las piezas
+
+/// Una hoja del estante (diseño «C · Paper shelf, native iOS»).
+struct HojaEstante: Identifiable {
+    let id: String
+    let dibujo: DibujoHoja
+    let titulo: String
+    let sub: String
+    let tono: TonoHoja
+}
+
+/// El fondo de la tarjeta y el gris de su subtítulo, en claro y en oscuro,
+/// tal como vienen en el dibujo. Los subtítulos están medidos en el diseño
+/// por encima de 4.5:1 sobre su fondo.
+enum TonoHoja {
+    case verde, morado, azul, teal, gris
+
+    var fondo: Color {
+        switch self {
+        case .verde:  return Color.dinamico(claro: 0xE7F1EC, oscuro: 0x10291C)
+        case .morado: return Color.dinamico(claro: 0xF0EBFD, oscuro: 0x221A3B)
+        case .azul:   return Color.dinamico(claro: 0xE8EFFD, oscuro: 0x122340)
+        case .teal:   return Color.dinamico(claro: 0xE3F3F1, oscuro: 0x0E2A28)
+        case .gris:   return Color(.secondarySystemGroupedBackground)
+        }
+    }
+
+    var subtexto: Color {
+        switch self {
+        case .verde:  return Color.dinamico(claro: 0x555B57, oscuro: 0xA3B3A9)
+        case .morado: return Color.dinamico(claro: 0x57525F, oscuro: 0xB1A9C6)
+        case .azul:   return Color.dinamico(claro: 0x525867, oscuro: 0xA7B2C6)
+        case .teal:   return Color.dinamico(claro: 0x4F5C5A, oscuro: 0xA1BDB9)
+        case .gris:   return Color(.secondaryLabel)
+        }
+    }
+}
+
+/// Lo que se dibuja en la hoja. Las de papel llevan las cifras reales donde
+/// las hay: los doce meses del anual, las categorías del presupuesto y el
+/// reparto de los fondos.
+enum DibujoHoja {
+    case estado
+    case anual([Double])
+    case presupuesto([MiniHojaReporte.Barra])
+    case fondos([Double])
+    /// Una hoja sin cifras: la iglesia aún no tiene nada aprobado.
+    case blanco
+    case presupuestoNuevo
+    case presupuestoNinguno
+    case quickbooks(lleno: Bool)
+
+    var esPapel: Bool {
+        switch self {
+        case .estado, .anual, .presupuesto, .fondos, .blanco: return true
+        default: return false
+        }
+    }
+}
+
+/// **La hoja en pequeño, a 110 × 142 pt**; quien la usa la escala. Es un
+/// dibujo, no la página del PDF: a este tamaño la página real es ruido. La
+/// página de verdad sale al mantener pulsado.
+///
+/// El papel es blanco también en oscuro, como en el dibujo: es papel.
+struct MiniHojaReporte: View {
+    struct Barra { let valor: Double; let sePaso: Bool }
+
+    let dibujo: DibujoHoja
+    /// El rótulo dentro de la hoja punteada; en la hoja ancha no cabe.
+    var rotulo = true
+    var textoNuevo = ""
+    var textoNinguno = ""
+    @Environment(\.colorScheme) private var esquema
+
+    private var oscuro: Bool { esquema == .dark }
+    private let gris = Color(hex: 0xD1D1D6)
+    private let tinta = Color(hex: 0x1C1C1E)
+
+    var body: some View {
+        Group {
+            switch dibujo {
+            case .presupuestoNuevo: punteada(nueva: true)
+            case .presupuestoNinguno: punteada(nueva: false)
+            case .quickbooks(let lleno): pila(lleno: lleno)
+            default: papel
+            }
+        }
+        .frame(width: 110, height: 142)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Papel
+
+    private var papel: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                RoundedRectangle(cornerRadius: 2).fill(acento).frame(width: 9, height: 9)
+                raya(36, Color(hex: 0xC7C7CC))
+            }
+            raya(60, tinta, alto: 4).padding(.bottom, 2)
+            contenidoPapel
+        }
+        .padding(.horizontal, 8).padding(.vertical, 9)
+        .frame(width: 110, height: 142, alignment: .topLeading)
+        .background(.white, in: RoundedRectangle(cornerRadius: 5))
+        .overlay {
+            if !oscuro {
+                RoundedRectangle(cornerRadius: 5).strokeBorder(.black.opacity(0.10), lineWidth: 0.5)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .shadow(color: oscuro ? .black.opacity(0.55) : sombra, radius: oscuro ? 8 : 7, y: oscuro ? 6 : 5)
+    }
+
+    private var acento: Color {
+        switch dibujo {
+        case .anual: return Color(hex: 0x7C3AED)
+        case .presupuesto: return Color(hex: 0x2563EB)
+        case .fondos: return Color(hex: 0x0F766E)
+        default: return Color(hex: 0x136E44)
+        }
+    }
+
+    private var sombra: Color {
+        switch dibujo {
+        case .anual: return Color(hex: 0x7C3AED).opacity(0.18)
+        case .estado: return Color(hex: 0x136E44).opacity(0.18)
+        default: return .black.opacity(0.12)
+        }
+    }
+
+    @ViewBuilder
+    private var contenidoPapel: some View {
+        switch dibujo {
+        case .estado:
+            VStack(alignment: .leading, spacing: 5) {
+                Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+                    GridRow { bloque(0xE3F1E8); bloque(0xFBE4E4) }
+                    GridRow { bloque(0xE3F1E8); bloque(0xEFE7FD) }
+                }
+                ForEach([50.0, 38, 56, 32, 44], id: \.self) { w in
+                    HStack { raya(w, gris); Spacer(minLength: 0); raya(16, gris) }
+                }
+                Spacer(minLength: 0)
+                HStack { raya(36, Color(hex: 0x8E8E93), alto: 1); Spacer(minLength: 0); raya(36, Color(hex: 0x8E8E93), alto: 1) }
+            }
+        case .anual(let meses):
+            let tope = meses.max() ?? 0
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(0..<12, id: \.self) { i in
+                    let v = i < meses.count ? meses[i] : 0
+                    HStack(spacing: 4) {
+                        raya(13, gris)
+                        pista(v, color: v > 0 && v == tope ? Color(hex: 0x7C3AED) : Color(hex: 0xC4B5FD),
+                              fondo: Color(hex: 0xF2F2F7), alto: 4)
+                    }
+                }
+            }
+        case .presupuesto(let barras):
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(barras.enumerated()), id: \.offset) { i, b in
+                    VStack(alignment: .leading, spacing: 2) {
+                        raya([34.0, 26, 40, 30, 22, 36][i % 6], gris)
+                        pista(b.valor, color: Color(hex: b.sePaso ? 0xE5484D : 0x2563EB),
+                              fondo: Color(hex: 0xE8EEFB), alto: 5)
+                    }
+                    .padding(.bottom, 2)
+                }
+            }
+        case .fondos(let partes):
+            let tonos: [UInt32] = [0x0F766E, 0x14B8A6, 0x5EEAD4, 0x99F6E4]
+            let p = partes.isEmpty ? [1.0] : partes
+            VStack(alignment: .leading, spacing: 0) {
+                GeometryReader { g in
+                    HStack(spacing: 1) {
+                        ForEach(Array(p.enumerated()), id: \.offset) { i, f in
+                            Rectangle().fill(Color(hex: tonos[i % 4]))
+                                .frame(width: max(2, (g.size.width - CGFloat(p.count - 1)) * f))
+                        }
+                    }
+                }
+                .frame(height: 10)
+                .clipShape(RoundedRectangle(cornerRadius: 3))
+                .padding(.bottom, 4)
+                ForEach(0..<max(1, min(p.count, 4)), id: \.self) { i in
+                    HStack(spacing: 4) {
+                        Circle().fill(Color(hex: tonos[i % 4])).frame(width: 6, height: 6)
+                        raya([44.0, 34, 50, 28][i], gris)
+                        Spacer(minLength: 0)
+                        raya(18, Color(hex: 0x8E8E93))
+                    }
+                    .padding(.vertical, 2)
+                }
+                Spacer(minLength: 0)
+                Rectangle().fill(Color(hex: 0xE5E5EA)).frame(height: 1).padding(.bottom, 4)
+                HStack { raya(24, tinta); Spacer(minLength: 0); raya(22, tinta) }
+            }
+        default:
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func raya(_ ancho: CGFloat, _ color: Color, alto: CGFloat = 3) -> some View {
+        RoundedRectangle(cornerRadius: 1).fill(color).frame(width: ancho, height: alto)
+    }
+
+    private func bloque(_ hex: UInt32) -> some View {
+        RoundedRectangle(cornerRadius: 2).fill(Color(hex: hex)).frame(height: 14)
+    }
+
+    private func pista(_ v: Double, color: Color, fondo: Color, alto: CGFloat) -> some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(fondo)
+                Capsule().fill(color).frame(width: g.size.width * max(0, min(v, 1)))
+            }
+        }
+        .frame(height: alto)
+    }
+
+    // MARK: Presupuesto sin aprobar
+
+    private func punteada(nueva: Bool) -> some View {
+        let linea = nueva ? Color.dinamico(claro: 0x6B93F0, oscuro: 0x4C8DFF)
+                          : Color.dinamico(claro: 0xAEAEB2, oscuro: 0x636366)
+        return VStack(spacing: nueva ? 8 : 6) {
+            if nueva {
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Color.dinamico(claro: 0xFFFFFF, oscuro: 0x06122B))
+                    .frame(width: 38, height: 38)
+                    .background(Color.dinamico(claro: 0x2563EB, oscuro: 0x4C8DFF), in: Circle())
+            } else {
+                Image(systemName: "gauge.with.dots.needle.33percent")
+                    .font(.system(size: 24))
+                    .foregroundStyle(.secondary)
+            }
+            if rotulo {
+                Text(nueva ? textoNuevo : textoNinguno)
+                    .font(.system(size: 13, weight: nueva ? .semibold : .regular))
+                    .foregroundStyle(nueva ? Color.dinamico(claro: 0x1D4ED8, oscuro: 0x8AB0FF) : .secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2).minimumScaleFactor(0.7)
+                    .padding(.horizontal, 6)
+            }
+        }
+        .frame(width: 110, height: 142)
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(linea, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
+    }
+
+    // MARK: QuickBooks
+
+    private func pila(lleno: Bool) -> some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 5)
+                .fill(Color.dinamico(claro: 0xF2F2F7, oscuro: 0x3A3A3C))
+                .overlay { if !oscuro { RoundedRectangle(cornerRadius: 5).strokeBorder(.black.opacity(0.10), lineWidth: 0.5) } }
+                .frame(width: 96, height: 126)
+                .offset(x: 11, y: 2)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
+                ForEach(0..<30, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(celda(i, lleno: lleno))
+                        .frame(height: 8)
+                }
+            }
+            .padding(8)
+            .frame(width: 96, height: 126, alignment: .top)
+            .background(.white, in: RoundedRectangle(cornerRadius: 5))
+            .overlay { if !oscuro { RoundedRectangle(cornerRadius: 5).strokeBorder(.black.opacity(0.10), lineWidth: 0.5) } }
+            .shadow(color: .black.opacity(oscuro ? 0.55 : 0.12), radius: oscuro ? 8 : 7, y: oscuro ? 6 : 5)
+            .offset(x: 4, y: 10)
+            if lleno {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.dinamico(claro: 0xFFFFFF, oscuro: 0x04160C))
+                    .frame(width: 34, height: 34)
+                    .background(Color.dinamico(claro: 0x136E44, oscuro: 0x2FBF71), in: Circle())
+                    .shadow(color: .black.opacity(0.25), radius: 4, y: 3)
+                    .offset(x: 76, y: 108)
+            }
+        }
+        .frame(width: 110, height: 142, alignment: .topLeading)
+    }
+
+    private func celda(_ i: Int, lleno: Bool) -> Color {
+        if lleno { return Color(hex: i < 3 ? 0x9CCFB1 : (i % 3 == 2 ? 0xD1D1D6 : 0xE5E5EA)) }
+        return i < 3 ? Color(hex: 0xD9EADF) : .clear
     }
 }

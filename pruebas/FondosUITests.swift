@@ -788,4 +788,88 @@ final class FondosUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Aprobado")).firstMatch.exists,
                       "### tras aprobar, P1 no dice «Aprobado»")
     }
+
+    // MARK: - El estante de Reportes del iPhone («C · Paper shelf, native iOS»)
+
+    /// **El estante de Reportes** (diseño del 3-nov). Un caso por corrida, con
+    /// `TEST_RUNNER_ESTANTE` = admin (fondo y presupuesto aprobado) ·
+    /// secretaria · vacio, y `TEST_RUNNER_ESTANTE_TEMA` / `_IDIOMA` / `_TAMANO`.
+    /// Deja las capturas para compararlas con el dibujo.
+    func testEstanteDeReportes() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "solo iPhone")
+        let env = ProcessInfo.processInfo.environment
+        let caso = env["ESTANTE"] ?? "admin"
+        let tema = env["ESTANTE_TEMA"] ?? "claro"
+        let idioma = env["ESTANTE_IDIOMA"] ?? "espanol"
+        let tamano = env["ESTANTE_TAMANO"] ?? "normal"
+        let es = idioma == "espanol"
+        func t(_ a: String, _ b: String) -> String { es ? a : b }
+        let p = "estante-\(caso)-\(tema)-\(idioma)-\(tamano)"
+        app.launchArguments += ["-modoRevision", "YES", "-bloqueo.biometrico", "NO",
+                                "-prefs.idioma", idioma, "-prefs.tema", tema, "-prefs.tamano", tamano,
+                                "-modoRevision.presupuesto", caso == "admin" ? "aprobado" : "ninguno",
+                                "-modoRevision.rol", caso == "secretaria" ? "secretaria" : "administrador",
+                                "-modoRevision.vacia", caso == "vacio" ? "YES" : "NO"]
+        app.launch()
+
+        if caso == "admin" && env["ESTANTE_SIN_FONDO"] == nil {
+            // Un fondo con saldo, para que salga «Saldos por fondo».
+            XCTAssertTrue(app.tabBars.buttons[t("Ajustes", "Settings")].waitForExistence(timeout: 30))
+            app.tabBars.buttons[t("Ajustes", "Settings")].tap(); sleep(2)
+            let fondos = boton(t("Fondos", "Funds")); bajarHasta(fondos); fondos.tap(); sleep(2)
+            boton(t("Crear el primer fondo", "Create the first fund")).tap(); sleep(2)
+            let campos = app.textFields
+            campos.element(boundBy: 0).tap(); app.typeText("Misiones")
+            campos.element(boundBy: 2).tap(); app.typeText("1250")
+            app.buttons[t("Guardar", "Save")].tap(); sleep(2)
+        }
+
+        if caso == "secretaria" {
+            XCTAssertTrue(app.tabBars.buttons[t("Reportes", "Reports")].waitForExistence(timeout: 30))
+            app.tabBars.buttons[t("Reportes", "Reports")].tap()
+        } else {
+            let tes = app.tabBars.buttons[t("Tesorería", "Treasury")]
+            XCTAssertTrue(tes.waitForExistence(timeout: 30))
+            tes.tap(); sleep(1); tes.tap(); sleep(2)
+            let rep = boton(t("Reportes", "Reports")); bajarHasta(rep); rep.tap()
+        }
+        sleep(5)
+        foto("\(p)-0-al-entrar")
+        app.swipeDown(velocity: .slow); sleep(1)
+        foto("\(p)-1")
+        print("TEXTOS:" + app.staticTexts.allElementsBoundByIndex.prefix(60).map(\.label).joined(separator: "|"))
+        print("BOTONES:" + app.buttons.allElementsBoundByIndex.prefix(60).map(\.label).joined(separator: "|"))
+        app.swipeUp(velocity: .slow); sleep(1)
+        foto("\(p)-2-abajo")
+        app.swipeDown(velocity: .fast); sleep(1)
+
+        // La pastilla del mes.
+        let pastilla = boton(t("Periodo", "Period"))
+        if pastilla.exists && pastilla.isEnabled {
+            pastilla.tap(); sleep(1)
+            foto("\(p)-3-menu")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.95)).tap(); sleep(1)
+        }
+
+        // El nombre abre el reporte; la hoja, el PDF.
+        let nombre = boton(t("Estado financiero", "Financial statement"))
+        XCTAssertTrue(nombre.exists, "### el estante sin «Estado financiero»")
+        nombre.tap(); sleep(3)
+        foto("\(p)-4-reporte")
+        app.navigationBars.buttons.firstMatch.tap(); sleep(2)
+        let hoja = boton(t("Vista previa PDF, Estado", "PDF preview, Financial"))
+        if hoja.exists && hoja.isEnabled {
+            hoja.tap(); sleep(3)
+            foto("\(p)-5-pdf")
+            for b in ["Cerrar", "Close", "Listo", "Done"] where app.buttons[b].firstMatch.exists {
+                app.buttons[b].firstMatch.tap(); sleep(2); break
+            }
+        }
+        if caso == "vacio" {
+            let crear = boton(t("Crear presupuesto", "Set up budget"))
+            XCTAssertTrue(crear.exists, "### sin presupuesto el estante no ofrece crearlo")
+            crear.tap(); sleep(3)
+            foto("\(p)-6-crear")
+        }
+    }
 }
