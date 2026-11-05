@@ -27,7 +27,11 @@ El detalle está en `docs/CONTEXTO.md` §0.-65 y §0.-66.
    - Las capturas nuevas no llevan el nombre de Iván: el tesorero de ejemplo firma «Samuel Ortiz».
 3. **Reportes del iPhone** (`8bc7f19`): con fondos, las tarjetas no cabían; tapaban el título y dejaban «Exportar para QuickBooks…» debajo de la barra de pestañas, sin forma de llegar. Ahora se desplazan. Visto en el simulador. **La 1.1.0 subida no lo lleva.**
 
+4. **Reportes del iPhone, rehecho** (`6bb4575`, 3-nov, noche): el estante de hojas del diseño «C · Paper shelf». Banda del mes arriba y una hoja por reporte con miniaturas de datos reales. Visto en el simulador en todos los estados; instalado en el iPhone. El iPad y el Mac no cambian. Detalle en CONTEXTO §0.-67. Tampoco va en la 1.1.0.
+
+Después de esto, `mac-target` quedó EMPUJADA en `6bb4575`.
+
 ## Pendiente
 
-- Decidir sobre la 1.1.0: retirarla de revisión y mandar una 1.1.1 con el arreglo de Reportes (lo recomendado), o dejarla salir y meter el arreglo en la siguiente.
+- Decidir sobre la 1.1.0: retirarla de revisión y mandar una 1.1.1 con el arreglo de Reportes y el estante (lo recomendado), o dejarla salir y meter el arreglo en la siguiente.
 - Opcional: limpiar en la Iglesia de prueba las lápidas y las filas de `registro` que dejan las pruebas.
