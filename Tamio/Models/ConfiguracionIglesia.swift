@@ -113,6 +113,10 @@ struct ConfiguracionIglesia: Equatable {
     var subEstado: String = ""
     /// Fecha ISO (`yyyy-MM-dd`), tal y como la guarda Postgres.
     var subVence: String = ""
+    /// `iglesias.sub_origen`: de dónde viene el plan vigente —`web`
+    /// (tamio.church), `apple` (comprado en la app) o `cortesia`—, o vacío.
+    /// Solo baja, como el plan (12-nov).
+    var subOrigen: String = ""
 
     /// `iglesias.banco_habilitado`: **el interruptor del banco** (1-oct).
     /// Apagado en todas mientras Plaid no apruebe producción, salvo en las

@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 // MARK: - Rutas de navegación
@@ -826,6 +827,8 @@ private struct AjustesAccesoView: View {
     @State private var cfg = ConfiguracionIglesiaViewModel.compartido
     @State private var guardandoPermiso = false
     @State private var errorPermiso: String?
+    @State private var comprando = false
+    @State private var gestionando = false
 
     private var permisos: Permisos {
         Permisos(rol: sesion?.perfil.rol ?? .administrador, iglesia: cfg.config)
@@ -907,21 +910,22 @@ private struct AjustesAccesoView: View {
             Section {
                 valorF(L.t("Plan", "Plan"), cfg.config.planLegible)
                 valorF(L.t("Suscripción", "Subscription"), cfg.config.suscripcionLegible)
+                // **Se compra aquí** (12-nov, `SuscripcionApple`). Hasta
+                // entonces la sección solo se consultaba: sin compra integrada,
+                // la 3.1.3(f) no dejaba decir dónde se pagaba.
+                if let boton = cfg.config.botonDelPlan(esAdmin: permisos.administraPermisos) {
+                    Button(boton) {
+                        if cfg.config.compraEnLaApp() == .gestionar { gestionando = true } else { comprando = true }
+                    }
+                    .foregroundStyle(Paleta.brand)
+                }
             } header: {
                 Text(L.t("Tu plan", "Your plan")).textCase(nil)
             } footer: {
-                // **No se dice dónde se paga, y es a propósito.** Decía "para
-                // cambios de plan o cortesías contacta soporte". La directriz
-                // 3.1.3(f) de Apple deja fuera de la compra integrada a una app
-                // gratis compañera de una herramienta de pago **"provided there
-                // is no purchasing inside the app, or calls to action for
-                // purchase outside of the app"**, y esa frase es justo lo que
-                // un revisor puede leer como llamada a comprar fuera. Se dice
-                // el hecho —aquí solo se consulta— sin mandar a nadie a ningún
-                // sitio.
-                Text(L.t("Aquí el plan solo se consulta: no se puede cambiar desde la app.",
-                         "The plan is read-only here: it can't be changed from the app."))
+                Text(cfg.config.notaDelPlan(esAdmin: permisos.administraPermisos))
             }
+            .sheet(isPresented: $comprando) { HojaSuscripcion(config: cfg.config) }
+            .manageSubscriptionsSheet(isPresented: $gestionando)
             .listRowBackground(Color(.secondarySystemGroupedBackground))
 
             Section {

@@ -294,11 +294,20 @@ struct RootView: View {
     /// **La suscripción, en la franja** (26-sep-2026). Naranja durante los
     /// días de gracia, rojo en solo lectura. Ver `ConfiguracionIglesia.Vigencia`.
     ///
-    /// **No dice dónde se renueva, a propósito.** En el iPhone y el iPad la app
-    /// no puede mandar a pagar fuera de ella (3.1.3(f), `docs/APP-STORE.md`):
-    /// dice qué pasa y qué se puede seguir haciendo, nada más.
+    /// **Al administrador le ofrece suscribirse** (12-nov). Hasta entonces no
+    /// decía dónde se renovaba, a propósito: sin compra integrada, la 3.1.3(f)
+    /// no dejaba mandar a pagar fuera. Ahora la compra está dentro
+    /// (`SuscripcionApple`): la franja entera es el botón, para quien
+    /// administra la iglesia y solo si comprar tiene sentido (no a quien paga
+    /// en tamio.church, ver `compraEnLaApp`). Los demás roles ven lo de antes.
     struct FranjaSuscripcion: View {
         private var cfg = ConfiguracionIglesiaViewModel.compartido
+        @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+        @State private var comprando = false
+
+        private var puedeSuscribir: Bool {
+            sesion?.perfil.rol == .administrador && cfg.config.compraEnLaApp() == .ofrecer
+        }
 
         var body: some View {
             if !ModoRevision.sinLogin {
@@ -306,13 +315,26 @@ struct RootView: View {
                 case .normal:
                     EmptyView()
                 case .gracia(_, let dias):
-                    RootView.franjaAviso(Self.textoGracia(dias), fondo: Paleta.aviso)
+                    franja(Self.textoGracia(dias), fondo: Paleta.aviso)
                 case .soloLectura:
-                    RootView.franjaAviso(
-                        L.t("SOLO LECTURA · el plan de esta iglesia no está activo · puedes ver y exportar todo",
-                            "READ-ONLY · this church’s plan isn’t active · you can still view and export everything"),
-                        fondo: Paleta.negativo)
+                    franja(L.t("SOLO LECTURA · el plan de esta iglesia no está activo · puedes ver y exportar todo",
+                               "READ-ONLY · this church’s plan isn’t active · you can still view and export everything"),
+                           fondo: Paleta.negativo)
                 }
+            }
+        }
+
+        @ViewBuilder
+        private func franja(_ texto: String, fondo: Color) -> some View {
+            if puedeSuscribir {
+                Button { comprando = true } label: {
+                    RootView.franjaAviso(texto + L.t(" · SUSCRIBIR ›", " · SUBSCRIBE ›"), fondo: fondo)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(L.t("Abre la suscripción de la iglesia", "Opens the church subscription"))
+                .sheet(isPresented: $comprando) { HojaSuscripcion(config: cfg.config) }
+            } else {
+                RootView.franjaAviso(texto, fondo: fondo)
             }
         }
 

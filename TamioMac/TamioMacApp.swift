@@ -208,6 +208,8 @@ struct TamioMacApp: App {
                     // un campo en Configuración la subía ENTERA, vaciando en el
                     // servidor lo que la iglesia ya tenía—.
                     await ConfiguracionIglesiaViewModel.compartido.recargar()
+                    // La tienda: compras pendientes de avisar y renovaciones (`SuscripcionApple`).
+                    SuscripcionApple.compartido.empezar()
                     await CategoriasViewModel.compartido.cargar()
                     // **Y ahora se avisa a las pantallas.** La sincronización
                     // escribe en la base por debajo; sin esto, una tabla que

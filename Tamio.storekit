@@ -1,0 +1,99 @@
+{
+  "identifier": "A010CF78-9D33-4FF2-A819-51B26373D97A",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_applicationInternalID": "6815859389",
+    "_developerTeamID": "4N9XEU7F4P",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "1B6D998D-A315-4A28-9AA9-FCF506A6AF6E",
+      "localizations": [
+        {
+          "description": "",
+          "displayName": "Tamio",
+          "locale": "es_MX"
+        },
+        {
+          "description": "",
+          "displayName": "Tamio",
+          "locale": "en_US"
+        }
+      ],
+      "name": "Tamio",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "279.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "4026A08D-8C53-4C3C-8657-9E2D77F803A3",
+          "introductoryOffer": {
+            "internalID": "18FD91F1-4B6D-4510-AC8E-CB69C790C329",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P2W"
+          },
+          "localizations": [
+            {
+              "description": "Tesorería, Secretaría y reportes para toda la iglesia.",
+              "displayName": "Tamio Completo · anual",
+              "locale": "es_MX"
+            },
+            {
+              "description": "Treasury, Secretariat and reports for the whole church.",
+              "displayName": "Tamio Complete · yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "church.tamio.native.completo.anual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Completo anual",
+          "subscriptionGroupID": "1B6D998D-A315-4A28-9AA9-FCF506A6AF6E",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "27.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "36D7C1C5-57F7-4EB3-B767-3098CD62CDC8",
+          "introductoryOffer": {
+            "internalID": "85898394-B74B-4BFD-839B-0E096D6B0786",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P2W"
+          },
+          "localizations": [
+            {
+              "description": "Tesorería, Secretaría y reportes para toda la iglesia.",
+              "displayName": "Tamio Completo · mensual",
+              "locale": "es_MX"
+            },
+            {
+              "description": "Treasury, Secretariat and reports for the whole church.",
+              "displayName": "Tamio Complete · monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "church.tamio.native.completo.mensual",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Completo mensual",
+          "subscriptionGroupID": "1B6D998D-A315-4A28-9AA9-FCF506A6AF6E",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

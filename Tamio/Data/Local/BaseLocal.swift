@@ -1279,6 +1279,15 @@ final class BaseLocal {
             }
         }
 
+        // **De dónde viene el plan** (`iglesias.sub_origen`, 12-nov): web, apple
+        // o cortesia. Solo baja, como el plan. Con él la app no ofrece comprar
+        // en la App Store a una iglesia que ya paga en tamio.church.
+        m.registerMigration("v38_subOrigen") { db in
+            try db.alter(table: "iglesia") { t in
+                t.add(column: "subOrigen", .text).notNull().defaults(to: "")
+            }
+        }
+
         return m
     }
 

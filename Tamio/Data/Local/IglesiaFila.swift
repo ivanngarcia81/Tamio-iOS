@@ -35,6 +35,7 @@ struct IglesiaFila: Codable, FetchableRecord, PersistableRecord {
     var plan: String
     var subEstado: String
     var subVence: String
+    var subOrigen: String = ""
     var bancoHabilitado: Bool
     var qbSepararFondos: Bool
     var actualizadoEn: String?
@@ -75,6 +76,7 @@ struct IglesiaFila: Codable, FetchableRecord, PersistableRecord {
         plan = c.plan
         subEstado = c.subEstado
         subVence = c.subVence
+        subOrigen = c.subOrigen
         bancoHabilitado = c.bancoHabilitado
         qbSepararFondos = c.qbSepararFondos
         self.actualizadoEn = actualizadoEn
@@ -97,7 +99,7 @@ struct IglesiaFila: Codable, FetchableRecord, PersistableRecord {
             imprimirFirmas: imprimirFirmas,
             tesoreroVePadron: tesoreroVePadron,
             tesoreroPuedeEliminar: tesoreroPuedeEliminar,
-            plan: plan, subEstado: subEstado, subVence: subVence,
+            plan: plan, subEstado: subEstado, subVence: subVence, subOrigen: subOrigen,
             bancoHabilitado: bancoHabilitado,
             qbSepararFondos: qbSepararFondos
         )

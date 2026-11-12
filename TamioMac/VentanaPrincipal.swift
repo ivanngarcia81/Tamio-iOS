@@ -1184,13 +1184,20 @@ private struct AtajoBuscar: View {
 /// durante los días de gracia, rojo en solo lectura. Ver
 /// `ConfiguracionIglesia.Vigencia`.
 ///
-/// **No dice dónde se renueva, igual que la del iPhone.** Llevaba un
-/// «Renovar en tamio.church» mientras el Mac solo se bajaba de la web; ahora va
-/// también en la Mac App Store, en la misma ficha, y la 3.1.3(f) no deja
-/// mandar a pagar fuera (`docs/APP-STORE.md`). Iván decidió quitarlo siempre,
-/// también en el DMG (1-oct): una sola app, un solo texto.
+/// **Al administrador le ofrece suscribirse** (12-nov), igual que la del
+/// iPhone. Hasta entonces no decía dónde se renovaba: llevó un «Renovar en
+/// tamio.church» mientras el Mac solo se bajaba de la web, y se quitó el 1-oct
+/// porque la 3.1.3(f) no dejaba mandar a pagar fuera. Ahora la compra está
+/// dentro (`SuscripcionApple`): un botón a la derecha, solo para quien
+/// administra y solo si comprar tiene sentido (`compraEnLaApp`).
 private struct FranjaSuscripcionMac: View {
     private var cfg = ConfiguracionIglesiaViewModel.compartido
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var comprando = false
+
+    private var puedeSuscribir: Bool {
+        sesion?.perfil.rol == .administrador && cfg.config.compraEnLaApp() == .ofrecer
+    }
 
     var body: some View {
         if !ModoRevision.sinLogin {
@@ -1219,6 +1226,11 @@ private struct FranjaSuscripcionMac: View {
             Image(systemName: "exclamationmark.circle.fill")
             Text(texto)
             Spacer(minLength: 0)
+            if puedeSuscribir {
+                Button(L.t("Suscribirse…", "Subscribe…")) { comprando = true }
+                    .buttonStyle(.borderless)
+                    .underline()
+            }
         }
         .font(.sistema(size: 12, weight: .semibold))
         .foregroundStyle(tinta)
@@ -1227,5 +1239,6 @@ private struct FranjaSuscripcionMac: View {
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity)
         .background(fondo)
+        .sheet(isPresented: $comprando) { HojaSuscripcion(config: cfg.config) }
     }
 }

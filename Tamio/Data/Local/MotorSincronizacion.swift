@@ -2252,6 +2252,7 @@ final class MotorSincronizacion {
             let plan: String?
             let subEstado: String?
             let subVence: String?
+            let subOrigen: String?
             let bancoHabilitado: Bool?
             let qbSepararFondos: Bool?
             enum CodingKeys: String, CodingKey {
@@ -2277,6 +2278,7 @@ final class MotorSincronizacion {
                 case plan
                 case subEstado             = "sub_estado"
                 case subVence              = "sub_vence"
+                case subOrigen             = "sub_origen"
                 case bancoHabilitado       = "banco_habilitado"
                 case qbSepararFondos       = "qb_separar_fondos"
             }
@@ -2299,13 +2301,13 @@ final class MotorSincronizacion {
         // para siempre: una iglesia que renovaba seguía en solo lectura.
         if pendiente {
             let campos: [DatabaseValueConvertible] = [
-                r.plan ?? "", r.subEstado ?? "", r.subVence ?? "",
+                r.plan ?? "", r.subEstado ?? "", r.subVence ?? "", r.subOrigen ?? "",
                 r.tesoreroVePadron ?? false, r.tesoreroPuedeEliminar ?? true,
                 r.bancoHabilitado ?? false, churchIdActivo,
             ]
             try await cola.write { db in
                 try db.execute(sql: """
-                    update iglesia set plan = ?, subEstado = ?, subVence = ?,
+                    update iglesia set plan = ?, subEstado = ?, subVence = ?, subOrigen = ?,
                         tesoreroVePadron = ?, tesoreroPuedeEliminar = ?, bancoHabilitado = ?
                     where id = ?
                     """, arguments: StatementArguments(campos))
@@ -2343,6 +2345,7 @@ final class MotorSincronizacion {
         c.plan = r.plan ?? ""
         c.subEstado = r.subEstado ?? ""
         c.subVence = r.subVence ?? ""
+        c.subOrigen = r.subOrigen ?? ""
         c.bancoHabilitado = r.bancoHabilitado ?? false
         c.qbSepararFondos = r.qbSepararFondos ?? true
 

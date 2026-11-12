@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 // MARK: - Secciones
@@ -1024,6 +1025,8 @@ private struct SeccionAcceso: View {
     @State private var invRol: SesionSupabase.Perfil.Rol = .tesorero
     @State private var invitando = false
     @State private var avisoInvitacion: String?
+    @State private var comprando = false
+    @State private var gestionando = false
 
     private var permisos: Permisos {
         Permisos(rol: sesion?.perfil.rol ?? .administrador, iglesia: cfg.config)
@@ -1168,17 +1171,24 @@ private struct SeccionAcceso: View {
                     }
                 }
 
-                // Plan
+                // Plan. **Se compra aquí** (12-nov, `SuscripcionApple`): hasta
+                // entonces solo se consultaba, porque sin compra integrada la
+                // 3.1.3(f) no dejaba decir dónde se pagaba.
                 GrupoConf(titulo: L.t("TU PLAN", "YOUR PLAN"),
-                          // Sin destino, por lo mismo que en el teléfono:
-                          // 3.1.3(f) prohíbe las llamadas a comprar fuera.
-                          nota: L.t("Aquí el plan solo se consulta: no se puede cambiar desde la app.",
-                                    "The plan is read-only here: it can't be changed from the app.")) {
+                          nota: cfg.config.notaDelPlan(esAdmin: permisos.administraPermisos)) {
                     FilaConf(label: L.t("Plan", "Plan"), valor: cfg.config.planLegible)
                     Divider()
                     FilaConf(label: L.t("Suscripción", "Subscription"),
                              valor: cfg.config.suscripcionLegible)
+                    if let boton = cfg.config.botonDelPlan(esAdmin: permisos.administraPermisos) {
+                        Divider()
+                        FilaConf(label: boton, chevron: true) {
+                            if cfg.config.compraEnLaApp() == .gestionar { gestionando = true } else { comprando = true }
+                        }
+                    }
                 }
+                .sheet(isPresented: $comprando) { HojaSuscripcion(config: cfg.config) }
+                .manageSubscriptionsSheet(isPresented: $gestionando)
 
                 // Permisos. Los DOS: faltaba el del borrado, que es el que
                 // de verdad quita algo.

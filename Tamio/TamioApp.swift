@@ -226,6 +226,8 @@ struct TamioApp: App {
                     // manda todas las columnas—, vaciando en el servidor pastor,
                     // dirección y logo. Ver `docs/ROJAS-SEPTIEMBRE.md` §3.
                     await ConfiguracionIglesiaViewModel.compartido.recargar()
+                    // La tienda: compras pendientes de avisar y renovaciones (`SuscripcionApple`).
+                    SuscripcionApple.compartido.empezar()
                     // **Los recurrentes al día, DESPUÉS de sincronizar**, y no
                     // antes: la idempotencia vive en `ultimoMesGenerado`, y esa
                     // marca la puede haber movido otro aparato. Materializando

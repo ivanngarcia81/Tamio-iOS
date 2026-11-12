@@ -71,6 +71,8 @@ struct PantallaConfiguracion: View {
     @State private var confirmarBorrado = false
     @State private var borrando = false
     @State private var errorBorrado: String?
+    @State private var comprando = false
+    @Environment(\.openURL) private var openURL
 
     /// Abre el diálogo de cerrar sesión, que cuenta los cambios que aún no
     /// han subido (`SesionSupabase.Aviso`). **Primero se cuenta y después se
@@ -893,12 +895,27 @@ struct PantallaConfiguracion: View {
         }
 
         Grupo(titulo: L.t("PLAN", "PLAN")) {
+            let boton = cfg.config.botonDelPlan(esAdmin: permisos.administraPermisos)
             Fila(L.t("Plan", "Plan"), cfg.config.planLegible)
             // Los rótulos del web, no las claves: salía «cortesia» y la fecha
             // en crudo («2027-03-12»).
             Fila(L.t("Estado", "Status"), cfg.config.estadoSuscripcionLegible)
-            Fila(L.t("Vence", "Renews"), cfg.config.venceLegible ?? "—", ultimo: true)
+            Fila(L.t("Vence", "Renews"), cfg.config.venceLegible ?? "—", ultimo: boton == nil)
+            // **Se compra aquí** (12-nov, `SuscripcionApple`), como en el
+            // iPhone y el iPad. «Gestionar» abre las suscripciones de la App
+            // Store: en macOS no hay `manageSubscriptionsSheet`.
+            if let boton {
+                FilaBoton(boton, ultimo: true) {
+                    if cfg.config.compraEnLaApp() == .gestionar {
+                        openURL(URL(string: "https://apps.apple.com/account/subscriptions")!)
+                    } else {
+                        comprando = true
+                    }
+                }
+            }
         }
+        .sheet(isPresented: $comprando) { HojaSuscripcion(config: cfg.config) }
+        Nota(cfg.config.notaDelPlan(esAdmin: permisos.administraPermisos))
         Nota(L.t("Estos permisos no son solo de la app: el servidor los aplica también, así que cambiarlos aquí cambia lo que se puede hacer desde cualquier aparato.",
                  "These permissions aren't only in the app: the server enforces them too, so changing them here changes what can be done from any device."))
     }
