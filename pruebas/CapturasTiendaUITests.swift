@@ -180,7 +180,10 @@ final class CapturasTienda: XCTestCase {
             // la captura que tiene que demostrar justo lo contrario. El folio
             // 1043 lleva tres entradas, nota larga y comprobante. Si algún día
             // cambia la semilla, esta captura se queda muda sin avisar.
-            if tocarTexto(t("Diezmo · María Hernández", "Tithe · María Hernández")) {
+            // Desde las tarjetas (oct-2026) el concepto y el nombre van en dos
+            // renglones: se toca el nombre. La primera «María Hernández» de la
+            // lista es el folio 1043.
+            if tocarTexto("María Hernández") {
                 parada("03-detalle-movimiento")
                 volver()
             }
@@ -262,7 +265,12 @@ final class CapturasTienda: XCTestCase {
 
         for (marca, seccion) in recorrido {
             abrirSidebarSiHaceFalta()
-            let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", seccion)).firstMatch
+            // Primero el nombre exacto: «Registro» empieza igual que «Registro
+            // de servicios», que va antes en la barra (6-nov). Con número al
+            // lado («Agenda, 7») el exacto no casa y vale el prefijo.
+            let exacto = app.buttons.matching(NSPredicate(format: "label == %@", seccion)).firstMatch
+            let b = exacto.waitForExistence(timeout: 2) ? exacto
+                : app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", seccion)).firstMatch
             guard b.waitForExistence(timeout: 5), b.isHittable else {
                 print("  SALTADA \(seccion)"); volcado(seccion); continue
             }

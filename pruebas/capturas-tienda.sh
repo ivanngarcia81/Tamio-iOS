@@ -65,8 +65,10 @@ esac
 # El simulador se busca por nombre, y hay más de uno con el mismo nombre en
 # runtimes distintos. Se coge el primero disponible y se dice cuál, que si no
 # se pasa media hora mirando por qué la captura es de otra pantalla.
-UDID=$(xcrun simctl list devices available \
-       | grep -F "$SIM (" | head -1 | sed -E 's/.*\(([-0-9A-F]{36})\).*/\1/')
+# `TAMIO_SIM_UDID` elige uno concreto: el «iPhone 17 Pro Max» de fábrica lo
+# usan también otras apps (el 6-nov salió «◀ Chirogra» en la barra de estado).
+UDID=${TAMIO_SIM_UDID:-$(xcrun simctl list devices available \
+       | grep -F "$SIM (" | head -1 | sed -E 's/.*\(([-0-9A-F]{36})\).*/\1/')}
 [[ -n "$UDID" ]] || { echo "!! no hay simulador «$SIM»" >&2; exit 1; }
 echo "--- simulador: $SIM  $UDID"
 

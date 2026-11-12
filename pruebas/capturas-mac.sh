@@ -11,6 +11,8 @@
 # iglesia del revisor de Apple.
 #
 # Lo que hay que saber (24-sep):
+# - (6-nov) Con Presupuesto en Tesorería, Cartas va en y=613 y Agenda en y=644; con las
+#   cifras arriba, Ingresos elige el folio 1043 (y=400) y Depósitos su primer corte (y=271).
 # - La ventana se coloca en {100, 60} y las filas de la barra lateral sin atajo (Cartas,
 #   Agenda) se clican por POSICIÓN, con los dos grupos desplegados. Por índice no: el guion
 #   de la barra lateral cuenta también los botones del contenido y llegó a pulsar
@@ -49,13 +51,13 @@ foto(){ osascript -e "tell application \"System Events\" to tell $PROC to set si
   n=$(osascript -e "tell application \"System Events\" to tell $PROC to get name of window 1"); echo "$1 · $n"
   screencapture -x -o -R 100,60,1440,900 $DEST/$1.png; }
 tk 1; foto 01-inicio
-tk 2; sleep 1.5; ~/.claude/herramientas/clic 1000 196 >/dev/null; sleep 1; foto 02-ingresos
-tk 6; foto 03-depositos
+tk 2; sleep 1.5; ~/.claude/herramientas/clic 700 400 >/dev/null; sleep 1; foto 02-ingresos
+tk 6; sleep 1.5; ~/.claude/herramientas/clic 700 271 >/dev/null; sleep 1; foto 03-depositos
 tk 5; foto 04-reportes
 tk 7; foto 05-por-revisar
 tk 8; foto 06-membresia
 tk 9; foto 07-actas
-~/.claude/herramientas/clic 180 582 >/dev/null; sleep 1.5; ~/.claude/herramientas/clic 421 192 >/dev/null; sleep 1; foto 08-cartas
-~/.claude/herramientas/clic 180 613 >/dev/null; foto 09-agenda
+~/.claude/herramientas/clic 180 613 >/dev/null; sleep 1.5; ~/.claude/herramientas/clic 421 192 >/dev/null; sleep 1; foto 08-cartas
+~/.claude/herramientas/clic 180 644 >/dev/null; foto 09-agenda
 tk 0; foto 10-registro
 sips -g pixelWidth -g pixelHeight $DEST/01-inicio.png | tail -2

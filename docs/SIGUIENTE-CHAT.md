@@ -17,7 +17,14 @@ sigamos».
 > **Resumen corto del chat del 2 y 3-nov:** `docs/RESUMEN-CHAT-2-AL-3-NOV.md`. Del 22 al 25-oct:
 > `docs/RESUMEN-CHAT-22-AL-25-OCT.md`.
 >
-> **Estado al 5-nov (último):** `mac-target` EMPUJADA en `6bb4575` (más el commit de estas notas);
+> **Estado al 12-nov (último, §0.-68):** iOS y Mac **1.1.1 (2026110601) PUBLICADAS el 10-nov**
+> (subidas por Claude el 6-nov desde `5cd0c79`). **Siguiente build > 2026110601.** Capturas de tienda
+> en `~/Desktop/Tamio-capturas-1.1.1`. **DMG 1.1.1 HECHO y notarizado, SIN PUBLICAR**
+> (`~/Desktop/Tamio-mac/subir/Tamio_universal.dmg`, SHA `75fe5e58…1f38`). **Pendiente de Iván:** publicar
+> el DMG en la release `v1.0.0` y correr en el editor `supabase/pruebas/limpiar-corridas-2-y-3-nov.sql`.
+> `mac-target` con las notas y los guiones de capturas commiteados, sin empujar.
+>
+> **Estado al 5-nov:** `mac-target` EMPUJADA en `6bb4575` (más el commit de estas notas);
 > `main`, `liquid-glass`, `plaid` y `tarjetas-iphone` siguen en `725811c`. Nada sin commitear.
 > Tienda: iOS y Mac 1.1.0 (2026110201) SUBIDAS el 3-nov; DMG 1.1.0 PUBLICADO. **Siguiente build > 2026110201.**
 > Aparatos: Debug de `6bb4575` en el iPhone; `4ad5d87` en el iPad y el Mac (no les cambia nada).
