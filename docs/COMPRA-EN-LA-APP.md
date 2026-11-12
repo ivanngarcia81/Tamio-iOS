@@ -7,7 +7,7 @@ integrada de Apple (StoreKit 2), **además** de en tamio.church (Lemon Squeezy),
 
 | | |
 |---|---|
-| Precio en la tienda | **Más caro que el web**: $27.99/mes y $279.99/año (el web: $23.99 y $239.99). Apple se queda el 15 % (Small Business Program). |
+| Precio en la tienda | **Más caro que el web**: $29.99/mes y $299.99/año (el web: $23.99 y $239.99). Apple se queda el 15 % (Small Business Program). Se pensó en $27.99/$279.99, pero App Store Connect no ofrece $27.99 para esta suscripción (12-nov). |
 | Quién compra | **Solo el administrador.** Tesorero, secretaria y solo lectura ven el plan, no el botón. |
 | Alcance | **Solo iglesias que ya existen.** Crear iglesia desde la app queda para después. |
 | Prueba | **14 días gratis** (oferta de introducción de Apple: una vez por Apple ID y grupo). |
