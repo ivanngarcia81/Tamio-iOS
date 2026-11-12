@@ -51,7 +51,7 @@ y el 12-nov se hizo el DMG del web.
 - `~/Desktop/Tamio-mac/Tamio.dmg` y `subir/Tamio_universal.dmg`, **SHA-256 `75fe5e58…1f38`**, 17 MB.
   Montado: la app de dentro `spctl` «Notarized Developer ID», stapler válido. El de la 1.1.0 está en
   `anterior-2026110201/` (y su `subir/`).
-- **SIN PUBLICAR.** Se publica reemplazando `Tamio_universal.dmg` en la release `v1.0.0` de Tamio-app
+- **PUBLICADO el 12-nov** (por Claude, a petición de Iván): bajado de `releases/latest`, el mismo SHA. Se publica reemplazando `Tamio_universal.dmg` en la release `v1.0.0` de Tamio-app
   (`gh release upload v1.0.0 subir/Tamio_universal.dmg --clobber`) y comprobando el SHA desde
   `releases/latest/download/Tamio_universal.dmg`.
 
