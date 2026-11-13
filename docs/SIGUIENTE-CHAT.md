@@ -17,7 +17,18 @@ sigamos».
 > **Resumen corto del chat del 2 y 3-nov:** `docs/RESUMEN-CHAT-2-AL-3-NOV.md`. Del 22 al 25-oct:
 > `docs/RESUMEN-CHAT-22-AL-25-OCT.md`.
 >
-> **Estado al 12-nov (último, §0.-68):** iOS y Mac **1.1.1 (2026110601) PUBLICADAS el 10-nov**
+> **12-nov, noche: la invitación con cortesía que salía «caducada» (resuelto).** El enlace de
+> invitación dura 24 horas y sirve una sola vez; Porfirio Mejía (porfiriomejia796@gmail.com,
+> cortesía para siempre) lo abrió a las 47 horas y Supabase contestó «email link has expired». Desde
+> el panel no había forma de mandarle otro: «+ Invitar» decía «ya tiene cuenta». Arreglo:
+> `admin-tamio` **v5** (Tamio-app `main` `d8f2759`, desplegada y empujada) — «+ Invitar» a una cuenta
+> que nunca entró le **reenvía** el enlace sin tocar su iglesia ni su cortesía, y hay una acción
+> `reenviar` —; y el botón **«Reenviar invitación»** bajo «Invitación sin aceptar» en
+> tamio.church/admin (`pages` `d93c561`, empujada y servida). Iván se la reenvió a las 10:11 p. m. y
+> Porfirio entró a las 10:12 p. m. Reenviar necesita la sesión de Iván en el panel: Claude no puede
+> llamar a la función. Si un invitado dice «enlace caducado», es esto: reenviar y que lo abra el mismo día.
+>
+> **Estado al 12-nov (§0.-68):** iOS y Mac **1.1.1 (2026110601) PUBLICADAS el 10-nov**
 > (subidas por Claude el 6-nov desde `5cd0c79`). **Siguiente build > 2026110601.** Capturas de tienda
 > en `~/Desktop/Tamio-capturas-1.1.1`. **DMG 1.1.1 notarizado y PUBLICADO el 12-nov (SHA comprobado desde `releases/latest`)**
 > (`~/Desktop/Tamio-mac/subir/Tamio_universal.dmg`, SHA `75fe5e58…1f38`). **Pendiente de Iván:** correr en el editor `supabase/pruebas/limpiar-corridas-2-y-3-nov.sql`.
