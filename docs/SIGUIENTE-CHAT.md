@@ -17,6 +17,11 @@ sigamos».
 > **Resumen corto del chat del 2 y 3-nov:** `docs/RESUMEN-CHAT-2-AL-3-NOV.md`. Del 22 al 25-oct:
 > `docs/RESUMEN-CHAT-22-AL-25-OCT.md`.
 >
+> **15-nov: la 1.2.0 (2026111501) de iOS y Mac EN REVISIÓN, con la suscripción dentro de la
+> app** (§0.-69). Servidor listo y probado con una compra de sandbox. **Al aprobarse:** devolver
+> New Life Church a cortesía para siempre (hoy hasta el 28-feb-2027, opción B de Iván). **Sin ver:**
+> una compra con los 14 días gratis (probador nuevo). **Siguiente build > 2026111501.**
+>
 > **12-nov, noche: la invitación con cortesía que salía «caducada» (resuelto).** El enlace de
 > invitación dura 24 horas y sirve una sola vez; Porfirio Mejía (porfiriomejia796@gmail.com,
 > cortesía para siempre) lo abrió a las 47 horas y Supabase contestó «email link has expired». Desde

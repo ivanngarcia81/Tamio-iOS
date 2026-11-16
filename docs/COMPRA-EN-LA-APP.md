@@ -92,3 +92,14 @@ de la ficha, `APP-STORE.md` y el manual.
 5. **Users and Access › Sandbox:** un probador de sandbox para comprar sin pagar.
 6. **Users and Access › Integrations › In-App Purchase:** generar una clave. Se baja UNA vez el
    `.p8`; con su Key ID y el Issuer ID van a los secretos `APPLE_IAP_*` de la función (ver su cabecera).
+
+## 15-nov: puesto en marcha y en revisión
+
+Todo lo de arriba **hecho**: productos y avisos en App Store Connect, secretos, migración
+aplicada, `apple-suscripcion` y `pago-webhook` desplegadas, compra de sandbox de punta a punta en
+el iPhone (compra, avisos y cancelación) y la **1.2.0 (2026111501) de iOS y Mac en revisión**
+con el grupo y las dos suscripciones. Detalle en `CONTEXTO.md` §0.-69.
+
+**Queda:** ver una compra con los 14 días gratis (`prueba`, con un probador nuevo); al aprobarse,
+devolver New Life Church a cortesía para siempre; el manual y tamio.church; el precio de la
+tienda desde el 1-ene-2027.
