@@ -229,8 +229,13 @@ struct HojaSuscripcion: View {
             }
         }
         .tint(Paleta.brand)
+        // **Más alta** (15-nov): con la hoja de formulario del iPad y los 680 pt
+        // del Mac, el botón de compra tapaba a medias la segunda tarjeta (la
+        // mensual). En el iPhone `.page` es la hoja de siempre.
         #if os(macOS)
-        .frame(minWidth: 460, idealWidth: 520, minHeight: 600, idealHeight: 680)
+        .frame(minWidth: 480, idealWidth: 540, minHeight: 780, idealHeight: 840)
+        #else
+        .presentationSizing(.page)
         #endif
     }
 
