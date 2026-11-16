@@ -17,6 +17,27 @@ sigamos».
 > **Resumen corto del chat del 2 y 3-nov:** `docs/RESUMEN-CHAT-2-AL-3-NOV.md`. Del 22 al 25-oct:
 > `docs/RESUMEN-CHAT-22-AL-25-OCT.md`.
 >
+> **16-nov: la bienvenida animada del iPhone y el iPad** (`b4c32a8`, EMPUJADO), con el diseño del
+> artifact «Tamio iOS · Bienvenida animada» (https://claude.ai/artifact/UbfVeiJwmyKuQggwB3uXSU; su
+> guía de movimiento es la segunda mesa de trabajo). Todo en `Tamio/Views/AccesoView.swift` más
+> `AccesoView(escalonada:)` en `TamioApp.swift`: intro de marca (~2,5 s, se salta con un toque),
+> entrada escalonada de cada diapositiva con destello en la baldosa, cuatro iconos dibujados y
+> animados (`Pieza` + `IconoBienvenida`, trazos del SVG del prototipo), paralaje de los halos
+> (`FondoMarca(paso:florece:)`), pie que se transforma y la puerta de acceso que entra escalonada al
+> terminar. Los tiempos son los del CSS del prototipo (`CurvaBezier`) pintados con un reloj
+> (`TimelineView`) que se para al acabar; **los bucles dan tres vueltas, no son infinitos** (si no,
+> XCUITest no ve la pantalla quieta). Con «Reducir movimiento», todo quieto. El Mac no cambia
+> (`BienvenidaMac` es otra).
+> **Visto:** simulador del iPhone 17 en español, grabando `BienvenidaUITests` con
+> `simctl io recordVideo` y sacando fotogramas (herramientas `fotogramas` y `hoja`, en el scratchpad
+> de esa sesión: un `AVAssetImageGenerator` y una rejilla; no hay ffmpeg). **Sin ver:** inglés, iPad y
+> «Reducir movimiento». Visto de paso y sin tocar: al abrir la app sale ~1 s de pantalla blanca
+> (el «comprobando sesión», de antes) antes de la intro.
+> **TestFlight: iOS 1.2.1 (2026111601) SUBIDA por Claude** desde ese código, solo para que Iván la
+> vea en el teléfono; archivo en `~/Desktop/Tamio-ipa/testflight-2026111601`. La 1.2.0 en revisión no
+> se tocó. Para ver la bienvenida en un aparato que ya la pasó hay que borrar Tamio e instalar
+> (sincronizar antes). **Siguiente build > 2026111601.**
+>
 > **15-nov: la 1.2.0 (2026111501) de iOS y Mac EN REVISIÓN, con la suscripción dentro de la
 > app** (§0.-69). Servidor listo y probado con una compra de sandbox. **Al aprobarse:** devolver
 > New Life Church a cortesía para siempre (hoy hasta el 28-feb-2027, opción B de Iván). **Sin ver:**
