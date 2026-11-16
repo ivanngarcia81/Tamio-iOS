@@ -924,8 +924,6 @@ private struct AjustesAccesoView: View {
             } footer: {
                 Text(cfg.config.notaDelPlan(esAdmin: permisos.administraPermisos))
             }
-            .sheet(isPresented: $comprando) { HojaSuscripcion(config: cfg.config) }
-            .manageSubscriptionsSheet(isPresented: $gestionando)
             .listRowBackground(Color(.secondarySystemGroupedBackground))
 
             Section {
@@ -965,6 +963,10 @@ private struct AjustesAccesoView: View {
         .scrollEdgeEffectStyle(.soft, for: .all)
         .navigationTitle(L.t("Acceso y áreas", "Access & areas"))
         .navigationBarTitleDisplayMode(.inline)
+        // **En la List, no en la Section del plan**: colgada de la Section,
+        // «Suscribirse…» no abría nada (visto en el simulador el 15-nov).
+        .sheet(isPresented: $comprando) { HojaSuscripcion(config: cfg.config) }
+        .manageSubscriptionsSheet(isPresented: $gestionando)
         // El contador solo se recalculaba al terminar una sincronización, así
         // que al abrir Ajustes después de capturar sin señal decía cero.
         .task { await motor.recontarPendientes() }
