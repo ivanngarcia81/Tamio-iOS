@@ -17,6 +17,7 @@ struct TamioApp: App {
     /// recorrido. Es `@State` para que la raíz se redibuje al cambiarla: la
     /// propiedad estática sola no es observable.
     @State private var bienvenidaVista = PreferenciasApp.bienvenidaVista
+    @State private var acabaDeVerLaBienvenida = false
     /// Si hay que pedir la configuración inicial de la iglesia. Lo decide
     /// `decidirConfiguracionInicial()`, y solo después de la primera bajada.
     @State private var pedirConfiguracion = false
@@ -129,11 +130,14 @@ struct TamioApp: App {
                 // pedirle que confíe a ciegas; y sin sesión no se puede
                 // enseñar nada más, porque RLS exige `auth.uid()`.
                 if bienvenidaVista {
-                    AccesoView(sesion: sesion)
+                    // Recién terminada la bienvenida, la puerta entra
+                    // escalonada; abriendo la app otro día, quieta.
+                    AccesoView(sesion: sesion, escalonada: acabaDeVerLaBienvenida)
                 } else {
                     BienvenidaView {
                         PreferenciasApp.bienvenidaVista = true
-                        bienvenidaVista = true
+                        acabaDeVerLaBienvenida = true
+                        withAnimation(.easeInOut(duration: 0.3)) { bienvenidaVista = true }
                     }
                         .transition(.opacity)
                 }

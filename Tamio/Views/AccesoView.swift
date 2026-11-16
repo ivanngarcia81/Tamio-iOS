@@ -55,11 +55,24 @@ extension Font {
 /// difuminados: un `.blur` sobre un círculo sólido cuesta una pasada de
 /// desenfoque en cada cuadro, y dos de ellos se mueven.
 struct FondoMarca: View {
+    /// El paso de la bienvenida: cada halo se corre en horizontal con él
+    /// (−18, +12 y −26 pt por paso) y el verde «acompaña» el deslizamiento.
+    /// El acceso no lo pasa y se queda en 0, que es donde la bienvenida los
+    /// devuelve al salir.
+    var paso: Int = 0
+    /// Los halos florecen al abrir (escala 0,6 → 1 y opacidad): solo la
+    /// bienvenida, con su intro de marca.
+    var florece = false
+
     /// Los dos halos que respiran. Se apaga en las capturas y en las pruebas
     /// de interfaz, donde una animación infinita deja a XCUITest esperando
     /// para siempre a que la pantalla se quede quieta.
     @Environment(\.accessibilityReduceMotion) private var menosMovimiento
     @State private var flotando = false
+    @State private var abierto = false
+
+    private var desplegado: Bool { abierto || !florece || menosMovimiento }
+    private var corrimiento: CGFloat { menosMovimiento ? 0 : CGFloat(paso) }
 
     var body: some View {
         LinearGradient(stops: [.init(color: Marca.verdeAlto, location: 0),
@@ -75,21 +88,44 @@ struct FondoMarca: View {
             // que mide el degradado y `clipped()` recorta lo que asoma.
             .overlay {
                 halo(Color(red: 0.47, green: 1, blue: 0.75), opacidad: 0.38, lado: 460)
-                    .offset(x: -190, y: -230)
+                    .modifier(Florecer(desplegado: desplegado))
+                    .offset(x: -190 - 18 * corrimiento, y: -230)
+                    .animation(.timingCurve(0.22, 0.8, 0.24, 1, duration: 1.1), value: paso)
                     .offset(y: flotando ? -10 : 0)
                     .animation(vaivén(11), value: flotando)
 
                 halo(Color(red: 0.08, green: 0.35, blue: 0.24), opacidad: 0.55, lado: 520)
-                    .offset(x: 200, y: 330)
+                    .modifier(Florecer(desplegado: desplegado))
+                    .offset(x: 200 + 12 * corrimiento, y: 330)
+                    .animation(.timingCurve(0.22, 0.8, 0.24, 1, duration: 1.1), value: paso)
 
                 halo(.white, opacidad: 0.16, lado: 300)
-                    .offset(x: 190, y: 60)
+                    .modifier(Florecer(desplegado: desplegado))
+                    .offset(x: 190 - 26 * corrimiento, y: 60)
+                    .animation(.timingCurve(0.22, 0.8, 0.24, 1, duration: 1.1), value: paso)
                     .offset(y: flotando ? -10 : 0)
                     .animation(vaivén(14), value: flotando)
             }
             .clipped()
             .ignoresSafeArea()
-            .onAppear { if !menosMovimiento { flotando = true } }
+            .onAppear {
+                guard !menosMovimiento else { return }
+                guard florece else { flotando = true; return }
+                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 1.8)) { abierto = true }
+                // El vaivén, DESPUÉS de florecer: su `.animation` envuelve
+                // también la escala, y si arrancaran en el mismo cuadro el
+                // florecer se repetiría para siempre con el vaivén.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { flotando = true }
+            }
+    }
+
+    private struct Florecer: ViewModifier {
+        let desplegado: Bool
+        func body(content: Content) -> some View {
+            content
+                .scaleEffect(desplegado ? 1 : 0.6)
+                .opacity(desplegado ? 1 : 0)
+        }
     }
 
     private func halo(_ color: Color, opacidad: Double, lado: CGFloat) -> some View {
@@ -262,37 +298,60 @@ struct BienvenidaView: View {
     @State private var paso = 0
     @State private var prefs = PreferenciasApp.compartidas
     @Environment(\.horizontalSizeClass) private var claseAncho
+    /// **Con «Reducir movimiento» no hay nada de lo animado** (16-nov, el
+    /// diseño «Bienvenida animada»): ni intro, ni bucles, ni paralaje. Todo
+    /// sale en su sitio final desde el primer cuadro.
+    @Environment(\.accessibilityReduceMotion) private var menosMovimiento
 
     /// iPad, o iPhone en apaisado: hay altura de sobra y el bloque se centra.
     private var anchoRegular: Bool { claseAncho == .regular }
 
+    // MARK: El movimiento (diseño «Tamio iOS · Bienvenida animada», 16-nov)
+    //
+    // **Los tiempos son los del prototipo, copiados de su CSS**: retrasos,
+    // duraciones y las mismas curvas de Bézier (`CurvaBezier`). Por eso las
+    // piezas no van con `.animation` de SwiftUI sino con un reloj: cada
+    // diapositiva guarda cuándo se activó y `TimelineView` pinta cada pieza
+    // en el punto de su curva. Así el escalonado se reinicia exacto en cada
+    // paso, que es lo que pide el diseño, y el reloj se PARA en cuanto todo
+    // llegó a su sitio (`quietas`): sin cuadros de más ni una pantalla que
+    // XCUITest no ve nunca quieta.
+
+    private enum Fase { case intro, sale, lista }
+    /// La intro de marca sale una vez: la bienvenida entera solo se ve
+    /// mientras `bienvenidaVista` es falso.
+    @State private var fase: Fase = .intro
+    @State private var introDesde = Date()
+    /// Cuándo se activó cada diapositiva. Sin fecha, la diapositiva espera
+    /// escondida su entrada.
+    @State private var inicios: [Int: Date] = [:]
+    /// Las que ya acabaron su entrada y sus bucles: su reloj está parado.
+    @State private var quietas: Set<Int> = []
+    @State private var saliendo = false
+
+    private var enLista: Bool { menosMovimiento || fase == .lista }
+
     private struct Diapositiva {
-        let icono: String
         let titulo: String
         let texto: String
     }
 
-    /// Los iconos son SF Symbols, y los cuatro están comprobados contra el
-    /// catálogo: un nombre que no existe no da error de compilación, solo deja
-    /// el hueco vacío.
+    /// Los iconos ya no son SF Symbols: son los dibujos animados del diseño
+    /// (`IconoBienvenida`), uno por diapositiva y en el mismo orden.
     private var diapositivas: [Diapositiva] {
-        [.init(icono: "chart.line.uptrend.xyaxis",
-               titulo: L.t("Las finanzas de tu iglesia, claras",
+        [.init(titulo: L.t("Las finanzas de tu iglesia, claras",
                            "Your church finances, made clear"),
                texto: L.t("Registra ingresos y gastos en segundos, con categorías, métodos de pago y comprobantes adjuntos. El inicio te muestra el balance del mes de un vistazo.",
                           "Record income and expenses in seconds, with categories, payment methods and attached receipts. The home screen shows the month's balance at a glance.")),
-         .init(icono: "doc.richtext.fill",
-               titulo: L.t("Reportes profesionales en PDF",
+         .init(titulo: L.t("Reportes profesionales en PDF",
                            "Professional PDF reports"),
                texto: L.t("Estado financiero mensual, reporte anual y registros imprimibles — con folio de auditoría, firma del tesorero y el logo de tu iglesia. Listos para la asamblea.",
                           "Monthly financial statement, annual report and printable registers — with audit folio, treasurer's signature and your church logo. Assembly-ready.")),
-         .init(icono: "person.2.fill",
-               titulo: L.t("Membresía y secretaría, al día",
+         .init(titulo: L.t("Membresía y secretaría, al día",
                            "Membership and secretariat, up to date"),
                texto: L.t("Fichas de miembros, asistencia, cartas y actas con folio propio, agenda de servicios y actividades. Cada dato con el permiso de su rol.",
                           "Member records, attendance, letters and minutes with their own folio, service and activity calendar. Every piece of data behind its role's permission.")),
-         .init(icono: "square.and.arrow.down.fill",
-               titulo: L.t("Tus datos, seguros y portables",
+         .init(titulo: L.t("Tus datos, seguros y portables",
                            "Your data, safe and portable"),
                texto: L.t("Funciona sin señal y sincroniza al volver. Importa desde CSV a tu gente y los meses anteriores, exporta todo cuando quieras y guarda respaldos cifrados.",
                           "Works with no signal and syncs when it comes back. Import your people and past months from CSV, export everything whenever you want and keep encrypted backups."))]
@@ -302,7 +361,9 @@ struct BienvenidaView: View {
 
     var body: some View {
         ZStack {
-            FondoMarca()
+            // El verde acompaña el deslizamiento (paralaje) y, al salir hacia
+            // el acceso, los halos vuelven a su sitio: el acceso los tiene ahí.
+            FondoMarca(paso: saliendo ? 0 : paso, florece: true)
 
             VStack(spacing: 0) {
                 // El recorrido, en un `TabView` de página: el gesto de deslizar
@@ -311,13 +372,20 @@ struct BienvenidaView: View {
                 // sistema — quedarían dos filas de puntos.
                 TabView(selection: $paso) {
                     ForEach(Array(diapositivas.enumerated()), id: \.offset) { i, d in
-                        diapositiva(d, primera: i == 0).tag(i)
+                        diapositiva(d, indice: i).tag(i)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
 
                 pie
             }
+            // Durante la intro, el recorrido espera escondido; al salir hacia
+            // el acceso sube 14 pt y se apaga (diseño, punto 4).
+            .opacity(enLista && !saliendo ? 1 : 0)
+            .offset(y: saliendo ? -14 : 0)
+            .allowsHitTesting(enLista && !saliendo)
+
+            if !enLista { intro }
         }
         // Blanco sobre el verde de marca: es una pantalla de presentación, no
         // una lista de Ajustes, y aquí el color es el fondo y no un acento.
@@ -325,12 +393,123 @@ struct BienvenidaView: View {
         // Esta pantalla ES la marca; que herede el modo oscuro del sistema
         // dejaría el verde con texto gris encima.
         .preferredColorScheme(.dark)
+        .task { await correrIntro() }
+        .onChange(of: paso) { activar(paso) }
     }
+
+    // MARK: La intro de marca
+
+    /// Logo con resorte y una onda detrás, «Tamio» letra por letra y el lema.
+    /// Unos 2,5 s; un toque la salta.
+    private var intro: some View {
+        TimelineView(.animation(paused: fase != .intro)) { ctx in
+            let r = Reloj(t: ctx.date.timeIntervalSince(introDesde))
+            let onda = r.p(0.25, 1.6, .onda)
+            let logo = r.p(0, 1, .logo)
+            VStack(spacing: 0) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 34, style: .continuous)
+                        .strokeBorder(.white.opacity(0.7), lineWidth: 2)
+                        .scaleEffect(0.7 + 1.9 * onda)
+                        .opacity(0.55 * (1 - onda))
+                    Image("LogoTamio")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 112, height: 112)
+                        .clipShape(.rect(cornerRadius: 30, style: .continuous))
+                        .shadow(color: .black.opacity(0.32), radius: 18, x: 0, y: 16)
+                        .blur(radius: 8 * max(0, 1 - logo))
+                        .scaleEffect(0.55 + 0.45 * logo)
+                        .offset(y: 10 * (1 - logo))
+                        .opacity(min(max(logo, 0), 1))
+                }
+                .frame(width: 112, height: 112)
+                .padding(.bottom, 26)
+
+                HStack(spacing: 0) {
+                    ForEach(Array("Tamio".enumerated()), id: \.offset) { i, letra in
+                        Text(String(letra))
+                            .subiendo(r.p(0.55 + 0.06 * Double(i), 0.55, .sube))
+                    }
+                }
+                .font(.escalada(44, weight: .bold, relativeTo: .largeTitle))
+                .tracking(-1.6)
+
+                Text(L.t("Tesorería · Secretaría", "Treasury · Secretariat"))
+                    .font(.escalada(15, weight: .medium, relativeTo: .subheadline))
+                    .tracking(0.2)
+                    .foregroundStyle(.white.opacity(0.82))
+                    .padding(.top, 12)
+                    .subiendo(r.p(0.95, 0.6, .sube))
+            }
+        }
+        .scaleEffect(fase == .intro ? 1 : 1.06)
+        .opacity(fase == .intro ? 1 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(.rect)
+        .onTapGesture { salirDeIntro() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Tamio")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(L.t("Toca para continuar.", "Tap to continue."))
+    }
+
+    private func correrIntro() async {
+        guard !menosMovimiento, fase == .intro else { activar(paso); return }
+        introDesde = Date()
+        try? await Task.sleep(for: .seconds(2.1))
+        salirDeIntro()
+    }
+
+    private func salirDeIntro() {
+        guard fase == .intro else { return }
+        withAnimation(.easeInOut(duration: 0.45)) { fase = .sale }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.45))
+            withAnimation(.easeOut(duration: 0.45)) { fase = .lista }
+            activar(paso)
+        }
+    }
+
+    /// Cuánto dura todo lo de cada diapositiva, bucles incluidos (tres vueltas;
+    /// ver `IconoBienvenida`). Pasado eso el reloj se para.
+    private func duracion(_ i: Int) -> Double { [8.6, 2.4, 11.5, 15.4][min(i, 3)] }
+
+    private func activar(_ i: Int) {
+        guard !menosMovimiento else { return }
+        let ahora = Date()
+        inicios[i] = ahora
+        quietas.remove(i)
+        let otras = inicios.keys.filter { $0 != i }
+        Task { @MainActor in
+            // Las otras se esconden otra vez para su próxima entrada, pero
+            // cuando ya salieron de la pantalla: si no, se apagarían a media
+            // pasada de página.
+            try? await Task.sleep(for: .seconds(0.6))
+            for o in otras where o != paso { inicios[o] = nil; quietas.remove(o) }
+            try? await Task.sleep(for: .seconds(duracion(i) - 0.6))
+            if inicios[i] == ahora { quietas.insert(i) }
+        }
+    }
+
+    private func terminar() {
+        guard !saliendo else { return }
+        guard !menosMovimiento else { alTerminar(); return }
+        withAnimation(.easeInOut(duration: 0.45)) { saliendo = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.45))
+            alTerminar()
+        }
+    }
+
+    // MARK: Cada diapositiva
 
     /// **Alineada a la izquierda y no centrada.** Un párrafo de cuatro líneas
     /// centrado obliga al ojo a buscar dónde empieza cada renglón; el título
     /// grande de iOS 26 nace pegado al margen y el texto tiene que seguirlo.
-    private func diapositiva(_ d: Diapositiva, primera: Bool) -> some View {
+    private func diapositiva(_ d: Diapositiva, indice i: Int) -> some View {
+        let inicio = inicios[i]
+        let quieta = menosMovimiento || quietas.contains(i)
         // **Se puede desplazar, pero solo si hace falta.**
         // `.scrollBounceBehavior(.basedOnSize)` deja la diapositiva quieta
         // mientras el contenido cabe —que es siempre a tamaño normal, y ahí no
@@ -347,51 +526,80 @@ struct BienvenidaView: View {
         // mismo remedio que ya usa `AccesoView`: se mide la página y se pide
         // ese alto como mínimo, así el `alignment` sí tiene hueco que repartir
         // y el desplazamiento sigue apareciendo en cuanto el texto no cabe.
-        GeometryReader { g in
+        return GeometryReader { g in
         ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-            BaldosaCristal {
-                Image(systemName: d.icono)
-                    .font(.escalada(40, relativeTo: .largeTitle))
-                    .foregroundStyle(.white)
+        TimelineView(.animation(paused: quieta || inicio == nil)) { ctx in
+            // Quieta = todo en su sitio final. Sin fecha = antes de su entrada.
+            let r = Reloj(t: quieta ? 1000 : inicio.map { ctx.date.timeIntervalSince($0) } ?? 0)
+            let baldosa = r.p(0, 0.75, .baldosa)
+            VStack(alignment: .leading, spacing: 0) {
+                BaldosaCristal {
+                    IconoBienvenida(cual: i, reloj: r, quieto: menosMovimiento)
+                }
+                // El destello de luz que cruza el vidrio a los 0,45 s.
+                .overlay { destello(r.p(0.45, 1, .salida)) }
+                .scaleEffect(0.8 + 0.2 * baldosa)
+                .offset(y: 12 * (1 - baldosa))
+                .opacity(min(max(baldosa, 0), 1))
+                .padding(.bottom, 34)
+
+                Text(d.titulo)
+                    .font(.escalada(34, weight: .bold, relativeTo: .largeTitle))
+                    .tracking(-1)
+                    .lineSpacing(-2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 14)
+                    .subiendo(r.p(0.12, 0.6, .sube))
+
+                Text(d.texto)
+                    .font(.escalada(17, relativeTo: .body))
+                    .lineSpacing(3)
+                    .foregroundStyle(.white.opacity(0.86))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .subiendo(r.p(0.22, 0.6, .sube))
+
+                if i == 0 {
+                    selectorIdioma
+                        .padding(.top, 26)
+                        .subiendo(r.p(0.34, 0.6, .sube))
+                }
             }
-            .padding(.bottom, 34)
-
-            Text(d.titulo)
-                .font(.escalada(34, weight: .bold, relativeTo: .largeTitle))
-                .tracking(-1)
-                .lineSpacing(-2)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 14)
-
-            Text(d.texto)
-                .font(.escalada(17, relativeTo: .body))
-                .lineSpacing(3)
-                .foregroundStyle(.white.opacity(0.86))
-                .fixedSize(horizontal: false, vertical: true)
-
-            if primera { selectorIdioma.padding(.top, 26) }
+            // **En el teléfono el bloque arranca a un tercio de la altura, como en
+            // la maqueta; en el iPad se centra.** No es un capricho: la maqueta
+            // está dibujada sobre 852 puntos de alto y ahí 132 deja el título
+            // donde cae la mirada, pero sobre los 1366 de un iPad Pro los mismos
+            // 132 dejan el texto pegado al borde de arriba y mil puntos de verde
+            // vacío debajo. Se comprobó en el simulador de los dos.
+            //
+            // No se centra en el teléfono porque la primera diapositiva —la del
+            // selector de idioma— es más alta que las otras tres, y centrando se
+            // veía saltar el título al pasar de la primera a la segunda. En el
+            // iPad ese salto también existe, pero sobre tanto hueco no se nota.
+            .padding(.top, anchoRegular ? 0 : 132)
+            .padding(.horizontal, 28)
+            .frame(maxWidth: 560, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: g.size.height, alignment: anchoRegular ? .center : .top)
         }
-        // **En el teléfono el bloque arranca a un tercio de la altura, como en
-        // la maqueta; en el iPad se centra.** No es un capricho: la maqueta
-        // está dibujada sobre 852 puntos de alto y ahí 132 deja el título
-        // donde cae la mirada, pero sobre los 1366 de un iPad Pro los mismos
-        // 132 dejan el texto pegado al borde de arriba y mil puntos de verde
-        // vacío debajo. Se comprobó en el simulador de los dos.
-        //
-        // No se centra en el teléfono porque la primera diapositiva —la del
-        // selector de idioma— es más alta que las otras tres, y centrando se
-        // veía saltar el título al pasar de la primera a la segunda. En el
-        // iPad ese salto también existe, pero sobre tanto hueco no se nota.
-        .padding(.top, anchoRegular ? 0 : 132)
-        .padding(.horizontal, 28)
-        .frame(maxWidth: 560, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: g.size.height, alignment: anchoRegular ? .center : .top)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         }
+    }
+
+    /// Una franja de luz diagonal que cruza la baldosa de izquierda a derecha.
+    private func destello(_ avance: Double) -> some View {
+        GeometryReader { g in
+            LinearGradient(colors: [.white.opacity(0), .white.opacity(0.55), .white.opacity(0)],
+                           startPoint: .leading, endPoint: .trailing)
+                .frame(width: g.size.width * 0.4, height: g.size.height * 1.4)
+                .rotationEffect(.degrees(18))
+                .offset(x: g.size.width * (-0.6 + 1.9 * avance), y: -g.size.height * 0.2)
+                .opacity(avance > 0 && avance < 1 ? 1 : 0)
+        }
+        .clipShape(.rect(cornerRadius: 28, style: .continuous))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// El mismo sitio que en el web: la primera diapositiva.
@@ -454,22 +662,31 @@ struct BienvenidaView: View {
         .frame(maxWidth: .infinity)
     }
 
+
     /// Puntos y botones. **No se mueven entre paso y paso**: "Siguiente" es el
     /// objeto que se pulsa cuatro veces seguidas, no un botón nuevo cada vez.
     /// Es la misma razón que está escrita en el web.
     private var pie: some View {
         VStack(spacing: 22) {
-            HStack(spacing: 8) {
+            // El punto activo se estira a una píldora de 22 pt. Cada punto se
+            // toca con 12 pt de margen arriba y abajo: 8 pt solos no se pulsan.
+            HStack(spacing: 0) {
                 ForEach(0..<diapositivas.count, id: \.self) { i in
-                    Button { paso = i } label: {
-                        Circle()
+                    Button { withAnimation(.easeInOut(duration: 0.35)) { paso = i } } label: {
+                        Capsule()
                             .fill(.white.opacity(i == paso ? 1 : 0.35))
-                            .frame(width: 8, height: 8)
+                            .frame(width: i == paso ? 22 : 8, height: 8)
+                            .padding(.vertical, 12)
+                            .padding(.horizontal, 4)
+                            .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(L.t("Paso \(i + 1)", "Step \(i + 1)"))
                 }
             }
+            .padding(.vertical, -12)
+            .animation(menosMovimiento ? nil : .timingCurve(0.22, 0.8, 0.24, 1, duration: 0.35),
+                       value: paso)
 
             // **El ancho a mano y no con `layoutPriority`.** La maqueta da al
             // primario 1.35 veces el secundario, y una prioridad de disposición
@@ -482,16 +699,30 @@ struct BienvenidaView: View {
                 HStack(spacing: esUltima ? 0 : hueco) {
                     // Sin salida en la última: ahí "Omitir" y "Comenzar" hacen
                     // lo mismo, y dos botones que hacen lo mismo se leen como
-                    // si uno fuera a hacer otra cosa.
-                    if !esUltima {
-                        Button(L.t("Omitir", "Skip")) { alTerminar() }
-                            .buttonStyle(BotonBienvenidaCristal())
-                            .frame(width: (g.size.width - hueco) / 2.35)
-                    }
+                    // si uno fuera a hacer otra cosa. Ahora se ENCOGE hasta
+                    // cero en vez de desaparecer de golpe (diseño, punto 3).
+                    Button(L.t("Omitir", "Skip")) { terminar() }
+                        .buttonStyle(BotonBienvenidaCristal())
+                        .lineLimit(1)
+                        .frame(width: esUltima ? 0 : (g.size.width - hueco) / 2.35)
+                        .opacity(esUltima ? 0 : 1)
+                        .allowsHitTesting(!esUltima)
+                        .accessibilityHidden(esUltima)
 
-                    Button(esUltima ? L.t("Comenzar", "Get started")
-                                    : L.t("Siguiente", "Next")) {
-                        if esUltima { alTerminar() } else { paso += 1 }
+                    // «Siguiente» se vuelve «Comenzar»: uno sale hacia arriba y
+                    // el otro entra desde abajo.
+                    Button {
+                        if esUltima { terminar() }
+                        else { withAnimation(.easeInOut(duration: 0.35)) { paso += 1 } }
+                    } label: {
+                        ZStack {
+                            Text(esUltima ? L.t("Comenzar", "Get started")
+                                          : L.t("Siguiente", "Next"))
+                                .id(esUltima)
+                                .transition(.asymmetric(
+                                    insertion: .offset(y: 10).combined(with: .opacity),
+                                    removal: .offset(y: -10).combined(with: .opacity)))
+                        }
                     }
                     .buttonStyle(BotonBienvenidaCristal(principal: true))
                 }
@@ -502,7 +733,341 @@ struct BienvenidaView: View {
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
-        .animation(.easeInOut(duration: 0.2), value: paso)
+        .animation(menosMovimiento ? nil : .timingCurve(0.22, 0.8, 0.24, 1, duration: 0.4),
+                   value: esUltima)
+    }
+}
+
+// MARK: - El reloj y los dibujos de la bienvenida
+
+/// **Una curva `cubic-bezier` como la de CSS**, para copiar los tiempos del
+/// prototipo tal cual. Las que pasan de 1 en `y` dan el rebote.
+struct CurvaBezier {
+    let x1, y1, x2, y2: Double
+    init(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) {
+        self.x1 = x1; self.y1 = y1; self.x2 = x2; self.y2 = y2
+    }
+
+    func callAsFunction(_ x: Double) -> Double {
+        if x <= 0 { return 0 }
+        if x >= 1 { return 1 }
+        // Newton sobre x(t) para hallar el t de esta x; ocho vueltas sobran.
+        var t = x
+        for _ in 0..<8 {
+            let error = Self.punto(t, x1, x2) - x
+            if abs(error) < 1e-5 { break }
+            let pendiente = Self.pendiente(t, x1, x2)
+            if abs(pendiente) < 1e-6 { break }
+            t = min(max(t - error / pendiente, 0), 1)
+        }
+        return Self.punto(t, y1, y2)
+    }
+
+    private static func punto(_ t: Double, _ a: Double, _ b: Double) -> Double {
+        let u = 1 - t
+        return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t
+    }
+    private static func pendiente(_ t: Double, _ a: Double, _ b: Double) -> Double {
+        let u = 1 - t
+        return 3 * u * u * a + 6 * u * t * (b - a) + 3 * t * t * (1 - b)
+    }
+
+    static let sube    = CurvaBezier(0.2, 0.8, 0.25, 1)
+    static let baldosa = CurvaBezier(0.2, 0.9, 0.25, 1.15)
+    static let crece   = CurvaBezier(0.2, 0.8, 0.25, 1.1)
+    static let traza   = CurvaBezier(0.4, 0, 0.2, 1)
+    static let rebote  = CurvaBezier(0.2, 0.9, 0.3, 1.6)
+    static let llega   = CurvaBezier(0.2, 0.9, 0.3, 1.4)
+    static let sello   = CurvaBezier(0.2, 0.9, 0.3, 1.5)
+    static let logo    = CurvaBezier(0.2, 0.9, 0.25, 1.2)
+    static let onda    = CurvaBezier(0.2, 0.7, 0.3, 1)
+    static let salida  = CurvaBezier(0, 0, 0.58, 1)      // ease-out
+    static let vaiven  = CurvaBezier(0.42, 0, 0.58, 1)   // ease-in-out
+}
+
+/// Segundos desde que arrancó una pieza, y en qué punto de su curva va cada
+/// parte. Con `t` muy grande, todo está en su sitio final.
+struct Reloj {
+    let t: Double
+
+    /// Avance (0…1, o algo más con rebote) de una parte que empieza a los
+    /// `retraso` segundos y dura `duracion`.
+    func p(_ retraso: Double, _ duracion: Double, _ curva: CurvaBezier) -> Double {
+        curva(min(max((t - retraso) / duracion, 0), 1))
+    }
+
+    /// En qué punto (0…1) de su vuelta va un bucle. `nil` antes de empezar y
+    /// después de sus `veces` vueltas: **los bucles no son infinitos** a
+    /// propósito, para que el reloj se pare y la pantalla quede quieta (las
+    /// pruebas de interfaz esperan a eso, como ya pasa con `FondoMarca`).
+    func vuelta(desde: Double, periodo: Double, veces: Int = 3) -> Double? {
+        let x = t - desde
+        guard x >= 0, x < periodo * Double(veces) else { return nil }
+        return x.truncatingRemainder(dividingBy: periodo) / periodo
+    }
+
+    /// Los `@keyframes` de CSS: valores en puntos de la vuelta, con ease-in-out
+    /// entre uno y otro.
+    static func tramos(_ u: Double, _ puntos: [(Double, Double)]) -> Double {
+        guard let primero = puntos.first, let ultimo = puntos.last else { return 0 }
+        if u <= primero.0 { return primero.1 }
+        for (a, b) in zip(puntos, puntos.dropFirst()) where u <= b.0 {
+            let f = (u - a.0) / max(b.0 - a.0, 1e-6)
+            return a.1 + (b.1 - a.1) * CurvaBezier.vaiven(f)
+        }
+        return ultimo.1
+    }
+}
+
+private extension View {
+    /// La entrada escalonada del acceso tras la bienvenida: sube 14 pt y
+    /// aparece, cada pieza con su retraso.
+    func entrando(_ enSuSitio: Bool, retraso: Double) -> some View {
+        offset(y: enSuSitio ? 0 : 14)
+            .opacity(enSuSitio ? 1 : 0)
+            .animation(.timingCurve(0.2, 0.8, 0.25, 1, duration: 0.6).delay(retraso),
+                       value: enSuSitio)
+    }
+
+    /// Sube 14 pt mientras aparece: la entrada de los textos del diseño.
+    func subiendo(_ avance: Double, desde: CGFloat = 14) -> some View {
+        offset(y: desde * (1 - avance))
+            .opacity(min(max(avance, 0), 1))
+    }
+}
+
+/// **Una pieza de los iconos, dibujada sobre la cuadrícula de 48 del diseño**
+/// y escalada al marco. Los trazos son los del SVG del prototipo, pasados a
+/// mano: las curvas tal cual, y los arcos de la nube y de las flechas con su
+/// centro calculado.
+private struct Pieza: Shape {
+    enum Cual {
+        case rect(Double, Double, Double, Double)
+        case circulo(Double, Double, Double)
+        case linea([CGPoint])
+        case hoja, firma, nube, flechas, hombrosAtras, hombrosDelante
+    }
+    let cual: Cual
+    init(_ cual: Cual) { self.cual = cual }
+
+    func path(in marco: CGRect) -> Path {
+        var p = Path()
+        func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+        switch cual {
+        case let .rect(x, y, w, h):
+            p.addRoundedRect(in: CGRect(x: x, y: y, width: w, height: h),
+                             cornerSize: CGSize(width: 2, height: 2))
+        case let .circulo(x, y, r):
+            p.addEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+        case let .linea(puntos):
+            p.addLines(puntos)
+        case .hoja:
+            p.move(to: pt(14, 5))
+            p.addLine(to: pt(27, 5))
+            p.addLine(to: pt(36, 14))
+            p.addArc(tangent1End: pt(36, 43.5), tangent2End: pt(11.5, 43.5), radius: 2.5)
+            p.addArc(tangent1End: pt(11.5, 43.5), tangent2End: pt(11.5, 5), radius: 2.5)
+            p.addArc(tangent1End: pt(11.5, 5), tangent2End: pt(36, 5), radius: 2.5)
+            p.closeSubpath()
+            p.move(to: pt(27, 5))
+            p.addLine(to: pt(27, 14))
+            p.addLine(to: pt(36, 14))
+        case .firma:
+            p.move(to: pt(16, 38))
+            p.addCurve(to: pt(19.4, 37.4), control1: pt(17.6, 35), control2: pt(18.8, 34.6))
+            p.addCurve(to: pt(22.2, 37), control1: pt(19.9, 39.8), control2: pt(21.2, 39.6))
+            p.addCurve(to: pt(24.8, 37), control1: pt(23.1, 34.7), control2: pt(24.2, 34.7))
+            p.addCurve(to: pt(27.4, 37.2), control1: pt(25.3, 38.8), control2: pt(26.4, 38.6))
+        case .nube:
+            p.move(to: pt(14.5, 37))
+            p.addLine(to: pt(34.5, 37))
+            p.addArc(center: pt(34.49, 29), radius: 8,
+                     startAngle: .degrees(90), endAngle: .degrees(-81.3), clockwise: true)
+            p.addArc(center: pt(24.98, 23.57), radius: 11,
+                     startAngle: .degrees(-13), endAngle: .degrees(-157.7), clockwise: true)
+            p.addArc(center: pt(15.97, 28.22), radius: 8.9,
+                     startAngle: .degrees(-97.6), endAngle: .degrees(99.5), clockwise: true)
+            p.closeSubpath()
+        case .flechas:
+            p.move(to: pt(19.6, 28.2))
+            p.addArc(center: pt(24.4, 28.19), radius: 4.8,
+                     startAngle: .degrees(180), endAngle: .degrees(315), clockwise: false)
+            p.move(to: pt(28.4, 22.6)); p.addLine(to: pt(28.4, 25.2)); p.addLine(to: pt(25.8, 25.2))
+            p.move(to: pt(28.8, 29.8))
+            p.addArc(center: pt(24, 29.81), radius: 4.8,
+                     startAngle: .degrees(0), endAngle: .degrees(135), clockwise: false)
+            p.move(to: pt(20, 35.4)); p.addLine(to: pt(20, 32.8)); p.addLine(to: pt(22.6, 32.8))
+        case .hombrosAtras:
+            p.move(to: pt(25, 25.2))
+            p.addCurve(to: pt(31.5, 23.2), control1: pt(26.9, 23.9), control2: pt(29.1, 23.2))
+            p.addCurve(to: pt(40.5, 33), control1: pt(37.1, 23.2), control2: pt(40.5, 27.1))
+        case .hombrosDelante:
+            p.move(to: pt(7.5, 37))
+            p.addCurve(to: pt(18, 26.4), control1: pt(7.5, 30.6), control2: pt(11.9, 26.4))
+            p.addCurve(to: pt(28.5, 37), control1: pt(24.1, 26.4), control2: pt(28.5, 30.6))
+        }
+        let e = marco.width / 48
+        return p.applying(CGAffineTransform(scaleX: e, y: e)
+            .concatenating(CGAffineTransform(translationX: marco.minX, y: marco.minY)))
+    }
+}
+
+/// **Los cuatro iconos animados de la bienvenida**, en lugar del SF Symbol
+/// fijo de cada diapositiva: las finanzas que suben, el reporte que se
+/// escribe, firma y sella, las dos personas «al día», y la nube sin señal que
+/// sincroniza.
+///
+/// Los bucles (el pulso del punto, el meneo de la insignia y la nube) dan
+/// tres vueltas y se paran en su mejor cuadro; con «Reducir movimiento» se
+/// pinta el dibujo quieto.
+private struct IconoBienvenida: View {
+    let cual: Int
+    let reloj: Reloj
+    let quieto: Bool
+
+    /// De la cuadrícula de 48 a los 50 pt del icono.
+    private let e: CGFloat = 50.0 / 48.0
+    private func ancla(_ x: Double, _ y: Double) -> UnitPoint { UnitPoint(x: x / 48, y: y / 48) }
+    private func trazo(_ ancho: Double = 2.6) -> StrokeStyle {
+        StrokeStyle(lineWidth: ancho * e, lineCap: .round, lineJoin: .round)
+    }
+    /// `scaleEffect(0)` deja una transformación sin inversa; casi cero basta.
+    private func escala(_ s: Double) -> CGFloat { CGFloat(max(s, 0.001)) }
+    private func opacidad(_ q: Double) -> Double { min(max(q, 0), 1) }
+
+    var body: some View {
+        ZStack {
+            switch cual {
+            case 0: finanzas
+            case 1: reportes
+            case 2: membresia
+            default: datos
+            }
+        }
+        .frame(width: 50, height: 50)
+        .accessibilityHidden(true)
+    }
+
+    /// Tres barras que crecen, la tendencia que se dibuja y el punto que late.
+    @ViewBuilder private var finanzas: some View {
+        let barras: [(x: Double, y: Double, alto: Double, retraso: Double)] =
+            [(8, 30, 12, 0.3), (20.5, 24, 18, 0.4), (33, 18, 24, 0.5)]
+        ForEach(0..<3, id: \.self) { i in
+            let b = barras[i]
+            Pieza(.rect(b.x, b.y, 7, b.alto))
+                .fill(.white.opacity(0.4))
+                .scaleEffect(x: 1, y: escala(reloj.p(b.retraso, 0.6, .crece)),
+                             anchor: ancla(b.x + 3.5, 42))
+        }
+        Pieza(.linea([CGPoint(x: 5, y: 33), CGPoint(x: 15, y: 24),
+                      CGPoint(x: 24, y: 28), CGPoint(x: 39, y: 11)]))
+            .trim(from: 0, to: reloj.p(0.55, 0.9, .traza))
+            .stroke(.white, style: trazo())
+        let pulso = reloj.vuelta(desde: 1.7, periodo: 2.2).map { CurvaBezier.salida(min($0 / 0.7, 1)) }
+        Pieza(.circulo(39, 11, 3.2))
+            .stroke(.white, lineWidth: 1.4 * e)
+            .scaleEffect(1 + 1.6 * (pulso ?? 0), anchor: ancla(39, 11))
+            .opacity(pulso.map { 0.7 * (1 - $0) } ?? 0)
+        let punto = reloj.p(1.35, 0.45, .rebote)
+        Pieza(.circulo(39, 11, 3.4))
+            .fill(.white)
+            .scaleEffect(escala(punto), anchor: ancla(39, 11))
+            .opacity(opacidad(punto))
+    }
+
+    /// La hoja sube, se escriben tres renglones, se firma y cae el sello.
+    @ViewBuilder private var reportes: some View {
+        let hoja = reloj.p(0.25, 0.6, .sube)
+        Pieza(.hoja)
+            .stroke(.white, style: trazo())
+            .offset(y: 14 * e * (1 - hoja))
+            .opacity(opacidad(hoja))
+        let renglones: [(y: Double, fin: Double, retraso: Double)] =
+            [(19.5, 28.5, 0.6), (25, 30.5, 0.72), (30.5, 25.5, 0.84)]
+        ForEach(0..<3, id: \.self) { i in
+            let r = renglones[i]
+            Pieza(.linea([CGPoint(x: 16.5, y: r.y), CGPoint(x: r.fin, y: r.y)]))
+                .stroke(.white, style: trazo())
+                .scaleEffect(x: escala(reloj.p(r.retraso, 0.45, .traza)), y: 1,
+                             anchor: ancla(16.5, r.y))
+        }
+        Pieza(.firma)
+            .trim(from: 0, to: reloj.p(1.05, 0.8, .traza))
+            .stroke(.white, style: trazo(2))
+        let sello = reloj.p(1.7, 0.5, .sello)
+        ZStack {
+            Pieza(.circulo(35.5, 36.5, 6.5)).fill(.white)
+            Pieza(.linea([CGPoint(x: 32.7, y: 36.6), CGPoint(x: 34.7, y: 38.6),
+                          CGPoint(x: 38.3, y: 34.7)]))
+                .stroke(Marca.verde, style: trazo(2.4))
+        }
+        .scaleEffect(1.8 - 0.8 * sello, anchor: ancla(35.5, 36.5))
+        .rotationEffect(.degrees(-20 * (1 - sello)), anchor: ancla(35.5, 36.5))
+        .opacity(opacidad(sello))
+    }
+
+    /// Llegan las dos personas, la de atrás primero, y la insignia de «al día».
+    @ViewBuilder private var membresia: some View {
+        let atras = reloj.p(0.35, 0.5, .llega)
+        ZStack {
+            Pieza(.circulo(31.5, 14.5, 4.6)).stroke(.white, style: trazo())
+            Pieza(.hombrosAtras).stroke(.white, style: trazo())
+        }
+        .scaleEffect(escala(atras), anchor: ancla(32.75, 33))
+        .opacity(0.7 * opacidad(atras))
+        let delante = reloj.p(0.5, 0.5, .llega)
+        ZStack {
+            Pieza(.circulo(18, 17, 5.4)).stroke(.white, style: trazo())
+            Pieza(.hombrosDelante).stroke(.white, style: trazo())
+        }
+        .scaleEffect(escala(delante), anchor: ancla(18, 37))
+        .opacity(opacidad(delante))
+        let insignia = reloj.p(1.0, 0.45, .rebote)
+        let meneo = reloj.vuelta(desde: 1.6, periodo: 3.2).map {
+            Reloj.tramos($0, [(0, 0), (0.8, 0), (0.86, -12), (0.92, 9), (1, 0)])
+        } ?? 0
+        ZStack {
+            Pieza(.circulo(37, 36, 6.5)).fill(.white)
+            Pieza(.linea([CGPoint(x: 34.2, y: 36.1), CGPoint(x: 36.2, y: 38.1),
+                          CGPoint(x: 39.8, y: 34.2)]))
+                .stroke(Marca.verde, style: trazo(2.4))
+        }
+        .scaleEffect(escala(insignia), anchor: ancla(37, 36))
+        .rotationEffect(.degrees(meneo), anchor: ancla(37, 36))
+        .opacity(opacidad(insignia))
+    }
+
+    /// Nube sin señal → flechas de sincronizar → palomita. Al acabar sus tres
+    /// vueltas se queda en la palomita, que es la promesa; con «Reducir
+    /// movimiento», en las flechas, como el prototipo.
+    @ViewBuilder private var datos: some View {
+        let nube = reloj.p(0.25, 0.6, .sube)
+        Pieza(.nube)
+            .stroke(.white, style: trazo())
+            .offset(y: 14 * e * (1 - nube))
+            .opacity(opacidad(nube))
+        let u = reloj.vuelta(desde: 0.7, periodo: 4.8)
+        let acabo = u == nil && reloj.t >= 0.7
+        let tacha = u.map { Reloj.tramos($0, [(0, 1), (0.28, 1), (0.36, 0), (1, 0)]) } ?? 0
+        let trazoTacha = u.map { Reloj.tramos($0, [(0, 0), (0.14, 1), (1, 1)]) } ?? 0
+        let flechas = u.map { Reloj.tramos($0, [(0, 0), (0.3, 0), (0.38, 1), (0.7, 1), (0.76, 0), (1, 0)]) }
+            ?? (quieto ? 1 : 0)
+        let giro = u.map { Reloj.tramos($0, [(0, -90), (0.3, -90), (0.7, 360), (1, 360)]) } ?? 0
+        let listo = u.map { Reloj.tramos($0, [(0, 0), (0.72, 0), (0.8, 1), (0.94, 1), (1, 0)]) }
+            ?? (acabo && !quieto ? 1 : 0)
+        let crece = u.map { Reloj.tramos($0, [(0, 0.5), (0.72, 0.5), (0.8, 1.12), (0.85, 1), (1, 1)]) } ?? 1
+        Pieza(.flechas)
+            .stroke(.white, style: trazo(2.2))
+            .rotationEffect(.degrees(giro), anchor: ancla(24.2, 29))
+            .opacity(flechas)
+        Pieza(.linea([CGPoint(x: 19, y: 29.5), CGPoint(x: 22.5, y: 33), CGPoint(x: 29.3, y: 26)]))
+            .stroke(.white, style: trazo(2.8))
+            .scaleEffect(crece, anchor: ancla(24.15, 29.5))
+            .opacity(listo)
+        Pieza(.linea([CGPoint(x: 9, y: 9), CGPoint(x: 40, y: 41)]))
+            .trim(from: 0, to: trazoTacha)
+            .stroke(.white, style: trazo())
+            .opacity(tacha)
     }
 }
 
@@ -523,6 +1088,16 @@ struct BienvenidaView: View {
 /// deja pasar el verde no se lee. El cristal es la tarjeta que los envuelve.
 struct AccesoView: View {
     let sesion: SesionSupabase
+    /// **Viene de terminar la bienvenida**: el contenido entra escalonado
+    /// —logo, «Tamio», texto, campos, «Entrar»— sobre el mismo verde, como
+    /// pide el diseño de la bienvenida animada (punto 4). Quien abre la app
+    /// ya con la bienvenida vista ve la puerta quieta, como siempre.
+    var escalonada = false
+    @State private var asomada = false
+    @Environment(\.accessibilityReduceMotion) private var menosMovimiento
+
+    /// Todo en su sitio: sin escalonar, con «Reducir movimiento» o ya entrado.
+    private var enSuSitio: Bool { !escalonada || menosMovimiento || asomada }
 
     @State private var correo = ""
     @State private var contrasena = ""
@@ -569,11 +1144,17 @@ struct AccesoView: View {
                         .frame(width: 92, height: 92)
                         .clipShape(.rect(cornerRadius: 25, style: .continuous))
                         .shadow(color: .black.opacity(0.28), radius: 14, x: 0, y: 10)
+                        .blur(radius: enSuSitio ? 0 : 8)
+                        .scaleEffect(enSuSitio ? 1 : 0.55)
+                        .offset(y: enSuSitio ? 0 : 10)
+                        .opacity(enSuSitio ? 1 : 0)
+                        .animation(.timingCurve(0.2, 0.9, 0.25, 1.2, duration: 0.8), value: enSuSitio)
                         .padding(.bottom, 22)
 
                     Text("Tamio")
                         .font(.escalada(44, weight: .bold, relativeTo: .largeTitle))
                         .tracking(-1.6)
+                        .entrando(enSuSitio, retraso: 0.15)
                         .padding(.bottom, 10)
 
                     Text(L.t("Entra con tu cuenta para ver los datos de tu iglesia.",
@@ -581,9 +1162,11 @@ struct AccesoView: View {
                         .font(.escalada(17, relativeTo: .body))
                         .foregroundStyle(.white.opacity(0.82))
                         .fixedSize(horizontal: false, vertical: true)
+                        .entrando(enSuSitio, retraso: 0.25)
                         .padding(.bottom, 30)
 
                     tarjetaCampos
+                        .entrando(enSuSitio, retraso: 0.33)
 
                     // **Un aviso que se ve** (25-sep). Era una línea de letra
                     // pequeña blanca sobre el verde, y quien fallaba la
@@ -628,6 +1211,7 @@ struct AccesoView: View {
                     // se quita el motivo de apagarlo. `entrar()` dice qué falta
                     // y lleva el foco al campo.
                     .disabled(sesion.ocupada)
+                    .entrando(enSuSitio, retraso: 0.41)
                     .padding(.top, 16)
 
                     Button(L.t("¿Olvidaste tu contraseña?", "Forgot your password?")) {
@@ -637,6 +1221,7 @@ struct AccesoView: View {
                     .foregroundStyle(.white.opacity(0.78))
                     .buttonStyle(.plain)
                     .frame(maxWidth: .infinity)
+                    .entrando(enSuSitio, retraso: 0.49)
                     .padding(.top, 18)
                 }
                 .frame(maxWidth: 420, alignment: .leading)
@@ -654,6 +1239,7 @@ struct AccesoView: View {
         .sheet(isPresented: $recuperando) {
             RecuperarClaveView(sesion: sesion, correo: correo)
         }
+        .onAppear { if escalonada { asomada = true } }
     }
 
     /// **Una sola tarjeta blanca con los dos campos pegados, no dos pastillas
