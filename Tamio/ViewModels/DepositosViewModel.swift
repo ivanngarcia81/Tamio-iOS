@@ -72,7 +72,9 @@ final class DepositosViewModel {
     var pendientesCount: Int { pendientesTotal }
 
     /// Los cortes de las dos pestañas, recién leídos. Ver `corte(_:)`.
-    private var todos: [Corte] = []
+    /// **Es lo que pinta el Mac**, que no tiene pestañas: con `items` solo
+    /// enseñaba los pendientes, y lo ya depositado no salía en ningún sitio.
+    private(set) var todos: [Corte] = []
 
     /// Corte por id (para el detalle en la ruta compacta, siempre fresco).
     ///

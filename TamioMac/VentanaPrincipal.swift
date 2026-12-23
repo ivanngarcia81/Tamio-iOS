@@ -390,7 +390,7 @@ struct VentanaPrincipal: View {
             return .miembro(m)
         case .depositos:
             guard selDepositos.count == 1, let id = selDepositos.first,
-                  let c = depositos.items.first(where: { $0.id == id }) else { return .nada }
+                  let c = depositos.todos.first(where: { $0.id == id }) else { return .nada }
             return .corte(c)
         case .fondos:
             return fichaDeFondos()
@@ -1068,20 +1068,20 @@ struct VentanaPrincipal: View {
                       "\(base) · \(enProceso) in process")
         }
         if estado.seccion == .depositos {
-            let n = depositos.items.count
+            let n = depositos.todos.count
             let c = n == 1 ? L.t("corte", "batch") : L.t("cortes", "batches")
             let pend = depositos.pendientesCount
             // El handoff encabeza con lo DEPOSITADO ("$58,965.55 banked this
             // month"), que es la cifra que se busca aquí; lo que sigue en caja
             // se añade detrás y solo si queda algo.
-            let banco = depositos.items
-                .filter { $0.estado == .depositado }
-                .reduce(0) { $0 + $1.suma }
+            // Del mes y no de siempre: con todos los cortes a la vista, la suma
+            // de años no es dinero que esté hoy en el banco.
+            let banco = Corte.depositadoEsteMes(depositos.todos)
             // Sin nada depositado no se dice «$0.00 en el banco»: es ruido
             // delante de lo que sí importa, lo que sigue en caja (QA, 3-oct).
             let base = banco == 0 ? "\(n) \(c)"
-                : L.t("\(n) \(c) · \(Money.fmt(banco)) en el banco",
-                      "\(n) \(c) · \(Money.fmt(banco)) banked")
+                : L.t("\(n) \(c) · \(Money.fmt(banco)) depositado este mes",
+                      "\(n) \(c) · \(Money.fmt(banco)) banked this month")
             return pend == 0 ? base
                 : L.t("\(base) · \(pend) en caja", "\(base) · \(pend) in the cash box")
         }

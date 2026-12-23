@@ -18,7 +18,8 @@ struct TablaDepositos: View {
     /// Actas: la hoja no puede abrirse antes de tener el corte.
     @State private var corteEnPDF: Corte?
 
-    private var filas: [Corte] { vm.items.sorted(using: orden) }
+    /// En caja y depositados juntos: aquí no hay pestañas, y el estado es una columna.
+    private var filas: [Corte] { vm.todos.sorted(using: orden) }
 
     /// **A media pantalla la tabla suelta una columna y estrecha el resto**
     /// (handoff 9: «a 900 pt cada tabla suelta la columna que ya está en el
@@ -48,12 +49,9 @@ struct TablaDepositos: View {
     /// Lo que sigue en caja, lo que hay que llevar al banco y lo depositado
     /// este mes (8e).
     private var kpis: [KPIMac] {
-        let enCaja = vm.items.filter { $0.estado == .pendiente }
+        let enCaja = vm.todos.filter { $0.estado == .pendiente }
         let porDepositar = enCaja.reduce(0) { $0 + $1.suma }
-        let mes = Fechas.claveMes(Date())
-        let depositado = vm.items
-            .filter { $0.estado == .depositado && $0.registro.fecha.hasPrefix(mes) }
-            .reduce(0) { $0 + $1.suma }
+        let depositado = Corte.depositadoEsteMes(vm.todos)
         return [
             KPIMac(rotulo: L.t("En caja", "In the cash box"),
                    valor: enCaja.count == 1 ? L.t("1 lote", "1 batch") : L.t("\(enCaja.count) lotes", "\(enCaja.count) batches"),
@@ -226,7 +224,18 @@ private struct VistaPreviaCorteMac: View {
 
 extension Corte {
     var cuantosMovimientos: Int { movimientos.count }
-    var suma: Centavos { movimientos.reduce(0) { $0 + $1.monto } }
+    /// **Lo que va al banco, igual que en el iPhone y en el PDF**: efectivo y
+    /// cheques. Sumaba todo, así que una transferencia metida en el corte
+    /// salía aquí como dinero depositado y la cifra no era la del depósito.
+    var suma: Centavos { montoTotal }
+
+    /// La fecha del corte pasa a ser la del depósito al registrarlo.
+    static func depositadoEsteMes(_ cortes: [Corte]) -> Centavos {
+        let mes = Fechas.claveMes(Date())
+        return cortes
+            .filter { $0.estado == .depositado && $0.registro.fecha.hasPrefix(mes) }
+            .reduce(0) { $0 + $1.suma }
+    }
 
     /// "1042–1051". **Del primero al último de verdad**, no del orden en que
     /// vengan: un corte se cuadra contra el talonario, y para eso hacen falta
@@ -244,8 +253,13 @@ extension Corte {
         // **"Por revisar" gana a "Depositado".** Un corte con movimientos
         // señalados no está cerrado aunque el dinero ya esté en el banco, y
         // enseñarlo en verde diría que no queda nada que hacer.
-        if porRevisar > 0 {
-            return (L.t("\(porRevisar) por revisar", "\(porRevisar) to review"), Paleta.aviso)
+        //
+        // Pero solo los SUYOS: `porRevisar` cuenta los ingresos señalados que
+        // no están en ningún corte, que es un aviso para lo que falta por
+        // llevar. En uno ya depositado pondría la misma cifra en todas las filas.
+        let n = estado == .depositado ? movimientos.filter(\.marcadoPendiente).count : porRevisar
+        if n > 0 {
+            return (L.t("\(n) por revisar", "\(n) to review"), Paleta.aviso)
         }
         return estado == .pendiente
             ? (L.t("En caja", "In the cash box"), Paleta.aviso)
