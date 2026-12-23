@@ -148,6 +148,22 @@ enum BancoRepository {
         return Set(lineas.compactMap(\.emparejadoId) + lineas.compactMap(\.comisionId))
     }
 
+    /// **Lo que va en un corte llega al banco dentro de su depósito**, no por su
+    /// cuenta: ni «Sin llegar» ni el «Según Tamio» lo esperan suelto. Antes solo
+    /// se apartaba el efectivo, y un cheque depositado en su corte contaba dos
+    /// veces: $500 en efectivo y $500 en cheque daban $1,500 con $1,000 en el
+    /// banco (23-dic). Un cheque sin corte —el que se deposita con el teléfono—
+    /// sí tiene línea propia y se sigue esperando.
+    ///
+    /// La misma regla está en `20261223c_el_cheque_va_en_su_deposito.sql`.
+    private static func enCorte(_ db: Database) throws -> Set<String> {
+        Set(try String.fetchAll(db, sql: """
+            select cm.movimientoId from corteMovimiento cm
+            join corte c on c.id = cm.corteId and c.borrado = 0
+            where cm.borrado = 0
+            """))
+    }
+
     // MARK: - Las tres listas
 
     /// **Solo las cuentas de bancos que siguen conectados.** Las de una
@@ -221,7 +237,7 @@ enum BancoRepository {
 
     /// **Sin llegar al banco**: apuntado en Tamio hace más de 7 días y el
     /// banco todavía no lo muestra. Depósitos y movimientos que no son
-    /// efectivo (el efectivo llega dentro del depósito de su corte), sin
+    /// efectivo ni van en un corte (llegan dentro de su depósito), sin
     /// pareja, sin ser la comisión de una pareja, y desde que el banco trae
     /// historia: lo anterior ya está en su saldo.
     static let diasDeEspera = 7
@@ -237,7 +253,7 @@ enum BancoRepository {
             guard let desde = Fechas.diaDeCalendario(desdeTexto),
                   let limite = Calendar.current.date(byAdding: .day, value: -diasDeEspera, to: hoy)
             else { return [] }
-            let usados = try ocupados(db)
+            let usados = try ocupados(db).union(enCorte(db))
             return try apuntes(db)
                 .filter { a in
                     !usados.contains(a.id) && a.dia >= desde && a.dia <= limite
@@ -300,7 +316,7 @@ enum BancoRepository {
                 .filter { porId[$0.conexionId] != nil && ($0.tipo == "depository" || $0.tipo == "credit") }
             guard !cuentas.isEmpty else { return [] }
             let lineas = try BancoLineaFila.fetchAll(db)
-            let usados = try ocupados(db)
+            let usados = try ocupados(db).union(enCorte(db))
             let todos = try apuntes(db)
             let asignada = { (c: BancoCuentaFila) in Catalogos.normalizar(c.cuentaTamio ?? "") }
 

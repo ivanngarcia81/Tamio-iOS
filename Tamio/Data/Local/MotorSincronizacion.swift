@@ -2413,7 +2413,7 @@ final class MotorSincronizacion {
     /// tienen columna en esta tabla, pertenecen a `depositos_bancarios`, que
     /// solo nace cuando el dinero llega al banco. Hasta entonces viven como
     /// borrador en el teléfono.
-    private struct CorteRemoto: Encodable {
+    struct CorteRemoto: Encodable {
         let uid: String
         let churchId: String
         let nombre: String
@@ -2427,10 +2427,30 @@ final class MotorSincronizacion {
         let segundaFirmaEn: String?
         let segundaFirmaModo: String?
         let segundaConteo: Int?
+        let depositoUid: String?
         let deleted: Bool
+
+        init(_ fila: CorteFila, churchId: String) {
+            uid = fila.id
+            self.churchId = churchId
+            nombre = fila.titulo
+            fecha = fila.fecha
+            cuentaBanco = fila.cuenta
+            estado = fila.estado
+            notas = fila.descripcion
+            dobleFirmaPedida = fila.dobleFirmaPedida
+            segundaFirma = fila.segundaFirma
+            segundaFirmaRol = fila.segundaFirmaRol
+            segundaFirmaEn = fila.segundaFirmaEn
+            segundaFirmaModo = fila.segundaFirmaModo
+            segundaConteo = fila.segundaConteo
+            depositoUid = fila.depositoId
+            deleted = fila.borrado
+        }
 
         enum CodingKeys: String, CodingKey {
             case uid, nombre, fecha, estado, notas, deleted
+            case depositoUid       = "deposito_uid"
             case churchId          = "church_id"
             case cuentaBanco       = "cuenta_banco"
             case dobleFirmaPedida  = "doble_firma_pedida"
@@ -2446,6 +2466,12 @@ final class MotorSincronizacion {
         /// sin la clave deja la columna como estaba: «Quitar la firma» y
         /// apagar la segunda firma no llegaban nunca al servidor, y la bajada
         /// siguiente devolvía la firma al aparato (visto el 22-oct).
+        ///
+        /// **`deposito_uid` es al revés: sin valor, no viaja.** Hasta el 23-dic
+        /// no se subía nunca, así que hay aparatos con el corte depositado y el
+        /// enlace ya perdido. Un `null` suyo, al firmar el corte por ejemplo,
+        /// borraría el bueno que subió otro. Ninguna pantalla desengancha un
+        /// depósito, así que nunca hay que mandar el vacío.
         func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode(uid, forKey: .uid)
@@ -2461,6 +2487,7 @@ final class MotorSincronizacion {
             try c.encode(segundaFirmaEn, forKey: .segundaFirmaEn)
             try c.encode(segundaFirmaModo, forKey: .segundaFirmaModo)
             try c.encode(segundaConteo, forKey: .segundaConteo)
+            try c.encodeIfPresent(depositoUid, forKey: .depositoUid)
             try c.encode(deleted, forKey: .deleted)
         }
     }
@@ -2470,15 +2497,7 @@ final class MotorSincronizacion {
             try CorteFila.fetchOne(db, key: op.registroId)
         }) else { return }
 
-        let remoto = CorteRemoto(
-            uid: fila.id, churchId: churchIdActivo, nombre: fila.titulo,
-            fecha: fila.fecha, cuentaBanco: fila.cuenta, estado: fila.estado,
-            notas: fila.descripcion,
-            dobleFirmaPedida: fila.dobleFirmaPedida,
-            segundaFirma: fila.segundaFirma, segundaFirmaRol: fila.segundaFirmaRol,
-            segundaFirmaEn: fila.segundaFirmaEn, segundaFirmaModo: fila.segundaFirmaModo,
-            segundaConteo: fila.segundaConteo,
-            deleted: fila.borrado)
+        let remoto = CorteRemoto(fila, churchId: churchIdActivo)
 
         switch OperacionPendiente.Operacion(rawValue: op.operacion) {
         case .crear, .actualizar, .eliminar:
@@ -2521,7 +2540,7 @@ final class MotorSincronizacion {
             .execute()
     }
 
-    private struct CorteRemotoLeido: Decodable {
+    struct CorteRemotoLeido: Decodable {
         let uid: String
         let nombre: String?
         let fecha: String?
@@ -2554,6 +2573,37 @@ final class MotorSincronizacion {
         }
     }
 
+    /// La fila local de un corte que baja. `periodo` y `ficha` son borrador
+    /// local y no viajan, así que se conservan los que ya hubiera en vez de
+    /// vaciarlos.
+    static func corteLocal(_ r: CorteRemotoLeido, previo: CorteFila?) -> CorteFila {
+        // Campo a campo y no en un solo `init`: con veinte argumentos y sus
+        // `??`, el comprobador de tipos de Swift se rinde.
+        var fila = previo ?? CorteFila(id: r.uid)
+        fila.titulo = r.nombre ?? ""
+        fila.descripcion = r.notas ?? ""
+        fila.estado = r.estado ?? CorteFila.abierto
+        fila.cuenta = r.cuentaBanco ?? ""
+        fila.fecha = r.fecha ?? ""
+        // **Un corte depositado no suelta su depósito porque el servidor no lo
+        // sepa**: las versiones anteriores al 23-dic no lo suben, y este nulo
+        // borraba el enlace que el aparato sí tenía. Si el corte vuelve a estar
+        // abierto, el nulo sí vale.
+        if r.depositoUid != nil || fila.estado != CorteFila.depositado {
+            fila.depositoId = r.depositoUid
+        }
+        fila.registradoPor = r.registradoPor ?? ""
+        fila.dobleFirmaPedida = r.dobleFirmaPedida ?? false
+        fila.segundaFirma = r.segundaFirma
+        fila.segundaFirmaRol = r.segundaFirmaRol
+        fila.segundaFirmaEn = r.segundaFirmaEn
+        fila.segundaFirmaModo = r.segundaFirmaModo
+        fila.segundaConteo = r.segundaConteo
+        fila.actualizadoEn = r.updatedAt
+        fila.borrado = false
+        return fila
+    }
+
     private func bajarCortes() async throws {
         let cursor = try await cola.read { db in
             try String.fetchOne(db, sql: "select cursor from syncEstado where entidad = 'corte'")
@@ -2577,27 +2627,8 @@ final class MotorSincronizacion {
                     try CorteFila.deleteOne(db, key: r.uid)
                     continue
                 }
-                // `periodo` y `ficha` son borrador local y no viajan, así que
-                // se conservan los que ya hubiera en vez de vaciarlos.
                 let previo = try CorteFila.fetchOne(db, key: r.uid)
-                // Campo a campo y no en un solo `init`: con veinte argumentos
-                // y sus `??`, el comprobador de tipos de Swift se rinde.
-                var fila = previo ?? CorteFila(id: r.uid)
-                fila.titulo = r.nombre ?? ""
-                fila.descripcion = r.notas ?? ""
-                fila.estado = r.estado ?? CorteFila.abierto
-                fila.cuenta = r.cuentaBanco ?? ""
-                fila.fecha = r.fecha ?? ""
-                fila.depositoId = r.depositoUid
-                fila.registradoPor = r.registradoPor ?? ""
-                fila.dobleFirmaPedida = r.dobleFirmaPedida ?? false
-                fila.segundaFirma = r.segundaFirma
-                fila.segundaFirmaRol = r.segundaFirmaRol
-                fila.segundaFirmaEn = r.segundaFirmaEn
-                fila.segundaFirmaModo = r.segundaFirmaModo
-                fila.segundaConteo = r.segundaConteo
-                fila.actualizadoEn = r.updatedAt
-                fila.borrado = false
+                let fila = Self.corteLocal(r, previo: previo)
                 try fila.save(db)
             }
             if let ultimo = avance.cursor {
