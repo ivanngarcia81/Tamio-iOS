@@ -3,6 +3,7 @@ import Observation
 import Supabase
 import SwiftUI
 import CoreImage.CIFilterBuiltins
+import WebKit
 
 /// Sesión de Supabase de la app. Las políticas RLS de `transactions` y
 /// `members` exigen `auth.uid()` resuelto contra la tabla `perfiles`, así que
@@ -35,6 +36,15 @@ final class SesionSupabase {
     /// perfil. Se sigue dentro, pero los repositorios que hablan con la red
     /// fallarán hasta que vuelva la conexión.
     private(set) var modoSinConexion = false
+    /// **La cuenta se acaba de crear aquí y falta «Configura tu iglesia»**
+    /// (23-dic). Mientras sea `true` la raíz enseña esa pantalla y no la app.
+    private(set) var configurando = false
+    /// El nombre de la iglesia tal como se escribió al crear la cuenta, para
+    /// que «Configura tu iglesia» lo enseñe sin esperar a la bajada.
+    private(set) var iglesiaDelAlta = ""
+    /// El correo con el que se intentó entrar y que está sin confirmar: la
+    /// puerta lo lee para mandar otro código en vez de dar un error.
+    private(set) var sinConfirmar: String?
     /// Correo y código de recuperación ya canjeados, para no volver a
     /// mandarlos si falla lo de después (ver `cambiarContrasena`).
     @ObservationIgnored private var codigoCanjeado: String?
@@ -103,6 +113,9 @@ final class SesionSupabase {
         // Modo revisión: se entra sin credenciales. Sin sesión real, RLS
         // devolvería cero filas, así que los repositorios sirven datos de
         // ejemplo (ver `repositorioMovimientos`).
+        #if DEBUG
+        if AltaSimulada.activa { estado = .sinSesion; return }
+        #endif
         if ModoRevision.sinLogin {
             // Un perfil de ejemplo, como el resto de los datos del modo: sin
             // él la cabecera de Ajustes saldría sin nombre y no se podría
@@ -219,6 +232,7 @@ final class SesionSupabase {
         guard !ocupada else { return }
         ocupada = true
         error = nil
+        sinConfirmar = nil
         do {
             let sesion = try await supabase.auth.signIn(email: correo, password: contrasena)
             if let factor = Self.factorPorVerificar(sesion) {
@@ -231,6 +245,10 @@ final class SesionSupabase {
             // puede ser otro y hay que confirmar su iglesia contra el servidor.
             await adoptar(uid: sesion.user.id.uuidString,
                           correo: sesion.user.email ?? "", permitirCache: false)
+        } catch let e as AuthError where e.errorCode == .emailNotConfirmed {
+            // La contraseña es buena y falta el código del correo: es alguien
+            // que cerró Tamio a mitad del registro. No es un error que enseñar.
+            sinConfirmar = correo
         } catch {
             self.error = mensaje(error)
             estado = .sinSesion
@@ -536,6 +554,7 @@ final class SesionSupabase {
         ConfiguracionIglesiaViewModel.compartido.olvidar()
         perfil = Perfil()
         modoSinConexion = false
+        configurando = false
         estado = .sinSesion
     }
 
@@ -548,7 +567,7 @@ final class SesionSupabase {
     /// un fallo de red pasajero echaba al usuario de la app diciéndole que no
     /// tenía perfil asignado.
     @MainActor
-    private func adoptar(uid: String, correo: String, permitirCache: Bool) async {
+    private func adoptar(uid: String, correo: String, permitirCache: Bool, alta: Bool = false) async {
         let leido: (churchId: String, perfil: Perfil)?
         do {
             leido = try await leerPerfil(uid: uid)
@@ -567,6 +586,7 @@ final class SesionSupabase {
                 perfil = guardado.perfil
                 autorActual = guardado.perfil.firma
                 modoSinConexion = true
+                configurando = PreferenciasApp.altaPorConfigurar == guardado.churchId
                 self.error = nil
                 estado = .autenticada(churchId: guardado.churchId)
             } else {
@@ -615,6 +635,10 @@ final class SesionSupabase {
         Self.guardarCache(uid: uid, churchId: leido.churchId, perfil: leido.perfil)
         modoSinConexion = false
         error = nil
+        // Antes de cambiar el estado: es lo que decide si la raíz enseña la app
+        // o «Configura tu iglesia», y al revés se vería Inicio un instante.
+        if alta && perfil.rol == .administrador { PreferenciasApp.altaPorConfigurar = leido.churchId }
+        configurando = PreferenciasApp.altaPorConfigurar == leido.churchId
         estado = .autenticada(churchId: leido.churchId)
     }
 
@@ -698,6 +722,677 @@ final class SesionSupabase {
     }
 }
 
+// MARK: - Crear la cuenta desde la app
+
+/// **El alta: cuenta, código del correo e iglesia nueva** (23-dic, diseño
+/// «Registro»). Hasta hoy a Tamio solo se entraba con una cuenta hecha en el
+/// web o por invitación.
+///
+/// La iglesia y el perfil de administrador NO los crea la app: los crea el
+/// disparador `al_crear_usuario` con los datos del alta. `origen = app` es lo
+/// que hace que esa iglesia nazca sin suscribir (migración `20261223`).
+extension SesionSupabase {
+
+    struct DatosDeAlta {
+        var nombre = "", iglesia = "", correo = "", contrasena = ""
+    }
+
+    enum ResultadoAlta: Equatable {
+        case codigoEnviado, dentro, correoExiste, claveRechazada, sinConexion, fallo
+    }
+
+    enum ResultadoCodigo: Equatable { case dentro, noVale, sinConexion, fallo }
+
+    @MainActor
+    func crearCuenta(_ d: DatosDeAlta) async -> ResultadoAlta {
+        #if DEBUG
+        if AltaSimulada.activa { return await AltaSimulada.crear() }
+        #endif
+        do {
+            let r = try await supabase.auth.signUp(
+                email: d.correo, password: d.contrasena,
+                data: ["nombre": .string(d.nombre), "iglesia": .string(d.iglesia),
+                       "origen": .string("app"),
+                       // Para que el correo del código salga en su idioma.
+                       "idioma": .string(L.esEspanol ? "es" : "en")])
+            switch r {
+            case .session(let s):
+                // El proyecto no pide confirmar el correo: ya está dentro.
+                await adoptar(uid: s.user.id.uuidString, correo: s.user.email ?? d.correo,
+                              permitirCache: false, alta: true)
+                return .dentro
+            case .user(let u):
+                // **A un correo que ya tiene cuenta Supabase no le da error**,
+                // para no decirle a un desconocido quién está registrado:
+                // contesta con un usuario inventado, sin identidades. Sin mirar
+                // esto, la persona se queda esperando un código que no llega.
+                return u.identities?.isEmpty == true ? .correoExiste : .codigoEnviado
+            }
+        } catch {
+            if Self.esFalloDeRed(error) { return .sinConexion }
+            guard let e = error as? AuthError else { return .fallo }
+            if e.errorCode == .userAlreadyExists || e.errorCode == .emailExists { return .correoExiste }
+            if e.errorCode == .weakPassword { return .claveRechazada }
+            // Hace menos de un minuto que se le mandó uno: ese vale.
+            if Self.acabaDeMandarse(e) { return .codigoEnviado }
+            return .fallo
+        }
+    }
+
+    /// Manda otro código de alta. Devuelve si hay uno bueno en camino.
+    @MainActor
+    func reenviarCodigoDeAlta(correo: String) async -> ResultadoAlta {
+        #if DEBUG
+        if AltaSimulada.activa { return .codigoEnviado }
+        #endif
+        do {
+            try await supabase.auth.resend(email: correo, type: .signup)
+            return .codigoEnviado
+        } catch {
+            if Self.esFalloDeRed(error) { return .sinConexion }
+            if let e = error as? AuthError, Self.acabaDeMandarse(e) { return .codigoEnviado }
+            return .fallo
+        }
+    }
+
+    /// Supabase usa el mismo código para «espera unos segundos entre un correo
+    /// y otro» y para «el proyecto agotó sus correos de esta hora». Solo en el
+    /// primero hay un código en el buzón; el texto es lo que los separa.
+    private static func acabaDeMandarse(_ e: AuthError) -> Bool {
+        e.errorCode == .overEmailSendRateLimit
+            && e.message.localizedCaseInsensitiveContains("only request this")
+    }
+
+    /// Canjea el código del correo y entra.
+    @MainActor
+    func confirmarAlta(_ d: DatosDeAlta, codigo: String, desdeLaPuerta: Bool) async -> ResultadoCodigo {
+        iglesiaDelAlta = d.iglesia
+        #if DEBUG
+        if AltaSimulada.activa {
+            let r = await AltaSimulada.confirmar(codigo)
+            if r == .dentro {
+                perfil = Perfil(nombre: d.nombre, correo: d.correo, rol: .administrador)
+                configurando = true
+                estado = .autenticada(churchId: churchIdActivo)
+            }
+            return r
+        }
+        #endif
+        let usuario: User
+        do {
+            usuario = try await supabase.auth.verifyOTP(email: d.correo, token: codigo, type: .signup).user
+        } catch {
+            if Self.esFalloDeRed(error) { return .sinConexion }
+            // Puede que ya lo confirmara por otro lado, en el web o en otro
+            // aparato. Entonces el código no vale pero la contraseña sí.
+            guard let s = try? await supabase.auth.signIn(email: d.correo, password: d.contrasena) else {
+                let c = (error as? AuthError)?.errorCode
+                return c == .otpExpired || c == .validationFailed ? .noVale : .fallo
+            }
+            await adoptar(uid: s.user.id.uuidString, correo: s.user.email ?? d.correo,
+                          permitirCache: false, alta: Self.nacioEnLaApp(s.user))
+            return resultadoDeEntrar
+        }
+        // Quien retoma desde la puerta no vuelve a escribir el nombre, pero va
+        // con la cuenta: sin esto la casilla salía vacía hasta terminar la
+        // bajada, y parecía que se había perdido (visto en el alta real, 23-dic).
+        if iglesiaDelAlta.isEmpty {
+            iglesiaDelAlta = usuario.userMetadata["iglesia"]?.stringValue ?? ""
+        }
+        if !desdeLaPuerta {
+            // **Lo último que escribió es lo que vale.** Quien repite el alta
+            // antes de confirmar puede haber cambiado la contraseña o el
+            // nombre, y Supabase se queda con los de la primera vez. Si es la
+            // misma contraseña contesta con un error, que aquí no importa.
+            _ = try? await supabase.auth.update(user: UserAttributes(password: d.contrasena))
+            if usuario.userMetadata["nombre"]?.stringValue != d.nombre {
+                _ = try? await supabase.from("perfiles").update(["nombre": d.nombre])
+                    .eq("id", value: usuario.id.uuidString).execute()
+            }
+        }
+        await adoptar(uid: usuario.id.uuidString, correo: usuario.email ?? d.correo,
+                      permitirCache: false, alta: Self.nacioEnLaApp(usuario))
+        return resultadoDeEntrar
+    }
+
+    private var resultadoDeEntrar: ResultadoCodigo {
+        if case .autenticada = estado { return .dentro }
+        return .sinConexion
+    }
+
+    /// A un invitado que confirme por aquí no se le pide configurar la iglesia
+    /// de quien lo invitó.
+    private static func nacioEnLaApp(_ u: User) -> Bool {
+        u.userMetadata["origen"]?.stringValue == "app"
+    }
+
+    /// **Guarda «Configura tu iglesia» de una iglesia recién creada.** Devuelve
+    /// el mensaje de error, o `nil`.
+    ///
+    /// Primero baja y luego escribe, y no al revés: lo que se guarda es la
+    /// ficha entera, y sobre la de fábrica se subirían vacíos los campos que
+    /// aquí no se preguntan.
+    @MainActor
+    func guardarIglesiaNueva(nombre: String, ciudad: String, moneda: String) async -> String? {
+        let cfg = ConfiguracionIglesiaViewModel.compartido
+        await Self.sincronizarYEsperar()
+        await cfg.recargar()
+        guard !cfg.config.nombre.isEmpty else { return Self.mensajeSinConexion }
+        cfg.config.nombre = nombre
+        cfg.config.ciudad = ciudad
+        cfg.config.moneda = moneda
+        await cfg.guardarYa()
+        PreferenciasApp.iglesiaConfigurada = true
+        PreferenciasApp.altaPorConfigurar = nil
+        await Self.sincronizarYEsperar()
+        return nil
+    }
+
+    /// Cierra el alta y deja ver la app. Aparte de guardar, para que el Mac
+    /// pueda quitar antes su panel.
+    @MainActor
+    func terminarAlta() { configurando = false }
+
+    /// `sincronizar()` vuelve en el acto si ya hay una vuelta en marcha, y aquí
+    /// hace falta saber que terminó.
+    @MainActor
+    static func sincronizarYEsperar() async {
+        let motor = MotorSincronizacion.compartido
+        for _ in 0..<60 where motor.estado == .sincronizando {
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        await motor.sincronizar()
+    }
+
+    static var textoSinConexion: String { mensajeSinConexion }
+}
+
+/// **El estado de «Crear cuenta» y «Revisa tu correo»**, uno para los tres
+/// aparatos. Cada uno pinta sus pantallas; qué se manda, cuándo se puede
+/// reenviar y qué significa cada fallo se decide aquí.
+@MainActor
+@Observable
+final class RegistroTamio {
+    enum Paso { case datos, codigo }
+
+    enum Aviso: Equatable {
+        case correoExiste
+        case general(String)
+    }
+
+    enum Mensaje: Equatable {
+        case incorrecto, caducado, reenviado
+        case fallo(String)
+
+        var texto: String {
+            switch self {
+            case .incorrecto:
+                return L.t("Ese código no es correcto. Míralo en el correo y escríbelo otra vez.",
+                           "That code isn’t right. Check the email and type it again.")
+            case .caducado:
+                return L.t("Ese código ya no vale. Te mandamos otro.",
+                           "That code is no longer valid. We sent you another one.")
+            case .reenviado:
+                return L.t("Te mandamos un código nuevo.", "We sent you a new code.")
+            case .fallo(let t): return t
+            }
+        }
+    }
+
+    static let cifras = 6
+    /// Segundos entre un envío y otro. Es también el mínimo de Supabase.
+    static let esperaParaReenviar: TimeInterval = 60
+    /// Lo que dura un código: Auth › Email OTP Expiration. Supabase contesta
+    /// igual a uno mal escrito que a uno viejo, así que la diferencia la pone
+    /// el reloj. Si se cambia allí, se cambia aquí.
+    static let duracionDelCodigo: TimeInterval = 3600
+
+    let sesion: SesionSupabase
+    init(sesion: SesionSupabase, correo: String = "", contrasena: String = "") {
+        self.sesion = sesion
+        self.correo = correo
+        self.contrasena = contrasena
+    }
+
+    var paso: Paso = .datos
+
+    // Cualquier aviso se quita en cuanto se cambia algo de lo escrito.
+    var nombre = "" { didSet { if nombre != oldValue { aviso = nil } } }
+    var iglesia = "" { didSet { if iglesia != oldValue { aviso = nil } } }
+    var correo = "" { didSet { if correo != oldValue { aviso = nil } } }
+    var contrasena = "" { didSet { if contrasena != oldValue { aviso = nil } } }
+
+    private(set) var aviso: Aviso?
+    private(set) var enviando = false
+
+    private(set) var codigo = ""
+    private(set) var comprobando = false
+    private(set) var mensaje: Mensaje?
+    private(set) var enviadoEn = Date.distantPast
+    /// Se retomó desde la puerta: la contraseña ya la dio por buena Supabase.
+    private var desdeLaPuerta = false
+
+    private static func limpio(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var correoLimpio: String { Self.limpio(correo) }
+
+    var datosValidos: Bool {
+        !Self.limpio(nombre).isEmpty && !Self.limpio(iglesia).isEmpty
+            && correoLimpio.wholeMatch(of: /[^\s@]+@[^\s@]+\.[^\s@.]{2,}/) != nil
+            && ReglasContrasena.cumple(contrasena)
+    }
+
+    private var datos: SesionSupabase.DatosDeAlta {
+        .init(nombre: Self.limpio(nombre), iglesia: Self.limpio(iglesia),
+              correo: correoLimpio, contrasena: contrasena)
+    }
+
+    /// Con el correo repetido, «Continuar» daría lo mismo otra vez: se apaga
+    /// hasta que se cambie algo.
+    var puedeContinuar: Bool { datosValidos && !enviando && aviso != .correoExiste }
+
+    func continuar() async {
+        guard puedeContinuar else { return }
+        enviando = true
+        aviso = nil
+        let r = await sesion.crearCuenta(datos)
+        enviando = false
+        switch r {
+        case .codigoEnviado:
+            desdeLaPuerta = false
+            empezarCodigo()
+        case .dentro: break
+        case .correoExiste: aviso = .correoExiste
+        case .claveRechazada: aviso = .general(ReglasContrasena.textoRechazo)
+        case .sinConexion:
+            aviso = .general(L.t("No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo. Lo que escribiste sigue aquí.",
+                                 "Couldn’t reach the server. Check your connection and try again. What you typed is still here."))
+        case .fallo:
+            aviso = .general(L.t("No se pudo crear la cuenta. Lo que escribiste está bien y sigue aquí: inténtalo de nuevo en un momento.",
+                                 "We couldn’t create the account. What you typed is fine and still here: try again in a moment."))
+        }
+    }
+
+    private func empezarCodigo() {
+        codigo = ""
+        mensaje = nil
+        enviadoEn = Date()
+        paso = .codigo
+    }
+
+    /// Entró desde la puerta con un correo sin confirmar: otro código y a R2.
+    func retomarDesdeLaPuerta() async {
+        desdeLaPuerta = true
+        empezarCodigo()
+        if case .fallo(let t)? = await mandarOtro() { mensaje = .fallo(t) }
+    }
+
+    /// Cuándo se puede volver a pedir.
+    var reenviarDesde: Date { enviadoEn.addingTimeInterval(Self.esperaParaReenviar) }
+
+    func reenviar() async {
+        guard !comprobando, Date() >= reenviarDesde else { return }
+        codigo = ""
+        mensaje = await mandarOtro() ?? .reenviado
+    }
+
+    /// `nil` si salió.
+    private func mandarOtro() async -> Mensaje? {
+        switch await sesion.reenviarCodigoDeAlta(correo: correoLimpio) {
+        case .sinConexion: return .fallo(SesionSupabase.textoSinConexion)
+        case .codigoEnviado: enviadoEn = Date(); return nil
+        default:
+            return .fallo(L.t("No se pudo enviar el correo. Intenta de nuevo.",
+                              "Couldn't send the email. Please try again."))
+        }
+    }
+
+    /// Lo que llega del campo: tecleado, pegado o autorrellenado. Se queda con
+    /// las cifras y, a la sexta, comprueba solo.
+    func escribir(_ texto: String) {
+        guard !comprobando else { return }
+        let nuevo = String(texto.filter { $0.isASCII && $0.isNumber }.prefix(Self.cifras))
+        guard nuevo != codigo else { return }
+        codigo = nuevo
+        if !nuevo.isEmpty { mensaje = nil }
+        if nuevo.count == Self.cifras { Task { await comprobar() } }
+    }
+
+    func comprobar() async {
+        guard codigo.count == Self.cifras, !comprobando else { return }
+        comprobando = true
+        mensaje = nil
+        let r = await sesion.confirmarAlta(datos, codigo: codigo, desdeLaPuerta: desdeLaPuerta)
+        comprobando = false
+        guard r != .dentro else { return }
+        codigo = ""
+        switch r {
+        case .dentro: break
+        case .noVale:
+            if Date().timeIntervalSince(enviadoEn) >= caducidad {
+                mensaje = await mandarOtro() ?? .caducado
+            } else {
+                mensaje = .incorrecto
+            }
+        case .sinConexion: mensaje = .fallo(SesionSupabase.textoSinConexion)
+        case .fallo:
+            mensaje = .fallo(L.t("No se pudo comprobar el código. Espera un momento y escríbelo otra vez.",
+                                 "We couldn’t check the code. Wait a moment and type it again."))
+        }
+    }
+
+    private var caducidad: TimeInterval {
+        #if DEBUG
+        if AltaSimulada.caducado { return 0 }
+        #endif
+        return Self.duracionDelCodigo
+    }
+}
+
+// MARK: - Piezas del registro, para los tres aparatos
+
+/// Los colores del registro que no están en la paleta. Los grises son más
+/// oscuros que `.secondary` a propósito: sobre el gris de fondo, el del
+/// sistema da 3,3:1 y estos rótulos son lo que explica qué hay que escribir.
+enum ColorDeAlta {
+    static let rotulo = Color.dinamico(claro: 0x5F5F66, oscuro: 0xA6A6AD)
+    static let ejemplo = Color.dinamico(claro: 0x74747A, oscuro: 0x98989F)
+    static let fondoAviso = Color.dinamico(claro: 0xFBE9E9, oscuro: 0x3A1D1F)
+    #if os(macOS)
+    /// El panel del Mac en oscuro ya es de ese gris: ahí el botón no se vería.
+    static let botonApagado = Color.dinamico(claro: 0xE1E1E7, oscuro: 0x3E3E41)
+    #else
+    static let botonApagado = Color.dinamico(claro: 0xE1E1E7, oscuro: 0x2C2C2E)
+    #endif
+}
+
+/// **La regla de la contraseña, parte por parte**, con su palomita. Nada se
+/// pone en rojo mientras se escribe.
+struct ReglaPorPartes: View {
+    let contrasena: String
+    let letra: Font
+    var separacion: CGFloat = 6
+    /// Letra de accesibilidad: una columna.
+    var apilada = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: separacion) {
+            Text(L.t("Tu contraseña necesita:", "Your password needs:"))
+                .foregroundStyle(ColorDeAlta.rotulo)
+            let partes = ReglasContrasena.partes(contrasena)
+            if apilada {
+                ForEach(partes, id: \.texto) { fila($0) }
+            } else {
+                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: separacion) {
+                    ForEach(Array(stride(from: 0, to: partes.count, by: 2)), id: \.self) { i in
+                        GridRow {
+                            fila(partes[i]).frame(maxWidth: .infinity, alignment: .leading)
+                            if i + 1 < partes.count {
+                                fila(partes[i + 1]).frame(maxWidth: .infinity, alignment: .leading)
+                            } else {
+                                Color.clear.frame(height: 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .font(letra)
+    }
+
+    private func fila(_ p: (texto: String, cumplida: Bool)) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: p.cumplida ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(p.cumplida ? Paleta.brand : ColorDeAlta.rotulo)
+            Text(p.texto)
+                .fontWeight(p.cumplida ? .medium : .regular)
+                .foregroundStyle(p.cumplida ? AnyShapeStyle(.primary) : AnyShapeStyle(ColorDeAlta.rotulo))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(p.texto + ", " + (p.cumplida ? L.t("cumplida", "met") : L.t("falta", "missing")))
+    }
+}
+
+/// **Las seis cajas del código: un solo campo debajo, no seis.** Con seis, ni
+/// pegar ni el código que iOS ofrece desde Mail llenan más que la primera. Las
+/// cajas se pintan encima y no reciben toques.
+struct CajasDelCodigo: View {
+    let registro: RegistroTamio
+    var foco: FocusState<Bool>.Binding
+    /// Ancho fijo de cada caja (Mac), o `nil` para repartirse el que haya.
+    var ancho: CGFloat?
+    var alto: CGFloat = 58
+    var radio: CGFloat = 14
+    var letra: Font = .title.weight(.semibold)
+    /// Letra de accesibilidad: dos renglones de tres.
+    var dosRenglones = false
+    var fondo: Color
+
+    var body: some View {
+        ZStack {
+            TextField("", text: Binding(get: { registro.codigo }, set: { registro.escribir($0) }))
+                .textFieldStyle(.plain)
+                .textContentType(.oneTimeCode)
+                #if os(iOS)
+                .keyboardType(.numberPad)
+                #endif
+                .focused(foco)
+                .foregroundStyle(.clear)
+                .tint(.clear)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .accessibilityLabel(L.t("Código de 6 dígitos", "6-digit code"))
+                .accessibilityIdentifier("codigoDeAlta")
+            cajas.allowsHitTesting(false)
+        }
+        .fixedSize(horizontal: ancho != nil, vertical: true)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L.t("Código de 6 dígitos", "6-digit code"))
+    }
+
+    @ViewBuilder
+    private var cajas: some View {
+        if dosRenglones {
+            VStack(spacing: 10) { trio(0); trio(3) }
+        } else {
+            HStack(spacing: ancho == nil ? 18 : 20) { trio(0); trio(3) }
+        }
+    }
+
+    private func trio(_ desde: Int) -> some View {
+        HStack(spacing: 8) { ForEach(desde..<desde + 3, id: \.self) { caja($0) } }
+    }
+
+    private func caja(_ i: Int) -> some View {
+        let cifras = Array(registro.codigo)
+        let cifra = i < cifras.count ? String(cifras[i]) : ""
+        let activa = foco.wrappedValue && !registro.comprobando && i == cifras.count
+        return Text(cifra.isEmpty ? " " : cifra)
+            .font(letra)
+            .foregroundStyle(registro.comprobando ? AnyShapeStyle(ColorDeAlta.rotulo) : AnyShapeStyle(.primary))
+            .frame(maxWidth: ancho ?? .infinity)
+            .frame(width: ancho, height: alto)
+            .background(fondo, in: .rect(cornerRadius: radio, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: radio, style: .continuous)
+                    .strokeBorder(activa ? Paleta.brand : Color.primary.opacity(0.18),
+                                  lineWidth: activa ? 2 : 1)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L.t("dígito \(i + 1) de 6", "digit \(i + 1) of 6"))
+            .accessibilityValue(cifra)
+    }
+}
+
+/// Lo que se dice debajo de las cajas, siempre en el mismo sitio, y «Reenviar».
+struct EstadoDelCodigo: View {
+    let registro: RegistroTamio
+    let letra: Font
+    let letraNota: Font
+    var altoDeToque: CGFloat = 44
+    @State private var yaSePuede = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if registro.comprobando {
+                HStack(spacing: 9) {
+                    ProgressView().controlSize(.small)
+                    Text(L.t("Comprobando el código…", "Checking the code…"))
+                }
+                .font(letra.weight(.medium))
+            } else if let m = registro.mensaje {
+                Label { Text(m.texto).fixedSize(horizontal: false, vertical: true) }
+                    icon: { Image(systemName: icono(m)) }
+                    .font(letra.weight(.medium))
+                    .foregroundStyle(color(m))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                if yaSePuede {
+                    Button(L.t("Reenviar el código", "Resend the code")) { Task { await registro.reenviar() } }
+                        .buttonStyle(.plain)
+                        .font(letra.weight(.semibold))
+                        .foregroundStyle(registro.comprobando ? ColorDeAlta.rotulo : Paleta.enlace)
+                        .disabled(registro.comprobando)
+                        .frame(minHeight: altoDeToque)
+                        .contentShape(Rectangle())
+                } else {
+                    TimelineView(.periodic(from: .now, by: 1)) { t in
+                        let quedan = max(0, Int(registro.reenviarDesde.timeIntervalSince(t.date).rounded(.up)))
+                        (Text(L.t("Podrás reenviarlo en ", "You can resend it in "))
+                         + Text(String(format: "%d:%02d", quedan / 60, quedan % 60)).fontWeight(.semibold))
+                            .monospacedDigit()
+                    }
+                    .font(letra)
+                    .foregroundStyle(ColorDeAlta.rotulo)
+                    .frame(minHeight: altoDeToque)
+                }
+                Text(L.t("Si no llega, mira en Correo no deseado.", "If it doesn’t arrive, check your Junk folder."))
+                    .font(letraNota)
+                    .foregroundStyle(ColorDeAlta.rotulo)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Los avisos se anuncian al salir; la cuenta atrás no, solo su final.
+        .onChange(of: registro.mensaje) { _, m in
+            if let m { AccessibilityNotification.Announcement(m.texto).post() }
+        }
+        .task(id: registro.enviadoEn) {
+            let falta = registro.reenviarDesde.timeIntervalSinceNow
+            yaSePuede = falta <= 0
+            guard falta > 0 else { return }
+            try? await Task.sleep(for: .seconds(falta))
+            guard !Task.isCancelled else { return }
+            yaSePuede = true
+            AccessibilityNotification.Announcement(L.t("Ya puedes reenviar el código.",
+                                                       "You can resend the code now.")).post()
+        }
+    }
+
+    private func icono(_ m: RegistroTamio.Mensaje) -> String {
+        switch m {
+        case .incorrecto, .fallo: return "exclamationmark.circle.fill"
+        case .caducado:           return "clock"
+        case .reenviado:          return "checkmark.circle.fill"
+        }
+    }
+
+    private func color(_ m: RegistroTamio.Mensaje) -> Color {
+        switch m {
+        case .incorrecto, .fallo: return Paleta.negativo
+        case .caducado:           return Paleta.aviso
+        case .reenviado:          return Paleta.brand
+        }
+    }
+}
+
+/// **«Al continuar aceptas los Términos…»**, con los dos enlaces. Se abren en
+/// una hoja dentro de Tamio: quien está a mitad de crear su cuenta no tiene que
+/// salir de la app para leerlos.
+struct LineaLegal: View {
+    let letra: Font
+    @State private var abierta: Pagina?
+
+    enum Pagina: String, Identifiable {
+        case terminos, privacidad
+        var id: String { rawValue }
+        var url: URL { self == .terminos ? ProductosTamio.terminos : ProductosTamio.privacidad }
+        var titulo: String {
+            self == .terminos ? L.t("Términos", "Terms") : L.t("Política de privacidad", "Privacy Policy")
+        }
+    }
+
+    private var texto: AttributedString {
+        let md = L.t("Al continuar aceptas los [Términos](tamio-legal:terminos) y la [Política de privacidad](tamio-legal:privacidad).",
+                     "By continuing you agree to the [Terms](tamio-legal:terminos) and the [Privacy Policy](tamio-legal:privacidad).")
+        var t = (try? AttributedString(markdown: md)) ?? AttributedString(md)
+        for r in t.runs where r.link != nil { t[r.range].underlineStyle = .single }
+        return t
+    }
+
+    var body: some View {
+        Text(texto)
+            .font(letra)
+            .foregroundStyle(ColorDeAlta.rotulo)
+            .tint(Paleta.enlace)
+            .environment(\.openURL, OpenURLAction { url in
+                abierta = Pagina(rawValue: url.absoluteString.replacingOccurrences(of: "tamio-legal:", with: ""))
+                return .handled
+            })
+            .sheet(item: $abierta) { HojaLegal(pagina: $0) }
+    }
+}
+
+private struct HojaLegal: View {
+    let pagina: LineaLegal.Pagina
+    @Environment(\.dismiss) private var cerrar
+
+    var body: some View {
+        NavigationStack {
+            WebView(url: pagina.url)
+                .navigationTitle(pagina.titulo)
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L.t("Listo", "Done")) { cerrar() }
+                    }
+                }
+        }
+        #if os(macOS)
+        .frame(width: 640, height: 620)
+        #endif
+    }
+}
+
+#if DEBUG
+/// **El registro sin servidor**, para recorrer y probar sus pantallas sin crear
+/// cuentas de verdad. Con `-modoRevision YES -altaSimulada <caso>`:
+/// `ok`, `existe`, `red`, `fallo`, `espera` (se queda enviando) y `caducado`.
+/// En el código, `000000` no vale, `999999` se queda comprobando y cualquier
+/// otro entra.
+enum AltaSimulada {
+    static let caso = UserDefaults.standard.string(forKey: "altaSimulada")
+    static var activa: Bool { caso != nil && ModoRevision.sinLogin }
+    static var caducado: Bool { activa && caso == "caducado" }
+
+    static func crear() async -> SesionSupabase.ResultadoAlta {
+        try? await Task.sleep(for: .seconds(caso == "espera" ? 120 : 1))
+        switch caso {
+        case "existe": return .correoExiste
+        case "red":    return .sinConexion
+        case "fallo":  return .fallo
+        default:       return .codigoEnviado
+        }
+    }
+
+    static func confirmar(_ codigo: String) async -> SesionSupabase.ResultadoCodigo {
+        try? await Task.sleep(for: .seconds(codigo == "999999" ? 120 : 1))
+        return codigo == "000000" ? .noVale : .dentro
+    }
+}
+#endif
+
 // MARK: - Las reglas de la contraseña
 
 /// **Lo que Supabase exige a una contraseña nueva, escrito una sola vez.**
@@ -720,6 +1415,16 @@ enum ReglasContrasena {
             && s.contains(where: \.isUppercase)
             && s.contains(where: \.isNumber)
             && s.contains(where: { simbolos.contains($0) })
+    }
+
+    /// **La regla por partes**, para marcar cada una al cumplirse. En el orden
+    /// en que se leen a dos columnas.
+    static func partes(_ s: String) -> [(texto: String, cumplida: Bool)] {
+        [(L.t("Al menos 8 caracteres", "At least 8 characters"), s.count >= minimo),
+         (L.t("Un número", "A number"), s.contains(where: \.isNumber)),
+         (L.t("Una minúscula", "A lowercase letter"), s.contains(where: \.isLowercase)),
+         (L.t("Una mayúscula", "An uppercase letter"), s.contains(where: \.isUppercase)),
+         (L.t("Un símbolo (! # $ %)", "A symbol (! # $ %)"), s.contains(where: { simbolos.contains($0) }))]
     }
 
     /// La regla, para ponerla debajo del campo ANTES de escribir.

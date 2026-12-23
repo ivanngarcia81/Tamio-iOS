@@ -404,13 +404,20 @@ enum EquipoIglesia {
 /// **No es la barrera del servidor**: las reglas de Supabase no miran la
 /// suscripción. Esto frena a la app, no a quien la modifique.
 enum SoloLectura {
-    private static let estado = OSAllocatedUnfairLock(initialState: false)
+    private static let estado = OSAllocatedUnfairLock(initialState: (activo: false, nueva: false))
 
-    static var activo: Bool { estado.withLock { $0 } }
+    static var activo: Bool { estado.withLock { $0.activo } }
+
+    /// **Los datos de la iglesia sí se guardan mientras nunca se haya
+    /// suscrito** (23-dic). Sin esto, «Configura tu iglesia» —que sale antes de
+    /// la suscripción— no podría guardar el nombre, la ciudad ni la moneda. El
+    /// servidor hace la misma excepción (migración `20261223`).
+    static var dejaGuardarLaIglesia: Bool { estado.withLock { !$0.activo || $0.nueva } }
 
     static func fijar(_ config: ConfiguracionIglesia) {
         let bloquear = !ModoRevision.sinLogin && config.vigencia() == .soloLectura
-        estado.withLock { $0 = bloquear }
+        let nueva = config.nuncaSuscrita
+        estado.withLock { $0 = (bloquear, nueva) }
     }
 
     struct Rechazo: LocalizedError {

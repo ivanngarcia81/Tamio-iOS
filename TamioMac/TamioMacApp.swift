@@ -159,7 +159,7 @@ struct TamioMacApp: App {
         // `-mostrarAcceso YES` enseña la pantalla de acceso sin cerrar la
         // sesión: cerrarla borra la base del Mac y pide la contraseña.
         if UserDefaults.standard.bool(forKey: "mostrarAcceso") {
-            AccesoMac(sesion: sesion).frame(minWidth: Letra.pt(800), minHeight: Letra.pt(560))
+            puerta
         } else {
             contenidoSegunSesion
         }
@@ -168,8 +168,30 @@ struct TamioMacApp: App {
         #endif
     }
 
+    /// El panel verde (380) y el formulario caben a partir de 800.
+    private var puerta: some View {
+        AccesoMac(sesion: sesion, alConfigurar: {
+            estado.ofrecerSuscripcion = ConfiguracionIglesiaViewModel.compartido
+                .config.compraEnLaApp() == .ofrecer
+            estado.ofrecerTraerDatos = true
+            sesion.terminarAlta()
+        })
+        .frame(minWidth: Letra.pt(800), minHeight: Letra.pt(560))
+    }
+
+    /// **Con la cuenta recién creada se sigue en la puerta** hasta configurar la
+    /// iglesia. Va fuera del `switch` para que sea LA MISMA vista: en otro caso
+    /// se volvería a crear, y el panel se cerraría y se abriría entre un paso y
+    /// el siguiente.
+    private var enLaPuerta: Bool { sesion.estado == .sinSesion || sesion.configurando }
+
     @ViewBuilder
     private var contenidoSegunSesion: some View {
+        if enLaPuerta { puerta } else { contenidoConSesion }
+    }
+
+    @ViewBuilder
+    private var contenidoConSesion: some View {
         switch sesion.estado {
         case .comprobando:
             // Mientras se mira si hay sesión guardada del arranque anterior.
@@ -177,9 +199,7 @@ struct TamioMacApp: App {
                 .frame(minWidth: Letra.pt(520), minHeight: Letra.pt(360))
 
         case .sinSesion:
-            // El panel verde (380) y el formulario caben a partir de 800.
-            AccesoMac(sesion: sesion)
-                .frame(minWidth: Letra.pt(800), minHeight: Letra.pt(560))
+            EmptyView()     // `enLaPuerta`
 
         case .pideCodigo:
             PantallaSegundoFactor(sesion: sesion)
@@ -187,6 +207,20 @@ struct TamioMacApp: App {
 
         case .autenticada:
             VentanaPrincipal()
+                .sheet(isPresented: $estado.ofrecerSuscripcion, onDismiss: {
+                    Task { await ofrecerTraerDatosSiToca() }
+                }) {
+                    HojaSuscripcion(config: ConfiguracionIglesiaViewModel.compartido.config)
+                }
+                // Se suscribió después, desde la franja: ahora sí puede traer
+                // sus datos.
+                .onChange(of: ConfiguracionIglesiaViewModel.compartido.config.nuncaSuscrita) { antes, ahora in
+                    guard antes, !ahora else { return }
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        await ofrecerTraerDatosSiToca()
+                    }
+                }
                 .environment(sesion)
                 .environment(navegacion)
                 .environment(estado)
@@ -286,7 +320,8 @@ struct TamioMacApp: App {
     /// invitar que invitar a duplicar a toda la iglesia.
     @MainActor
     private func ofrecerTraerDatosSiToca() async {
-        guard estado.ofrecerTraerDatos else { return }
+        // En solo lectura no se importa: la promesa espera a que se suscriba.
+        guard estado.ofrecerTraerDatos, !SoloLectura.activo, !estado.ofrecerSuscripcion else { return }
         estado.ofrecerTraerDatos = false
         guard !MotorSincronizacion.compartido.haFallado,
               MotorSincronizacion.compartido.ultimaSincronizacion != nil,

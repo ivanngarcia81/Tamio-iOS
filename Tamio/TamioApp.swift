@@ -30,6 +30,9 @@ struct TamioApp: App {
     #else
     @State private var traerDatos = false
     #endif
+    /// La suscripción, al terminar el registro (R4). Va antes que «Trae tus
+    /// datos»: en solo lectura no se puede importar.
+    @State private var ofrecerSuscripcion = false
     /// Si al cerrar la invitación hay que abrir el selector de archivo. Se
     /// pide en el `onDismiss` y no en el botón: el selector no se presenta
     /// mientras la invitación todavía se está yendo.
@@ -108,6 +111,8 @@ struct TamioApp: App {
     @MainActor
     private func ofrecerTraerDatosSiToca() async {
         guard !PreferenciasApp.traerDatosOfrecido,
+              // En solo lectura no se importa: espera a que se suscriba.
+              !SoloLectura.activo, !ofrecerSuscripcion,
               !MotorSincronizacion.compartido.haFallado,
               MotorSincronizacion.compartido.ultimaSincronizacion != nil,
               Permisos.vigentes(sesion).administraPadron,
@@ -143,6 +148,15 @@ struct TamioApp: App {
                 }
             case .pideCodigo:
                 PantallaSegundoFactor(sesion: sesion)
+            // **Recién creada la cuenta, «Configura tu iglesia» en vez de la app**
+            // y no encima: como una hoja, se vería Inicio vacío un instante.
+            case .autenticada where sesion.configurando:
+                ConfiguracionInicialView(alta: sesion) {
+                    ofrecerSuscripcion = ConfiguracionIglesiaViewModel.compartido
+                        .config.compraEnLaApp() == .ofrecer
+                    withAnimation(.easeInOut(duration: 0.3)) { sesion.terminarAlta() }
+                }
+                .transition(.opacity)
             case .autenticada:
                 VStack(spacing: 0) {
                     // La base caída va PRIMERO: el modo revisión es una nota
@@ -182,6 +196,24 @@ struct TamioApp: App {
                                 traerDatos = false
                             }, despues: { traerDatos = false })
                         }
+                }
+                // La suscripción del final del registro, también en la suya.
+                .background {
+                    Color.clear
+                        .sheet(isPresented: $ofrecerSuscripcion, onDismiss: {
+                            Task { await ofrecerTraerDatosSiToca() }
+                        }) {
+                            HojaSuscripcion(config: ConfiguracionIglesiaViewModel.compartido.config)
+                        }
+                }
+                // Dijo «Ahora no» y se suscribió después desde la franja: es
+                // ahora cuando puede traer sus datos. Se deja irse la hoja.
+                .onChange(of: ConfiguracionIglesiaViewModel.compartido.config.nuncaSuscrita) { antes, ahora in
+                    guard antes, !ahora else { return }
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        await ofrecerTraerDatosSiToca()
+                    }
                 }
                 .environment(sesion)
                 .environment(navegacion)

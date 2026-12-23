@@ -171,7 +171,9 @@ struct OperacionPendiente: Codable, FetchableRecord, MutablePersistableRecord {
     /// subir entra por aquí, en la misma transacción que su fila local: lanzar
     /// deshace las dos. La bajada del servidor no inserta en esta tabla.
     mutating func willInsert(_ db: Database) throws {
-        if !permitidaEnSoloLectura { try SoloLectura.comprobar() }
+        if permitidaEnSoloLectura { return }
+        if entidad == "iglesia" && SoloLectura.dejaGuardarLaIglesia { return }
+        try SoloLectura.comprobar()
     }
 
     mutating func didInsert(_ inserted: InsertionSuccess) {

@@ -1107,15 +1107,93 @@ struct AccesoView: View {
 
     private enum Campo { case correo, contrasena }
 
+    /// El registro a medias. Se conserva al volver a la puerta: quien toca
+    /// «‹ Entrar» sin querer no pierde lo escrito.
+    @State private var registro: RegistroTamio
+    @State private var enRegistro = false
+    /// En el iPad la puerta se cambia por una tarjeta sobre el mismo verde; en
+    /// el iPhone el registro son pantallas que se empujan.
+    private let enTarjeta = UIDevice.current.userInterfaceIdiom == .pad
+
+    init(sesion: SesionSupabase, escalonada: Bool = false) {
+        self.sesion = sesion
+        self.escalonada = escalonada
+        _registro = State(initialValue: RegistroTamio(sesion: sesion))
+    }
+
     private var incompleto: Bool { correo.isEmpty || contrasena.isEmpty }
     /// El aviso de "faltan datos", que es NUESTRO: `SesionSupabase.error` es
     /// `private(set)` y guarda lo que contestó el servidor.
     @State private var aviso: String?
 
     var body: some View {
-        ZStack {
-            FondoMarca()
+        Group {
+            if enTarjeta {
+                ZStack {
+                    FondoMarca()
+                    if enRegistro {
+                        TarjetaDeRegistro(registro: registro, volver: volverALaPuerta, recuperar: recuperar)
+                            .transition(.opacity)
+                    } else {
+                        puerta.transition(.opacity)
+                    }
+                }
+                .animation(.easeInOut(duration: 0.25), value: enRegistro)
+            } else {
+                NavigationStack(path: camino) {
+                    ZStack {
+                        FondoMarca()
+                        puerta
+                    }
+                    .toolbarVisibility(.hidden, for: .navigationBar)
+                    .navigationDestination(for: RegistroTamio.Paso.self) { paso in
+                        PantallaDeRegistro(registro: registro, paso: paso,
+                                           volver: volverALaPuerta, recuperar: recuperar)
+                    }
+                }
+            }
+        }
+        // La puerta va siempre sobre el verde, en oscuro. El registro lleva
+        // fondos de sistema y sigue el tema elegido.
+        .preferredColorScheme(enRegistro ? PreferenciasApp.compartidas.tema.esquema : .dark)
+        .sheet(isPresented: $recuperando) {
+            RecuperarClaveView(sesion: sesion, correo: correo)
+        }
+        .onAppear { if escalonada { asomada = true } }
+    }
 
+    /// Las pantallas empujadas, leídas del registro. Volver con el gesto o con
+    /// el botón pasa por aquí igual.
+    private var camino: Binding<[RegistroTamio.Paso]> {
+        Binding {
+            guard enRegistro else { return [] }
+            return registro.paso == .datos ? [.datos] : [.datos, .codigo]
+        } set: { nuevo in
+            if nuevo.isEmpty { volverALaPuerta() } else { registro.paso = nuevo.last ?? .datos }
+        }
+    }
+
+    private func crearCuenta() {
+        // El correo escrito en la puerta pasa al registro.
+        if !correo.isEmpty { registro.correo = correo }
+        registro.paso = .datos
+        sesion.limpiarError()
+        aviso = nil
+        enRegistro = true
+    }
+
+    /// Y al volver, el del registro se queda en la puerta.
+    private func volverALaPuerta() {
+        if !registro.correoLimpio.isEmpty { correo = registro.correoLimpio }
+        enRegistro = false
+    }
+
+    private func recuperar() {
+        volverALaPuerta()
+        recuperando = true
+    }
+
+    private var puerta: some View {
             // **Centrado a lo alto, y dentro de un `ScrollView` de todas
             // formas.** La maqueta centra el bloque; el `minHeight` del
             // tamaño del contenedor lo centra mientras quepa, y en cuanto no
@@ -1223,6 +1301,30 @@ struct AccesoView: View {
                     .frame(maxWidth: .infinity)
                     .entrando(enSuSitio, retraso: 0.49)
                     .padding(.top, 18)
+
+                    Rectangle()
+                        .fill(.white.opacity(0.24))
+                        .frame(height: 1)
+                        .padding(.top, 22)
+                        .entrando(enSuSitio, retraso: 0.55)
+
+                    // Un solo botón para las dos frases: el toque es la línea
+                    // entera, no dos palabras.
+                    Button(action: crearCuenta) {
+                        (Text(L.t("¿Tu iglesia es nueva en Tamio? ", "New to Tamio? "))
+                            .foregroundStyle(.white.opacity(0.88))
+                         + Text(L.t("Crear cuenta", "Create an account"))
+                            .fontWeight(.semibold).underline())
+                            .font(.escalada(15, relativeTo: .subheadline))
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(sesion.ocupada)
+                    .accessibilityIdentifier("crearCuenta")
+                    .entrando(enSuSitio, retraso: 0.55)
+                    .padding(.top, 6)
                 }
                 .frame(maxWidth: 420, alignment: .leading)
                 .frame(maxWidth: .infinity)
@@ -1233,13 +1335,8 @@ struct AccesoView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             }
-        }
-        .foregroundStyle(.white)
-        .preferredColorScheme(.dark)
-        .sheet(isPresented: $recuperando) {
-            RecuperarClaveView(sesion: sesion, correo: correo)
-        }
-        .onAppear { if escalonada { asomada = true } }
+            .foregroundStyle(.white)
+            .environment(\.colorScheme, .dark)
     }
 
     /// **Una sola tarjeta blanca con los dos campos pegados, no dos pastillas
@@ -1340,7 +1437,489 @@ struct AccesoView: View {
             return
         }
         aviso = nil
-        Task { await sesion.iniciarSesion(correo: correo, contrasena: contrasena) }
+        Task {
+            await sesion.iniciarSesion(correo: correo, contrasena: contrasena)
+            // Creó la cuenta y cerró Tamio sin poner el código: se le manda
+            // otro y se le lleva a escribirlo, en vez de decirle que no entra.
+            guard let pendiente = sesion.sinConfirmar else { return }
+            registro.correo = pendiente
+            registro.contrasena = contrasena
+            enRegistro = true
+            await registro.retomarDesdeLaPuerta()
+        }
+    }
+}
+
+// MARK: - Crear la cuenta
+
+/// Una fila del registro: el rótulo a la izquierda y lo escrito a la derecha.
+/// Con letra de accesibilidad se apila, para que ninguna de las dos se corte.
+struct FilaAlta<Contenido: View>: View {
+    let rotulo: String
+    /// 30 dentro de un `Form`, que ya pone 11 por arriba y por abajo.
+    var alto: CGFloat = 52
+    @ViewBuilder var contenido: Contenido
+    @Environment(\.dynamicTypeSize) private var letra
+
+    var body: some View {
+        let apilada = letra.isAccessibilitySize
+        let forma = apilada ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                            : AnyLayout(HStackLayout(spacing: 12))
+        forma {
+            Text(rotulo)
+                .font(.subheadline)
+                .foregroundStyle(ColorDeAlta.rotulo)
+                .fixedSize(horizontal: !apilada, vertical: true)
+                .accessibilityHidden(true)
+            contenido
+                .font(.callout)
+                .multilineTextAlignment(apilada ? .leading : .trailing)
+                .frame(maxWidth: .infinity, alignment: apilada ? .leading : .trailing)
+        }
+        .padding(.vertical, apilada && alto > 50 ? 12 : 0)
+        .frame(minHeight: alto)
+    }
+}
+
+/// El botón lleno del registro. **Con su propio apagado**: el del sistema baja
+/// a 1,4:1 y aquí el botón está apagado casi todo el rato, mientras se escribe.
+private struct BotonAlta: ButtonStyle {
+    var ocupado = false
+    @Environment(\.isEnabled) private var activo
+
+    func makeBody(configuration: Configuration) -> some View {
+        let lleno = activo || ocupado
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(lleno ? Paleta.sobreRelleno : ColorDeAlta.rotulo)
+            .padding(.horizontal, 18).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(lleno ? Paleta.brand : ColorDeAlta.botonApagado, in: .capsule)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+    }
+}
+
+/// «‹ Entrar» y «‹ Tus datos»: el chevron solo no dice a dónde se vuelve.
+private struct EtiquetaVolver: View {
+    let texto: String
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "chevron.left").font(.body.weight(.semibold))
+            Text(texto).font(.body.weight(.medium))
+        }
+        .foregroundStyle(Paleta.brand)
+    }
+}
+
+private extension RegistroTamio.Paso {
+    var titulo: String {
+        self == .datos ? L.t("Crear cuenta", "Create account") : L.t("Revisa tu correo", "Check your email")
+    }
+    var volver: String {
+        self == .datos ? L.t("Entrar", "Sign in") : L.t("Tus datos", "Your details")
+    }
+}
+
+/// **R1 y R2 en el iPhone**: pantalla empujada, con «Continuar» y la línea
+/// legal en una barra que sube con el teclado.
+private struct PantallaDeRegistro: View {
+    @Bindable var registro: RegistroTamio
+    let paso: RegistroTamio.Paso
+    let volver: () -> Void
+    let recuperar: () -> Void
+    @Environment(\.dynamicTypeSize) private var letra
+
+    var body: some View {
+        ScrollViewReader { lector in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(paso.titulo)
+                            .font(.largeTitle.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        if paso == .datos { FraseDeAlta() }
+                    }
+                    if paso == .datos {
+                        CamposDeAlta(registro: registro, volver: volver, recuperar: recuperar) {
+                            // La regla entera, a la vista por encima del botón.
+                            withAnimation { lector.scrollTo("regla", anchor: .bottom) }
+                        }
+                        YaTengoCuenta(registro: registro, volver: volver)
+                        // Con letra grande, en la barra taparía el formulario.
+                        if letra.isAccessibilitySize { lineaLegal }
+                    } else {
+                        CodigoDeAlta(registro: registro)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(paso == .datos ? .interactively : .never)
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationBarTitleDisplayMode(.inline)
+        .sinBotonVolver()
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    if paso == .datos { volver() } else { registro.paso = .datos }
+                } label: { EtiquetaVolver(texto: paso.volver) }
+                .disabled(registro.enviando || registro.comprobando)
+            }
+        }
+        .safeAreaBar(edge: .bottom) {
+            if paso == .datos {
+                VStack(spacing: 10) {
+                    BotonContinuar(registro: registro)
+                    if !letra.isAccessibilitySize { lineaLegal }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+            }
+        }
+    }
+
+    private var lineaLegal: some View {
+        LineaLegal(letra: .caption)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .disabled(registro.enviando)
+    }
+}
+
+/// **R1 y R2 en el iPad**: una tarjeta de 520 sobre el verde de la puerta, que
+/// se cambia por la columna de campos. Si no cabe se desplaza entera.
+private struct TarjetaDeRegistro: View {
+    @Bindable var registro: RegistroTamio
+    let volver: () -> Void
+    let recuperar: () -> Void
+
+    var body: some View {
+        GeometryReader { g in
+            ScrollViewReader { lector in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Button {
+                            if registro.paso == .datos { volver() } else { registro.paso = .datos }
+                        } label: {
+                            EtiquetaVolver(texto: registro.paso.volver)
+                                .padding(.leading, 11).padding(.trailing, 16)
+                                .frame(minHeight: 44)
+                                .background {
+                                    Capsule().fill(Color(.secondarySystemGroupedBackground))
+                                        .shadow(color: .black.opacity(0.10), radius: 3, y: 1)
+                                }
+                                .contentShape(.capsule)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(registro.enviando || registro.comprobando)
+                        .padding(.leading, -6)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(registro.paso.titulo)
+                                .font(.title.bold())
+                                .accessibilityAddTraits(.isHeader)
+                            if registro.paso == .datos { FraseDeAlta() }
+                        }
+                        .padding(.top, -4)
+
+                        if registro.paso == .datos {
+                            CamposDeAlta(registro: registro, volver: volver, recuperar: recuperar) {
+                                withAnimation { lector.scrollTo("regla", anchor: .bottom) }
+                            }
+                            VStack(spacing: 10) {
+                                BotonContinuar(registro: registro)
+                                LineaLegal(letra: .caption)
+                                    .multilineTextAlignment(.center)
+                                    .frame(maxWidth: .infinity)
+                                    .disabled(registro.enviando)
+                            }
+                            YaTengoCuenta(registro: registro, volver: volver)
+                        } else {
+                            CodigoDeAlta(registro: registro)
+                        }
+                    }
+                    .padding(.init(top: 20, leading: g.size.width < 500 ? 16 : 28,
+                                   bottom: 22, trailing: g.size.width < 500 ? 16 : 28))
+                    // La sombra es de la tarjeta y no del conjunto: puesta
+                    // fuera, cada caja de dentro echaba también la suya.
+                    .background {
+                        RoundedRectangle(cornerRadius: 32, style: .continuous)
+                            .fill(Color(.systemGroupedBackground))
+                            .shadow(color: .black.opacity(0.22), radius: 20, y: 14)
+                    }
+                    .frame(maxWidth: 520)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 24)
+                    .frame(maxWidth: .infinity, minHeight: g.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        }
+    }
+}
+
+private struct FraseDeAlta: View {
+    var body: some View {
+        Text(L.t("Se crea tu iglesia en Tamio y tú quedas como su administrador.",
+                 "This creates your church in Tamio and makes you its administrator."))
+            .font(.subheadline)
+            .foregroundStyle(ColorDeAlta.rotulo)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Los cuatro datos y la regla de la contraseña.
+private struct CamposDeAlta: View {
+    @Bindable var registro: RegistroTamio
+    let volver: () -> Void
+    let recuperar: () -> Void
+    let alEscribirLaClave: () -> Void
+    @State private var verClave = false
+    @FocusState private var foco: Campo?
+    @Environment(\.dynamicTypeSize) private var letra
+
+    private enum Campo { case nombre, iglesia, correo, clave }
+
+    private func ejemplo(_ t: String) -> Text { Text(t).foregroundStyle(ColorDeAlta.ejemplo) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            grupo(L.t("Tú y tu iglesia", "You and your church")) {
+                FilaAlta(rotulo: L.t("Tu nombre", "Your name")) {
+                    TextField(L.t("Tu nombre", "Your name"), text: $registro.nombre,
+                              prompt: ejemplo(L.t("Nombre y apellido", "First and last name")))
+                        .textContentType(.name)
+                        .textInputAutocapitalization(.words)
+                        // Con `prompt`, VoiceOver leería el ejemplo y no el rótulo.
+                        .accessibilityLabel(L.t("Tu nombre", "Your name"))
+                        .focused($foco, equals: .nombre)
+                        .submitLabel(.next)
+                        .onSubmit { foco = .iglesia }
+                }
+                .padding(.horizontal, 16)
+                Divider()
+                FilaAlta(rotulo: L.t("Iglesia", "Church")) {
+                    TextField(L.t("Nombre de la iglesia", "Church name"), text: $registro.iglesia,
+                              prompt: ejemplo(L.t("p. ej. Iglesia Nueva Vida", "e.g. New Life Church")))
+                        .textContentType(.organizationName)
+                        .textInputAutocapitalization(.words)
+                        .accessibilityLabel(L.t("Nombre de la iglesia", "Church name"))
+                        .focused($foco, equals: .iglesia)
+                        .submitLabel(.next)
+                        .onSubmit { foco = .correo }
+                }
+                .padding(.horizontal, 16)
+            }
+
+            VStack(alignment: .leading, spacing: 9) {
+                grupo(L.t("Con lo que vas a entrar", "What you’ll sign in with")) {
+                    FilaAlta(rotulo: L.t("Correo", "Email")) {
+                        TextField(L.t("Correo", "Email"), text: $registro.correo,
+                                  prompt: ejemplo(L.t("nombre@iglesia.org", "name@church.org")))
+                            .textContentType(.username)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityLabel(L.t("Correo", "Email"))
+                            .focused($foco, equals: .correo)
+                            .submitLabel(.next)
+                            .onSubmit { foco = .clave }
+                    }
+                    .padding(.horizontal, 16)
+                    if registro.aviso == .correoExiste { yaTieneCuenta }
+                    Divider()
+                    FilaAlta(rotulo: L.t("Contraseña", "Password")) {
+                        HStack(spacing: 0) {
+                            Group {
+                                if verClave {
+                                    TextField(L.t("Contraseña", "Password"), text: $registro.contrasena,
+                                              prompt: ejemplo("••••••••"))
+                                        .textInputAutocapitalization(.never)
+                                        .autocorrectionDisabled()
+                                } else {
+                                    SecureField(L.t("Contraseña", "Password"), text: $registro.contrasena,
+                                                prompt: ejemplo("••••••••"))
+                                }
+                            }
+                            .textContentType(.newPassword)
+                            .accessibilityLabel(L.t("Contraseña", "Password"))
+                            .focused($foco, equals: .clave)
+                            .submitLabel(.continue)
+                            .onSubmit { Task { await registro.continuar() } }
+                            BotonOjo(visible: Binding(get: { verClave }, set: { nuevo in
+                                // Como en la puerta: el teclado no se cierra.
+                                let estaba = foco
+                                verClave = nuevo
+                                Task { @MainActor in foco = estaba }
+                            }), color: ColorDeAlta.rotulo)
+                        }
+                    }
+                    .padding(.leading, 16)
+                    .padding(.trailing, 6)
+                }
+                ReglaPorPartes(contrasena: registro.contrasena, letra: .footnote,
+                               apilada: letra.isAccessibilitySize)
+                    .padding(.horizontal, 16)
+                    .id("regla")
+            }
+        }
+        .disabled(registro.enviando)
+        .onAppear { if registro.nombre.isEmpty { foco = .nombre } }
+        .onChange(of: foco) { _, nuevo in
+            guard nuevo == .clave else { return }
+            // Tras subir el teclado, que es cuando se sabe cuánto queda.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(350))
+                alEscribirLaClave()
+            }
+        }
+        // Con un aviso, el teclado se baja para no taparlo.
+        .onChange(of: registro.aviso) { _, a in
+            guard let a else { return }
+            foco = nil
+            let texto = switch a {
+            case .correoExiste: textoYaTieneCuenta
+            case .general(let t): t
+            }
+            AccessibilityNotification.Announcement(texto).post()
+        }
+    }
+
+    private func grupo<C: View>(_ titulo: String, @ViewBuilder _ filas: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(titulo)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(ColorDeAlta.rotulo)
+                .padding(.horizontal, 16)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0, content: filas)
+                .background(Color(.secondarySystemGroupedBackground))
+                .clipShape(.rect(cornerRadius: 20, style: .continuous))
+        }
+    }
+
+    private var textoYaTieneCuenta: String {
+        L.t("Ese correo ya tiene una cuenta en Tamio.", "That email already has a Tamio account.")
+    }
+
+    /// Pegado al correo, que es lo que falla, y con las dos salidas ahí mismo.
+    private var yaTieneCuenta: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 9) {
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Paleta.negativo)
+                Text(textoYaTieneCuenta).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.subheadline)
+            let salidas = letra.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(spacing: 22))
+            salidas {
+                enlace(L.t("Entrar", "Sign in"), volver)
+                enlace(L.t("Olvidé mi contraseña", "I forgot my password"), recuperar)
+            }
+            .padding(.leading, 28)
+        }
+        .padding(.top, 11)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ColorDeAlta.fondoAviso)
+    }
+
+    private func enlace(_ t: String, _ accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Text(t).font(.subheadline.weight(.semibold))
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Paleta.enlace)
+    }
+}
+
+/// «Continuar» con el aviso general encima, donde se mira después de pulsar.
+private struct BotonContinuar: View {
+    let registro: RegistroTamio
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if case .general(let texto)? = registro.aviso {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Paleta.negativo)
+                    Text(texto).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .font(.subheadline)
+                .padding(.horizontal, 14).padding(.vertical, 11)
+                .background(ColorDeAlta.fondoAviso, in: .rect(cornerRadius: 16, style: .continuous))
+                .accessibilityElement(children: .combine)
+            }
+            Button { Task { await registro.continuar() } } label: {
+                HStack(spacing: 9) {
+                    if registro.enviando { ProgressView().tint(Paleta.sobreRelleno) }
+                    Text(registro.enviando ? L.t("Creando tu cuenta…", "Creating your account…")
+                                           : L.t("Continuar", "Continue"))
+                }
+            }
+            .buttonStyle(BotonAlta(ocupado: registro.enviando))
+            .disabled(!registro.puedeContinuar)
+            .accessibilityIdentifier("continuarAlta")
+        }
+    }
+}
+
+private struct YaTengoCuenta: View {
+    let registro: RegistroTamio
+    let volver: () -> Void
+
+    var body: some View {
+        Button(action: volver) {
+            (Text(L.t("Ya tengo cuenta · ", "I already have an account · "))
+                .foregroundStyle(ColorDeAlta.rotulo)
+             + Text(L.t("Entrar", "Sign in"))
+                .fontWeight(.semibold)
+                .foregroundStyle(registro.enviando ? ColorDeAlta.rotulo : Paleta.enlace))
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(registro.enviando)
+    }
+}
+
+/// **R2: el código que llegó al correo.** Sin botón: al sexto dígito se
+/// comprueba solo.
+private struct CodigoDeAlta: View {
+    let registro: RegistroTamio
+    @FocusState private var foco: Bool
+    @Environment(\.dynamicTypeSize) private var letra
+    @ScaledMetric(relativeTo: .title) private var alto: CGFloat = 58
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 0) {
+                (Text(L.t("Te mandamos un código a ", "We sent a code to "))
+                    .foregroundStyle(ColorDeAlta.rotulo)
+                 + Text(registro.correoLimpio).fontWeight(.semibold))
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button { registro.paso = .datos } label: {
+                    Text(L.t("Cambiar el correo", "Change the email"))
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(registro.comprobando ? ColorDeAlta.rotulo : Paleta.enlace)
+                .disabled(registro.comprobando)
+            }
+            CajasDelCodigo(registro: registro, foco: $foco, alto: alto,
+                           dosRenglones: letra.isAccessibilitySize,
+                           fondo: Color(.secondarySystemGroupedBackground))
+            EstadoDelCodigo(registro: registro, letra: .subheadline, letraNota: .footnote)
+        }
+        .onAppear { foco = true }
     }
 }
 
@@ -1568,6 +2147,10 @@ struct RecuperarClaveView: View {
 /// Cualquier miembro de la iglesia puede guardarla: la política
 /// `actualizar_mi_iglesia` va por `church_id`, no por rol.
 struct ConfiguracionInicialView: View {
+    /// La sesión, si la iglesia **se acaba de crear en este aparato** (R3 del
+    /// registro). Entonces el nombre ya se escribió: viene puesto y el cursor
+    /// empieza en la ciudad.
+    var alta: SesionSupabase?
     let alTerminar: () -> Void
 
     @State private var cfg = ConfiguracionIglesiaViewModel.compartido
@@ -1577,6 +2160,7 @@ struct ConfiguracionInicialView: View {
     @State private var guardando = false
     @State private var error: String?
     @FocusState private var enfocado: Bool
+    @FocusState private var enCiudad: Bool
 
     private var nombreVacio: Bool {
         nombre.trimmingCharacters(in: .whitespaces).isEmpty
@@ -1662,11 +2246,11 @@ struct ConfiguracionInicialView: View {
                         .onSubmit { comenzar() }
                     campo(L.t("Ciudad", "City"), $ciudad,
                           L.t("Opcional", "Optional"))
-                    HStack {
-                        Text(L.t("Moneda", "Currency"))
-                            .font(.subheadline).foregroundStyle(.secondary)
-                        Spacer()
-                        Picker("", selection: $moneda) {
+                        .focused($enCiudad)
+                        .submitLabel(.go)
+                        .onSubmit { comenzar() }
+                    FilaAlta(rotulo: L.t("Moneda", "Currency"), alto: 30) {
+                        Picker(L.t("Moneda", "Currency"), selection: $moneda) {
                             ForEach(Catalogos.monedas) { m in
                                 Text("\(m.codigo) \(m.simbolo)").tag(m.codigo)
                             }
@@ -1675,7 +2259,9 @@ struct ConfiguracionInicialView: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         if let error {
-                            Text(error).foregroundStyle(Paleta.negativo)
+                            Label(error, systemImage: "exclamationmark.circle.fill")
+                                .fontWeight(.medium)
+                                .foregroundStyle(Paleta.negativo)
                         }
                         Text(L.t("La moneda se usa en todos los importes y en los PDF. Se puede cambiar después en Ajustes › Iglesia.",
                                  "The currency is used in every amount and in the PDFs. You can change it later in Settings › Church."))
@@ -1703,7 +2289,12 @@ struct ConfiguracionInicialView: View {
             .safeAreaBar(edge: .bottom) {
                 Button(action: comenzar) {
                     if guardando {
-                        ProgressView().frame(maxWidth: .infinity)
+                        HStack(spacing: 9) {
+                            ProgressView().tint(Paleta.brand)
+                            Text(L.t("Guardando…", "Saving…"))
+                                .font(.body.weight(.semibold))
+                        }
+                        .frame(maxWidth: .infinity)
                     } else {
                         Text(L.t("Comenzar", "Get started"))
                             .frame(maxWidth: .infinity)
@@ -1741,18 +2332,32 @@ struct ConfiguracionInicialView: View {
         }
         .interactiveDismissDisabled()
         .task {
-            moneda = cfg.config.moneda.isEmpty ? Catalogos.monedaPorDefecto.codigo
-                                               : cfg.config.moneda
-            enfocado = true
+            guard let alta else {
+                moneda = cfg.config.moneda.isEmpty ? Catalogos.monedaPorDefecto.codigo
+                                                   : cfg.config.moneda
+                enfocado = true
+                return
+            }
+            // Con lo que se escribió, sin esperar a la red. Solo falta si se
+            // cerró Tamio en esta pantalla: entonces se baja, y sin hacer cola
+            // detrás de la App Store.
+            nombre = alta.iglesiaDelAlta
+            enCiudad = true
+            Task { await SuscripcionApple.compartido.mirarPrueba() }
+            guard nombre.isEmpty else { return }
+            await cfg.cargar()
+            if nombre.isEmpty { nombre = cfg.config.nombre }
+            await SesionSupabase.sincronizarYEsperar()
+            await cfg.recargar()
+            if nombre.isEmpty { nombre = cfg.config.nombre }
         }
     }
 
     private func campo(_ rotulo: String, _ bind: Binding<String>, _ ejemplo: String) -> some View {
-        HStack {
-            Text(rotulo).font(.subheadline).foregroundStyle(.secondary)
-                .frame(maxWidth: 110, alignment: .leading)
-            TextField(ejemplo, text: bind)
-                .font(.subheadline).multilineTextAlignment(.trailing)
+        FilaAlta(rotulo: rotulo, alto: 30) {
+            TextField(rotulo, text: bind,
+                      prompt: Text(ejemplo).foregroundStyle(ColorDeAlta.ejemplo))
+                .accessibilityLabel(rotulo)
         }
     }
 
@@ -1771,6 +2376,17 @@ struct ConfiguracionInicialView: View {
         }
         guardando = true
         error = nil
+        if let alta {
+            Task {
+                error = await alta.guardarIglesiaNueva(
+                    nombre: nombre.trimmingCharacters(in: .whitespaces),
+                    ciudad: ciudad.trimmingCharacters(in: .whitespaces),
+                    moneda: moneda)
+                guardando = false
+                if error == nil { alTerminar() }
+            }
+            return
+        }
         Task {
             // **Sobre la ficha recién releída, no sobre la de memoria.**
             // `guardarYa()` sube la iglesia ENTERA; si lo que hay en memoria

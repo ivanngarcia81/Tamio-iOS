@@ -155,6 +155,9 @@ final class EstadoVentana {
     /// secretaria cuya iglesia ya está montada —el caso que el handoff pide
     /// expresamente evitar—.
     var ofrecerTraerDatos = false
+    /// La suscripción al terminar el registro (R4). Antes que «Trae tus
+    /// datos», que en solo lectura no podría importar nada.
+    var ofrecerSuscripcion = false
     /// En DEBUG, `-mostrarTraerDatos YES` la abre al arrancar: la iglesia de
     /// prueba ya tiene padrón y sin esto la invitación no se puede mirar.
     #if DEBUG

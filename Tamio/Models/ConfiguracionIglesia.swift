@@ -211,8 +211,9 @@ struct ConfiguracionIglesia: Equatable {
         #if DEBUG
         // `-vigenciaForzada soloLectura|gracia`: para ver las dos franjas con
         // una sesión de verdad sin tocar la suscripción en el servidor.
+        // Con `nueva`, la de la iglesia recién creada (`nuncaSuscrita`).
         switch UserDefaults.standard.string(forKey: "vigenciaForzada") {
-        case "soloLectura": return .soloLectura
+        case "soloLectura", "nueva": return .soloLectura
         case "gracia":      return .gracia(fin: hoy.addingTimeInterval(3 * 86_400), dias: 3)
         default:            break
         }
@@ -235,6 +236,22 @@ struct ConfiguracionIglesia: Equatable {
               hoyDia <= fin else { return .soloLectura }
         let dias = cal.dateComponents([.day], from: hoyDia, to: fin).day ?? 0
         return .gracia(fin: fin, dias: max(dias, 0))
+    }
+
+    /// **La iglesia nació en la app y todavía no se ha suscrito** (23-dic).
+    ///
+    /// Nace `vencida`, sin fecha y sin origen (migración `20261223`), y los
+    /// tres juntos no se dan de otra manera: quien pagó y venció tiene origen,
+    /// y a quien se le acabó una cortesía el servidor le pone fecha. No debe
+    /// nada, así que su franja invita en verde en vez de avisar en rojo, y
+    /// puede corregir los datos de su iglesia aunque esté en solo lectura.
+    var nuncaSuscrita: Bool {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "vigenciaForzada") == "nueva" { return true }
+        #endif
+        return subEstado.trimmingCharacters(in: .whitespaces).lowercased() == "vencida"
+            && subVence.trimmingCharacters(in: .whitespaces).isEmpty
+            && subOrigen.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     // MARK: - Derivados para los documentos

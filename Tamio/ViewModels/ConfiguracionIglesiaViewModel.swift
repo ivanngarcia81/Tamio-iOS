@@ -103,7 +103,7 @@ final class ConfiguracionIglesiaViewModel {
             // En solo lectura no se guardaría (la cola lo niega), pero el campo
             // se quedaba con lo tecleado como si sí. Se avisa y se vuelve a lo
             // que hay guardado.
-            if SoloLectura.activo {
+            if !SoloLectura.dejaGuardarLaIglesia {
                 SoloLectura.avisar()
                 await self.recargar()
                 return

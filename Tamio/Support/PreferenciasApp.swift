@@ -117,12 +117,13 @@ final class PreferenciasApp {
     private static let claveBienvenida = "prefs.bienvenidaVista"
     private static let claveConfigurada = "prefs.iglesiaConfigurada"
     private static let claveTraerDatos = "prefs.traerDatosOfrecido"
+    private static let claveAlta = "prefs.altaPorConfigurar"
 
     /// Todas las de este aparato, en un sitio. Las usa el reinicio de fábrica:
     /// vaciar el dominio entero de `UserDefaults` se llevaría por delante lo
     /// que guardan las SDK de Apple y de Supabase, y borrar por una lista
     /// escrita en otro archivo es cómo se olvida la siguiente.
-    static var claves: [String] { [claveTema, claveIdioma, claveTamano, claveBienvenida, claveConfigurada, claveTraerDatos] }
+    static var claves: [String] { [claveTema, claveIdioma, claveTamano, claveBienvenida, claveConfigurada, claveTraerDatos, claveAlta] }
 
     private init() {
         let d = UserDefaults.standard
@@ -165,6 +166,16 @@ final class PreferenciasApp {
     static var iglesiaConfigurada: Bool {
         get { UserDefaults.standard.bool(forKey: claveConfigurada) }
         set { UserDefaults.standard.set(newValue, forKey: claveConfigurada) }
+    }
+
+    /// **La iglesia que se acaba de crear en este aparato y falta configurar**
+    /// (23-dic). Su `church_id`, o `nil`. Se guarda, y no vive solo en memoria,
+    /// porque la cuenta ya existe: si alguien cierra Tamio en «Configura tu
+    /// iglesia», al volver le tiene que salir otra vez. Va el id y no un sí/no
+    /// para no pedírsela a otra cuenta que entre después en el mismo aparato.
+    static var altaPorConfigurar: String? {
+        get { UserDefaults.standard.string(forKey: claveAlta) }
+        set { UserDefaults.standard.set(newValue, forKey: claveAlta) }
     }
 
     /// El idioma elegido, leído sin pasar por el objeto observable.

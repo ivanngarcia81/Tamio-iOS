@@ -65,3 +65,61 @@ final class ConfiguracionInicialTests: XCTestCase {
         XCTAssertTrue(ConfiguracionInicialView.haceFalta(nombre: "   \n ", ultimaSincronizacion: yaBajo))
     }
 }
+
+/// Lo que decide el registro desde la app (23-dic).
+final class AltaTests: XCTestCase {
+
+    private func iglesia(_ estado: String, vence: String = "", origen: String = "") -> ConfiguracionIglesia {
+        var c = ConfiguracionIglesia()
+        c.subEstado = estado; c.subVence = vence; c.subOrigen = origen
+        return c
+    }
+
+    /// Solo la que nació en la app es «nunca suscrita»: a quien pagó y venció,
+    /// o tuvo cortesía, le toca la franja roja y el solo lectura de siempre.
+    func testNuncaSuscritaSoloLaRecienCreada() {
+        XCTAssertTrue(iglesia("vencida").nuncaSuscrita)
+        XCTAssertEqual(iglesia("vencida").vigencia(), .soloLectura)
+        XCTAssertFalse(iglesia("vencida", vence: "2026-10-01", origen: "apple").nuncaSuscrita)
+        XCTAssertFalse(iglesia("vencida", origen: "web").nuncaSuscrita)
+        XCTAssertFalse(iglesia("vencida", vence: "2026-10-01").nuncaSuscrita)
+        XCTAssertFalse(iglesia("activa").nuncaSuscrita)
+        XCTAssertFalse(iglesia("cortesia").nuncaSuscrita)
+    }
+
+    /// En solo lectura, los datos de la iglesia se guardan únicamente mientras
+    /// nunca se haya suscrito.
+    func testLosDatosDeLaIglesiaSeGuardanAntesDeSuscribirse() {
+        defer { SoloLectura.fijar(iglesia("activa")) }
+        SoloLectura.fijar(iglesia("vencida"))
+        XCTAssertTrue(SoloLectura.activo)
+        XCTAssertTrue(SoloLectura.dejaGuardarLaIglesia)
+        SoloLectura.fijar(iglesia("vencida", vence: "2026-10-01", origen: "apple"))
+        XCTAssertTrue(SoloLectura.activo)
+        XCTAssertFalse(SoloLectura.dejaGuardarLaIglesia)
+    }
+
+    @MainActor
+    func testContinuarPideTodo() {
+        let r = RegistroTamio(sesion: SesionSupabase())
+        r.nombre = "Ana"; r.iglesia = "Nueva Vida"; r.contrasena = "Nueva24!x"
+        for malo in ["", "ana", "ana@", "ana@iglesia", "ana @iglesia.org", "ana@iglesia."] {
+            r.correo = malo
+            XCTAssertFalse(r.datosValidos, malo)
+        }
+        r.correo = " ana@iglesia.org "
+        XCTAssertTrue(r.datosValidos)
+        r.contrasena = "Nueva24x"
+        XCTAssertFalse(r.datosValidos, "sin símbolo")
+        r.contrasena = "Nueva24!x"; r.iglesia = "   "
+        XCTAssertFalse(r.datosValidos)
+    }
+
+    /// Pegado con espacios o con texto alrededor: se queda con las seis cifras.
+    @MainActor
+    func testElCodigoSeQuedaConLasCifras() {
+        let r = RegistroTamio(sesion: SesionSupabase())
+        r.escribir("12 a3-4")
+        XCTAssertEqual(r.codigo, "1234")
+    }
+}

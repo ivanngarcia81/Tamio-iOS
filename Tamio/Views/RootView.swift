@@ -304,13 +304,17 @@ struct RootView: View {
         private var cfg = ConfiguracionIglesiaViewModel.compartido
         @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
         @State private var comprando = false
+        @State private var tienda = SuscripcionApple.compartido
+        @Environment(\.horizontalSizeClass) private var ancho
 
         private var puedeSuscribir: Bool {
             sesion?.perfil.rol == .administrador && cfg.config.compraEnLaApp() == .ofrecer
         }
 
         var body: some View {
-            if !ModoRevision.sinLogin {
+            if cfg.config.nuncaSuscrita && sesion?.perfil.rol == .administrador {
+                invitacion
+            } else if !ModoRevision.sinLogin {
                 switch cfg.config.vigencia() {
                 case .normal:
                     EmptyView()
@@ -322,6 +326,41 @@ struct RootView: View {
                            fondo: Paleta.negativo)
                 }
             }
+        }
+
+        /// **La de la iglesia que nunca se ha suscrito: verde e invitando**, no
+        /// roja. No debe nada (23-dic). La franja entera es el botón.
+        private var invitacion: some View {
+            let enRenglon = ancho == .regular
+            let forma = enRenglon ? AnyLayout(HStackLayout(spacing: 6))
+                                  : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            let segunda = L.t("Por ahora Tamio está en solo lectura", "For now, Tamio is read-only")
+            return Button { comprando = true } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "lock")
+                    forma {
+                        Text(tienda.tituloDeInvitacion).font(.subheadline.bold())
+                        Text(enRenglon ? "· " + segunda : segunda)
+                            .font(enRenglon ? .subheadline.weight(.medium) : .caption.weight(.medium))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 3) {
+                        Text(L.t("Suscribirse", "Subscribe"))
+                        Image(systemName: "chevron.right").imageScale(.small)
+                    }
+                    .font(.subheadline.bold())
+                }
+                .foregroundStyle(Paleta.sobreRelleno)
+                .padding(.leading, 16).padding(.trailing, 14).padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: enRenglon ? 44 : 52)
+                .background(Paleta.brand)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(L.t("Abre la suscripción de la iglesia", "Opens the church subscription"))
+            .accessibilityIdentifier("franjaDeInvitacion")
+            .task { if tienda.pruebaDisponible == nil { await tienda.mirarPrueba() } }
+            .sheet(isPresented: $comprando) { HojaSuscripcion(config: cfg.config) }
         }
 
         @ViewBuilder

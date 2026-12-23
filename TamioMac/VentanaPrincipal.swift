@@ -1194,13 +1194,16 @@ private struct FranjaSuscripcionMac: View {
     private var cfg = ConfiguracionIglesiaViewModel.compartido
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     @State private var comprando = false
+    @State private var tienda = SuscripcionApple.compartido
 
     private var puedeSuscribir: Bool {
         sesion?.perfil.rol == .administrador && cfg.config.compraEnLaApp() == .ofrecer
     }
 
     var body: some View {
-        if !ModoRevision.sinLogin {
+        if cfg.config.nuncaSuscrita && sesion?.perfil.rol == .administrador {
+            invitacion
+        } else if !ModoRevision.sinLogin {
             switch cfg.config.vigencia() {
             case .normal:
                 EmptyView()
@@ -1219,6 +1222,29 @@ private struct FranjaSuscripcionMac: View {
                        fondo: Paleta.negativo, tinta: Paleta.sobreRelleno)
             }
         }
+    }
+
+    /// La de la iglesia que nunca se ha suscrito: verde e invitando, no roja.
+    private var invitacion: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "lock").padding(.trailing, 4)
+            Text(tienda.tituloDeInvitacion).fontWeight(.bold)
+            Text("· " + L.t("Por ahora Tamio está en solo lectura", "For now, Tamio is read-only"))
+                .fontWeight(.medium)
+            Spacer(minLength: 0)
+            Button(L.t("Suscribirse…", "Subscribe…")) { comprando = true }
+                .buttonStyle(.plain)
+                .fontWeight(.bold)
+                .underline()
+        }
+        .font(.sistema(size: 12.5))
+        .foregroundStyle(Paleta.sobreRelleno)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity)
+        .background(Paleta.brand)
+        .task { if tienda.pruebaDisponible == nil { await tienda.mirarPrueba() } }
+        .sheet(isPresented: $comprando) { HojaSuscripcion(config: cfg.config) }
     }
 
     private func franja(_ texto: String, fondo: Color, tinta: Color) -> some View {

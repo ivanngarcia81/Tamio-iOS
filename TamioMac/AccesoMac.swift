@@ -28,6 +28,23 @@ struct AccesoMac: View {
     @State private var contrasena = ""
     @State private var mostrar = false
     @State private var recuperando = false
+    /// El registro a medias. Sobrevive a «Cancelar»: lo escrito sigue ahí.
+    /// Se crea UNA vez, en el `init`: creado dentro de la hoja, cada redibujo
+    /// estrenaba uno y borraba lo que se acababa de escribir.
+    @State private var registro: RegistroTamio
+    @State private var registrando = false
+    /// Al cerrar el alta, si hay que abrir «Recuperar la contraseña». Dos
+    /// hojas a la vez no pueden: espera a que la primera se vaya.
+    @State private var recuperarAlCerrar = false
+    /// Al terminar el alta: la raíz abre la ventana y ofrece la suscripción.
+    let alConfigurar: () -> Void
+
+    init(sesion: SesionSupabase, alConfigurar: @escaping () -> Void = {}) {
+        self.sesion = sesion
+        self.alConfigurar = alConfigurar
+        _registro = State(initialValue: RegistroTamio(sesion: sesion))
+    }
+
     /// El aviso de campos vacíos, que es de esta pantalla y no del servidor.
     @State private var faltanDatos = false
     @FocusState private var foco: Casilla?
@@ -61,7 +78,36 @@ struct AccesoMac: View {
         .sheet(isPresented: $recuperando) {
             RecuperarContrasenaMac(sesion: sesion, correoInicial: correo)
         }
-        .onAppear { foco = .correo }
+        .sheet(isPresented: $registrando, onDismiss: {
+            if !registro.correoLimpio.isEmpty { correo = registro.correoLimpio }
+            if recuperarAlCerrar { recuperarAlCerrar = false; recuperando = true }
+        }) {
+            PanelDeAltaMac(sesion: sesion, registro: registro) {
+                recuperarAlCerrar = true
+                registrando = false
+            } alConfigurar: {
+                registrando = false
+                Task {
+                    // Que la hoja se vaya antes que la ventana que la sostiene.
+                    try? await Task.sleep(for: .milliseconds(350))
+                    alConfigurar()
+                }
+            }
+        }
+        .onAppear {
+            foco = .correo
+            // Cerró Tamio con la cuenta ya creada y sin configurar.
+            if sesion.configurando { registrando = true }
+        }
+    }
+
+    private func crearCuenta() {
+        let escrito = correo.trimmingCharacters(in: .whitespaces)
+        if !escrito.isEmpty { registro.correo = escrito }
+        registro.paso = .datos
+        faltanDatos = false
+        sesion.limpiarError()
+        registrando = true
     }
 
     // MARK: El panel verde
@@ -197,6 +243,22 @@ struct AccesoMac: View {
             .disabled(sesion.ocupada)
             .keyboardShortcut(.defaultAction)
             .padding(.top, 20)
+
+            Rectangle().fill(Color.primary.opacity(0.12)).frame(height: 1)
+                .padding(.top, 22)
+            HStack(spacing: 5) {
+                Text(L.t("¿Tu iglesia es nueva en Tamio?", "New to Tamio?"))
+                    .foregroundStyle(ColorDeAlta.rotulo)
+                Button(L.t("Crear cuenta", "Create an account"), action: crearCuenta)
+                    .buttonStyle(.plain)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Paleta.enlace)
+                    .disabled(sesion.ocupada)
+                    .accessibilityIdentifier("crearCuenta")
+            }
+            .font(.sistema(size: 13))
+            .frame(maxWidth: .infinity)
+            .padding(.top, 14)
         }
         .frame(maxWidth: Letra.pt(420))
         .padding(.horizontal, 46)
@@ -216,7 +278,410 @@ struct AccesoMac: View {
             return
         }
         guard !sesion.ocupada else { return }
-        Task { await sesion.iniciarSesion(correo: c, contrasena: contrasena) }
+        Task {
+            await sesion.iniciarSesion(correo: c, contrasena: contrasena)
+            // Creó la cuenta y no llegó a poner el código: otro, y a escribirlo.
+            guard let pendiente = sesion.sinConfirmar else { return }
+            registro.correo = pendiente
+            registro.contrasena = contrasena
+            registrando = true
+            await registro.retomarDesdeLaPuerta()
+        }
+    }
+}
+
+// MARK: - Crear la cuenta
+
+/// **El alta en el Mac: un panel de 500 sobre la puerta, en tres pasos.** En el
+/// iPhone son pantallas que se empujan; aquí una hoja cuyo contenido cambia sin
+/// cerrarse, con sus botones abajo a la derecha.
+///
+/// El paso 3 no tiene «Cancelar» ni se cierra con Esc: la cuenta ya existe y
+/// sin nombre de iglesia ni moneda no hay nada que abrir.
+private struct PanelDeAltaMac: View {
+    let sesion: SesionSupabase
+    @Bindable var registro: RegistroTamio
+    let recuperar: () -> Void
+    let alConfigurar: () -> Void
+
+    @Environment(\.dismiss) private var cerrar
+    @Environment(\.colorScheme) private var esquema
+    @State private var mostrar = false
+    @State private var iglesia = ""
+    @State private var ciudad = ""
+    @State private var moneda = Catalogos.monedaPorDefecto.codigo
+    @State private var guardando = false
+    @State private var error: String?
+    @FocusState private var foco: Casilla?
+    @FocusState private var enCodigo: Bool
+
+    private enum Casilla { case nombre, iglesia, correo, clave, nombreFinal, ciudad }
+
+    private var paso: Int { sesion.configurando ? 3 : (registro.paso == .datos ? 1 : 2) }
+    private let anchoRotulo: CGFloat = 128
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            encabezado
+            switch paso {
+            case 1: datos
+            case 2: codigo
+            default: configura
+            }
+            pie
+            if paso == 1 {
+                LineaLegal(letra: .sistema(size: 11.5))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .disabled(registro.enviando)
+            }
+        }
+        .padding(20)
+        .frame(width: Letra.pt(500))
+        .interactiveDismissDisabled(paso == 3 || registro.enviando || registro.comprobando)
+        .task(id: paso) {
+            switch paso {
+            case 1: foco = registro.nombre.isEmpty ? .nombre : .clave
+            case 2: enCodigo = true
+            default: await prepararPaso3()
+            }
+        }
+        .onChange(of: registro.aviso) { _, a in
+            guard case .general(let t)? = a else { return }
+            AccessibilityNotification.Announcement(t).post()
+        }
+    }
+
+    private var encabezado: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(paso == 1 ? L.t("Crear cuenta", "Create account")
+                     : paso == 2 ? L.t("Revisa tu correo", "Check your email")
+                     : L.t("Configura tu iglesia", "Set up your church"))
+                    .font(.sistema(size: 17, weight: .bold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 12)
+                Text(L.t("Paso \(paso) de 3", "Step \(paso) of 3"))
+                    .font(.sistema(size: 12))
+                    .foregroundStyle(ColorDeAlta.rotulo)
+            }
+            Group {
+                if paso == 2 {
+                    Text(L.t("Te mandamos un código a ", "We sent a code to "))
+                        .foregroundStyle(ColorDeAlta.rotulo)
+                    + Text(registro.correoLimpio).fontWeight(.semibold)
+                } else {
+                    Text(paso == 1
+                         ? L.t("Se crea tu iglesia en Tamio y tú quedas como su administrador.",
+                               "This creates your church in Tamio and makes you its administrator.")
+                         : L.t("Revisa el nombre y añade lo que falta. Todo se puede cambiar después en Configuración › Iglesia.",
+                               "Check the name and add what’s missing. Everything can be changed later in Settings › Church."))
+                        .foregroundStyle(ColorDeAlta.rotulo)
+                }
+            }
+            .font(.sistema(size: 12.5))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: Paso 1
+
+    private var datos: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            fila(L.t("Tu nombre", "Your name")) {
+                TextField("", text: $registro.nombre,
+                          prompt: ejemplo(L.t("Nombre y apellido", "First and last name")))
+                    .textContentType(.name)
+                    .accessibilityLabel(L.t("Tu nombre", "Your name"))
+                    .focused($foco, equals: .nombre)
+                    .onSubmit { foco = .iglesia }
+                    .modifier(casilla(.nombre))
+            }
+            fila(L.t("Nombre de la iglesia", "Church name")) {
+                TextField("", text: $registro.iglesia,
+                          prompt: ejemplo(L.t("p. ej. Iglesia Nueva Vida", "e.g. New Life Church")))
+                    .accessibilityLabel(L.t("Nombre de la iglesia", "Church name"))
+                    .focused($foco, equals: .iglesia)
+                    .onSubmit { foco = .correo }
+                    .modifier(casilla(.iglesia))
+            }
+            fila(L.t("Correo", "Email")) {
+                TextField("", text: $registro.correo,
+                          prompt: ejemplo(L.t("nombre@iglesia.org", "name@church.org")))
+                    // `.emailAddress` y no `.username`: aquí el Mac desplegaría
+                    // las contraseñas guardadas encima del formulario.
+                    .textContentType(.emailAddress)
+                    .accessibilityLabel(L.t("Correo", "Email"))
+                    .focused($foco, equals: .correo)
+                    .onSubmit { foco = .clave }
+                    .modifier(casilla(.correo, conError: registro.aviso == .correoExiste))
+            }
+            if registro.aviso == .correoExiste {
+                AvisoAltaMac(texto: L.t("Ese correo ya tiene una cuenta en Tamio.",
+                                        "That email already has a Tamio account.")) {
+                    HStack(spacing: 16) {
+                        enlace(L.t("Entrar", "Sign in")) { cerrar() }
+                        enlace(L.t("Olvidé mi contraseña", "I forgot my password"), recuperar)
+                    }
+                }
+                .padding(.leading, Letra.pt(anchoRotulo) + 10)
+            }
+            fila(L.t("Contraseña", "Password")) {
+                HStack(spacing: 10) {
+                    Group {
+                        if mostrar {
+                            TextField("", text: $registro.contrasena, prompt: ejemplo("••••••••"))
+                        } else {
+                            SecureField("", text: $registro.contrasena, prompt: ejemplo("••••••••"))
+                        }
+                    }
+                    .textContentType(.newPassword)
+                    .accessibilityLabel(L.t("Contraseña", "Password"))
+                    .focused($foco, equals: .clave)
+                    .modifier(casilla(.clave))
+                    Button(mostrar ? L.t("Ocultar", "Hide") : L.t("Mostrar", "Show")) {
+                        let estaba = foco
+                        mostrar.toggle()
+                        Task { @MainActor in foco = estaba }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.sistema(size: 12))
+                    .foregroundStyle(Paleta.enlace)
+                }
+            }
+            ReglaPorPartes(contrasena: registro.contrasena, letra: .sistema(size: 12), separacion: 5)
+                .padding(.leading, Letra.pt(anchoRotulo) + 10)
+            if case .general(let t)? = registro.aviso {
+                AvisoAltaMac(texto: t) { EmptyView() }
+            }
+        }
+        .disabled(registro.enviando)
+    }
+
+    // MARK: Paso 2
+
+    private var codigo: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CajasDelCodigo(registro: registro, foco: $enCodigo, ancho: Letra.pt(44), alto: Letra.pt(48),
+                           radio: 9, letra: .sistema(size: 22, weight: .semibold), fondo: fondoCasilla)
+            EstadoDelCodigo(registro: registro, letra: .sistema(size: 12.5), letraNota: .sistema(size: 12.5),
+                            altoDeToque: 24)
+        }
+    }
+
+    // MARK: Paso 3
+
+    private var configura: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            fila(L.t("Nombre de la iglesia", "Church name")) {
+                TextField("", text: $iglesia, prompt: ejemplo(L.t("p. ej. Iglesia Nueva Vida", "e.g. New Life Church")))
+                    .accessibilityLabel(L.t("Nombre de la iglesia", "Church name"))
+                    .focused($foco, equals: .nombreFinal)
+                    .onSubmit { foco = .ciudad }
+                    .modifier(casilla(.nombreFinal, conError: error != nil && iglesiaVacia))
+            }
+            fila(L.t("Ciudad", "City")) {
+                TextField("", text: $ciudad, prompt: ejemplo(L.t("Opcional", "Optional")))
+                    .accessibilityLabel(L.t("Ciudad", "City"))
+                    .focused($foco, equals: .ciudad)
+                    .modifier(casilla(.ciudad))
+            }
+            fila(L.t("Moneda", "Currency")) {
+                Picker(L.t("Moneda", "Currency"), selection: $moneda) {
+                    ForEach(Catalogos.monedas) { Text($0.etiqueta).tag($0.codigo) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Text(L.t("La moneda se usa en todos los importes y en los PDF.",
+                     "The currency is used in every amount and in the PDFs."))
+                .font(.sistema(size: 12))
+                .foregroundStyle(ColorDeAlta.rotulo)
+                .padding(.leading, Letra.pt(anchoRotulo) + 10)
+            if let error { AvisoAltaMac(texto: error) { EmptyView() } }
+        }
+        .disabled(guardando)
+        .onChange(of: iglesia) { error = nil }
+    }
+
+    private var iglesiaVacia: Bool { iglesia.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    private func prepararPaso3() async {
+        iglesia = sesion.iglesiaDelAlta
+        foco = .ciudad
+        Task { await SuscripcionApple.compartido.mirarPrueba() }
+        guard iglesia.isEmpty else { return }
+        // Se cerró Tamio en este paso: el nombre lo sabe el servidor, y no hace
+        // cola detrás de la App Store.
+        let cfg = ConfiguracionIglesiaViewModel.compartido
+        await cfg.cargar()
+        if iglesia.isEmpty { iglesia = cfg.config.nombre }
+        await SesionSupabase.sincronizarYEsperar()
+        await cfg.recargar()
+        if iglesia.isEmpty { iglesia = cfg.config.nombre }
+    }
+
+    private func comenzar() {
+        guard !iglesiaVacia else {
+            error = L.t("Escribe el nombre de la iglesia para continuar.",
+                        "Enter your church’s name to continue.")
+            foco = .nombreFinal
+            return
+        }
+        guardando = true
+        error = nil
+        Task {
+            error = await sesion.guardarIglesiaNueva(nombre: iglesia.trimmingCharacters(in: .whitespaces),
+                                                     ciudad: ciudad.trimmingCharacters(in: .whitespaces),
+                                                     moneda: moneda)
+            guardando = false
+            if error == nil { alConfigurar() }
+        }
+    }
+
+    // MARK: Los botones
+
+    private var pie: some View {
+        HStack(spacing: 8) {
+            if paso == 1 {
+                Text(L.t("Ya tengo cuenta ·", "I already have an account ·"))
+                    .font(.sistema(size: 12.5))
+                    .foregroundStyle(ColorDeAlta.rotulo)
+                enlace(L.t("Entrar", "Sign in")) { cerrar() }.disabled(registro.enviando)
+            } else if paso == 2 {
+                enlace(L.t("Cambiar el correo", "Change the email")) { registro.paso = .datos }
+                    .disabled(registro.comprobando)
+            }
+            Spacer(minLength: 12)
+            if paso < 3 {
+                Button(L.t("Cancelar", "Cancel")) { cerrar() }
+                    .buttonStyle(BotonAltaMac(principal: false))
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(registro.enviando || registro.comprobando)
+            }
+            Button(action: seguir) {
+                HStack(spacing: 7) {
+                    if ocupado { ProgressView().controlSize(.small).tint(Paleta.sobreRelleno) }
+                    Text(rotuloSeguir)
+                }
+            }
+            .buttonStyle(BotonAltaMac(principal: true, ocupado: ocupado))
+            .keyboardShortcut(.defaultAction)
+            .disabled(ocupado || !puedeSeguir)
+            .accessibilityIdentifier("continuarAlta")
+        }
+        .padding(.top, 2)
+    }
+
+    private var ocupado: Bool { registro.enviando || registro.comprobando || guardando }
+    private var puedeSeguir: Bool {
+        switch paso {
+        case 1: registro.puedeContinuar
+        case 2: registro.codigo.count == RegistroTamio.cifras
+        default: true
+        }
+    }
+    private var rotuloSeguir: String {
+        if guardando { return L.t("Guardando…", "Saving…") }
+        if registro.enviando { return L.t("Creando tu cuenta…", "Creating your account…") }
+        return paso == 3 ? L.t("Comenzar", "Get started") : L.t("Continuar", "Continue")
+    }
+
+    private func seguir() {
+        switch paso {
+        case 1: Task { await registro.continuar() }
+        case 2: Task { await registro.comprobar() }
+        default: comenzar()
+        }
+    }
+
+    // MARK: Piezas
+
+    private var fondoCasilla: Color { esquema == .dark ? Color(hex: 0x3A3A3D) : .white }
+    private func ejemplo(_ t: String) -> Text { Text(t).foregroundStyle(ColorDeAlta.ejemplo) }
+    private func casilla(_ c: Casilla, conError: Bool = false) -> CasillaAltaMac {
+        CasillaAltaMac(fondo: fondoCasilla, enfocada: foco == c, conError: conError)
+    }
+
+    private func enlace(_ t: String, _ accion: @escaping () -> Void) -> some View {
+        Button(t, action: accion)
+            .buttonStyle(.plain)
+            .font(.sistema(size: 12.5, weight: .semibold))
+            .foregroundStyle(Paleta.enlace)
+            .frame(minHeight: 24)
+    }
+
+    private func fila<C: View>(_ rotulo: String, @ViewBuilder _ contenido: () -> C) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(rotulo)
+                .font(.sistema(size: 13))
+                .frame(width: Letra.pt(anchoRotulo), alignment: .trailing)
+                .accessibilityHidden(true)
+            contenido().frame(maxWidth: .infinity)
+        }
+    }
+}
+
+private struct CasillaAltaMac: ViewModifier {
+    let fondo: Color
+    let enfocada: Bool
+    let conError: Bool
+
+    func body(content: Content) -> some View {
+        let forma = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        content
+            .textFieldStyle(.plain)
+            .font(.sistema(size: 13))
+            .padding(.horizontal, 8)
+            .frame(minHeight: Letra.pt(28))
+            .background(fondo, in: forma)
+            .overlay { forma.strokeBorder(conError ? Paleta.negativo : enfocada ? Paleta.brand
+                                                    : Color.primary.opacity(0.18), lineWidth: 1) }
+            .background { if enfocada { forma.stroke(Paleta.brand.opacity(0.35), lineWidth: 6) } }
+    }
+}
+
+/// Los botones del panel. Con su propio apagado, legible: «Continuar» está
+/// apagado casi todo el rato, mientras se escribe.
+private struct BotonAltaMac: ButtonStyle {
+    let principal: Bool
+    var ocupado = false
+    @Environment(\.isEnabled) private var activo
+    @Environment(\.colorScheme) private var esquema
+
+    func makeBody(configuration: Configuration) -> some View {
+        let lleno = principal && (activo || ocupado)
+        let forma = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        configuration.label
+            .font(.sistema(size: 13, weight: principal ? .semibold : .regular))
+            .foregroundStyle(lleno ? Paleta.sobreRelleno : principal ? ColorDeAlta.rotulo : .primary)
+            .padding(.horizontal, 14)
+            .frame(minWidth: Letra.pt(84), minHeight: Letra.pt(30))
+            .background(lleno ? Paleta.brand
+                        : principal ? ColorDeAlta.botonApagado
+                        : esquema == .dark ? Color(hex: 0x3A3A3D) : .white, in: forma)
+            .overlay { if !principal { forma.strokeBorder(Color.primary.opacity(0.18), lineWidth: 1) } }
+            .opacity(configuration.isPressed ? 0.8 : (principal || activo ? 1 : 0.6))
+            .contentShape(forma)
+    }
+}
+
+private struct AvisoAltaMac<Salidas: View>: View {
+    let texto: String
+    @ViewBuilder var salidas: Salidas
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Paleta.negativo)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(texto).fixedSize(horizontal: false, vertical: true)
+                salidas
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.sistema(size: 12.5))
+        .padding(.horizontal, 11).padding(.vertical, 8)
+        .background(ColorDeAlta.fondoAviso, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 
@@ -375,8 +840,8 @@ struct BienvenidaMac: View {
                 .frame(maxWidth: Letra.pt(620))
                 .padding(.top, 34)
 
-            Text(L.t("La tesorería y la secretaría \(deLaIglesia), juntas en este Mac. Ya tienes una cuenta: esto es solo para que sepas dónde está cada cosa.",
-                     "The treasury and the secretary’s desk \(deLaIglesia), together on this Mac. You already have an account: this is only so you know where things are."))
+            Text(L.t("La tesorería y la secretaría \(deLaIglesia), juntas en este Mac. Esto es solo para que sepas dónde está cada cosa.",
+                     "The treasury and the secretary’s desk \(deLaIglesia), together on this Mac. This is only so you know where things are."))
                 .font(.sistema(size: 14.5))
                 .lineSpacing(5.5)
                 .foregroundStyle(sobreVerde.opacity(0.92))
