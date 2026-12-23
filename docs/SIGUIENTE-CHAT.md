@@ -17,6 +17,57 @@ sigamos».
 > **Resumen corto del chat del 2 y 3-nov:** `docs/RESUMEN-CHAT-2-AL-3-NOV.md`. Del 22 al 25-oct:
 > `docs/RESUMEN-CHAT-22-AL-25-OCT.md`.
 >
+> **23-dic: «Crear cuenta» desde la app y la 1.3.0 en TestFlight. EMPEZAR POR AQUÍ.**
+>
+> **Qué es.** Una persona nueva crea su cuenta en el iPhone, el iPad o el Mac (nombre, iglesia, correo,
+> contraseña), pone el código de 6 dígitos del correo, queda de administradora de su iglesia nueva, la
+> configura y puede suscribirse con Apple (14 días gratis) o tocar «Ahora no». La iglesia nace en solo
+> lectura (decisión de Iván). Diseño: `docs/DISEÑO-REGISTRO.md`. Código en `AccesoView.swift`,
+> `SesionSupabase.swift`, `SuscripcionApple.swift` y `TamioMac/AccesoMac.swift`.
+>
+> **Dónde está.**
+> - `mac-target`: el código está en `3c03b89`, EMPUJADO; encima solo va esta nota.
+> - Supabase: migración `20261223_…` APLICADA (`supabase/pruebas/alta_desde_la_app.sql`, 11 de 11);
+>   «Confirm email» encendido, código de 6 dígitos, plantilla y asunto en español/inglés.
+> - Web: términos, reembolsos, suscripción y privacidad con el cobro de Apple, PUBLICADAS
+>   (Tamio-app `pages` `be68281`).
+> - **1.3.0 (2026122301) de iOS y Mac SUBIDA a TestFlight**, sin enviar a revisión. En la tienda sigue la
+>   1.2.0 (17-nov). Paquetes en `~/Desktop/Tamio-ipa/testflight-2026122301` y
+>   `~/Desktop/Tamio-mac/testflight-2026122301`. **Siguiente build > 2026122301.**
+>
+> **Visto.** Un alta real en el simulador del iPhone contra el servidor de verdad: dejarla a medias,
+> retomarla, código, ciudad, hoja de suscripción, «Ahora no» y reabrir. La cuenta y la iglesia de esa
+> prueba están borradas. Las pantallas de los tres aparatos se vieron con el servidor simulado
+> (`-modoRevision YES -altaSimulada ok`).
+>
+> **Sin ver.** La compra con los 14 días gratis; un código equivocado y el reenvío contra el servidor de
+> verdad; un alta real desde el iPad y el Mac; el nombre de la iglesia ya escrito justo después del código
+> (el arreglo se vio reabriendo «Configura» en el iPhone; en el Mac solo compila); y si los textos de Apple
+> salen en español (en el simulador salieron en inglés).
+>
+> **Siguiente, en orden.**
+> 1. **Iván prueba la 1.3.0 en TestFlight:** alta con un correo nuevo, código malo, reenviar al minuto,
+>    nombre de la iglesia, compra, y que después deje anotar. Para la compra hace falta un probador de
+>    sandbox nuevo: con el Apple ID que ya compró para «Mi Iglesia» puede no salir la prueba gratis o salir
+>    «Esa compra pertenece a otra iglesia.», y eso no es un fallo del registro.
+> 2. Arreglar lo que salga y, si toca código, subir otro build.
+> 3. Con su permiso: ficha y What's New de la 1.3.0, nota al revisor (el registro manda un código a un
+>    correo real; la compra es de sandbox; se mantiene la cuenta de New Life Church) y App Privacy
+>    (`docs/APP-STORE.md`). El envío a revisión lo hace Iván.
+> 4. Después: el manual con el registro; `index.html` y `es.html` de la web, que aún dicen «Primero
+>    suscríbete; después instala la app»; y la sección nueva de `CONTEXTO.md`, que no está escrita (la última
+>    es §0.-69).
+>
+> **Pendiente aparte.** New Life Church debía volver a cortesía para siempre al aprobarse la 1.2.0: sin
+> comprobar. Los correos del código salen del Gmail personal de Iván, falta un SMTP de tamio.church. GitHub
+> avisa de 17 vulnerabilidades (1 crítica, 6 altas) en la rama principal de Tamio-app, sin revisar.
+>
+> **Cuidado.** Nunca probar contra la iglesia del revisor (New Life Church, `809d3b50-…`). El precio de la
+> tienda ($29.99/$299.99) es distinto del de la web a propósito. Para subir: worktree limpio, copiar
+> `Tamio.xcodeproj` del repo (`Package.resolved` está ignorado) y la versión y el build en la línea de
+> órdenes, con los `ExportOptions.plist` de los paquetes anteriores. Al subir iOS, Apple avisa de que falta
+> el dSYM de LinkKit: solo afecta a los informes de fallos de Plaid.
+>
 > **16-nov: la bienvenida animada del iPhone y el iPad** (`b4c32a8`, EMPUJADO), con el diseño del
 > artifact «Tamio iOS · Bienvenida animada» (https://claude.ai/artifact/UbfVeiJwmyKuQggwB3uXSU; su
 > guía de movimiento es la segunda mesa de trabajo). Todo en `Tamio/Views/AccesoView.swift` más
