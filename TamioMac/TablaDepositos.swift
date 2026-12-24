@@ -239,9 +239,11 @@ extension Corte {
 
     /// "1042–1051". **Del primero al último de verdad**, no del orden en que
     /// vengan: un corte se cuadra contra el talonario, y para eso hacen falta
-    /// los dos extremos.
+    /// los dos extremos. **Y por su número, no como texto**: "100" va antes que
+    /// "99" letra a letra, y al pasar de cien salía «100–99».
     var rangoDeFolios: String {
-        let folios = movimientos.map(\.folio).filter { !$0.isEmpty }.sorted()
+        let folios = movimientos.map(\.folio).filter { !$0.isEmpty }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         guard let primero = folios.first, let ultimo = folios.last else { return "—" }
         return primero == ultimo ? primero : "\(primero)–\(ultimo)"
     }

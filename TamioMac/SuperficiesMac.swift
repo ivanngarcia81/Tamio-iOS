@@ -123,6 +123,32 @@ enum TonoMac {
     }
 }
 
+/// **Un suelo opaco debajo del relleno, solo en la fila elegida de una `Table`.**
+/// Los rellenos son translúcidos: sobre el verde de la selección se perdían
+/// ellos y su tinta, y ni el estado ni el icono se veían justo en la fila que
+/// se está mirando.
+private struct SueloEnFilaElegida<S: Shape>: ViewModifier {
+    let forma: S
+    /// `.increased` cuando la fila está pintada con el color de la selección.
+    /// Con la ventana detrás de otra la fila es gris y no hace falta.
+    @Environment(\.backgroundProminence) private var prominencia
+
+    func body(content: Content) -> some View {
+        content
+            // Con suelo propio ya no está sobre la selección: sin esto
+            // `.primary` y `.secondary` salen en blanco, sobre blanco.
+            .environment(\.backgroundProminence, .standard)
+            .background(prominencia == .increased ? Color(nsColor: .textBackgroundColor) : .clear,
+                        in: forma)
+    }
+}
+
+private extension View {
+    func sueloEnFilaElegida<S: Shape>(_ forma: S) -> some View {
+        modifier(SueloEnFilaElegida(forma: forma))
+    }
+}
+
 /// Una cápsula de estado: «Sin depositar», «Contabilizado», «En caja».
 struct PildoraMac: View {
     let texto: String
@@ -137,6 +163,7 @@ struct PildoraMac: View {
             .lineLimit(1)
             .padding(.horizontal, chica ? 8 : 9).padding(.vertical, chica ? 2 : 3)
             .background(tono.relleno, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .sueloEnFilaElegida(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .fixedSize()
     }
 }
@@ -209,6 +236,7 @@ struct CeldaPrincipalMac: View {
                     .foregroundStyle(inicialesActivas ? Paleta.brand : .secondary)
                     .frame(width: Letra.pt(30), height: Letra.pt(30))
                     .background(inicialesActivas ? Paleta.brandFill : Color.primary.opacity(0.06), in: Circle())
+                    .sueloEnFilaElegida(Circle())
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(titulo).font(.sistema(size: 14, weight: .semibold)).lineLimit(1)
@@ -230,6 +258,7 @@ struct CeldaPrincipalMac: View {
                 .foregroundStyle(g.tinta)
                 .frame(width: Letra.pt(30), height: Letra.pt(30))
                 .background(g.relleno, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .sueloEnFilaElegida(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
     }
 }
