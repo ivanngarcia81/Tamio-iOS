@@ -25,6 +25,7 @@ struct IPhoneTesoreriaView: View {
     @State private var abrirDepositos = false
     @State private var fondos = FondosViewModel.compartido
     @State private var presupuesto = PresupuestoViewModel.compartido
+    @State private var cierre = CierreViewModel.compartido
 
     /// **Solo iglesias en dólares**: Plaid solo cubre Estados Unidos. Es la
     /// misma regla que enseña Banco en Ajustes.
@@ -97,13 +98,14 @@ struct IPhoneTesoreriaView: View {
         .task { cargarBanco() }
         .task { await fondos.cargarSaldos() }
         .task { await presupuesto.cargar() }
+        .task { await cierre.cargar() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in cargarBanco() }
         .navigationDestination(isPresented: $abrirDepositos) { DepositosView() }
         .onChange(of: nav?.corteDestacado) { _, id in if id != nil { abrirDepositos = true } }
         .onAppear { if nav?.corteDestacado != nil { abrirDepositos = true } }
     }
 
-    /// **La regla de la cuadrícula**: los cuatro de siempre, Fondos si la
+    /// **La regla de la cuadrícula**: los cinco de siempre, Fondos si la
     /// iglesia separa fondos, Presupuesto y Banco si es en dólares. Si la
     /// cuenta queda impar, el Registro entra en la cuadrícula para no dejar un
     /// hueco; si queda par, va a lo ancho.
@@ -159,6 +161,14 @@ struct IPhoneTesoreriaView: View {
                                               badge: depositos.pendientesCount > 0
                                                   ? depositos.pendientesCount : nil)) {
                         DepositosView()
+                    },
+                    // C1: detrás de Depósitos. La insignia, un mes por cerrar o
+                    // que espera la firma de quien mira; nunca pasa de 1.
+                    EntradaMosaico(MosaicoHub(icono: "calendar.badge.checkmark",
+                                              titulo: L.t("Cierre de mes", "Month-end close"),
+                                              degradado: .verde,
+                                              badge: cierre.insignia)) {
+                        CierreDeMesView()
                     },
                     EntradaMosaico(MosaicoHub(icono: "chart.bar",
                                               titulo: L.t("Reportes", "Reports"),

@@ -543,3 +543,15 @@ En el registro del iPad del 23-sep, ojo: de las 23 apariciones de «Face ID» o
 «Unlock», las del texto de la pantalla de bloqueo («The church's accounts are
 locked», «Unlock with…») salen SOLO en las pruebas del candado. Las demás son el
 rótulo del interruptor en Ajustes. Esa corrida no se cayó por el candado.
+
+## Las del cierre de mes · 24 de diciembre
+
+- **`CierreDeMesTests.swift`** — 8 unitarias: que se lea lo que manda
+  `cierre_ver`, los pasos de C2, la búsqueda de la diferencia de C5 y dónde cae
+  cada partida (pendiente o «Hasta fin de mes»). Nada va al servidor.
+- **`CierreDeMesUITests.swift`** — C1 a C11 en el iPhone, en seis recorridos, con
+  una captura por pantalla en el `.xcresult` (`xcrun xcresulttool export
+  attachments`). Usa los datos de `MockCierreRepository`; el estado del mes se
+  elige con el argumento `-modoRevision.cierre`. `TEST_RUNNER_CIERRE_EN=1` lo
+  corre en inglés, `TEST_RUNNER_CIERRE_OSCURO=1` en oscuro y
+  `TEST_RUNNER_CIERRE_LETRA=1` con la letra más grande.

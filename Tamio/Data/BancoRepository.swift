@@ -785,6 +785,38 @@ enum BancoRepository {
         try await emparejar(linea, con: a, comision: m.id)
     }
 
+    /// **«Del papel»** (C5): un cargo que está en el estado de cuenta y el banco
+    /// no mandó. Crea el movimiento, lo sube y el servidor escribe la línea a
+    /// mano con su pareja. Si el banco la manda después, las junta. Nace
+    /// aprobado: pendiente, impediría cerrar el mes que se está cuadrando.
+    static func apuntarDelPapel(_ c: CargoDelPapel) async throws {
+        let gasto = c.monto < 0
+        let autor = autorActual.isEmpty ? L.t("Sin identificar", "Unidentified") : autorActual
+        let dia = FechasCierre.texto(c.dia)
+        let metodo = L.t("Domiciliado", "Direct debit")
+        var m = Movimiento(
+            id: UUID().uuidString, tipo: gasto ? .gasto : .ingreso, categoria: c.categoria,
+            persona: gasto ? c.nombre : nil, folio: "", metodo: gasto ? metodo : L.t("Transferencia", "Transfer"),
+            monto: abs(c.monto), hora: "12:00",
+            fecha: Fechas.calendarioIglesia.date(bySettingHour: 12, minute: 0, second: 0,
+                                                of: Fechas.desdeISO(dia + "T17:00:00Z") ?? c.dia) ?? c.dia,
+            registradoPor: autor, miembro: nil, categoriaCompleta: c.categoria,
+            nota: L.t("Del papel", "From the statement"), sinDepositar: false, comprobante: nil,
+            auditoria: [AuditEntry(id: "1", titulo: L.t("Creado · \(autor)", "Created · \(autor)"),
+                                   detalle: L.t("Desde el estado de cuenta", "From the bank statement"))],
+            pagadoA: gasto ? c.nombre : nil)
+        m.estadoRevision = .aprobado
+        m.incluidoEnCorte = false
+        m.fondo = c.fondo
+        try await repositorioMovimientos().crear(m)
+        try await subir(m.id)
+        _ = try await supabase.rpc("apuntar_del_papel", params: [
+            "p_uid": AnyJSON.string(UUID().uuidString), "p_cuenta": .string(c.cuenta), "p_fecha": .string(dia),
+            "p_monto": .integer(c.monto), "p_movimiento": .string(m.id), "p_nombre": .string(c.nombre)]).execute()
+        await MotorSincronizacion.compartido.sincronizar()
+        avisar()
+    }
+
     /// Espera a que el movimiento salga de la cola de subida. El motor no
     /// sube dos veces a la vez: si ya estaba en una vuelta, se le da tiempo.
     @MainActor

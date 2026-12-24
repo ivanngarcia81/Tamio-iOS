@@ -58,6 +58,7 @@
 		298F3401DC447EC09CC8AA9D /* OfflineMovimientosRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C02F3770580871050D3912D /* OfflineMovimientosRepository.swift */; };
 		2999FAB32E91316659B20D30 /* AportantesCatalogo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06C53E27C6E088CFC1F1AAB3 /* AportantesCatalogo.swift */; };
 		2A5BBBC69A9C79A299379C94 /* IPhoneTesoreriaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDDF310999E78BB9F4C5DC6C /* IPhoneTesoreriaView.swift */; };
+		C1E44E0000000000000000B3 /* CierreDeMesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1E44E0000000000000000A2 /* CierreDeMesView.swift */; };
 		2E078C858D1EE729D81048B7 /* ConfiguracionIglesiaViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68B6994A9C65EE7ACDE9AAC1 /* ConfiguracionIglesiaViewModel.swift */; };
 		2EB3E496574A63359C67E88F /* Supabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36DD99D2CAFFF4ECBAD6AC01 /* Supabase.swift */; };
 		2F9A27C0FB2002EBB547B95F /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = E375CB9B62ABA3F5D9109F79 /* Localization.swift */; };
@@ -79,6 +80,7 @@
 		3E7A4932A741293E5F992710 /* CartasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FEF0708FABDD5EE67DBD684 /* CartasView.swift */; };
 		3F39580FC8DCD2F50BAEE42F /* DepositosRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D80DC3340868CDE97F34571 /* DepositosRepository.swift */; };
 		8939723F0502C617EDAA73FD /* BancoRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62FA49319B1517A2422310D4 /* BancoRepository.swift */; };
+		C1E44E0000000000000000B1 /* CierreDeMes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1E44E0000000000000000A1 /* CierreDeMes.swift */; };
 		3FC9F69FBEFAF110FD6546AC /* CSV.swift in Sources */ = {isa = PBXBuildFile; fileRef = 999989B306FA1BDEE165F1C2 /* CSV.swift */; };
 		3FF3488921E1FE68E1627B6A /* CategoriaCustom.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2EA353B9B96816B248DC3C /* CategoriaCustom.swift */; };
 		402540EFC0938265AE5689BD /* NuevoParienteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C96CB8AC16B3D71E3E4315CA /* NuevoParienteView.swift */; };
@@ -179,6 +181,7 @@
 		9095FC24CF265C49810DA9A6 /* RegistroViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67090E139352F07F95F36587 /* RegistroViewModel.swift */; };
 		909D79E43625EE12D0B05771 /* DepositosRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D80DC3340868CDE97F34571 /* DepositosRepository.swift */; };
 		0DA05C868F2040E0A23A7229 /* BancoRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62FA49319B1517A2422310D4 /* BancoRepository.swift */; };
+		C1E44E0000000000000000B2 /* CierreDeMes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1E44E0000000000000000A1 /* CierreDeMes.swift */; };
 		947D8B4FC7B6DD3101C1B3D4 /* ReportesRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 843AA28C65202374FDDF0E75 /* ReportesRepository.swift */; };
 		949454D48219473BB74D30F2 /* EditarRecurrenteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21AF2AF46B31752685FBC12F /* EditarRecurrenteView.swift */; };
 		94A9263E69757D48D662364D /* CategoriasRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18B65D57D2D2B817B8EFC946 /* CategoriasRepository.swift */; };
@@ -425,6 +428,7 @@
 		9D05AF324E5F40AB40B774AB /* CapturaRapida.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapturaRapida.swift; sourceTree = "<group>"; };
 		9D80DC3340868CDE97F34571 /* DepositosRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DepositosRepository.swift; sourceTree = "<group>"; };
 		62FA49319B1517A2422310D4 /* BancoRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BancoRepository.swift; sourceTree = "<group>"; };
+		C1E44E0000000000000000A1 /* CierreDeMes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CierreDeMes.swift; sourceTree = "<group>"; };
 		9D90A2753741AD7825EB7A59 /* IPhoneAjustesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPhoneAjustesView.swift; sourceTree = "<group>"; };
 		9DACD9F9945ED7749BE68C28 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		A3BC8FD2ED322D90607AF5ED /* Navegacion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navegacion.swift; sourceTree = "<group>"; };
@@ -447,6 +451,7 @@
 		CD8FABFD1C5C49BF754DA7B8 /* ComprobantesStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComprobantesStorage.swift; sourceTree = "<group>"; };
 		CDD0A49E287731D2E23FC9DA /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 		CDDF310999E78BB9F4C5DC6C /* IPhoneTesoreriaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPhoneTesoreriaView.swift; sourceTree = "<group>"; };
+		C1E44E0000000000000000A2 /* CierreDeMesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CierreDeMesView.swift; sourceTree = "<group>"; };
 		CE7D69422E5BAEDE044AC662 /* MembresiaViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembresiaViewModel.swift; sourceTree = "<group>"; };
 		D014F01B5FC4BD495876EBD4 /* ActasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActasView.swift; sourceTree = "<group>"; };
 		D0F9C4EA849CD2D819E3CE13 /* NuevoMovimientoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NuevoMovimientoView.swift; sourceTree = "<group>"; };
@@ -714,6 +719,7 @@
 				D3258F1AD72FB1E23580B3A1 /* DashboardRepository.swift */,
 				9D80DC3340868CDE97F34571 /* DepositosRepository.swift */,
 				62FA49319B1517A2422310D4 /* BancoRepository.swift */,
+				C1E44E0000000000000000A1 /* CierreDeMes.swift */,
 				99FB5B210A49074A15A4D8C2 /* ExportadorAportantes.swift */,
 				8B3AC49C202E058CE602C374 /* FirmasLocales.swift */,
 				64B450761BA82AFD7D0877C7 /* ImportadorAportantes.swift */,
@@ -763,6 +769,7 @@
 				9D90A2753741AD7825EB7A59 /* IPhoneAjustesView.swift */,
 				F4FBFB6CE7A24648A6454B21 /* IPhoneSecretariaView.swift */,
 				CDDF310999E78BB9F4C5DC6C /* IPhoneTesoreriaView.swift */,
+				C1E44E0000000000000000A2 /* CierreDeMesView.swift */,
 				F9A7DAC5C0FEB3136AFAC5F7 /* MembresiaView.swift */,
 				FE3FA8923729781D4874A242 /* MiembroDetalle.swift */,
 				3950DC37B05BE96DFDB6A685 /* MiembrosView.swift */,
@@ -941,6 +948,7 @@
 				AB4C00840E2AAE92942BF80F /* Deposito.swift in Sources */,
 				909D79E43625EE12D0B05771 /* DepositosRepository.swift in Sources */,
 				0DA05C868F2040E0A23A7229 /* BancoRepository.swift in Sources */,
+				C1E44E0000000000000000B2 /* CierreDeMes.swift in Sources */,
 				AF9821EBAAD0583FED10EF3C /* DepositosViewModel.swift in Sources */,
 				CF30FF7C48569D32C963B1D0 /* Espaciado.swift in Sources */,
 				98E28E8AE6A2ECD2CF1EB61E /* EstadoVentana.swift in Sources */,
@@ -1083,6 +1091,7 @@
 				403652A610FF38150312BB32 /* Deposito.swift in Sources */,
 				3F39580FC8DCD2F50BAEE42F /* DepositosRepository.swift in Sources */,
 				8939723F0502C617EDAA73FD /* BancoRepository.swift in Sources */,
+				C1E44E0000000000000000B1 /* CierreDeMes.swift in Sources */,
 				88E84879B8C99FB6A26BB751 /* DepositosView.swift in Sources */,
 				22CE0C9A53ACB7BDEC57EC36 /* BancoView.swift in Sources */,
 				03B239314193864793DD644D /* AjustesBancoView.swift in Sources */,
@@ -1100,6 +1109,7 @@
 				A1146F0F6FE16EB0C41D14BA /* IPhoneAjustesView.swift in Sources */,
 				127515E07FA461AED9B9AAA2 /* IPhoneSecretariaView.swift in Sources */,
 				2A5BBBC69A9C79A299379C94 /* IPhoneTesoreriaView.swift in Sources */,
+				C1E44E0000000000000000B3 /* CierreDeMesView.swift in Sources */,
 				37C5F2D00471661C5B0B4147 /* IglesiaFila.swift in Sources */,
 				E4DA743C3AC46779A92EA648 /* ImportadorAportantes.swift in Sources */,
 				0A7D7E9E8C8D0CDAB045AD2B /* ImportadorAportes.swift in Sources */,
