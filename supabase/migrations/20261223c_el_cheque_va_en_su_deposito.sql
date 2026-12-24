@@ -1,7 +1,7 @@
 -- **El cheque va en su depósito, y el corte sabe cuál es** · 23-dic-2026.
 --
 -- Dos fallos que ya estaban publicados, encontrados al preparar el cierre de
--- mes. No depende de `20261223b_el_cierre_de_mes.sql`: se puede aplicar sola,
+-- mes. No depende de `20261224_el_cierre_de_mes.sql`: se puede aplicar sola,
 -- antes o después.
 --
 -- ── 1 · El cheque contado dos veces ────────────────────────────────────────

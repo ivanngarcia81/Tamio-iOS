@@ -13,6 +13,31 @@
 --   3. `cerrar_mes`, `firmar_cierre`, `devolver_cierre` y `reabrir_cierre`: lo
 --      único que mueve el estado. La app no lo puede escribir.
 --   4. El candado: un disparador en cada tabla que cambia las cifras.
+--   5. Las líneas del banco escritas a mano, «Del papel» (C5, C22).
+--   6. Qué cambió el banco en un mes ya cerrado (C15).
+--
+-- ── Las ocho decisiones del diseño (24-dic) ────────────────────────────────
+--
+-- El artifact «Tamio Church 2.0 · Rediseño», páginas 9 a 15, cerró lo que el
+-- encargo dejaba abierto. Lo que cambió aquí por él:
+--
+--   * **Una diferencia anotada al emparejar no impide cerrar.** Sale en su
+--     renglón, suma al saldo en libros y se arrastra de mes en mes hasta que se
+--     corrige o se apunta como gasto.
+--   * **La caja se cuenta el día del cierre**, no el último del mes.
+--   * **Un cargo del papel** crea su gasto y una línea del banco a mano. Si el
+--     banco la manda después, se juntan.
+--   * **Si quien iba a firmar pierde el acceso** y no queda nadie más, el mes se
+--     cierra solo con la firma que tiene.
+--
+-- ── Cada línea del banco se cuenta UNA vez ─────────────────────────────────
+--
+-- El banco corrige: manda en noviembre una línea fechada en octubre, o le
+-- cambia la fecha a una de octubre. Por la fecha, la primera no entraría en
+-- ningún estado de cuenta y la segunda entraría en dos. Por eso manda la FOTO:
+-- lo que está en la de un mes cerrado ya se contó, con el monto que tenía; lo que
+-- no está en ninguna entra en el mes que se prepara, aunque su fecha sea de
+-- antes.
 --
 -- ── Una sola marca: «cerrado hasta» ────────────────────────────────────────
 --
@@ -56,6 +81,9 @@
 -- `supabase/pruebas/cierre_de_mes.sql`, que acaba en `rollback`. Y otra vez
 -- `solo_lectura.sql` y `borrado_de_verdad.sql`: su cobertura busca las tablas
 -- con `church_id` y tiene que seguir en 0.
+--
+-- **Va después de `20261223c`**, que ya está aplicada: las dos escriben
+-- `banco_emparejar` y tiene que quedar la de aquí.
 
 -- ===========================================================================
 -- 1 · Las tablas
@@ -70,7 +98,13 @@ create table if not exists public.cierres (
   version             integer not null default 1,
 
   -- Lo que se escribe a mano. En centavos.
+  --
+  -- **El efectivo se cuenta HOY, no el día 31.** `efectivo_contado` es lo que
+  -- hay en la mano en `efectivo_contado_en`; lo que había al terminar el mes es
+  -- eso menos `efectivo_desde`. Sin `efectivo_contado_en`, se contó el último
+  -- día del mes.
   efectivo_contado    bigint,
+  efectivo_contado_en timestamptz,
   efectivo_nota       text not null default '',
   -- El saldo de las cuentas que no están conectadas al banco (C7, C21).
   cuentas_fuera       bigint not null default 0,
@@ -80,6 +114,10 @@ create table if not exists public.cierres (
 
   -- De aquí para abajo, solo el servidor.
   estado              text not null default 'preparando',
+  -- Lo que entró (o salió, en negativo) de la caja entre el fin de mes y el
+  -- conteo. Lo pone el disparador AL CONTAR y ahí se queda: calculado después,
+  -- una ofrenda apuntada esa misma tarde descuadraría un conteo que cuadraba.
+  efectivo_desde      bigint not null default 0,
   -- La foto: lo que dio `cierre_calculo` al cerrar.
   resumen             jsonb,
   una_firma           boolean not null default false,
@@ -96,6 +134,9 @@ create table if not exists public.cierres (
   reabierto_por_id    uuid,
   reabierto_en        timestamptz,
   reabierto_motivo    text,
+  -- «Dejar anotado» (C15): lo que el banco cambió después de cerrar y alguien
+  -- ya vio. `[{en, por, cambios: [{linea, antes, ahora, …}]}]`.
+  cambios_anotados    jsonb not null default '[]'::jsonb,
 
   created_at          timestamptz not null default now(),
   updated_at          timestamptz not null default now(),
@@ -160,10 +201,10 @@ revoke all on public.cierres, public.cierre_cuentas from anon, authenticated;
 grant all on public.cierres, public.cierre_cuentas to service_role;
 grant select on public.cierres, public.cierre_cuentas to authenticated;
 
-grant insert (uid, church_id, periodo, version, efectivo_contado, efectivo_nota, cuentas_fuera,
-              cuentas_fuera_nota, sin_explicar_motivo, nota),
-      update (uid, church_id, periodo, version, efectivo_contado, efectivo_nota, cuentas_fuera,
-              cuentas_fuera_nota, sin_explicar_motivo, nota)
+grant insert (uid, church_id, periodo, version, efectivo_contado, efectivo_contado_en, efectivo_nota,
+              cuentas_fuera, cuentas_fuera_nota, sin_explicar_motivo, nota),
+      update (uid, church_id, periodo, version, efectivo_contado, efectivo_contado_en, efectivo_nota,
+              cuentas_fuera, cuentas_fuera_nota, sin_explicar_motivo, nota)
   on public.cierres to authenticated;
 grant insert (uid, church_id, cierre_uid, cuenta_uid, desde, saldo_inicial, corte, saldo_final,
               sin_conciliar, previas, deleted),
@@ -233,15 +274,15 @@ returns date language sql stable security definer set search_path = '' as $fn$
   where c.church_id = p_church and c.estado in ('por_firmar', 'cerrado') and not c.deleted
 $fn$;
 
--- La línea del banco, ¿entra en un estado de cuenta ya cerrado?
-create or replace function public.linea_en_cierre(p_cuenta text, p_fecha date)
+-- La línea del banco, ¿se contó ya en un mes cerrado? Por la foto y no por la
+-- fecha (ver la cabecera): una de octubre que llegó después de cerrar se tiene
+-- que poder emparejar, o noviembre no se podría cerrar nunca.
+create or replace function public.linea_en_cierre(p_church uuid, p_linea text)
 returns boolean language sql stable security definer set search_path = '' as $fn$
   select exists (
-    select 1 from public.cierre_cuentas cc
-    join public.cierres c on c.uid = cc.cierre_uid
-    where cc.cuenta_uid = p_cuenta and not cc.deleted and not cc.sin_conciliar
-      and c.estado in ('por_firmar', 'cerrado') and not c.deleted
-      and p_fecha <= coalesce(public.cierre_dia(cc.corte), public.cierre_fin_de_mes(c.periodo)))
+    select 1 from public.cierres c, jsonb_array_elements(c.resumen -> 'cuentas') q
+    where c.church_id = p_church and c.estado in ('por_firmar', 'cerrado') and not c.deleted
+      and not (q ->> 'sin_conciliar')::boolean and (q -> 'lineas') ? p_linea)
 $fn$;
 
 -- Lo que va en un corte llega al banco dentro de su depósito, sea cual sea el
@@ -254,17 +295,45 @@ returns boolean language sql stable security definer set search_path = '' as $fn
     where cm.tx_uid = p_tx and cm.church_id = p_church and not cm.deleted)
 $fn$;
 
--- Un apunte de Tamio, ¿es la pareja o la comisión de una línea ya cerrada? Un
--- gasto del 1 de noviembre que el banco cobró el 31 de octubre explica octubre
--- aunque su fecha sea de noviembre.
+-- Un apunte de Tamio, ¿es la pareja de una línea ya cerrada? Un gasto del 1 de
+-- noviembre que el banco cobró el 31 de octubre explica octubre aunque su fecha
+-- sea de noviembre. La comisión no cuenta: la que se apunta en noviembre para
+-- explicar una diferencia de octubre es de noviembre, y ahí se corrige.
 create or replace function public.apunte_en_cierre(p_church uuid, p_tipo text, p_uid text)
 returns boolean language sql stable security definer set search_path = '' as $fn$
   select exists (
     select 1 from public.banco_movimientos m
     where m.church_id = p_church and not m.deleted
-      and ((m.emparejado_tipo = p_tipo and m.emparejado_uid = p_uid)
-           or (p_tipo = 'movimiento' and m.comision_uid = p_uid))
-      and public.linea_en_cierre(m.cuenta_uid, m.fecha))
+      and m.emparejado_tipo = p_tipo and m.emparejado_uid = p_uid
+      and public.linea_en_cierre(m.church_id, m.uid))
+$fn$;
+
+-- Lo que entró menos lo que salió de la mano después de un día y hasta otro: el
+-- efectivo y los cheques por depositar. Lo que el banco vio suelto no pasó por
+-- la caja, y un depósito la vacía.
+create or replace function public.cierre_caja_neta(p_church uuid, p_despues date, p_hasta date)
+returns bigint language sql stable security definer set search_path = '' as $fn$
+  with mano as (
+    select public.cierre_dia(t.fecha) as dia,
+           (case when t.tipo = 'gasto' then -1 else 1 end) * round(t.monto)::bigint as monto,
+           (select min(m.fecha) from public.banco_movimientos m
+             where m.church_id = p_church and not m.deleted
+               and ((m.emparejado_tipo = 'movimiento' and m.emparejado_uid = t.uid) or m.comision_uid = t.uid)) as visto
+    from public.transactions t
+    where t.church_id = p_church and not t.deleted and t.tipo in ('ingreso', 'gasto')
+      and coalesce(nullif(t.estado, ''), 'aprobado') = 'aprobado'
+      and (public.banco_metodo_clave(t.metodo_pago) = 'efectivo'
+           or (t.tipo = 'ingreso' and public.banco_metodo_clave(t.metodo_pago) = 'cheque')
+           or public.va_en_un_corte(t.church_id, t.uid))
+  )
+  select (coalesce(sum(monto) filter (where dia > p_despues and dia <= p_hasta
+                                        and (visto is null or visto > p_hasta)), 0)
+          -- Lo que ya estaba en la mano y el banco vio suelto en estos días.
+          - coalesce(sum(monto) filter (where dia <= p_despues and visto > p_despues and visto <= p_hasta), 0)
+          - (select coalesce(sum(round(d.monto)), 0) from public.depositos_bancarios d
+              where d.church_id = p_church and not d.deleted
+                and public.cierre_dia(d.fecha) > p_despues and public.cierre_dia(d.fecha) <= p_hasta))::bigint
+  from mano
 $fn$;
 
 -- ===========================================================================
@@ -376,10 +445,16 @@ begin
       cols := array['de_fondo', 'a_fondo', 'monto'];
       t := jsonb_build_object('dia', public.cierre_dia(f ->> 'fecha'));
 
-    -- Solo la pareja: es lo único que la app escribe aquí.
+    -- Solo la pareja: es lo único que la app escribe aquí. La comisión, si es
+    -- un gasto de los meses cerrados: así una diferencia que octubre dejó
+    -- anotada se puede apuntar como gasto en noviembre sin reabrir octubre.
     when 'banco_movimientos' then
-      if not public.linea_en_cierre(f ->> 'cuenta_uid', (f ->> 'fecha')::date) then return null; end if;
-      cols := array['emparejado_tipo', 'emparejado_uid', 'comision_uid', 'ignorado'];
+      if not public.linea_en_cierre(v_church, f ->> 'uid') then return null; end if;
+      cols := array['emparejado_tipo', 'emparejado_uid', 'ignorado'];
+      select jsonb_build_object('comision_uid', x.uid) into t from public.transactions x
+       where x.uid = f ->> 'comision_uid' and x.church_id = v_church
+         and coalesce(public.cierre_dia(x.fecha) <= p_hasta, true);
+      t := coalesce(t, '{}'::jsonb);
 
     -- La apertura de la iglesia y la de cada fondo mueven TODOS los meses.
     when 'iglesias' then
@@ -428,10 +503,21 @@ declare
   v_estado text;
 begin
   -- Las funciones de este archivo corren como su dueño y se anuncian con esto.
-  if v_rol is distinct from 'authenticated'
-     or coalesce(current_setting('tamio.cierre_por_rpc', true), '') = 'on' then
-    return new;
+  if coalesce(current_setting('tamio.cierre_por_rpc', true), '') = 'on' then return new; end if;
+
+  -- Contar otra vez, aunque dé lo mismo, cambia `efectivo_contado_en`.
+  if tg_table_name = 'cierres' then
+    if tg_op = 'INSERT' or (new.efectivo_contado, new.efectivo_contado_en)
+                             is distinct from (old.efectivo_contado, old.efectivo_contado_en) then
+      new.efectivo_desde := case
+        when new.efectivo_contado is null or new.efectivo_contado_en is null then 0
+        else public.cierre_caja_neta(new.church_id, public.cierre_fin_de_mes(new.periodo),
+               greatest((new.efectivo_contado_en at time zone 'America/New_York')::date,
+                        public.cierre_fin_de_mes(new.periodo))) end;
+    end if;
   end if;
+
+  if v_rol is distinct from 'authenticated' then return new; end if;
 
   if tg_op = 'UPDATE' then
     if new.church_id <> old.church_id or new.uid <> old.uid then
@@ -483,7 +569,12 @@ create trigger a2_cierre_solo_se_prepara_abierto before insert or update on publ
 -- **Cada cuenta:**
 --
 --     saldo inicial + entradas − salidas = saldo final del estado de cuenta
---     saldo final + lo apuntado que el banco no había visto = saldo en libros
+--     saldo final + lo apuntado que el banco no había visto
+--                 + las diferencias anotadas = saldo en libros
+--
+-- **Una diferencia anotada** es una pareja que no suma lo mismo y no lleva
+-- comisión: $500.00 en Tamio que llegaron como $497.00. Los libros dicen $3.00
+-- más que el banco, y lo seguirán diciendo cada mes hasta que se corrija.
 --
 -- **La iglesia:** cuentas + efectivo + cuentas no conectadas = libros. Lo que
 -- sobre es «sin explicar».
@@ -518,6 +609,7 @@ declare
   v_avisos   jsonb;
   v_faltan   jsonb := '[]'::jsonb;
   v_esperado bigint;
+  v_contado  bigint;   -- lo que había en la mano al terminar el mes
   v_total    bigint;
   v_sin      bigint;
   v_sin_prev bigint;
@@ -580,9 +672,22 @@ begin
         and k.estado in ('por_firmar', 'cerrado') and not k.deleted and k.periodo < c.periodo
       order by k.periodo limit 1) o on true
   ),
+  -- Las líneas que ya se contaron en un mes cerrado, con el monto de entonces.
+  fotos as (
+    select distinct on (z.key) z.key as uid, z.value::bigint as monto
+    from public.cierres k, jsonb_array_elements(k.resumen -> 'cuentas') q, jsonb_each_text(q -> 'lineas') z
+    where k.church_id = c.church_id and k.estado in ('por_firmar', 'cerrado') and not k.deleted
+      and k.periodo < c.periodo and not (q ->> 'sin_conciliar')::boolean
+    order by z.key, k.periodo
+  ),
   lineas as (
-    select m.*, e.hasta, m.fecha between e.desde and e.hasta as dentro
+    select m.uid, m.cuenta_uid, m.fecha, m.nombre, m.emparejado_tipo, m.emparejado_uid, m.comision_uid,
+           m.ignorado, coalesce(f.monto, m.monto) as monto, e.hasta,
+           f.uid is null and m.fecha <= e.hasta
+             and m.fecha >= case when e.encadenada then least(e.inicio, e.desde) else e.desde end as dentro,
+           f.uid is not null or m.fecha <= e.hasta as contada
     from public.banco_movimientos m join escrito e on e.uid = m.cuenta_uid
+    left join fotos f on f.uid = m.uid
     where m.church_id = c.church_id and not m.deleted and not m.pendiente
   ),
   parejas as (
@@ -635,7 +740,7 @@ begin
   ),
   partidas as (
     -- Apuntado en el mes o antes, y el banco no lo había visto.
-    select e.uid as cuenta, r.tipo, r.uid, r.dia, r.monto, r.quien, r.folio, r.metodo,
+    select e.uid as cuenta, r.tipo, r.uid, r.dia, r.monto, r.quien, r.folio, r.metodo, r.visto,
            case when r.tipo = 'deposito' then 'deposito' when r.monto < 0 then 'gasto' else 'ingreso' end as clase
     from repartidos r join escrito e on e.uid = r.cuenta
     where r.dia <= v_fin and (r.visto is null or r.visto > e.hasta)
@@ -644,22 +749,25 @@ begin
       and not (r.clave = 'mano' and r.visto > v_fin)
     union all
     -- El banco lo vio en el mes y en Tamio lleva fecha posterior.
-    select e.uid, r.tipo, r.uid, r.dia, -r.monto, r.quien, r.folio, r.metodo, 'adelantado'
+    select e.uid, r.tipo, r.uid, r.dia, -r.monto, r.quien, r.folio, r.metodo, r.visto, 'adelantado'
     from repartidos r join escrito e on e.uid = r.cuenta
     where r.dia > v_fin and r.visto <= e.hasta
     union all
     -- El pago de la tarjeta que salió de cheques y aún no entró en la tarjeta.
-    select l2.cuenta_uid, 'linea', l2.uid, l2.fecha, l2.monto, l2.nombre, '', '', 'entre_cuentas'
+    select l2.cuenta_uid, 'linea', l2.uid, l2.fecha, l2.monto, l2.nombre, '', '', l2.fecha, 'entre_cuentas'
     from lineas l2 join lineas l1 on l2.emparejado_tipo = 'linea' and l1.uid = l2.emparejado_uid
     where l1.fecha <= l1.hasta and l2.fecha > l2.hasta
   ),
-  -- Una pareja que no suma lo mismo y no lo explica una comisión.
-  cojas as (
-    select l.cuenta_uid, l.uid, a.monto - l.monto - coalesce(round(f.monto), 0)::bigint as resto
+  -- Las diferencias anotadas, también las de meses anteriores. Una comisión sin
+  -- aprobar todavía no está en los libros: no explica nada.
+  anotadas as (
+    select l.cuenta_uid, l.uid as linea, l.fecha, a.tipo, a.uid, a.quien, a.monto as en_tamio, l.monto as en_banco,
+           a.monto - l.monto - coalesce(round(f.monto), 0)::bigint as diferencia
     from lineas l
     join apuntes a on a.tipo = l.emparejado_tipo and a.uid = l.emparejado_uid
-    left join public.transactions f on f.uid = l.comision_uid and not f.deleted
-    where l.dentro
+    left join public.transactions f on f.uid = l.comision_uid and f.church_id = c.church_id and not f.deleted
+      and coalesce(nullif(f.estado, ''), 'aprobado') = 'aprobado'
+    where l.contada
   )
   select jsonb_agg(jsonb_build_object(
            'cuenta', e.uid, 'nombre', e.nombre, 'mascara', e.mascara, 'institucion', e.institucion,
@@ -670,11 +778,12 @@ begin
            -- Positivo: el estado de cuenta dice más que las líneas.
            'diferencia', e.saldo_final - e.saldo_inicial - l.entradas - l.salidas,
            'sin_apuntar', l.sueltas, 'sin_apuntar_total', l.sueltas_total,
-           'sin_explicar', k.cuantas, 'sin_explicar_total', k.total,
+           'anotadas', case when e.sin_conciliar then '[]'::jsonb else k.lista end,
+           'anotadas_total', case when e.sin_conciliar then 0 else k.total end,
            'sin_historia', coalesce(e.historia_desde > e.desde, false),
            'trayendo', e.historial = 'trayendo', 'pide_login', e.conexion = 'pide_login',
            'partidas', case when e.sin_conciliar then '[]'::jsonb else p.lista end,
-           'saldo_libros', e.saldo_final + case when e.sin_conciliar then 0 else p.total end,
+           'saldo_libros', e.saldo_final + case when e.sin_conciliar then 0 else p.total + k.total end,
            -- Lo que el banco decía al cerrar, para avisar si lo cambia (C15).
            'lineas', l.lista) order by (e.tipo = 'depository') desc, e.nombre, e.uid)
     into v_cuentas
@@ -690,11 +799,18 @@ begin
     select coalesce(sum(q.monto), 0)::bigint as total,
            coalesce(jsonb_agg(jsonb_build_object('tipo', q.tipo, 'uid', q.uid, 'clase', q.clase, 'dia', q.dia,
              'monto', q.monto, 'quien', q.quien, 'folio', q.folio, 'metodo', q.metodo,
-             'dias', v_fin - q.dia) order by q.dia, q.uid), '[]'::jsonb) as lista
+             -- Con fecha hasta fin de mes: pasó entre el corte y el día 31 («Hasta
+             -- fin de mes», C3). Si no, sigue pendiente. Lo que se cobró después
+             -- va en null: un mes cerrado no cambia por lo que pase luego.
+             'visto', case when q.visto <= v_fin then q.visto end,
+             'dias', greatest(e.hasta - q.dia, 0)) order by q.dia, q.uid), '[]'::jsonb) as lista
     from partidas q where q.cuenta = e.uid) p
   cross join lateral (
-    select count(*) as cuantas, coalesce(sum(z.resto), 0)::bigint as total
-    from cojas z where z.cuenta_uid = e.uid and z.resto <> 0) k;
+    select coalesce(sum(z.diferencia), 0)::bigint as total,
+           coalesce(jsonb_agg(jsonb_build_object('linea', z.linea, 'dia', z.fecha, 'tipo', z.tipo, 'uid', z.uid,
+             'quien', z.quien, 'en_tamio', z.en_tamio, 'en_banco', z.en_banco, 'diferencia', z.diferencia)
+             order by z.fecha, z.linea), '[]'::jsonb) as lista
+    from anotadas z where z.cuenta_uid = e.uid and z.diferencia <> 0) k;
   v_cuentas := coalesce(v_cuentas, '[]'::jsonb);
 
   -- ── El efectivo y los cheques por depositar ──────────────────────────────
@@ -702,35 +818,20 @@ begin
   -- Se encadena con lo CONTADO en el cierre anterior. El primer cierre no tiene
   -- con qué compararse: vale lo que se cuente.
   if previo.uid is not null then
-    with mano as (
-      select public.cierre_dia(t.fecha) as dia,
-             (case when t.tipo = 'gasto' then -1 else 1 end) * round(t.monto)::bigint as monto,
-             (select min(m.fecha) from public.banco_movimientos m
-               where m.church_id = c.church_id and not m.deleted
-                 and ((m.emparejado_tipo = 'movimiento' and m.emparejado_uid = t.uid) or m.comision_uid = t.uid)) as visto
-      from public.transactions t
-      where t.church_id = c.church_id and not t.deleted and t.tipo in ('ingreso', 'gasto')
-        and coalesce(nullif(t.estado, ''), 'aprobado') = 'aprobado'
-        and (public.banco_metodo_clave(t.metodo_pago) = 'efectivo'
-             or (t.tipo = 'ingreso' and public.banco_metodo_clave(t.metodo_pago) = 'cheque')
-             or public.va_en_un_corte(t.church_id, t.uid))
-    )
-    select previo.efectivo_contado
-         -- Lo que entró o salió de la mano en el mes y no pasó suelto por el banco.
-         + coalesce(sum(monto) filter (where dia > public.cierre_fin_de_mes(previo.periodo) and dia <= v_fin
-                                         and (visto is null or visto > v_fin)), 0)
-         -- Lo que estaba en la mano y el banco lo vio suelto este mes.
-         - coalesce(sum(monto) filter (where dia <= public.cierre_fin_de_mes(previo.periodo)
-                                         and visto > public.cierre_fin_de_mes(previo.periodo) and visto <= v_fin), 0)
-         - (select coalesce(sum(round(d.monto)), 0)::bigint from public.depositos_bancarios d
-             where d.church_id = c.church_id and not d.deleted
-               and public.cierre_dia(d.fecha) > public.cierre_fin_de_mes(previo.periodo)
-               and public.cierre_dia(d.fecha) <= v_fin)
-      into v_esperado
-    from mano;
+    v_esperado := previo.efectivo_contado - previo.efectivo_desde
+      + public.cierre_caja_neta(c.church_id, public.cierre_fin_de_mes(previo.periodo), v_fin);
   end if;
-  v_caja := jsonb_build_object('esperado', v_esperado, 'contado', c.efectivo_contado,
-                               'diferencia', c.efectivo_contado - v_esperado);
+  v_contado := c.efectivo_contado - c.efectivo_desde;
+  v_caja := jsonb_build_object(
+    'esperado', v_esperado,
+    -- Antes de contar, lo que ha pasado hasta hoy: es lo que enseña C6.
+    'desde_entonces', case when c.efectivo_contado is null
+      then public.cierre_caja_neta(c.church_id, v_fin, greatest((now() at time zone 'America/New_York')::date, v_fin))
+      else c.efectivo_desde end,
+    'contado', c.efectivo_contado,
+    'contado_dia', (c.efectivo_contado_en at time zone 'America/New_York')::date,
+    'al_terminar', v_contado,
+    'diferencia', v_contado - v_esperado);
 
   -- ── Los libros ───────────────────────────────────────────────────────────
   select coalesce(i.saldo_inicial, 0) into v_apertura from public.iglesias i where i.id = c.church_id;
@@ -778,7 +879,7 @@ begin
 
   -- ── La iglesia entera ────────────────────────────────────────────────────
   select coalesce(sum((q ->> 'saldo_libros')::bigint), 0) into v_total from jsonb_array_elements(v_cuentas) q;
-  v_total := v_total + coalesce(c.efectivo_contado, 0) + c.cuentas_fuera;
+  v_total := v_total + coalesce(v_contado, 0) + c.cuentas_fuera;
   v_sin := v_total - (v_libros ->> 'fin')::bigint;
   -- Lo que ya venía sin explicar no se vuelve a preguntar cada mes.
   v_sin_prev := coalesce((previo.resumen ->> 'sin_explicar')::bigint, 0);
@@ -808,25 +909,25 @@ begin
     elsif (x ->> 'hasta')::date < (x ->> 'desde')::date then
       v_faltan := v_faltan || jsonb_build_object('falta', 'corte', 'cuenta', x -> 'cuenta');
     else
-      if (x ->> 'trayendo')::boolean or (x ->> 'sin_historia')::boolean then
+      -- Mientras faltan líneas la diferencia es falsa, y no se enseña (C22). Un
+      -- historial que empieza a mitad de mes deja de faltar cuando cuadra: se
+      -- completó con las líneas del papel.
+      if (x ->> 'trayendo')::boolean
+         or ((x ->> 'sin_historia')::boolean and (x ->> 'diferencia')::bigint <> 0) then
         v_faltan := v_faltan || jsonb_build_object('falta', 'historial', 'cuenta', x -> 'cuenta');
-      end if;
-      if (x ->> 'diferencia')::bigint <> 0 then
+      elsif (x ->> 'diferencia')::bigint <> 0 then
         v_faltan := v_faltan || jsonb_build_object('falta', 'diferencia', 'cuenta', x -> 'cuenta', 'monto', x -> 'diferencia');
       end if;
       if (x ->> 'sin_apuntar')::int > 0 then
         v_faltan := v_faltan || jsonb_build_object('falta', 'sin_apuntar', 'cuenta', x -> 'cuenta', 'cuantos', x -> 'sin_apuntar');
-      end if;
-      if (x ->> 'sin_explicar')::int > 0 then
-        v_faltan := v_faltan || jsonb_build_object('falta', 'pareja', 'cuenta', x -> 'cuenta', 'cuantos', x -> 'sin_explicar');
       end if;
     end if;
   end loop;
 
   if c.efectivo_contado is null then
     v_faltan := v_faltan || jsonb_build_object('falta', 'efectivo');
-  elsif c.efectivo_contado is distinct from coalesce(v_esperado, c.efectivo_contado) and btrim(c.efectivo_nota) = '' then
-    v_faltan := v_faltan || jsonb_build_object('falta', 'efectivo_nota', 'monto', c.efectivo_contado - v_esperado);
+  elsif v_contado is distinct from coalesce(v_esperado, v_contado) and btrim(c.efectivo_nota) = '' then
+    v_faltan := v_faltan || jsonb_build_object('falta', 'efectivo_nota', 'monto', v_contado - v_esperado);
   end if;
   if v_sin <> v_sin_prev and btrim(c.sin_explicar_motivo) = '' then
     v_faltan := v_faltan || jsonb_build_object('falta', 'motivo', 'monto', v_sin - v_sin_prev);
@@ -906,11 +1007,16 @@ $fn$;
 -- El apunte del Registro lo escribe el servidor, no la app: un mes reabierto no
 -- puede quedar sin rastro. `cuerpo` es para las versiones publicadas, que no
 -- conocen estos tipos y los enseñan como una nota.
-create or replace function public.cierre_apuntar(c public.cierres, p_tipo text, p_es text, p_en text, p_nota text)
+--
+-- Seis tipos (C19): `mesCerrado`, `mesFirmado`, `mesDevuelto`, `mesReabierto`,
+-- `mesVueltoACerrar` y `mesUnaFirma`.
+create or replace function public.cierre_apuntar(c public.cierres, p_tipo text, p_es text, p_en text, p_nota text,
+                                                 p_mas jsonb default '{}'::jsonb)
 returns void language sql security definer set search_path = '' as $fn$
   insert into public.registro (uid, church_id, tipo, area, datos, cuerpo, quien, creado_en)
   values (gen_random_uuid()::text, c.church_id, p_tipo, 'tesoreria',
-          jsonb_build_object('periodo', c.periodo, 'version', c.version::text, 'nota', coalesce(p_nota, ''))::text,
+          (jsonb_build_object('periodo', c.periodo, 'version', c.version::text, 'nota', coalesce(p_nota, ''),
+                              'total', coalesce(c.resumen ->> 'total', '')) || p_mas)::text,
           p_es || ' ' || c.periodo || ' · ' || p_en || ' ' || c.periodo || coalesce(': ' || nullif(btrim(p_nota), ''), ''),
           coalesce((select nombre from public.perfiles where id = auth.uid()), ''),
           to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
@@ -951,7 +1057,13 @@ begin
     devuelto_por = null, devuelto_en = null, devuelto_nota = null
   where uid = p_uid returning * into c;
   perform set_config('tamio.cierre_por_rpc', '', true);
-  perform public.cierre_apuntar(c, 'mesCerrado', 'Mes cerrado:', 'Month closed:', null);
+  if c.una_firma then
+    perform public.cierre_apuntar(c, 'mesUnaFirma', 'Mes cerrado con una sola firma:', 'Month closed with one signature:', null);
+  elsif c.version > 1 then
+    perform public.cierre_apuntar(c, 'mesVueltoACerrar', 'Mes vuelto a cerrar:', 'Month closed again:', null);
+  else
+    perform public.cierre_apuntar(c, 'mesCerrado', 'Mes cerrado:', 'Month closed:', null);
+  end if;
   return to_jsonb(c);
 end
 $fn$;
@@ -969,7 +1081,7 @@ begin
   end if;
   perform set_config('tamio.cierre_por_rpc', 'on', true);
   if c.cerrado_por_id = auth.uid() then
-    -- Se quedó sola: la otra persona ya no está. Queda con una firma y lo dice.
+    -- Se quedó sola y `cierre_sin_quien_firme` no lo vio: queda con una firma.
     if public.cierre_hay_otra_firma(c.church_id, auth.uid()) then
       raise exception 'Quien cerró no puede dar también la segunda firma · Whoever closed can''t also give the second signature'
         using errcode = '42501', detail = 'cierre_misma_persona';
@@ -982,7 +1094,11 @@ begin
     where uid = p_uid returning * into c;
   end if;
   perform set_config('tamio.cierre_por_rpc', '', true);
-  perform public.cierre_apuntar(c, 'mesFirmado', 'Segunda firma del cierre:', 'Second signature on the close:', null);
+  if c.una_firma then
+    perform public.cierre_apuntar(c, 'mesUnaFirma', 'Mes cerrado con una sola firma:', 'Month closed with one signature:', null);
+  else
+    perform public.cierre_apuntar(c, 'mesFirmado', 'Segunda firma del cierre:', 'Second signature on the close:', null);
+  end if;
   return to_jsonb(c);
 end
 $fn$;
@@ -1045,10 +1161,11 @@ begin
     reabierto_motivo = btrim(p_motivo)
   where uid = p_uid returning * into c;
 
-  insert into public.cierres (uid, church_id, periodo, version, efectivo_contado, efectivo_nota, cuentas_fuera,
-                              cuentas_fuera_nota, sin_explicar_motivo, nota)
+  insert into public.cierres (uid, church_id, periodo, version, efectivo_contado, efectivo_contado_en, efectivo_desde,
+                              efectivo_nota, cuentas_fuera, cuentas_fuera_nota, sin_explicar_motivo, nota)
   select c.church_id::text || ':' || c.periodo || ':' || (c.version + 1), c.church_id, c.periodo, c.version + 1,
-         c.efectivo_contado, c.efectivo_nota, c.cuentas_fuera, c.cuentas_fuera_nota, c.sin_explicar_motivo, c.nota
+         c.efectivo_contado, c.efectivo_contado_en, c.efectivo_desde, c.efectivo_nota, c.cuentas_fuera,
+         c.cuentas_fuera_nota, c.sin_explicar_motivo, c.nota
   returning * into nuevo;
   insert into public.cierre_cuentas (uid, church_id, cierre_uid, cuenta_uid, desde, saldo_inicial, corte,
                                      saldo_final, sin_conciliar, previas)
@@ -1072,23 +1189,458 @@ language sql stable security definer set search_path = '' as $fn$
   order by c.periodo
 $fn$;
 
+-- **Quien iba a firmar pierde el acceso.** Si queda otra persona, le toca a
+-- ella y aquí no pasa nada. Si no queda nadie, el mes no se puede quedar
+-- esperando: se cierra con la firma que tiene, y el Registro lo cuenta.
+--
+-- El rol lo cambian las funciones del servidor (`invitar-usuario`,
+-- `borrar-cuenta`), que no traen la sesión de quien lo pidió: `quien` sale vacío
+-- y `sin_acceso` dice quién dejó de poder firmar.
+create or replace function public.cierre_sin_quien_firme()
+returns trigger language plpgsql security definer set search_path = '' as $fn$
+declare
+  c public.cierres;
+begin
+  if old.church_id is null or old.rol not in ('administrador', 'tesorero') then return null; end if;
+  if tg_op = 'UPDATE' and new.church_id is not distinct from old.church_id
+     and new.rol in ('administrador', 'tesorero') then return null; end if;
+  -- Al borrar la iglesia entera se van también sus perfiles: no hay qué cerrar.
+  if not exists (select 1 from public.iglesias i where i.id = old.church_id) then return null; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('cierre:' || old.church_id::text, 0));
+  for c in select * from public.cierres k
+            where k.church_id = old.church_id and k.estado = 'por_firmar' and not k.deleted loop
+    continue when public.cierre_hay_otra_firma(c.church_id, c.cerrado_por_id);
+    perform set_config('tamio.cierre_por_rpc', 'on', true);
+    update public.cierres set estado = 'cerrado', una_firma = true where uid = c.uid returning * into c;
+    perform set_config('tamio.cierre_por_rpc', '', true);
+    perform public.cierre_apuntar(c, 'mesUnaFirma', 'Mes cerrado con una sola firma:', 'Month closed with one signature:',
+                                  null, jsonb_build_object('sin_acceso', coalesce(old.nombre, '')));
+  end loop;
+  return null;
+end
+$fn$;
+
+drop trigger if exists z_cierre_sin_quien_firme on public.perfiles;
+create trigger z_cierre_sin_quien_firme after update of rol, church_id or delete on public.perfiles
+  for each row execute function public.cierre_sin_quien_firme();
+
 -- ===========================================================================
--- 7 · Quién puede llamar a qué
+-- 7 · Las líneas «Del papel»
+-- ===========================================================================
+--
+-- El estado de cuenta trae a veces algo que el banco no manda a Tamio: casi
+-- siempre una comisión. Sin poder escribirlo, la cuenta no cuadraría nunca.
+--
+-- La app crea el gasto como siempre y después llama a `apuntar_del_papel`, que
+-- pone la línea ya emparejada con él. **Si el banco la manda después, las junta
+-- `banco_emparejar`**, que la función `banco` ya llama al terminar de
+-- sincronizar: no hay que volver a desplegarla.
+
+alter table public.banco_movimientos alter column plaid_transaction_id drop not null;
+alter table public.banco_movimientos add column if not exists origen text not null default 'banco';
+-- El día que dice el papel. Manda sobre el del banco también después de
+-- juntarlas: es el estado de cuenta en el que se contó.
+alter table public.banco_movimientos add column if not exists fecha_papel date;
+
+alter table public.banco_movimientos drop constraint if exists banco_movimientos_origen;
+alter table public.banco_movimientos add constraint banco_movimientos_origen
+  check (origen in ('banco', 'papel') and (origen = 'papel' or plaid_transaction_id is not null or deleted));
+
+comment on column public.banco_movimientos.origen is
+  'banco (la mandó Plaid) o papel (la escribió una persona con el estado de cuenta delante, por apuntar_del_papel).';
+
+create or replace function public.banco_la_fecha_del_papel()
+returns trigger language plpgsql set search_path = '' as $fn$
+begin
+  if new.fecha_papel is not null then new.fecha := new.fecha_papel; end if;
+  return new;
+end
+$fn$;
+drop trigger if exists a1_la_fecha_del_papel on public.banco_movimientos;
+create trigger a1_la_fecha_del_papel before update on public.banco_movimientos
+  for each row execute function public.banco_la_fecha_del_papel();
+
+-- Quien concilia, o un error. Devuelve la iglesia.
+create or replace function public.papel_mio()
+returns uuid language plpgsql stable security definer set search_path = '' as $fn$
+begin
+  if coalesce(public.mi_rol(), '') not in ('administrador', 'tesorero') then
+    raise exception 'Sin permiso para el banco · Not allowed' using errcode = '42501', detail = 'cierre_rol';
+  end if;
+  return public.mi_iglesia();
+end
+$fn$;
+
+-- `p_uid` lo pone la app: repetir la llamada no crea otra línea. `p_monto` lleva
+-- el signo de Tamio: un cargo, en negativo.
+create or replace function public.apuntar_del_papel(p_uid text, p_cuenta text, p_fecha date, p_monto bigint,
+                                                    p_movimiento text, p_nombre text default '')
+returns jsonb language plpgsql security definer set search_path = '' as $fn$
+declare
+  v_church uuid := public.papel_mio();
+  v_hasta  date;
+  v_ya     text;
+  m        public.banco_movimientos;
+begin
+  perform pg_advisory_xact_lock_shared(hashtextextended('cierre:' || v_church::text, 0));
+
+  select * into m from public.banco_movimientos where uid = p_uid;
+  if found then
+    if m.church_id <> v_church or m.deleted then
+      raise exception 'Esa línea ya no vale · That line is no longer valid' using errcode = '23505', detail = 'papel_uid';
+    end if;
+    return to_jsonb(m);
+  end if;
+
+  if not exists (select 1 from public.banco_cuentas b join public.banco_conexiones k on k.uid = b.conexion_uid
+                 where b.uid = p_cuenta and b.church_id = v_church and not b.deleted and k.estado <> 'desconectada') then
+    raise exception 'No existe esa cuenta del banco · No such bank account' using errcode = 'P0002', detail = 'papel_cuenta';
+  end if;
+  if coalesce(p_monto, 0) = 0 or p_fecha is null then
+    raise exception 'Falta el importe o la fecha · Amount or date missing' using errcode = '23514', detail = 'papel_datos';
+  end if;
+
+  -- Un estado de cuenta que ya cuadró no admite otra línea.
+  select max(coalesce(public.cierre_dia(z.corte), public.cierre_fin_de_mes(k.periodo))) into v_hasta
+  from public.cierre_cuentas z join public.cierres k on k.uid = z.cierre_uid
+  where z.cuenta_uid = p_cuenta and z.church_id = v_church and not z.deleted and not z.sin_conciliar
+    and k.estado in ('por_firmar', 'cerrado') and not k.deleted;
+  if p_fecha <= v_hasta then
+    raise exception 'Esa cuenta está cerrada hasta el % · That account is closed through %', v_hasta, v_hasta
+      using errcode = '42501', detail = 'mes_cerrado:' || to_char(v_hasta, 'YYYY-MM');
+  end if;
+
+  -- El banco sí la mandó y está sin apuntar: se empareja esa, no se escribe otra.
+  select b.uid into v_ya from public.banco_movimientos b
+   where b.church_id = v_church and b.cuenta_uid = p_cuenta and b.origen = 'banco' and b.monto = p_monto
+     and not b.deleted and not b.pendiente and not b.ignorado and b.emparejado_uid is null
+     and abs(b.fecha - p_fecha) <= 5
+   order by abs(b.fecha - p_fecha), b.uid limit 1;
+  if v_ya is not null then
+    raise exception 'El banco ya mandó esa línea: está sin apuntar · The bank already sent that line: it''s unrecorded'
+      using errcode = '23505', detail = 'linea_del_banco:' || v_ya;
+  end if;
+
+  if not exists (select 1 from public.transactions t where t.uid = p_movimiento and t.church_id = v_church
+                   and not t.deleted and round(t.monto)::bigint = abs(p_monto)) then
+    raise exception 'El movimiento no existe o no es de ese importe · No such record for that amount'
+      using errcode = '23503', detail = 'papel_movimiento';
+  end if;
+
+  -- Que el sentido sea el mismo lo mira `banco_pareja_valida`.
+  insert into public.banco_movimientos (uid, church_id, cuenta_uid, plaid_transaction_id, origen, fecha, fecha_papel,
+                                        monto, moneda, nombre, emparejado_tipo, emparejado_uid, emparejado_por)
+  select p_uid, v_church, p_cuenta, null, 'papel', p_fecha, p_fecha, p_monto, coalesce(nullif(i.moneda, ''), 'USD'),
+         coalesce(btrim(p_nombre), ''), 'movimiento', p_movimiento,
+         coalesce((select nombre from public.perfiles where id = auth.uid()), '')
+  from public.iglesias i where i.id = v_church
+  returning * into m;
+  return to_jsonb(m);
+end
+$fn$;
+
+-- Se escribió mal. Quita la línea y suelta el gasto, que se borra como otro
+-- cualquiera. Una que el banco ya confirmó no se quita.
+create or replace function public.quitar_del_papel(p_uid text)
+returns void language plpgsql security definer set search_path = '' as $fn$
+declare
+  v_church uuid := public.papel_mio();
+begin
+  update public.banco_movimientos
+     set deleted = true, emparejado_tipo = null, emparejado_uid = null, emparejado_por = null
+   where uid = p_uid and church_id = v_church and origen = 'papel';
+  if not found then
+    raise exception 'Esa línea no es del papel · That line isn''t from paper' using errcode = 'P0002', detail = 'papel_no_es';
+  end if;
+end
+$fn$;
+
+-- **Se queda la fila del papel** y toma el id de Plaid: su uid ya puede estar en
+-- la foto de un mes cerrado, y su pareja ya está hecha. La del banco queda con
+-- lápida y sin id, así que lo próximo que mande Plaid cae en la del papel.
+--
+-- Solo una línea que llegó DESPUÉS de escribir el papel. Una que ya estaba y se
+-- quedó suelta es otra cosa que cobró lo mismo.
+create or replace function public.banco_juntar_papel(p_church uuid)
+returns integer language plpgsql security definer set search_path = '' as $fn$
+declare
+  p public.banco_movimientos;
+  b public.banco_movimientos;
+  n integer := 0;
+begin
+  for p in select * from public.banco_movimientos
+            where church_id = p_church and origen = 'papel' and not deleted
+            order by fecha, created_at, uid loop
+    select * into b from public.banco_movimientos m
+     where m.church_id = p_church and m.cuenta_uid = p.cuenta_uid and m.origen = 'banco' and m.monto = p.monto
+       and not m.deleted and not m.pendiente and not m.ignorado and m.emparejado_uid is null
+       and abs(m.fecha - p.fecha) <= 5 and m.created_at >= p.created_at
+     order by abs(m.fecha - p.fecha), m.fecha, m.uid limit 1;
+    continue when not found;
+
+    update public.banco_movimientos set deleted = true, plaid_transaction_id = null where uid = b.uid;
+    update public.banco_movimientos
+       set plaid_transaction_id = b.plaid_transaction_id, origen = 'banco', nombre = b.nombre, comercio = b.comercio,
+           categoria = b.categoria, categoria_detalle = b.categoria_detalle, logo_url = b.logo_url
+     where uid = p.uid;
+    n := n + 1;
+  end loop;
+  return n;
+end
+$fn$;
+
+-- La de `20261223c`, con el paso 0.
+create or replace function public.banco_emparejar(p_church uuid)
+returns jsonb
+language plpgsql
+security definer   -- escribe la pareja como el servidor, no como quien sincroniza
+set search_path = ''
+as $fn$
+declare
+  v_una_cuenta boolean;
+  n_dep  int;
+  n_mov  int;
+  n_lin  int;
+begin
+  -- ── Paso 0 · lo que ya se había escrito del papel ──
+  -- Antes que nada: la línea del banco es la misma, no una por apuntar.
+  perform public.banco_juntar_papel(p_church);
+
+  select count(*) = 1 into v_una_cuenta
+  from public.banco_cuentas
+  where church_id = p_church and not deleted and tipo = 'depository';
+
+  -- ── Paso 1 · depósitos ──
+  with libres as (
+    select * from public.banco_lineas_libres(p_church) where monto > 0 and tipo = 'depository'
+  ),
+  deps as (
+    select d.uid, round(d.monto)::bigint as monto, public.banco_dia(d.fecha) as fecha,
+           public.banco_normal(d.cuenta_banco) as cuenta
+    from public.depositos_bancarios d
+    where d.church_id = p_church and not d.deleted
+      and not exists (select 1 from public.banco_movimientos m
+                      where m.church_id = p_church and not m.deleted
+                        and m.emparejado_tipo = 'deposito' and m.emparejado_uid = d.uid)
+  ),
+  cand as (
+    select l.uid as linea, d.uid as dep
+    from libres l
+    join deps d on d.monto = l.monto and l.fecha between d.fecha and d.fecha + 5
+    where (l.cuenta_tamio <> '' and l.cuenta_tamio = d.cuenta)
+       or (l.cuenta_tamio = '' and v_una_cuenta)
+  ),
+  seguras as (
+    select c.* from cand c
+    where (select count(*) from cand x where x.linea = c.linea) = 1
+      and (select count(*) from cand x where x.dep = c.dep) = 1
+  )
+  update public.banco_movimientos m
+     set emparejado_tipo = 'deposito', emparejado_uid = s.dep, emparejado_por = 'auto'
+  from seguras s
+  where m.uid = s.linea;
+  get diagnostics n_dep = row_count;
+
+  -- ── Paso 2 · ingresos y gastos que no son efectivo ──
+  with libres as (
+    select * from public.banco_lineas_libres(p_church) where tipo in ('depository', 'credit')
+  ),
+  tarjetas as (
+    select distinct public.banco_normal(c.cuenta_banco_tamio) as metodo
+    from public.banco_cuentas c
+    where c.church_id = p_church and not c.deleted and c.tipo = 'credit'
+      and public.banco_normal(c.cuenta_banco_tamio) <> ''
+  ),
+  movs as (
+    select t.uid, t.tipo, round(t.monto)::bigint as monto, public.banco_dia(t.fecha) as fecha,
+           public.banco_metodo_clave(t.metodo_pago) as clave,
+           (select k.metodo from tarjetas k where k.metodo = public.banco_normal(t.metodo_pago)) as tarjeta,
+           coalesce(nullif(btrim(t.beneficiario), ''), t.aportante_nombre, '') as quien
+    from public.transactions t
+    where t.church_id = p_church and not t.deleted
+      and coalesce(t.estado, '') <> 'rechazado'
+      and t.tipo in ('ingreso', 'gasto')
+      and public.banco_metodo_clave(t.metodo_pago) is distinct from 'efectivo'
+      -- Lo que va en un corte llega al banco dentro de su depósito, no solo.
+      and not exists (select 1 from public.corte_movimientos cm
+                      join public.cortes k on k.uid = cm.corte_uid and not k.deleted
+                      where cm.tx_uid = t.uid and cm.church_id = t.church_id and not cm.deleted)
+      and not exists (select 1 from public.banco_movimientos m
+                      where m.church_id = p_church and not m.deleted
+                        and ((m.emparejado_tipo = 'movimiento' and m.emparejado_uid = t.uid)
+                             or m.comision_uid = t.uid))
+  ),
+  cand as (
+    select l.uid as linea, t.uid as mov, public.banco_se_parece(t.quien, l.texto) as parecido
+    from libres l
+    join movs t
+      on t.monto = abs(l.monto)
+     and ((t.tipo = 'ingreso' and l.monto > 0) or (t.tipo = 'gasto' and l.monto < 0))
+     and abs(l.fecha - t.fecha) <= case when t.clave = 'cheque' then 30 else 7 end
+     and case
+           when t.tarjeta is not null then l.tipo = 'credit' and l.cuenta_tamio = t.tarjeta
+           when t.clave is null or t.clave = 'tarjeta' then true
+           else l.tipo = 'depository'
+         end
+  ),
+  elige_linea as (
+    select c.* from cand c
+    where (select count(*) from cand x where x.linea = c.linea) = 1
+       or (c.parecido and (select count(*) from cand x where x.linea = c.linea and x.parecido) = 1)
+  ),
+  elige_mov as (
+    select c.* from cand c
+    where (select count(*) from cand x where x.mov = c.mov) = 1
+       or (c.parecido and (select count(*) from cand x where x.mov = c.mov and x.parecido) = 1)
+  ),
+  seguras as (
+    select a.linea, a.mov from elige_linea a join elige_mov b on b.linea = a.linea and b.mov = a.mov
+  )
+  update public.banco_movimientos m
+     set emparejado_tipo = 'movimiento', emparejado_uid = s.mov, emparejado_por = 'auto'
+  from seguras s
+  where m.uid = s.linea;
+  get diagnostics n_mov = row_count;
+
+  -- ── Paso 3 · el pago de la tarjeta ──
+  with libres as (select * from public.banco_lineas_libres(p_church)),
+  cand as (
+    select a.uid as sale, b.uid as entra
+    from libres a
+    join libres b
+      on a.monto < 0 and b.monto = -a.monto
+     and a.cuenta_uid <> b.cuenta_uid
+     and abs(a.fecha - b.fecha) <= 3
+     and a.tipo = 'depository' and b.tipo = 'credit'
+  ),
+  seguras as (
+    select c.* from cand c
+    where (select count(*) from cand x where x.sale = c.sale) = 1
+      and (select count(*) from cand x where x.entra = c.entra) = 1
+  )
+  update public.banco_movimientos m
+     set emparejado_tipo = 'linea',
+         emparejado_uid  = case when m.uid = s.sale then s.entra else s.sale end,
+         emparejado_por  = 'auto'
+  from seguras s
+  where m.uid in (s.sale, s.entra);
+  get diagnostics n_lin = row_count;
+
+  return jsonb_build_object('depositos', n_dep, 'movimientos', n_mov, 'lineas', n_lin / 2);
+end
+$fn$;
+
+-- ===========================================================================
+-- 8 · El banco cambió algo en un mes cerrado (C15)
+-- ===========================================================================
+--
+-- Las cifras del cierre no se tocan. Se compara lo que hay hoy con la foto, y
+-- con lo último que alguien dejó anotado: si el banco vuelve a cambiar la misma
+-- línea, vuelve a avisar.
+
+create or replace function public.cierre_cambios(c public.cierres)
+returns jsonb language sql stable security definer set search_path = '' as $fn$
+  with cuentas as (
+    select q ->> 'cuenta' as uid, (q ->> 'desde')::date as desde, (q ->> 'hasta')::date as hasta, q -> 'lineas' as lineas
+    from jsonb_array_elements(c.resumen -> 'cuentas') q where not (q ->> 'sin_conciliar')::boolean
+  ),
+  vistas as (   -- la última vez que se anotó cada línea
+    select distinct on (x ->> 'linea') x ->> 'linea' as uid, x ->> 'cuenta' as cuenta, (x ->> 'ahora')::bigint as monto
+    from jsonb_array_elements(c.cambios_anotados) with ordinality a(v, n), jsonb_array_elements(a.v -> 'cambios') x
+    order by x ->> 'linea', a.n desc
+  ),
+  antes as (
+    select q.uid as cuenta, z.key as uid, z.value::bigint as monto
+    from cuentas q, jsonb_each_text(q.lineas) z
+    where not exists (select 1 from vistas v where v.uid = z.key)
+    union all
+    select v.cuenta, v.uid, v.monto from vistas v join cuentas q on q.uid = v.cuenta
+    where v.monto is not null and (q.lineas ? v.uid or not public.linea_en_cierre(c.church_id, v.uid))
+  ),
+  -- Una línea de la foto a la que el banco le movió la fecha sigue siendo suya. Una que llegó
+  -- después y se contó en un mes siguiente ya cerrado es de ese mes, no un cambio en este.
+  ahora as (
+    select m.cuenta_uid as cuenta, m.uid, m.monto
+    from public.banco_movimientos m join cuentas q on q.uid = m.cuenta_uid
+    where m.church_id = c.church_id and not m.deleted and not m.pendiente
+      and (q.lineas ? m.uid
+           or (m.fecha between q.desde and q.hasta and not public.linea_en_cierre(c.church_id, m.uid)))
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'linea', coalesce(a.uid, h.uid), 'cuenta', coalesce(a.cuenta, h.cuenta), 'antes', a.monto, 'ahora', h.monto,
+           'nombre', coalesce(nullif(m.comercio, ''), m.nombre, ''), 'dia', m.fecha)
+           order by m.fecha, coalesce(a.uid, h.uid)), '[]'::jsonb)
+  from antes a full join ahora h on h.uid = a.uid
+  left join public.banco_movimientos m on m.uid = coalesce(a.uid, h.uid)
+  where a.monto is distinct from h.monto
+$fn$;
+
+-- Los meses cerrados de MI iglesia con algo sin anotar. Vacío casi siempre.
+create or replace function public.cierres_con_cambios()
+returns table (uid text, periodo text, cambios jsonb, huella text)
+language sql stable security definer set search_path = '' as $fn$
+  select k.uid, k.periodo, x.cambios, md5(x.cambios::text)
+  from public.cierres k cross join lateral (select public.cierre_cambios(k) as cambios) x
+  where k.church_id = public.mi_iglesia() and public.mi_rol() in ('administrador', 'tesorero')
+    and k.estado in ('por_firmar', 'cerrado') and not k.deleted and x.cambios <> '[]'::jsonb
+  order by k.periodo
+$fn$;
+
+-- «Dejar anotado». Con la huella, como `cerrar_mes`: se anota lo que se vio.
+create or replace function public.anotar_cambios(p_uid text, p_huella text)
+returns jsonb language plpgsql security definer set search_path = '' as $fn$
+declare
+  c public.cierres := public.cierre_mio(p_uid);
+  v jsonb;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('cierre:' || c.church_id::text, 0));
+  c := public.cierre_mio(p_uid);
+  if c.estado not in ('por_firmar', 'cerrado') then
+    raise exception 'Este mes no está cerrado · This month isn''t closed'
+      using errcode = '55000', detail = 'cierre_no_cerrado';
+  end if;
+  v := public.cierre_cambios(c);
+  if v = '[]'::jsonb then return to_jsonb(c); end if;
+  if md5(v::text) is distinct from p_huella then
+    raise exception 'El banco cambió algo más mientras lo mirabas · The bank changed something else meanwhile'
+      using errcode = '40001', detail = 'cierre_cambio';
+  end if;
+  perform set_config('tamio.cierre_por_rpc', 'on', true);
+  update public.cierres set cambios_anotados = cambios_anotados || jsonb_build_object(
+      'en', now(), 'por', coalesce((select nombre from public.perfiles where id = auth.uid()), ''), 'cambios', v)
+  where uid = p_uid returning * into c;
+  perform set_config('tamio.cierre_por_rpc', '', true);
+  return to_jsonb(c);
+end
+$fn$;
+
+-- ===========================================================================
+-- 9 · Quién puede llamar a qué
 -- ===========================================================================
 --
 -- **De PUBLIC también**: una función nace con `EXECUTE` para todos, y quitarlo
 -- solo a `anon` y `authenticated` no hace nada (8-sep).
 
 revoke all on function
-  public.cerrado_hasta(uuid), public.va_en_un_corte(uuid, text), public.linea_en_cierre(text, date), public.apunte_en_cierre(uuid, text, text),
+  public.cerrado_hasta(uuid), public.va_en_un_corte(uuid, text), public.linea_en_cierre(uuid, text), public.apunte_en_cierre(uuid, text, text),
   public.huella_en_cierre(text, jsonb, date), public.frenar_mes_cerrado(), public.cierre_solo_se_prepara_abierto(),
   public.cierre_calculo(text), public.cierre_mio(text, boolean), public.cierre_hay_otra_firma(uuid, uuid),
-  public.cierre_apuntar(public.cierres, text, text, text, text),
+  public.cierre_apuntar(public.cierres, text, text, text, text, jsonb), public.cierre_caja_neta(uuid, date, date),
+  public.cierre_sin_quien_firme(), public.banco_la_fecha_del_papel(), public.papel_mio(),
+  public.apuntar_del_papel(text, text, date, bigint, text, text), public.quitar_del_papel(text),
+  public.banco_juntar_papel(uuid), public.banco_emparejar(uuid),
+  public.cierre_cambios(public.cierres), public.cierres_con_cambios(), public.anotar_cambios(text, text),
   public.cierre_ver(text), public.cerrar_mes(text, text), public.firmar_cierre(text),
   public.devolver_cierre(text, text), public.reabrir_cierre(text, text), public.meses_cerrados()
 from public, anon, authenticated;
 
 grant execute on function
   public.cierre_ver(text), public.cerrar_mes(text, text), public.firmar_cierre(text),
-  public.devolver_cierre(text, text), public.reabrir_cierre(text, text), public.meses_cerrados()
+  public.devolver_cierre(text, text), public.reabrir_cierre(text, text), public.meses_cerrados(),
+  public.apuntar_del_papel(text, text, date, bigint, text, text), public.quitar_del_papel(text),
+  public.cierres_con_cambios(), public.anotar_cambios(text, text)
 to authenticated;
+
+-- La función `banco`, al terminar de sincronizar.
+grant execute on function public.banco_emparejar(uuid) to service_role;

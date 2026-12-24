@@ -14,6 +14,24 @@ sigamos».
 
 ## Dónde está todo
 
+> **24-dic · Empezar por aquí: el diseño nuevo y el servidor del cierre.**
+>
+> - **El diseño** está en el artifact «Tamio Church 2.0 · Rediseño» (15 páginas). Trae dos cosas: el rediseño
+>   de los tres aparatos y **el handoff del cierre de mes, C1–C23** (páginas 9 a 15). Iván decidió el 24-dic:
+>   **1.3.0 primero, 1.4 = cierre de mes, 2.0 = rediseño.**
+> - **El servidor del cierre se corrigió para cumplir ese diseño**: `supabase/migrations/20261224_el_cierre_de_mes.sql`
+>   (antes `20261223b`; cambió de nombre para ir después de `20261223c`, que escribe la misma función
+>   `banco_emparejar`). **SIN APLICAR en Supabase.** 154 de 154 en local con PGlite, y las demás pruebas del repo
+>   dan lo mismo que antes. La cabecera de la migración explica cada decisión.
+> - **Lo que la app necesita saber:** `cierre_ver` da `anotadas` por cuenta, `visto` en cada partida y la caja con
+>   `desde_entonces`, `al_terminar` y `diferencia`; al contar se mandan `efectivo_contado` y `efectivo_contado_en`.
+>   RPC nuevas: `apuntar_del_papel`, `quitar_del_papel`, `cierres_con_cambios` y `anotar_cambios`. El Registro
+>   estrena seis tipos: `mesCerrado`, `mesFirmado`, `mesDevuelto`, `mesReabierto`, `mesVueltoACerrar`, `mesUnaFirma`.
+> - **Un hueco:** cuando el mes se cierra con una firma porque alguien perdió el acceso, el Registro dice quién lo
+>   perdió pero no quién se lo quitó. El rol lo cambia `invitar-usuario`, que no pasa la sesión a la base.
+> - **Dos arreglos del Mac** empujados en `17d2826` (la fila elegida y el orden de los folios): piden otro build.
+> - **Sigue:** las pantallas de la 1.4, y antes aplicar la migración, con permiso de Iván.
+
 > **Resumen corto del chat del 2 y 3-nov:** `docs/RESUMEN-CHAT-2-AL-3-NOV.md`. Del 22 al 25-oct:
 > `docs/RESUMEN-CHAT-22-AL-25-OCT.md`.
 >
@@ -38,7 +56,7 @@ sigamos».
 >
 > **3. El cierre formal del mes** (función nueva, NO va en la 1.3.0). Las pantallas C1–C23 están pedidas en
 > `docs/ENCARGO-CIERRE-DE-MES.md` y se espera el handoff de Iván: no inventarlas. El servidor está escrito y
-> probado solo en local (`supabase/migrations/20261223b_el_cierre_de_mes.sql`, 101 de 101 en
+> probado solo en local (`supabase/migrations/20261224_el_cierre_de_mes.sql`, 154 de 154 en
 > `supabase/pruebas/cierre_de_mes.sql`) y **SIN APLICAR**. La cuenta del cierre la hace solo el servidor
 > (`cierre_ver`); no se repite en Swift.
 >

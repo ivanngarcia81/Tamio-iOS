@@ -1,6 +1,6 @@
 -- El cierre de mes, medido. No leído.
 --
--- Acompaña a `20261223b_el_cierre_de_mes.sql`. Se corre entero y acaba en
+-- Acompaña a `20261224_el_cierre_de_mes.sql`. Se corre entero y acaba en
 -- `rollback`: no queda ninguna fila `probe-ci-%` ni aunque falle a mitad.
 --
 -- **No se puede correr en el editor SQL del panel**: pierde las tablas
@@ -200,9 +200,27 @@ select pg_temp.deshaz('B22 un cargo del banco sin apuntar',
   $$insert into public.banco_movimientos (uid, church_id, cuenta_uid, plaid_transaction_id, fecha, monto, nombre)
     select 'probe-ci-fee', id, 'probe-ci-chk', 'probe-ci-fee', '2026-10-30', -4500, 'SERVICE FEE' from _ch$$,
   $$select pg_temp.faltan('2026-10')$$, 'diferencia,sin_apuntar');
-select pg_temp.deshaz('B23 una pareja que no suma lo mismo',
+select pg_temp.deshaz('B23 una diferencia anotada no impide cerrar, y cuadra',
   $$update public.transactions set monto = 105600 where uid = 'probe-ci-g-luz'$$,
-  $$select pg_temp.faltan('2026-10')$$, 'motivo,pareja');
+  $$select pg_temp.faltan('2026-10') || ' ' || (r ->> 'sin_explicar') || ' ' || (r -> 'cuentas' -> 0 ->> 'anotadas_total')
+         || ' ' || (r -> 'cuentas' -> 0 -> 'anotadas' -> 0 ->> 'linea') from (select pg_temp.calc('2026-10') as r) x$$,
+  'nada 0 30 probe-ci-l-luz');
+select pg_temp.deshaz('B33 el ejemplo de C3: $500 en Tamio, $497 en el banco',
+  $$update public.banco_movimientos set monto = 499700 where uid = 'probe-ci-l-d1';
+    update public.cierre_cuentas set saldo_final = 1385160 where cuenta_uid = 'probe-ci-chk'$$,
+  $$select pg_temp.faltan('2026-10') || ' ' || (r -> 'cuentas' -> 0 ->> 'saldo_libros') || ' ' || (r ->> 'sin_explicar')
+    from (select pg_temp.calc('2026-10') as r) x$$, 'nada 1461960 0');
+select pg_temp.deshaz('B34 una comisión sin aprobar no explica la diferencia',
+  $$insert into public.transactions (uid, church_id, tipo, categoria, fecha, monto, metodo_pago, estado)
+    select 'probe-ci-com', id, 'gasto', 'varios', '2026-11-02T15:00:00Z', 300, 'Transfer', 'pendiente' from _ch;
+    update public.banco_movimientos set monto = 499700, comision_uid = 'probe-ci-com' where uid = 'probe-ci-l-d1';
+    update public.cierre_cuentas set saldo_final = 1385160 where cuenta_uid = 'probe-ci-chk'$$,
+  $$select pg_temp.faltan('2026-10') || ' ' || (pg_temp.calc('2026-10') -> 'cuentas' -> 0 ->> 'anotadas_total')$$, 'nada 300');
+select pg_temp.deshaz('B35 la tarjeta corta el 15: lo de después lleva el día en que el banco lo vio',
+  $$update public.cierre_cuentas set corte = '2026-10-15', saldo_final = -85910 where cuenta_uid = 'probe-ci-visa'$$,
+  $$select string_agg((p ->> 'uid') || '=' || (p ->> 'visto'), ',' order by p ->> 'uid')
+    from jsonb_array_elements(pg_temp.calc('2026-10') -> 'cuentas' -> 1 -> 'partidas') p$$,
+  'probe-ci-g-tar=2026-10-16,probe-ci-p2=2026-10-22');
 select pg_temp.deshaz('B24 una apertura mal puesta en $100',
   $$update public.iglesias set saldo_inicial = 1321590 where nombre = 'probe-ci'$$,
   $$select pg_temp.faltan('2026-10') || ' ' || (pg_temp.calc('2026-10') ->> 'sin_explicar')$$, 'motivo -10000');
@@ -220,8 +238,12 @@ select pg_temp.deshaz('B27 un depósito con su comisión',
     update public.cierre_cuentas set saldo_final = 1385160 where cuenta_uid = 'probe-ci-chk'$$,
   $$select pg_temp.faltan('2026-10') || ' ' || (pg_temp.calc('2026-10') ->> 'total')$$, 'nada 1417625');
 select pg_temp.deshaz('B28 el historial del banco empieza a mitad de mes',
+  $$update public.banco_conexiones set historia_desde = '2026-10-12' where uid = 'probe-ci-con';
+    update public.banco_movimientos set deleted = true where fecha < '2026-10-12' and church_id = (select id from _ch)$$,
+  $$select pg_temp.faltan('2026-10')$$, 'historial,motivo');
+select pg_temp.deshaz('B36 y deja de faltar si las líneas de antes se completaron',
   $$update public.banco_conexiones set historia_desde = '2026-10-12' where uid = 'probe-ci-con'$$,
-  $$select pg_temp.faltan('2026-10')$$, 'historial,historial');
+  $$select pg_temp.faltan('2026-10')$$, 'nada');
 select pg_temp.deshaz('B29 y se puede cerrar con esas cuentas sin conciliar',
   $$update public.banco_conexiones set historia_desde = '2026-10-12' where uid = 'probe-ci-con';
     update public.cierre_cuentas set sin_conciliar = true, saldo_final = case cuenta_uid when 'probe-ci-chk' then 1461960 else -62035 end$$,
@@ -360,6 +382,167 @@ select pg_temp.deshaz('G05 dos meses de golpe tampoco: falta el de en medio',
   $$update public.cierres set periodo = '2026-12', uid = replace(uid, '2026-11', '2026-12') where estado = 'preparando'$$,
   $$select (pg_temp.faltan('2026-12', 2) like '%orden%')::text$$, 'true');
 select pg_temp.mide('G04 la app no llama a la cuenta por dentro', 'administrador', format($$select public.cierre_calculo(%L)$$, pg_temp.k('2026-10')), '42501');
+
+-- ─── H · Del papel (C5) ─────────────────────────────────────────────────────
+-- Un cargo de $45.00 del 3 de noviembre que el banco no manda. Corre con octubre
+-- cerrado y noviembre preparándose en su versión 2.
+insert into public.transactions (uid, church_id, tipo, categoria, fecha, monto, metodo_pago, estado, comprobante_path)
+select 'probe-ci-fee' || n, id, 'gasto', 'varios', '2026-11-05T15:00:00Z', 4500, 'Transfer', 'aprobado', 'x' from _ch, generate_series(1, 3) n;
+create function pg_temp.papel(p_uid text, p_fecha text, p_monto bigint, p_mov text) returns text language sql as $$
+  select format('select public.apuntar_del_papel(%L, ''probe-ci-chk'', %L, %s, %L, ''Service fee'') ->> ''origen''', p_uid, p_fecha, p_monto, p_mov) $$;
+select pg_temp.mide('H01 la secretaria no', 'secretaria', pg_temp.papel('probe-ci-pa', '2026-11-05', -4500, 'probe-ci-fee1'), '42501');
+select pg_temp.mide('H02 de un importe distinto al gasto, no', 'tesorero', pg_temp.papel('probe-ci-pa', '2026-11-05', -4400, 'probe-ci-fee1'), '23503');
+select pg_temp.mide('H03 un gasto como si entrara, no', 'tesorero', pg_temp.papel('probe-ci-pa', '2026-11-05', 4500, 'probe-ci-fee1'), '23514');
+select pg_temp.mide('H04 en un estado de cuenta cerrado, no', 'tesorero', pg_temp.papel('probe-ci-pa', '2026-10-30', -4500, 'probe-ci-fee1'), '42501');
+select pg_temp.mide('H05 bien, sí', 'tesorero', pg_temp.papel('probe-ci-pa', '2026-11-05', -4500, 'probe-ci-fee1'), 'papel');
+select pg_temp.mide('H06 repetirla devuelve la misma', 'tesorero', pg_temp.papel('probe-ci-pa', '2026-11-05', -4500, 'probe-ci-fee1'), 'papel');
+select pg_temp.anota('H07 y hay una sola, con su pareja', (select count(*) || ' ' || min(emparejado_uid) from public.banco_movimientos
+  where origen = 'papel' and church_id = (select id from _ch)), '1 probe-ci-fee1');
+select pg_temp.deshaz('H08 cuenta en las salidas y explica el papel',
+  $$update public.transactions set deleted = true where uid in ('probe-ci-fee2', 'probe-ci-fee3');
+    update public.cierre_cuentas set saldo_final = 1491960 where cierre_uid = pg_temp.k('2026-11', 2) and cuenta_uid = 'probe-ci-chk'$$,
+  $$select pg_temp.faltan('2026-11', 2) || ' ' || (pg_temp.calc('2026-11', 2) ->> 'sin_explicar')$$, 'nada 0');
+select pg_temp.mide('H09 la app sigue sin poder insertar líneas', 'administrador', format(
+  $$insert into public.banco_movimientos (uid, church_id, cuenta_uid, fecha, monto, origen) values ('probe-ci-x', %L, 'probe-ci-chk', '2026-11-05', 1, 'papel')$$, (select id from _ch)), '42501');
+
+-- Plaid la manda dos días después, y con otra fecha.
+create function pg_temp.plaid(p_id text, p_fecha date, p_monto bigint, p_nombre text) returns void language sql as $$
+  insert into public.banco_movimientos (church_id, cuenta_uid, plaid_transaction_id, fecha, monto, nombre, deleted)
+  select id, 'probe-ci-chk', p_id, p_fecha, p_monto, p_nombre, false from _ch
+  on conflict (plaid_transaction_id) do update set fecha = excluded.fecha, monto = excluded.monto, nombre = excluded.nombre, deleted = false $$;
+select pg_temp.plaid('pl-fee', '2026-11-07', -4500, 'SERVICE CHARGE');
+select pg_temp.anota('H10 si el banco la manda, se junta', (select (public.banco_emparejar(id) is not null)::text from _ch), 'true');
+select pg_temp.anota('H11 queda la del papel, con su fecha y su pareja', (select string_agg(uid || ' ' || origen || ' ' || fecha || ' ' || nombre || ' ' || emparejado_uid, ',')
+  from public.banco_movimientos where monto = -4500 and not deleted and church_id = (select id from _ch)),
+  'probe-ci-pa banco 2026-11-05 SERVICE CHARGE probe-ci-fee1');
+select pg_temp.plaid('pl-fee', '2026-11-08', -4500, 'SERVICE CHARGE 2');
+select pg_temp.anota('H12 y lo siguiente que mande Plaid cae en ella', (select string_agg(uid || ' ' || fecha || ' ' || nombre, ',')
+  from public.banco_movimientos where monto = -4500 and not deleted and church_id = (select id from _ch)), 'probe-ci-pa 2026-11-05 SERVICE CHARGE 2');
+select pg_temp.mide('H13 ya confirmada, no se quita', 'tesorero', $$select public.quitar_del_papel('probe-ci-pa')$$, 'P0002');
+
+-- Una igual que el banco sí mandó y está suelta: esa es la que se empareja.
+select pg_temp.plaid('pl-fee2', '2026-11-20', -4500, 'SERVICE CHARGE');
+select pg_temp.mide('H14 el banco ya la mandó: no se escribe otra', 'tesorero', pg_temp.papel('probe-ci-pb', '2026-11-18', -4500, 'probe-ci-fee2'), '23505');
+select pg_temp.mide('H15 a más de cinco días es otra', 'tesorero', pg_temp.papel('probe-ci-pb', '2026-11-26', -4500, 'probe-ci-fee2'), 'papel');
+select pg_temp.anota('H16 y no se juntan', (select public.banco_juntar_papel(id)::text from _ch), '0');
+select pg_temp.mide('H17 se quita, y el gasto queda suelto', 'tesorero', $$select public.quitar_del_papel('probe-ci-pb')$$, '');
+select pg_temp.anota('H18 quitada', (select deleted::text || coalesce(emparejado_uid, ' sin pareja') from public.banco_movimientos where uid = 'probe-ci-pb'), 'true sin pareja');
+select pg_temp.deshaz('H19 una igual que ya estaba antes del papel es otro cargo',
+  $$insert into public.banco_movimientos (uid, church_id, cuenta_uid, origen, fecha, fecha_papel, monto, emparejado_tipo, emparejado_uid, emparejado_por)
+    select 'probe-ci-pc', id, 'probe-ci-chk', 'papel', '2026-11-21', '2026-11-21', -4500, 'movimiento', 'probe-ci-fee3', 'T' from _ch;
+    update public.banco_movimientos set created_at = created_at - interval '1 day' where plaid_transaction_id = 'pl-fee2'$$,
+  $$select public.banco_juntar_papel(id)::text from _ch$$, '0');
+
+-- ─── I · La caja se cuenta hoy (C6) ─────────────────────────────────────────
+-- El ejemplo del diseño: $180.00 al 31 de octubre, entran $310.00 y hoy hay $490.00.
+-- Se reabre octubre dentro de cada caso para que haya algo que contar.
+create function pg_temp.contar(p_centavos bigint, p_cuando timestamptz) returns void language sql as $$
+  update public.cierres set estado = 'reabierto' where uid = pg_temp.k('2026-10');
+  delete from public.cierres where periodo = '2026-11';
+  insert into public.transactions (uid, church_id, tipo, categoria, fecha, monto, metodo_pago, estado)
+  select 'probe-ci-e1', id, 'ingreso', 'varios', '2026-11-04T16:00:00Z', 40000, 'Efectivo', 'aprobado' from _ch
+  union all select 'probe-ci-e2', id, 'gasto', 'varios', '2026-11-05T16:00:00Z', 9000, 'Efectivo', 'aprobado' from _ch
+  union all select 'probe-ci-e3', id, 'ingreso', 'varios', '2026-11-09T16:00:00Z', 7700, 'Efectivo', 'aprobado' from _ch;
+  insert into public.cierres (uid, church_id, periodo, version, efectivo_contado, efectivo_contado_en)
+  select pg_temp.k('2026-10', 2), id, '2026-10', 2, p_centavos, p_cuando from _ch;
+$$;
+select pg_temp.deshaz('I01 hoy hay $490, y al 31 de octubre había $180', $$select pg_temp.contar(49000, '2026-11-05T20:00:00Z')$$,
+  $$select (c ->> 'desde_entonces') || ' ' || (c ->> 'al_terminar') || ' ' || (c ->> 'contado_dia') from (select pg_temp.calc('2026-10', 2) -> 'caja' as c) x$$, '31000 18000 2026-11-05');
+select pg_temp.deshaz('I02 lo apuntado después de contar no mueve el conteo', $$select pg_temp.contar(49000, '2026-11-05T20:00:00Z');
+    insert into public.transactions (uid, church_id, tipo, categoria, fecha, monto, metodo_pago, estado)
+    select 'probe-ci-e4', id, 'ingreso', 'varios', '2026-11-05T22:00:00Z', 10000, 'Efectivo', 'aprobado' from _ch;
+    update public.cierres set nota = 'x' where uid = pg_temp.k('2026-10', 2)$$,
+  $$select pg_temp.calc('2026-10', 2) -> 'caja' ->> 'al_terminar'$$, '18000');
+select pg_temp.deshaz('I03 contar otra vez sí lo cuenta', $$select pg_temp.contar(49000, '2026-11-05T20:00:00Z');
+    insert into public.transactions (uid, church_id, tipo, categoria, fecha, monto, metodo_pago, estado)
+    select 'probe-ci-e4', id, 'ingreso', 'varios', '2026-11-05T22:00:00Z', 10000, 'Efectivo', 'aprobado' from _ch;
+    update public.cierres set efectivo_contado = 59000, efectivo_contado_en = '2026-11-05T23:00:00Z' where uid = pg_temp.k('2026-10', 2)$$,
+  $$select pg_temp.calc('2026-10', 2) -> 'caja' ->> 'al_terminar'$$, '18000');
+select pg_temp.deshaz('I04 sin día, se contó el último del mes', $$select pg_temp.contar(18000, null)$$,
+  $$select (c ->> 'desde_entonces') || ' ' || (c ->> 'al_terminar') from (select pg_temp.calc('2026-10', 2) -> 'caja' as c) x$$, '0 18000');
+select pg_temp.deshaz('I05 el mes siguiente se encadena con lo que había al terminar',
+  -- Contar pone `efectivo_desde` a lo suyo: aquí se escribe después.
+  $$update public.cierres set efectivo_contado = 49000 where uid = pg_temp.k('2026-10');
+    update public.cierres set efectivo_desde = 31000 where uid = pg_temp.k('2026-10')$$,
+  $$select pg_temp.calc('2026-11', 2) -> 'caja' ->> 'esperado'$$, '18000');
+select pg_temp.mide('I06 la app no escribe lo que entró desde entonces', 'tesorero', $$update public.cierres set efectivo_desde = 1$$, '42501');
+
+-- ─── J · El banco cambia un mes cerrado (C15) ───────────────────────────────
+select pg_temp.anota('J01 nada ha cambiado', (select pg_temp.como('tesorero', 'select count(*) from public.cierres_con_cambios()')), '0');
+update public.banco_movimientos set monto = -105810 where uid = 'probe-ci-l-luz';
+create function pg_temp.cambios() returns text language sql as $$
+  select pg_temp.como('tesorero', 'select periodo || '' '' || (select string_agg((x ->> ''linea'') || '' '' || coalesce(x ->> ''antes'', ''-'') || '' '' || coalesce(x ->> ''ahora'', ''-''), '','') from jsonb_array_elements(cambios) x) from public.cierres_con_cambios()') $$;
+select pg_temp.anota('J02 corrige una línea de octubre', pg_temp.cambios(), '2026-10 probe-ci-l-luz -105630 -105810');
+select pg_temp.anota('J03 la secretaria no lo ve', pg_temp.como('secretaria', 'select count(*) from public.cierres_con_cambios()'), '0');
+select pg_temp.anota('J04 noviembre sigue contando octubre con lo de entonces', pg_temp.calc('2026-11', 2) -> 'cuentas' -> 0 ->> 'anotadas_total', '0');
+select pg_temp.mide('J05 anotar lo que no se vio', 'tesorero', format('select public.anotar_cambios(%L, ''otra'')', pg_temp.k('2026-10')), '40001');
+select pg_temp.mide('J06 dejarlo anotado', 'tesorero', format(
+  'select jsonb_array_length(public.anotar_cambios(%L, (select huella from public.cierres_con_cambios())) -> ''cambios_anotados'')', pg_temp.k('2026-10')), '1');
+select pg_temp.anota('J07 ya no avisa', pg_temp.cambios(), 'null');
+select pg_temp.anota('J08 y las cifras del cierre no se movieron', (select resumen ->> 'total' from public.cierres where uid = pg_temp.k('2026-10')), '1417925');
+update public.banco_movimientos set monto = -105900 where uid = 'probe-ci-l-luz';
+select pg_temp.anota('J09 si vuelve a cambiar, avisa desde lo anotado', pg_temp.cambios(), '2026-10 probe-ci-l-luz -105810 -105900');
+select pg_temp.deshaz('J10 una línea quitada', $$update public.banco_movimientos set monto = -105810 where uid = 'probe-ci-l-luz'; update public.banco_movimientos set deleted = true where uid = 'probe-ci-l-tar'$$,
+  'select pg_temp.cambios()', '2026-10 probe-ci-l-tar -62035 -');
+update public.banco_movimientos set monto = -105630 where uid = 'probe-ci-l-luz';
+select pg_temp.deshaz('J11 el banco le cambia la fecha a noviembre: no se cuenta dos veces',
+  $$update public.banco_movimientos set fecha = '2026-11-02' where uid = 'probe-ci-l-luz'$$,
+  $$select (pg_temp.calc('2026-11', 2) -> 'cuentas' -> 0 -> 'lineas' ? 'probe-ci-l-luz')::text$$, 'false');
+select pg_temp.plaid('pl-tarde', '2026-10-31', -1100, 'LLEGA TARDE');
+select pg_temp.anota('J12 una de octubre que llega tarde entra en noviembre',
+  (select (pg_temp.calc('2026-11', 2) -> 'cuentas' -> 0 -> 'lineas' ? uid)::text from public.banco_movimientos where plaid_transaction_id = 'pl-tarde'), 'true');
+select pg_temp.mide('J13 y se puede apuntar', 'tesorero', $$update public.banco_movimientos set ignorado = true where plaid_transaction_id = 'pl-tarde'$$, 'ok');
+select pg_temp.mide('J14 la de la foto, no', 'tesorero', $$update public.banco_movimientos set emparejado_tipo = null, emparejado_uid = null where uid = 'probe-ci-l-luz'$$, '42501');
+
+-- ─── K · Una diferencia anotada se arrastra y se corrige ────────────────────
+-- $500 en Tamio, $497 en el banco, en octubre y ya cerrado.
+create function pg_temp.con_tres_dolares() returns void language sql as $$
+  update public.banco_movimientos set monto = 499700 where uid = 'probe-ci-l-d1';
+  update public.cierres set resumen = jsonb_set(resumen, '{cuentas,0,lineas,probe-ci-l-d1}', '499700') where uid = pg_temp.k('2026-10') $$;
+select pg_temp.deshaz('K01 noviembre la trae de octubre', 'select pg_temp.con_tres_dolares()',
+  $$select pg_temp.calc('2026-11', 2) -> 'cuentas' -> 0 ->> 'anotadas_total'$$, '300');
+select pg_temp.deshaz('K02 y se apunta como gasto en noviembre sin reabrir octubre', $$select pg_temp.con_tres_dolares();
+    insert into public.transactions (uid, church_id, tipo, categoria, fecha, monto, metodo_pago, estado, comprobante_path)
+    select 'probe-ci-com3', id, 'gasto', 'varios', '2026-11-10T16:00:00Z', 300, 'Transfer', 'aprobado', 'x' from _ch;
+    select pg_temp.como('tesorero', 'update public.banco_movimientos set comision_uid = ''probe-ci-com3'' where uid = ''probe-ci-l-d1''')$$,
+  $$select (select comision_uid from public.banco_movimientos where uid = 'probe-ci-l-d1')
+    || ' ' || (pg_temp.calc('2026-11', 2) -> 'cuentas' -> 0 ->> 'anotadas_total')$$, 'probe-ci-com3 0');
+select pg_temp.deshaz('K03 con un gasto de octubre, no', 'select pg_temp.con_tres_dolares()',
+  $$select pg_temp.como('tesorero', 'update public.banco_movimientos set comision_uid = ''probe-ci-g1047'' where uid = ''probe-ci-l-d1''')$$, '42501');
+
+-- ─── L · Quien iba a firmar pierde el acceso (C9) ───────────────────────────
+create function pg_temp.espera_firma() returns void language sql as $$
+  update public.cierres set estado = 'por_firmar', firmado_por = null, firmado_por_id = null, firmado_en = null where uid = pg_temp.k('2026-10') $$;
+create function pg_temp.asi() returns text language sql as $$
+  select c.estado || ' ' || c.una_firma || ' ' || (select count(*) from public.registro r where r.church_id = c.church_id and r.tipo = 'mesUnaFirma')
+  from public.cierres c where c.uid = pg_temp.k('2026-10') $$;
+select pg_temp.deshaz('L01 pasa a secretaria y no queda nadie: se cierra solo',
+  $$select pg_temp.espera_firma(); update public.perfiles set rol = 'secretaria' where id = (select uid from _quien where rol = 'administrador')$$,
+  'select pg_temp.asi()', 'cerrado true 1');
+select pg_temp.deshaz('L02 borra su cuenta',
+  $$select pg_temp.espera_firma(); delete from public.perfiles where id = (select uid from _quien where rol = 'administrador')$$,
+  'select pg_temp.asi()', 'cerrado true 1');
+select pg_temp.deshaz('L03 se va, pero queda otra persona: le toca a ella',
+  $$select pg_temp.espera_firma(); update public.perfiles set rol = 'administrador' where id = (select uid from _quien where rol = 'secretaria');
+    update public.perfiles set church_id = null where id = (select uid from _quien where rol = 'administrador')$$,
+  'select pg_temp.asi()', 'por_firmar false 0');
+select pg_temp.deshaz('L04 se va la secretaria: no cambia nada',
+  $$select pg_temp.espera_firma(); delete from public.perfiles where id = (select uid from _quien where rol = 'secretaria')$$,
+  'select pg_temp.asi()', 'por_firmar false 0');
+select pg_temp.deshaz('L05 cambia de administrador a tesorero: sigue pudiendo firmar',
+  $$select pg_temp.espera_firma(); update public.perfiles set rol = 'tesorero' where id = (select uid from _quien where rol = 'administrador')$$,
+  'select pg_temp.asi()', 'por_firmar false 0');
+select pg_temp.deshaz('L06 borrar la iglesia entera sigue funcionando',
+  $$select pg_temp.espera_firma(); delete from public.perfiles where church_id = (select id from _ch);
+    delete from public.iglesias where id = (select id from _ch)$$,
+  $$select count(*)::text from public.cierres where uid = pg_temp.k('2026-10')$$, '0');
+-- Los tipos del Registro (C19).
+select pg_temp.deshaz('L07 cerrar otra vez después de reabrir es otro suceso',
+  $$update public.transactions set deleted = true where uid like 'probe-ci-fee%';
+    update public.banco_movimientos set deleted = true, emparejado_tipo = null, emparejado_uid = null where monto = -4500 or plaid_transaction_id = 'pl-tarde';
+    select pg_temp.como('tesorero', format('select public.cerrar_mes(%L, %L)', pg_temp.k('2026-11', 2), pg_temp.calc('2026-11', 2) ->> 'huella'))$$,
+  $$select r.tipo || ' ' || (r.datos::jsonb ->> 'total') from public.registro r where r.church_id = (select id from _ch)
+     and r.datos::jsonb ->> 'periodo' = '2026-11' and r.datos::jsonb ->> 'version' = '2'$$, 'mesVueltoACerrar 1417425');
 
 select orden, caso, resultado, esperado,
        case when resultado = esperado then 'ok' else '### REVISAR' end as veredicto
