@@ -17,7 +17,36 @@ sigamos».
 > **Resumen corto del chat del 2 y 3-nov:** `docs/RESUMEN-CHAT-2-AL-3-NOV.md`. Del 22 al 25-oct:
 > `docs/RESUMEN-CHAT-22-AL-25-OCT.md`.
 >
-> **23-dic: «Crear cuenta» desde la app y la 1.3.0 en TestFlight. EMPEZAR POR AQUÍ.**
+> **23-dic, tarde: cheques y depósitos, Depósitos del Mac y el cierre de mes. EMPEZAR POR AQUÍ.**
+>
+> **El build que vale es la 1.3.0 (2026122302)**, iOS y Mac, SUBIDA a TestFlight desde `bc8fdaf` sin
+> enviar a revisión; sustituye a la 2026122301 del recuadro de abajo. **Siguiente build > 2026122302.**
+>
+> **1. El cheque contado dos veces** (`bc8fdaf`, va en ese build). Un cheque metido en un corte sumaba en
+> «Según Tamio» por su cuenta y otra vez dentro del depósito, y el corte perdía el enlace con su depósito
+> al sincronizar. Pruebas: `pruebas/ChequeEnSuDepositoTests.swift` (8) y
+> `supabase/pruebas/cheque_en_su_deposito.sql` (8). Comprobado contra el servidor con la «Iglesia de
+> prueba» y visto en Reportes del Mac; en iPhone y iPad no se vio en pantalla. La migración
+> `20261223c_el_cheque_va_en_su_deposito.sql` está APLICADA (la pegó Iván el 24-dic): en esa iglesia repuso
+> 5 de los 7 enlaces perdidos y el Mac los bajó; los otros 2 no tienen depósito que coincida.
+>
+> **2. Depósitos del Mac solo enseñaba lo pendiente** (`24918f2`). Ya salen también los depositados; el
+> importe es efectivo y cheques, como en el iPhone. Visto en el Mac. **NO va en la 2026122302: hace falta
+> otro build del Mac antes de enviarlo a revisión.** Sin tocar, vistos ahí: las filas ponen el día sin el
+> mes (es de diseño), «Folios 100–99» por ordenar como texto, y la etiqueta de estado casi no se lee en la
+> fila elegida.
+>
+> **3. El cierre formal del mes** (función nueva, NO va en la 1.3.0). Las pantallas C1–C23 están pedidas en
+> `docs/ENCARGO-CIERRE-DE-MES.md` y se espera el handoff de Iván: no inventarlas. El servidor está escrito y
+> probado solo en local (`supabase/migrations/20261223b_el_cierre_de_mes.sql`, 101 de 101 en
+> `supabase/pruebas/cierre_de_mes.sql`) y **SIN APLICAR**. La cuenta del cierre la hace solo el servidor
+> (`cierre_ver`); no se repite en Swift.
+>
+> **Siguiente, en orden.** (a) Iván prueba la 2026122302 (la lista de abajo, más un depósito con cheque en
+> el iPhone). (b) Arreglar lo que salga y subir otro build, al menos del Mac. (c) Ficha,
+> nota al revisor y envío, como dice el recuadro de abajo. (d) El cierre de mes cuando llegue el handoff.
+>
+> **23-dic, mañana: «Crear cuenta» desde la app y la 1.3.0 en TestFlight.**
 >
 > **Qué es.** Una persona nueva crea su cuenta en el iPhone, el iPad o el Mac (nombre, iglesia, correo,
 > contraseña), pone el código de 6 dígitos del correo, queda de administradora de su iglesia nueva, la
@@ -26,14 +55,14 @@ sigamos».
 > `SesionSupabase.swift`, `SuscripcionApple.swift` y `TamioMac/AccesoMac.swift`.
 >
 > **Dónde está.**
-> - `mac-target`: el código está en `3c03b89`, EMPUJADO; encima solo va esta nota.
+> - `mac-target`: el código está en `3c03b89`, EMPUJADO; lo de la tarde va encima.
 > - Supabase: migración `20261223_…` APLICADA (`supabase/pruebas/alta_desde_la_app.sql`, 11 de 11);
 >   «Confirm email» encendido, código de 6 dígitos, plantilla y asunto en español/inglés.
 > - Web: términos, reembolsos, suscripción y privacidad con el cobro de Apple, PUBLICADAS
 >   (Tamio-app `pages` `be68281`).
-> - **1.3.0 (2026122301) de iOS y Mac SUBIDA a TestFlight**, sin enviar a revisión. En la tienda sigue la
+> - **1.3.0 (2026122301) de iOS y Mac SUBIDA a TestFlight** (ya sustituida por la 2026122302), sin enviar a revisión. En la tienda sigue la
 >   1.2.0 (17-nov). Paquetes en `~/Desktop/Tamio-ipa/testflight-2026122301` y
->   `~/Desktop/Tamio-mac/testflight-2026122301`. **Siguiente build > 2026122301.**
+>   `~/Desktop/Tamio-mac/testflight-2026122301`. Siguiente build: ver arriba.
 >
 > **Visto.** Un alta real en el simulador del iPhone contra el servidor de verdad: dejarla a medias,
 > retomarla, código, ciudad, hoja de suscripción, «Ahora no» y reabrir. La cuenta y la iglesia de esa
