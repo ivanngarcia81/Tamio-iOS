@@ -223,6 +223,33 @@ struct NuevoMovimientoView: View {
     /// dinero que lo hacía bien.
     private var guardadoHabilitado: Bool { faltan.isEmpty }
 
+    /// **C13: el día es de un mes cerrado.** Se dice al elegirlo y Guardar se
+    /// apaga; aquí sí, porque el porqué está a la vista, debajo de la fecha.
+    @State private var candado = CandadoDeMeses.compartido
+    private var fechaCerrada: Bool { candado.bloqueado(fecha) }
+
+    @ViewBuilder
+    private var avisoFecha: some View {
+        if fechaCerrada {
+            Section {
+                if desdeBanco == nil {
+                    AvisoFechaCerrada(fecha: $fecha, que: tipo == .gasto ? L.t("Un gasto", "An expense") : L.t("Un ingreso", "Income"))
+                } else {
+                    let dia = FechasCierre.largo(FechasCierre.clave(fecha))
+                    AvisoMesCerrado(periodo: CandadoDeMeses.periodo(fecha),
+                                    texto: L.t("Esta línea del banco es del \(dia).", "This bank line is from \(dia)."),
+                                    boton: tipo == .gasto
+                                        ? L.t("Crear el gasto el \(candado.diaAbiertoLegible)", "Create the expense on \(candado.diaAbiertoLegible)")
+                                        : L.t("Crear el ingreso el \(candado.diaAbiertoLegible)", "Create the income on \(candado.diaAbiertoLegible)")) {
+                        if let d = candado.primerDiaAbierto { fecha = d }
+                        if guardadoHabilitado { guardar() } else { avisarDeLoQueFalta() }
+                    }
+                }
+            }
+            .filaSuelta()
+        }
+    }
+
     /// **Lo que falta, con el nombre que se ve en la pantalla.**
     ///
     /// Antes esto era una sola condición de tres partes y el botón solo se
@@ -290,7 +317,10 @@ struct NuevoMovimientoView: View {
                 // son 60 pt de aire al final del formulario, que no se ven sin
                 // desplazar hasta el fondo.
                 Form {
+                    // Desde el banco la fecha ya viene mal: el aviso, lo primero.
+                    if desdeBanco != nil { avisoFecha }
                     seccionDetalle
+                    if desdeBanco == nil { avisoFecha }
                     if tipo == .ingreso { seccionAportante }
                     if tipo == .gasto   { seccionBeneficiario }
                     seccionMas
@@ -353,6 +383,7 @@ struct NuevoMovimientoView: View {
                     }
                     .fontWeight(.semibold)
                     .tint(Paleta.brand)
+                    .disabled(fechaCerrada)
                 }
             }
             .elegirComprobante(isPresented: $mostrarImportador) { resultado in
@@ -401,10 +432,13 @@ struct NuevoMovimientoView: View {
             }
             DatePicker(selection: $fecha, displayedComponents: .date) {
                 HStack(spacing: 6) {
-                    Text(L.t("Fecha", "Date"))
+                    Text(L.t("Fecha", "Date")).foregroundStyle(fechaCerrada ? Paleta.aviso : .primary)
                     if desdeBanco != nil { insigniaBanco }
                 }
             }
+            // Sin esto, al cerrar el calendario volvía el teclado del importe
+            // justo encima del aviso de que ese mes está cerrado.
+            .simultaneousGesture(TapGesture().onEnded { importeEnfocado = false })
             Picker(L.t("Método de pago", "Payment method"), selection: $metodo) {
                 ForEach(metodos, id: \.self) { Text($0).tag($0) }
             }
@@ -549,8 +583,9 @@ struct NuevoMovimientoView: View {
             } label: {
                 Text(L.t("Guardar y agregar otro", "Save and add another"))
                     .frame(maxWidth: .infinity)
-                    .foregroundStyle(Paleta.brand)
+                    .foregroundStyle(fechaCerrada ? .secondary : Paleta.brand)
             }
+            .disabled(fechaCerrada)
         }
     }
 

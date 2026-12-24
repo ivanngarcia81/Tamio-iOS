@@ -638,6 +638,9 @@ struct ArmadoHoja {
                              marca: marca, conPie: true, disponible: disponible)
     }
 
+    /// Las páginas sin pie ni márgenes, para la hoja que pone los suyos.
+    func paginas(de alto: CGFloat) -> [[BloqueHoja]] { llenar(alto) }
+
     private func llenar(_ disponible: CGFloat) -> [[BloqueHoja]] {
         func alto(_ p: [BloqueHoja]) -> CGFloat {
             p.enumerated().reduce(0) { $0 + $1.element.alto + ($1.offset == 0 ? 0 : $1.element.margen) }
@@ -851,6 +854,10 @@ struct SaldosFondoHojaPDF: HojaPaginadaPDF {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L.t("Saldos por fondo", "Fund balances")).font(.system(.title, design: .serif).weight(.bold))
                 Text(r.periodo).font(.headline).foregroundStyle(.secondary)
+                // C16. El del año junta meses cerrados y abiertos: sin línea.
+                if !r.anual, let l = CandadoDeMeses.compartido.linea(CandadoDeMeses.periodo(r.desde)) {
+                    Text(l.texto).font(.subheadline.weight(.semibold))
+                }
                 if !iglesia.membrete.isEmpty {
                     Text(iglesia.membrete).font(.subheadline).foregroundStyle(.secondary)
                 }

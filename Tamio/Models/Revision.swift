@@ -20,7 +20,13 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
     /// Una categoría de gasto que se pasó del presupuesto en un mes (P8,
     /// decisión 3.c). Solo para enterarse: «Enterado» lo archiva.
     case presupuesto
+    /// Los tres del cierre de mes (C14, C15 y C17): falta la segunda firma, algo
+    /// anotado sin conexión llegó con el mes cerrado, y el banco cambió una
+    /// línea que ya se contó.
+    case firmaCierre, noEntro, bancoCambio
     var id: String { rawValue }
+
+    var esDelCierre: Bool { [.firmaCierre, .noEntro, .bancoCambio].contains(self) }
 
     var etiqueta: String {
         switch self {
@@ -33,6 +39,9 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .archivado: return L.t("Miembro archivado", "Archived member")
         case .fondoNegativo: return L.t("Fondo restringido en negativo", "Restricted fund below zero")
         case .presupuesto: return L.t("Se pasó del presupuesto", "Over budget")
+        case .firmaCierre: return L.t("Falta la segunda firma", "Second signature missing")
+        case .noEntro: return L.t("No entró: mes cerrado", "Didn’t go in: month closed")
+        case .bancoCambio: return L.t("El banco cambió un mes cerrado", "The bank changed a closed month")
         }
     }
 
@@ -47,6 +56,9 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .archivado:         return L.t("Archivado", "Archived")
         case .fondoNegativo:     return L.t("Fondo en negativo", "Fund below zero")
         case .presupuesto:       return L.t("Presupuesto", "Budget")
+        case .firmaCierre:       return L.t("Firmar", "Sign")
+        case .noEntro:           return L.t("Elegir fecha", "Pick a date")
+        case .bancoCambio:       return L.t("Ver", "View")
         }
     }
 
@@ -60,6 +72,9 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .archivado: return "A"
         case .fondoNegativo: return "$"
         case .presupuesto: return "P"
+        case .firmaCierre: return "F"
+        case .noEntro: return "!"
+        case .bancoCambio: return "B"
         }
     }
 
@@ -97,6 +112,15 @@ enum RevisionTipo: String, CaseIterable, Identifiable {
         case .presupuesto:
             return uno ? L.t("1 se pasó del presupuesto", "1 over budget")
                        : L.t("\(n) se pasaron del presupuesto", "\(n) over budget")
+        case .firmaCierre:
+            return uno ? L.t("1 cierre sin la segunda firma", "1 close missing its second signature")
+                       : L.t("\(n) cierres sin la segunda firma", "\(n) closes missing their second signature")
+        case .noEntro:
+            return uno ? L.t("1 no entró por el mes cerrado", "1 didn’t go in: month closed")
+                       : L.t("\(n) no entraron por el mes cerrado", "\(n) didn’t go in: month closed")
+        case .bancoCambio:
+            return uno ? L.t("1 mes cerrado que el banco cambió", "1 closed month the bank changed")
+                       : L.t("\(n) meses cerrados que el banco cambió", "\(n) closed months the bank changed")
         }
     }
 
@@ -141,6 +165,12 @@ enum AccionKind: Equatable {
     case verPresupuesto
     /// P8: «Enterado» archiva el aviso.
     case enterado
+    /// C15 y C17: abre el mes, donde se firma o se deja anotado.
+    case verCierre
+    /// C14: entra con el primer día del mes abierto más antiguo.
+    case usarDiaAbierto
+    /// C14: se descarta, con apunte en el Registro.
+    case descartar
 }
 
 /// Un botón de acción del detalle ("Aprobar", "Editar", "Adjuntar comprobante"…).
@@ -216,6 +246,10 @@ struct Revision: Identifiable {
     /// El aviso de presupuesto (P8): el mes `"YYYY-MM"` y la categoría.
     var presupuestoMes: String? = nil
     var presupuestoCategoria: String? = nil
+    /// Los del cierre: su mes, la cifra de la fila y, en C14, lo que no entró.
+    var cierrePeriodo: String? = nil
+    var cifra: Centavos? = nil
+    var noEntro: NoEntro? = nil
 
     var editable: Bool { editImporte != nil }
 }
@@ -258,6 +292,7 @@ extension Revision: Equatable {
             && l.toastResuelto == r.toastResuelto
             && l.fondoId == r.fondoId && l.faltante == r.faltante && l.movimientoId == r.movimientoId
             && l.presupuestoMes == r.presupuestoMes && l.presupuestoCategoria == r.presupuestoCategoria
+            && l.cierrePeriodo == r.cierrePeriodo && l.cifra == r.cifra && l.noEntro == r.noEntro
     }
 }
 

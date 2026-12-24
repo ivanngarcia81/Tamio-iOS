@@ -622,6 +622,8 @@ private struct SeccionIglesia: View {
     /// mientras el teléfono decía "Iglesia Nueva Vida" y el PDF, otra cosa.
     @State private var cfg = ConfiguracionIglesiaViewModel.compartido
     @State private var aperturaTexto = ""
+    /// C12f: con meses cerrados, ni el saldo de apertura ni la moneda se mueven.
+    @State private var candado = CandadoDeMeses.compartido
 
     var body: some View {
         ScrollView {
@@ -672,6 +674,7 @@ private struct SeccionIglesia: View {
                             }
                         }
                         .labelsHidden()
+                        .disabled(candado.ultimo != nil)
                     }
                     .padding(.horizontal, Esp.pantalla)
                     .padding(.vertical, 12)
@@ -686,10 +689,14 @@ private struct SeccionIglesia: View {
                         TextField("0.00", text: $aperturaTexto)
                             .font(.escalada(16, relativeTo: .body))
                             .onSubmit { fijarApertura() }
+                            .foregroundStyle(candado.ultimo == nil ? .primary : .secondary)
+                            .disabled(candado.ultimo != nil)
                     }
                     .padding(.horizontal, Esp.pantalla)
                     .padding(.vertical, 12)
                 }
+
+                if candado.ultimo != nil { FranjaApertura() }
 
                 // Se dice para qué NO sirve todavía: "saldo en caja" en Tamio
                 // es el efectivo sin depositar, y sumarle una apertura
@@ -724,6 +731,7 @@ private struct SeccionIglesia: View {
     /// entiende, se deja lo anterior: un cero silencioso en una cifra de dinero
     /// es peor que no aceptar el texto.
     private func fijarApertura() {
+        guard candado.ultimo == nil else { return }
         let limpio = aperturaTexto.trimmingCharacters(in: .whitespaces)
         if limpio.isEmpty {
             cfg.config.saldoInicial = 0
@@ -2160,6 +2168,8 @@ struct FichaFondoIOS: View {
     @State private var eligiendo = false
     @State private var error: String?
     @State private var preguntandoBorrar = false
+    /// C12f: la apertura de un fondo sale del General y mueve todos los meses.
+    @State private var candado = CandadoDeMeses.compartido
 
     private var nuevo: Bool { original == nil }
     private var usos: Int { original.map { vm.usos[$0.id] ?? 0 } ?? 0 }
@@ -2191,11 +2201,14 @@ struct FichaFondoIOS: View {
                         TextField("$0.00", text: $apertura)
                             .multilineTextAlignment(.trailing)
                             .keyboardType(.decimalPad)
+                            .foregroundStyle(candado.ultimo == nil ? .primary : .secondary)
                     }
+                    .disabled(candado.ultimo != nil)
                 } footer: {
                     Text(L.t("Lo que este fondo ya tenía antes de usar Tamio. Se descuenta del Fondo general.",
                              "What this fund already had before using Tamio. It’s taken from the general fund."))
                 }
+                if candado.ultimo != nil { Section { FranjaApertura().filaSuelta() } }
             } else {
                 Section {
                     LabeledContent(L.t("Nombre", "Name"), value: nombre)
@@ -2225,6 +2238,7 @@ struct FichaFondoIOS: View {
                 Section {
                     if usos == 0 {
                         Button(L.t("Borrar fondo", "Delete fund"), role: .destructive) { preguntandoBorrar = true }
+                            .disabled(candado.ultimo != nil && original.saldoInicial != 0)
                     } else if original.activo {
                         Button { archivar(true) } label: {
                             Label(L.t("Archivar fondo", "Archive fund"), systemImage: "archivebox")
@@ -2828,6 +2842,7 @@ struct HojaExportarQBIOS: View {
     @Environment(\.dismiss) private var cerrar
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     @State private var vm = QuickBooksViewModel.compartido
+    @State private var candado = CandadoDeMeses.compartido
     @State private var desde = ""
     @State private var hasta = ""
     @State private var forma: FormaExportacion = .resumen
@@ -2942,6 +2957,7 @@ struct HojaExportarQBIOS: View {
                     }
                 } header: { Text(L.t("Va en el archivo", "Goes in the file")).textCase(nil) }
                 avisos(v)
+                avisoSinCerrar
                 Section {
                     Button { Task { await exportarYCompartir(v) } } label: {
                         Label(v.antes.isEmpty ? L.t("Exportar y compartir", "Export and share")
@@ -2957,6 +2973,29 @@ struct HojaExportarQBIOS: View {
             }
         }
         .listStyle(.insetGrouped)
+    }
+
+    /// C16c: a partir del primer cierre, los meses del periodo que siguen
+    /// abiertos. Tampoco impide.
+    @ViewBuilder
+    private var avisoSinCerrar: some View {
+        let abiertos = vm.meses.filter { $0 >= min(desde, hasta) && $0 <= max(desde, hasta) && candado.linea($0)?.cerrado == false }.sorted()
+        if let p = abiertos.first {
+            Section {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(abiertos.count == 1 ? L.t("\(FechasCierre.Mes(p)) no está cerrado", "\(FechasCierre.Mes(p)) isn’t closed")
+                             : L.t("\(abiertos.count) meses no están cerrados", "\(abiertos.count) months aren’t closed"))
+                            .fontWeight(.semibold).foregroundStyle(Paleta.aviso)
+                        Text(L.t("Si cambia algo después de exportar, el contador tendrá cifras viejas. Puedes exportar igual.",
+                                 "If something changes after you export, your accountant will have old figures. You can still export."))
+                            .font(.subheadline)
+                    }
+                } icon: { Image(systemName: "lock.open").foregroundStyle(Paleta.aviso) }
+                .listRowBackground(Paleta.avisoFill)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("avisoSinCerrar")
+            }
+        }
     }
 
     /// Los avisos, en el orden del diseño (Q1 nota 4). Ninguno impide.

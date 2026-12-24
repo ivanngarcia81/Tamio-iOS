@@ -451,6 +451,8 @@ private struct AjustesIglesiaView: View {
     /// se perdía. Y como texto libre, "cinco mil" era un valor válido.
     @Binding var apertura: Centavos
     @State private var aperturaTexto = ""
+    /// C12f: con meses cerrados, ni el saldo de apertura ni la moneda se mueven.
+    @State private var candado = CandadoDeMeses.compartido
 
     var body: some View {
         List {
@@ -502,6 +504,7 @@ private struct AjustesIglesiaView: View {
                         }
                     }.labelsHidden()
                 }
+                .disabled(candado.ultimo != nil)
                 HStack {
                     Text(L.t("Saldo de apertura", "Opening balance"))
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -516,7 +519,9 @@ private struct AjustesIglesiaView: View {
                         // vez de guardar cero — un cero silencioso en una cifra
                         // de dinero es peor que no aceptar el texto.
                         .onSubmit { fijarApertura() }
+                        .foregroundStyle(candado.ultimo == nil ? .primary : .secondary)
                 }
+                .disabled(candado.ultimo != nil)
             } header: {
                 Text(L.t("Fiscal y contable", "Fiscal & accounting")).textCase(nil)
             } footer: {
@@ -528,6 +533,7 @@ private struct AjustesIglesiaView: View {
                          "The tax ID is optional and only prints if filled. Opening balance is money the treasury already had before the first recorded transaction; it's saved and synced, and will feed the cumulative financial statement. It is not added to cash on hand, which is money not yet deposited."))
             }
             .listRowBackground(Color(.secondarySystemGroupedBackground))
+            if candado.ultimo != nil { Section { FranjaApertura().filaSuelta() } }
         }
         .listStyle(.insetGrouped)
         .scrollEdgeEffectStyle(.soft, for: .all)
@@ -538,6 +544,7 @@ private struct AjustesIglesiaView: View {
     }
 
     private func fijarApertura() {
+        guard candado.ultimo == nil else { return }
         let limpio = aperturaTexto.trimmingCharacters(in: .whitespaces)
         if limpio.isEmpty {
             apertura = 0

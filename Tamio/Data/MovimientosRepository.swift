@@ -105,7 +105,7 @@ struct MockMovimientosRepository: MovimientosRepository {
     // MARK: - Semilla (los datos del handoff)
 
     private static func dias(_ n: Int) -> Date {
-        Calendar.current.date(byAdding: .day, value: -n, to: Date()) ?? Date()
+        Calendar.current.date(byAdding: .day, value: -n, to: ModoRevision.hoy) ?? ModoRevision.hoy
     }
 
     /// Detalle del evento "Creado" del rastro de auditoría, construido con la
@@ -330,6 +330,19 @@ struct MockMovimientosRepository: MovimientosRepository {
                 estadoRevision: .pendiente, incluidoEnCorte: false, darConstanciaAnual: false,
                 repiteMensual: false),
         ]
+        // Los dos que impiden cerrar octubre (C17r).
+        if ModoRevision.casoDeCierre == "medias" {
+            v += [
+                Movimiento(id: "oct-1", tipo: .ingreso, categoria: L.t("Ofrenda de damas", "Women’s offering"), persona: nil,
+                    folio: "1039", metodo: L.t("Efectivo", "Cash"), monto: 145_00, hora: "13:05", fecha: dias(11),
+                    registradoPor: "Lucía M.", miembro: nil, categoriaCompleta: L.t("Ofrendas", "Offerings"), nota: nil,
+                    sinDepositar: true, comprobante: nil, auditoria: [], estadoRevision: .pendiente),
+                Movimiento(id: "oct-2", tipo: .gasto, categoria: L.t("Mantenimiento", "Maintenance"), persona: nil,
+                    folio: "0512", metodo: L.t("Transferencia", "Transfer"), monto: 180_00, hora: "09:40", fecha: dias(14),
+                    registradoPor: "Lucía M.", miembro: nil, categoriaCompleta: L.t("Mantenimiento", "Maintenance"), nota: nil,
+                    sinDepositar: false, comprobante: "factura-plomeria.pdf", auditoria: [], pagadoA: "Plomería Ortega", estadoRevision: .pendiente),
+            ]
+        }
         return v
     }
 }

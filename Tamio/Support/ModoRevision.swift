@@ -46,6 +46,15 @@ enum ModoRevision {
     /// cada llamada.
     private static let porArgumento = UserDefaults.standard.bool(forKey: "modoRevision")
 
+    /// El caso del cierre de mes que se está recorriendo, si es que se recorre
+    /// uno (`-modoRevision.cierre`). Sin él, las maquetas no cierran ningún mes:
+    /// a las demás pruebas se les apagaría media app.
+    static let casoDeCierre: String? = sinLogin ? UserDefaults.standard.string(forKey: "modoRevision.cierre") : nil
+
+    /// El hoy de los datos de ejemplo. Con un caso del cierre, el 5 de noviembre
+    /// de 2026, que es cuando pasa el diseño; si no, el de verdad.
+    static var hoy: Date { casoDeCierre == nil ? Date() : Date(timeIntervalSince1970: 1_793_891_520) }
+
     static var sinLogin: Bool {
         #if DEBUG
         return activada || porArgumento

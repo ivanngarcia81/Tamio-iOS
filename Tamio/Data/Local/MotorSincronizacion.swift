@@ -242,6 +242,9 @@ final class MotorSincronizacion {
         // depende de ellos. Que falle la subida de una foto no puede dejar
         // sin sincronizar el resto.
         try? await subirRecibosPendientes()
+        // Los meses cerrados al final y sin poder fallar: si no contesta, vale
+        // lo que había.
+        await CandadoDeMeses.compartido.cargar()
 
         if fallidos.isEmpty {
             ultimaSincronizacion = Date()
@@ -329,7 +332,7 @@ final class MotorSincronizacion {
 
     /// Vuelve a poner a cero el contador de intentos de las que se rindieron.
     /// No borra nada: lo que estaba en la cola sigue en la cola.
-    private func despertarAtascadas() async {
+    func despertarAtascadas() async {
         try? await cola.write { db in
             try db.execute(sql: "update outbox set intentos = 0 where intentos >= ?",
                            arguments: [Self.maxIntentos])
@@ -372,6 +375,8 @@ final class MotorSincronizacion {
                 _ = try await cola.write { db in
                     try OperacionPendiente.deleteOne(db, key: op.id)
                 }
+            } catch let error as PostgrestError where FalloCierre.mesCerrado(error) != nil {
+                try? await apartarPorMesCerrado(op, FalloCierre.mesCerrado(error)!)
             } catch {
                 // Se anota el fallo y se sigue con las demás: que un registro
                 // dé problemas no puede bloquear la cola entera para siempre.
@@ -383,6 +388,57 @@ final class MotorSincronizacion {
                 }
             }
         }
+    }
+
+    /// **El mes se cerró antes de que esto subiera** (C14). Reintentarlo no lo
+    /// arregla: lo decide una persona. Un movimiento sale de la lista —aquí lo
+    /// contaba y en el servidor no— y espera en Por revisar; si ya estaba en el
+    /// servidor, vuelve a verse como está allí. Lo demás (un corte, un traspaso)
+    /// se queda en la cola diciendo por qué, y entra solo si se reabre el mes.
+    private func apartarPorMesCerrado(_ op: OperacionPendiente, _ periodo: String) async throws {
+        guard op.entidad == "movimiento" else {
+            let mes = FechasCierre.Mes(periodo)
+            let motivo = L.t("\(mes) ya está cerrado. Usa una fecha de un mes abierto o pide que lo reabran.",
+                             "\(mes) is already closed. Use a date in an open month or ask to have it reopened.")
+            try await cola.write { db in
+                try db.execute(sql: "update outbox set intentos = ?, ultimoError = ? where id = ?",
+                               arguments: [Self.maxIntentos, motivo, op.id])
+            }
+            return
+        }
+        let alta = op.operacion == OperacionPendiente.Operacion.crear.rawValue
+        // Sin saber cómo está en el servidor no se puede deshacer aquí: la
+        // operación sigue en la cola y se prueba en la vuelta siguiente.
+        let remota = alta ? nil : try await filaRemota(op.registroId)
+        try await cola.write { db in
+            guard let fila = try MovimientoFila.fetchOne(db, key: op.registroId) else {
+                _ = try OperacionPendiente.deleteOne(db, key: op.id)
+                return
+            }
+            let json = String(decoding: try JSONEncoder().encode(fila), as: UTF8.self)
+            let abierto = remota.map { CandadoDeMeses.periodo(Date(timeIntervalSince1970: $0.fecha)) > periodo } ?? alta
+            try NoEntro(id: fila.id, operacion: op.operacion, fila: json, periodo: periodo,
+                        sePuedeMover: abierto && !fila.borrado, creadoEn: op.creadoEn).save(db)
+            if alta {
+                // Con él se va de su corte: allí tampoco puede contar.
+                try db.execute(sql: "delete from outbox where entidad = 'corteMovimiento' and registroId in (select id from corteMovimiento where movimientoId = ?)",
+                               arguments: [fila.id])
+                try db.execute(sql: "delete from corteMovimiento where movimientoId = ?", arguments: [fila.id])
+                try fila.delete(db)
+            } else if let remota {
+                try remota.save(db)
+            } else {
+                try fila.delete(db)
+            }
+            _ = try OperacionPendiente.deleteOne(db, key: op.id)
+        }
+    }
+
+    /// Cómo está un movimiento en el servidor; nil si allí ya no está.
+    private func filaRemota(_ uid: String) async throws -> MovimientoFila? {
+        let filas: [FilaRemota] = try await supabase.from("transactions").select()
+            .eq("church_id", value: churchIdActivo).eq("uid", value: uid).limit(1).execute().value
+        return filas.first.flatMap { $0.deleted == true ? nil : $0.fila }
     }
 
     private func subir(_ op: OperacionPendiente) async throws {

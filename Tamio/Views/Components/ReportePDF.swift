@@ -115,7 +115,7 @@ struct ReporteHojaPDF: HojaPaginadaPDF {
         // clave cruda del filtro, así que la hoja podía encabezar un mes
         // distinto del que traían las cifras.
         h.poner(membrete(L.t("Estado financiero", "Financial statement"),
-                         e.periodo.etiqueta, iglesia), margen: 0)
+                         e.periodo.etiqueta, iglesia, linea: CandadoDeMeses.compartido.linea(e.periodo.clave)?.texto), margen: 0)
         h.poner(Divider())
 
         // Resumen del mes
@@ -317,13 +317,15 @@ struct ReporteHojaPDF: HojaPaginadaPDF {
 /// encabezan alineados a la izquierda, y un logo centrado sobre un bloque de
 /// texto que no lo está se lee como dos encabezados distintos.
 private func membrete(_ titulo: String, _ periodo: String,
-                      _ iglesia: ConfiguracionIglesia) -> some View {
+                      _ iglesia: ConfiguracionIglesia, linea: String? = nil) -> some View {
     HStack(alignment: .top, spacing: 14) {
         LogoMembrete()
         VStack(alignment: .leading, spacing: 4) {
             Text(titulo)
                 .font(.system(.title, design: .serif).weight(.bold))
             Text(periodo).font(.headline).foregroundStyle(.secondary)
+            // C16: la misma línea que en la pantalla.
+            if let linea { Text(linea).font(.subheadline.weight(.semibold)) }
             if !iglesia.membrete.isEmpty {
                 Text(iglesia.membrete).font(.subheadline).foregroundStyle(.secondary)
             }

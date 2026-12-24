@@ -45,12 +45,15 @@ struct BancoDetalleLinea: View {
     private var esGasto: Bool { linea.monto < 0 }
     private var categoriaBanco: BancoCategoria.Info? { BancoCategoria.info(linea.categoria) }
     private var resuelta: Bool { linea.emparejada || linea.ignorado }
+    /// C12d: el mes cerrado que ya contó esta línea.
+    @State private var cerradaEn: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 chips
                 cabecera
+                if let cerradaEn, resuelta { FranjaMesCerrado(periodo: cerradaEn, caso: .pareja) }
                 if resuelta {
                     tarjetaEmparejada
                 } else if linea.pendiente {
@@ -83,6 +86,7 @@ struct BancoDetalleLinea: View {
                 Task { await crearYEmparejar(m) }
             }
         }
+        .task { cerradaEn = await CandadoDeMeses.compartido.cierre(deLaLinea: linea.id, fecha: linea.fecha) }
         .task {
             candidatos = BancoRepository.candidatos(para: linea)
             elegido = candidatos.first
@@ -584,7 +588,7 @@ struct BancoDetalleLinea: View {
                         Text(L.t("Deshacer pareja", "Undo match")).fontWeight(.semibold)
                     }
                     .buttonStyle(.glass)
-                    .disabled(trabajando)
+                    .disabled(trabajando || cerradaEn != nil)
                     Text(L.t("La línea vuelve a Sin apuntar y el apunte pierde «Visto en el banco». Nada se borra.",
                              "The line goes back to Not in Tamio and the record loses “Seen at the bank”. Nothing is deleted."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -1024,10 +1028,15 @@ struct HojaLineaBanco: View {
 
     private var cuenta: BancoCuentaFila? { BancoRepository.cuenta(linea.cuentaId) }
     private var acciones: Bool { puedeEmparejar && !sinRed }
+    /// C12d: el mes cerrado que ya contó esta línea.
+    @State private var cerradaEn: String?
 
     var body: some View {
         NavigationStack {
             List {
+                if let cerradaEn, linea.emparejada || linea.ignorado {
+                    Section { FranjaMesCerrado(periodo: cerradaEn, caso: .pareja).filaSuelta() }
+                }
                 // Con un apunte de Tamio, banco y Tamio lado a lado (handoff 5);
                 // un traspaso o «No es de los libros» siguen como estaban.
                 if let a = parejaConTamio {
@@ -1089,6 +1098,7 @@ struct HojaLineaBanco: View {
             }
         }
         .task { candidatos = BancoRepository.candidatos(para: linea) }
+        .task { cerradaEn = await CandadoDeMeses.compartido.cierre(deLaLinea: linea.id, fecha: linea.fecha) }
     }
 
     // MARK: La línea
@@ -1325,6 +1335,7 @@ struct HojaLineaBanco: View {
                     Label(L.t("Emparejar con otro registro", "Match a different record"), systemImage: "magnifyingglass")
                         .foregroundStyle(Color.primary)
                 }
+                .disabled(cerradaEn != nil)
                 // Los colores van puestos a mano: con `role: .destructive` la
                 // explicación también salía en rojo y el icono, en el verde de marca.
                 Button(role: .destructive) {
@@ -1332,16 +1343,16 @@ struct HojaLineaBanco: View {
                 } label: {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(L.t("Deshacer pareja", "Undo match")).foregroundStyle(Paleta.negativo)
+                            Text(L.t("Deshacer pareja", "Undo match")).foregroundStyle(cerradaEn == nil ? Paleta.negativo : .secondary)
                             Text(L.t("Vuelve a Sin apuntar y \(nombreDe(a)) pierde «Visto en el banco». Nada se borra.",
                                      "Goes back to Not in Tamio and \(nombreDe(a)) loses “Seen at the bank”. Nothing is deleted."))
                                 .font(.footnote).foregroundStyle(Color.secondary)
                         }
                     } icon: {
-                        Image(systemName: "arrow.uturn.backward").foregroundStyle(Paleta.negativo)
+                        Image(systemName: "arrow.uturn.backward").foregroundStyle(cerradaEn == nil ? Paleta.negativo : .secondary)
                     }
                 }
-                .disabled(trabajando)
+                .disabled(trabajando || cerradaEn != nil)
             }
         } else {
             Section { notaSinAcciones }
@@ -1520,7 +1531,7 @@ struct HojaLineaBanco: View {
                 Button(L.t("Deshacer pareja", "Undo match"), role: .destructive) {
                     Task { await hacer { try await BancoRepository.deshacer(linea) } }
                 }
-                .disabled(trabajando)
+                .disabled(trabajando || cerradaEn != nil)
             } footer: {
                 Text(L.t("La línea vuelve a Sin apuntar y el apunte pierde «Visto en el banco». Nada se borra.",
                          "The line goes back to Not in Tamio and the record loses “Seen at the bank”. Nothing is deleted."))

@@ -289,6 +289,8 @@ struct DashboardView: View {
             }
         }
 
+        if permisos.ve(.tesoreria) { TarjetaCierreInicio(ancha: true) }
+
         // **El presupuesto y Fondos, en la misma fila** (P7 · F7 nota 3): el
         // presupuesto a la izquierda. Si falta uno, el otro va a lo ancho.
         let conFondos = fondos.hayFondos && permisos.ve(.tesoreria)
@@ -354,6 +356,7 @@ struct DashboardView: View {
     private func contenidoIPhone(_ data: DashboardData) -> some View {
         VStack(spacing: 16) {
             kpiSaldoConBarras(data)
+            if permisos.ve(.tesoreria) { TarjetaCierreInicio() }
             HStack(spacing: 12) {
                 kpiIngresosCompacto(data)
                 kpiGastosCompacto(data)

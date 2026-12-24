@@ -39,6 +39,9 @@ enum TipoSuceso: String, CaseIterable {
     /// El administrador reabrió un presupuesto aprobado (P4 nota 5): vuelve a
     /// borrador hasta que se apruebe otra vez.
     case presupuestoReabierto
+    /// El cierre de mes (C19). Los escribe el servidor al cerrar, firmar,
+    /// devolver o reabrir: la app solo los lee.
+    case mesCerrado, mesFirmado, mesDevuelto, mesReabierto, mesVueltoACerrar, mesUnaFirma
     // Secretaría
     case estadoMiembro, bajaMiembro, cartaEmitida, actaCerrada
     // De la casa: el único que escribe una persona, y el único que usa `cuerpo`.
@@ -49,7 +52,7 @@ enum TipoSuceso: String, CaseIterable {
     var area: ApunteArea {
         switch self {
         case .movEliminado, .corteEntregado, .corteDepositado, .segundaFirma, .descuadre, .traspasoEliminado,
-             .presupuestoReabierto:
+             .presupuestoReabierto, .mesCerrado, .mesFirmado, .mesDevuelto, .mesReabierto, .mesVueltoACerrar, .mesUnaFirma:
             return .tesoreria
         case .estadoMiembro, .bajaMiembro, .cartaEmitida, .actaCerrada:
             return .secretaria
@@ -62,6 +65,10 @@ enum TipoSuceso: String, CaseIterable {
     /// y una baja de movimiento, que es "el único que hace desaparecer dinero
     /// de las cuentas", como lo dice el web.
     var esAlerta: Bool { self == .descuadre || self == .movEliminado }
+
+    var esDelCierre: Bool {
+        [.mesCerrado, .mesFirmado, .mesDevuelto, .mesReabierto, .mesVueltoACerrar, .mesUnaFirma].contains(self)
+    }
 
     /// Qué dice la pastilla roja de una alerta. Los dos avisan, pero no de lo
     /// mismo: la del descuadre decía "No cuadró" para los dos, y un movimiento
@@ -173,6 +180,19 @@ struct Apunte: Identifiable, Hashable {
         case .presupuestoReabierto:
             return L.t("Se reabrió el presupuesto \(d("anio")) aprobado; vuelve a borrador",
                        "The approved \(d("anio")) budget was reopened; it’s a draft again")
+        case .mesCerrado:
+            return L.t("Se cerró \(mesDelCierre) con \(totalDelCierre)", "\(mesDelCierre) was closed at \(totalDelCierre)")
+        case .mesVueltoACerrar:
+            return L.t("Se volvió a cerrar \(mesDelCierre) con \(totalDelCierre)", "\(mesDelCierre) was closed again at \(totalDelCierre)")
+        case .mesUnaFirma:
+            return L.t("Se cerró \(mesDelCierre) con una sola firma y \(totalDelCierre)",
+                       "\(mesDelCierre) was closed with one signature at \(totalDelCierre)")
+        case .mesFirmado:
+            return L.t("\(autor) firmó \(mesDelCierre) (versión \(d("version")))", "\(autor) signed \(mesDelCierre) (version \(d("version")))")
+        case .mesDevuelto:
+            return L.t("\(autor) devolvió \(mesDelCierre): «\(d("nota"))»", "\(autor) sent \(mesDelCierre) back: “\(d("nota"))”")
+        case .mesReabierto:
+            return L.t("Se reabrió \(mesDelCierre): «\(d("nota"))»", "\(mesDelCierre) was reopened: “\(d("nota"))”")
         case .corteEntregado:
             // Con su plural: «con 1 movimiento», «con 18 movimientos» (QA,
             // 3-oct; antes «movimiento(s)»).
@@ -214,6 +234,26 @@ struct Apunte: Identifiable, Hashable {
             return cuerpo
         }
     }
+
+    /// Cómo se pinta cada suceso del cierre: verde lo que cierra o firma,
+    /// naranja lo que devuelve o reabre.
+    var estiloDelCierre: (capsula: String, simbolo: String, pide: Bool) {
+        switch tipo {
+        case .mesFirmado:       (L.t("Mes firmado", "Month signed"), "signature", false)
+        case .mesDevuelto:      (L.t("Mes devuelto", "Month sent back"), "arrow.uturn.backward", true)
+        case .mesReabierto:     (L.t("Mes reabierto", "Month reopened"), "lock.open", true)
+        case .mesVueltoACerrar: (L.t("Mes vuelto a cerrar", "Month closed again"), "lock", false)
+        case .mesUnaFirma:      (L.t("Una sola firma", "One signature"), "lock", false)
+        default:                (L.t("Mes cerrado", "Month closed"), "lock", false)
+        }
+    }
+    /// «octubre de 2026» · «October 2026».
+    var mesDelCierre: String {
+        guard let p = datos["periodo"], p.count == 7 else { return "—" }
+        return L.t("\(FechasCierre.mes(p)) de \(p.prefix(4))", "\(FechasCierre.Mes(p)) \(p.prefix(4))")
+    }
+    /// El servidor lo guarda en centavos: la frase se compone aquí.
+    var totalDelCierre: String { datos["total"].flatMap { Int($0) }.map { Money.saldo($0) } ?? "—" }
 
     /// `" (contó el dinero)"` · `" (revisó el registro)"` · `""`. El web lo
     /// guarda crudo —`conteo` o `revision`— y lo enseña así; aquí se lee, que
@@ -278,8 +318,8 @@ struct Apunte: Identifiable, Hashable {
     var guardadoLegible: [(etiqueta: String, valor: String)] {
         let orden = ["concepto", "monto", "folio", "tipoMovimiento", "corte", "movimientos",
                      "primeraFirma", "firmante", "quien", "modo", "contado", "nombre",
-                     "destinatario", "titulo", "de", "a", "motivo", "dispositivo"]
-        let claves = datos.keys.filter { $0 != "corteId" }.sorted { x, y in
+                     "destinatario", "titulo", "de", "a", "motivo", "periodo", "total", "version", "nota", "sin_acceso", "dispositivo"]
+        let claves = datos.keys.filter { $0 != "corteId" && !(tipo.esDelCierre && (datos[$0] ?? "").isEmpty) }.sorted { x, y in
             let ix = orden.firstIndex(of: x) ?? orden.count
             let iy = orden.firstIndex(of: y) ?? orden.count
             return ix != iy ? ix < iy : x < y
@@ -314,6 +354,11 @@ struct Apunte: Identifiable, Hashable {
             case "a":            etiqueta = L.t("Después", "After"); valor = mayuscula(Self.estadoLeido(valor))
             case "motivo":       etiqueta = L.t("Motivo", "Reason"); valor = mayuscula(Self.motivoLeido(v))
             case "dispositivo":  etiqueta = L.t("Dispositivo", "Device"); valor = dispositivo ?? "—"
+            case "periodo":      etiqueta = L.t("Mes", "Month"); valor = mayuscula(mesDelCierre)
+            case "total":        etiqueta = L.t("Saldo", "Balance"); valor = totalDelCierre
+            case "version":      etiqueta = L.t("Versión", "Version")
+            case "nota":         etiqueta = tipo == .mesReabierto ? L.t("Motivo", "Reason") : L.t("Nota", "Note")
+            case "sin_acceso":   etiqueta = L.t("Perdió el acceso", "Lost access")
             default:             etiqueta = k
             }
             return (etiqueta, valor)

@@ -428,6 +428,10 @@ private struct HojaImportarIOS: View {
     @State private var fondosDelArchivo: [ImportadorMovimientos.FondoNuevo] = []
     @State private var decisionesFondo: [String: ImportadorMovimientos.DecisionFondo] = [:]
     @State private var ajustarApertura = true
+    /// C13d: las filas de meses cerrados no entran, salvo que se les ponga el
+    /// primer día abierto.
+    @State private var candado = CandadoDeMeses.compartido
+    @State private var moverCerradas = false
     @State private var ingresosAlImportar: (Int, Centavos) = (0, 0)
     @State private var gastosAlImportar: (Int, Centavos) = (0, 0)
 
@@ -471,9 +475,10 @@ private struct HojaImportarIOS: View {
         analisisMov = analizar(equivalencias, decisionesFondo)
     }
 
-    private var movimientosNuevos: [Movimiento] { analisisMov?.aImportar ?? [] }
+    private var movimientosNuevos: [Movimiento] { conCandado(analisisMov?.aImportar ?? [], \.fecha) }
+    /// Con meses cerrados la apertura no se toca (C12f).
     private var aperturaPropuesta: Centavos? {
-        Importaciones.aperturaAjustada(apertura: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial,
+        candado.ultimo != nil ? nil : Importaciones.aperturaAjustada(apertura: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial,
                                        importados: movimientosNuevos, existentes: existentes)
     }
 
@@ -482,11 +487,103 @@ private struct HojaImportarIOS: View {
             switch f.destino { case .nuevo, .actualiza: return f.aportante; case .error: return nil }
         }
     }
-    private var aportesNuevos: [Aporte] {
+    private var aportesNuevos: [Aporte] { conCandado(aportesDelArchivo, \.fecha) }
+    private var aportesDelArchivo: [Aporte] {
         (analisisAportes?.filas ?? []).compactMap { f in
             if case .nuevo = f.destino { return f.aporte }
             return nil
         }
+    }
+
+    /// Lo que puede entrar: sin las filas de meses cerrados, o con su fecha
+    /// cambiada al primer día abierto.
+    private func conCandado<T>(_ filas: [T], _ fecha: WritableKeyPath<T, Date>) -> [T] {
+        guard candado.ultimo != nil else { return filas }
+        guard moverCerradas, let dia = candado.primerDiaAbierto else { return filas.filter { !candado.bloqueado($0[keyPath: fecha]) } }
+        return filas.map { f in
+            var f = f
+            if candado.bloqueado(f[keyPath: fecha]) { f[keyPath: fecha] = dia }
+            return f
+        }
+    }
+
+    private struct FilaCerrada: Identifiable {
+        let id: String, dia: String, periodo: String, titulo: String, detalle: String, cifra: String, ingreso: Bool
+    }
+    /// Las del archivo que caen en un mes cerrado, la más reciente primero.
+    private var filasCerradas: [FilaCerrada] {
+        guard candado.ultimo != nil else { return [] }
+        let movs = (analisisMov?.aImportar ?? []).filter { candado.bloqueado($0.fecha) }.enumerated().map { i, m in
+            FilaCerrada(id: "m\(i)", dia: FechasCierre.clave(m.fecha), periodo: CandadoDeMeses.periodo(m.fecha), titulo: m.titular,
+                        detalle: m.esIngreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense"),
+                        cifra: Money.firmado(m.monto, ingreso: m.esIngreso), ingreso: m.esIngreso)
+        }
+        let aportes = tipo != .aportes ? [] : aportesDelArchivo.filter { candado.bloqueado($0.fecha) }.enumerated().map { i, a in
+            FilaCerrada(id: "a\(i)", dia: FechasCierre.clave(a.fecha), periodo: CandadoDeMeses.periodo(a.fecha),
+                        titulo: a.concepto, detalle: L.t("Ingreso", "Income"),
+                        cifra: Money.firmado(a.monto, ingreso: true), ingreso: true)
+        }
+        return (movs + aportes).sorted { $0.dia > $1.dia }
+    }
+
+    /// C13d: cuántas no entran, de qué meses son y qué se puede hacer.
+    @ViewBuilder
+    private var seccionCerradas: some View {
+        let f = filasCerradas
+        if let ultimo = candado.ultimo, !f.isEmpty {
+            let mes = FechasCierre.mes(ultimo), n = f.count, otras = cuantos
+            if moverCerradas {
+                Section {
+                    LabeledContent(L.t("Con fecha del \(candado.diaAbiertoLegible)", "Dated \(candado.diaAbiertoLegible)"), value: "\(n)")
+                    Button(L.t("Dejarlas fuera", "Leave them out")) { withAnimation(.snappy) { moverCerradas = false } }
+                        .foregroundStyle(Paleta.brand)
+                } footer: {
+                    Text(L.t("Eran de \(mes) o de antes, que ya están cerrados.", "They were from \(mes) or earlier, which are already closed."))
+                }
+            } else {
+                Section {
+                    LabeledContent { Text("\(otras)").monospacedDigit() } label: { Text(L.t("Entran", "Going in")) }
+                    LabeledContent { Text("\(n)").monospacedDigit().foregroundStyle(Paleta.aviso) } label: {
+                        Text(L.t("No entran", "Not going in"))
+                        Text(L.t("Tienen fecha de \(mes) o antes", "Dated \(FechasCierre.Mes(ultimo)) or earlier"))
+                    }
+                }
+                Section {
+                    AvisoMesCerrado(periodo: f.allSatisfy { $0.periodo == ultimo } ? ultimo : "",
+                                    titulo: n == 1 ? L.t("1 fila es de un mes cerrado", "1 row is from a closed month")
+                                                   : L.t("\(n) filas son de meses cerrados", "\(n) rows are from closed months"),
+                                    texto: Self.reparto(f.map(\.periodo)) + (otras == 0 ? "" : " " + (otras == 1
+                                        ? L.t("La otra se puede importar.", "The other one can be imported.")
+                                        : L.t("Las otras \(otras) se pueden importar.", "The other \(otras) can be imported."))),
+                                    boton: n == 1 ? L.t("Ponerle el \(candado.diaAbiertoLegible)", "Date it \(candado.diaAbiertoLegible)")
+                                                  : L.t("Ponerles el \(candado.diaAbiertoLegible)", "Date them \(candado.diaAbiertoLegible)")) {
+                        withAnimation(.snappy) { moverCerradas = true }
+                    }
+                }
+                .filaSuelta()
+                Section {
+                    ForEach(f.prefix(3)) { c in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("\(FechasCierre.corto(c.dia)) · \(c.titulo)")
+                                Text(c.detalle).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(c.cifra).monospacedDigit().foregroundStyle(Money.color(ingreso: c.ingreso))
+                        }
+                    }
+                    if n > 3 { Text(L.t("y \(n - 3) más", "and \(n - 3) more")).foregroundStyle(.secondary) }
+                }
+            }
+        }
+    }
+
+    /// «5 de octubre y 2 de septiembre.»
+    static func reparto(_ periodos: [String]) -> String {
+        let g = Dictionary(grouping: periodos) { $0 }.sorted { $0.key > $1.key }
+        let t = g.map { L.t("\($0.value.count) de \(FechasCierre.mes($0.key))", "\($0.value.count) from \(FechasCierre.mes($0.key))") }
+        guard t.count > 1 else { return (t.first ?? "") + "." }
+        return t.dropLast().joined(separator: ", ") + L.t(" y ", " and ") + t.last! + "."
     }
     private var cuantos: Int {
         switch tipo {
@@ -768,15 +865,18 @@ private struct HojaImportarIOS: View {
 
     @ViewBuilder
     private var contenidoRevisar: some View {
-        if cuantos == 0 { avisoNada }
+        if cuantos == 0, filasCerradas.isEmpty { avisoNada }
         switch tipo {
         case .personas:    resumenPersonas
-        case .aportes:     resumenAportes
+        case .aportes:
+            resumenAportes
+            seccionCerradas
         case .movimientos:
             if esMovimientos && analisisMov == nil {
                 Section { ProgressView().frame(maxWidth: .infinity) }
             } else {
                 resumenMovimientos
+                seccionCerradas
                 opcionesMovimientos
             }
         }
@@ -1252,6 +1352,10 @@ private struct HojaImportarIOS: View {
     }
 
     private var rotuloImportar: String {
+        if !moverCerradas, !filasCerradas.isEmpty, cuantos > 0 {
+            return cuantos == 1 ? L.t("Importar la otra", "Import the other one")
+                                : L.t("Importar las otras \(cuantos)", "Import the other \(cuantos)")
+        }
         if esPersonas { return L.t("Importar \(cuantos)", "Import \(cuantos)") }
         if esMovimientos {
             return cuantos == 1 ? L.t("Importar 1 movimiento", "Import 1 transaction")
@@ -1425,7 +1529,7 @@ private struct HojaImportarIOS: View {
         totalAlImportar = total
         aniosAlImportar = porAnio.map(\.anio)
         let personas = personasAplicables
-        let lote = analisisAportes?.porAportante ?? [:]
+        let lote = (analisisAportes?.porAportante ?? [:]).mapValues { conCandado($0, \.fecha) }
         let movimientos = movimientosNuevos
         let nuevas = analisisMov?.categoriasNuevas ?? []
         let fondosNuevos = analisisMov?.fondosNuevos ?? []

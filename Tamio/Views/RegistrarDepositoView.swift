@@ -63,6 +63,9 @@ struct RegistrarDepositoView: View {
                     Text(L.t("El monto es la suma de los movimientos del corte; no se teclea.",
                              "The amount is the sum of the batch's entries; it isn't typed."))
                 }
+                if CandadoDeMeses.compartido.bloqueado(periodo: CandadoDeMeses.periodo(delDia: fecha)) {
+                    Section { AvisoFechaCerrada(fecha: $fecha, que: L.t("Un depósito", "A deposit"), soloDia: true).filaSuelta() }
+                }
 
                 Section {
                     TextField(L.t("Número de operación o folio", "Operation or slip number"),
@@ -85,6 +88,7 @@ struct RegistrarDepositoView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L.t("Registrar", "Record")) { registrar() }
                         .fontWeight(.semibold).tint(Paleta.brand)
+                        .disabled(CandadoDeMeses.compartido.bloqueado(periodo: CandadoDeMeses.periodo(delDia: fecha)))
                 }
             }
             .fileImporter(isPresented: $mostrarArchivos,

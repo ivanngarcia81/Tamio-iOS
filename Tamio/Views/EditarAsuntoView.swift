@@ -81,6 +81,10 @@ struct EditarAsuntoView: View {
         r.campos.first { $0.label == L.t("Folio", "Folio") }?.valor ?? ""
     }
 
+    private var muevoACerrado: Bool {
+        CandadoDeMeses.compartido.bloqueado(fecha) && !(r.editFecha.map(CandadoDeMeses.compartido.bloqueado) ?? false)
+    }
+
     /// Se enciende al intentar guardar, no al abrir.
     @State private var mostrarFaltan = false
     private var faltan: [String] {
@@ -121,6 +125,11 @@ struct EditarAsuntoView: View {
                         ForEach(metodos, id: \.self) { Text($0).tag($0) }
                     }
                     .pickerStyle(.menu)
+                }
+                // Si ya estaba en un mes cerrado, la fecha no es lo que se vino
+                // a cambiar: solo se avisa de la que se elige.
+                if muevoACerrado {
+                    Section { AvisoFechaCerrada(fecha: $fecha, que: r.esGasto ? L.t("Un gasto", "An expense") : L.t("Un ingreso", "Income")).filaSuelta() }
                 }
 
                 if !r.esGasto {
@@ -164,6 +173,7 @@ struct EditarAsuntoView: View {
                         dismiss()
                     }
                     .fontWeight(.semibold).tint(Paleta.brand)
+                    .disabled(muevoACerrado)
                     // **Un importe que no se entiende no se guarda.** Antes
                     // bastaba con que el campo no estuviera vacío, y el texto
                     // viajaba sin que nadie lo leyera nunca. Y el concepto ya

@@ -50,6 +50,26 @@ struct MockRegistroRepository: RegistroRepository {
         Self.almacen.insert(apunte, at: 0)
     }
 
+    /// C19, solo con `-modoRevision.cierre`: lo que escribe el servidor.
+    private static var delCierre: [Apunte] {
+        guard ModoRevision.casoDeCierre != nil else { return [] }
+        func el(_ dia: String, _ tipo: TipoSuceso, _ autor: String, _ aparato: String, _ extra: [String: String]) -> Apunte {
+            Apunte(id: "cierre-" + dia, tipo: tipo, datos: ["periodo": "2026-10", "dispositivo": aparato].merging(extra) { $1 },
+                   autor: autor, creadoEn: Fechas.desdeISO(dia + ":00-05:00")!)
+        }
+        let motivo = L.t("Un diezmo estaba en otra categoría", "A tithe was in the wrong category")
+        let falta = L.t("Falta el comprobante de Ferretería El Clavo", "The Ferretería El Clavo receipt is missing")
+        return [
+            el("2026-11-09T18:40", .mesFirmado, "Iván García", "mac", ["version": "2"]),
+            el("2026-11-09T10:12", .mesVueltoACerrar, "Ruth Garza", "ipad", ["version": "2", "total": "1417925"]),
+            el("2026-11-08T16:05", .mesReabierto, "Iván García", "iphone", ["version": "1", "nota": motivo]),
+            el("2026-11-05T18:40", .mesFirmado, "Iván García", "iphone", ["version": "1"]),
+            el("2026-11-05T10:12", .mesCerrado, "Ruth Garza", "iphone", ["version": "1", "total": "1417925"]),
+            el("2026-11-04T20:15", .mesDevuelto, "Iván García", "iphone", ["version": "1", "nota": falta]),
+            el("2026-10-05T11:30", .mesUnaFirma, "Ruth Garza", "iphone", ["periodo": "2026-09", "version": "1", "total": "1276590"]),
+        ]
+    }
+
     /// Cuántas horas atrás va cada apunte. Se leen como los del handoff —cinco
     /// hoy, cuatro ayer, el resto atrás— sin depender de qué día se mire.
     private static var semilla: [Apunte] {
@@ -59,7 +79,7 @@ struct MockRegistroRepository: RegistroRepository {
                    autor: autor,
                    creadoEn: Date().addingTimeInterval(-horas * 3600))
         }
-        return [
+        return delCierre + [
             // Hoy
             hace(1,  .nota, [:], autor: "Rocío Ibarra",
                  cuerpo: L.t("El pastor pidió que el corte del domingo se deposite el lunes temprano: en la tarde cierran la sucursal.",

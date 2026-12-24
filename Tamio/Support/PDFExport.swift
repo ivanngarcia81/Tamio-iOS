@@ -19,6 +19,10 @@ enum PDFExport {
     static func render(_ contenido: some View, nombre: String) -> URL? {
         let renderer = ImageRenderer(content: contenido.frame(width: anchoCarta))
         renderer.proposedSize = .init(width: anchoCarta, height: nil)
+        // **A escala 1, SwiftUI redondea a puntos enteros**, y una raya de 0.75
+        // o de 0.5 puntos se queda en cero según dónde caiga: el PDF salía sin
+        // la mitad de los filetes que la pantalla sí enseñaba (24-dic-2026).
+        renderer.scale = 4
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(nombre).pdf")
         var ok = false
         renderer.render { size, dibujar in

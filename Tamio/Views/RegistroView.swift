@@ -543,6 +543,12 @@ extension RegistroView {
                            ("Folio", v("folio") ?? "—")]
                     + (tipoGuardado.map { [(L.t("Era un", "It was"), $0)] } ?? []) + dispositivo,
                 corteId: nil)
+        case .mesCerrado, .mesFirmado, .mesDevuelto, .mesReabierto, .mesVueltoACerrar, .mesUnaFirma:
+            let e = a.estiloDelCierre
+            return ResumenApunte(
+                capsula: e.capsula, colorCapsula: e.pide ? Paleta.aviso : Paleta.brand, icono: e.simbolo,
+                titulo: a.texto, subtitulo: "", tipo: L.t("Cierre de mes", "Month-end close"),
+                monto: nil, tachado: false, folio: nil, guardado: a.guardadoLegible.map { ($0.etiqueta, $0.valor) }, corteId: nil)
         case .presupuestoReabierto:
             return ResumenApunte(
                 capsula: L.t("Presupuesto reabierto", "Budget reopened"), colorCapsula: Paleta.brand,
@@ -838,7 +844,7 @@ extension RegistroView {
 /// Editados, Depósitos y Creados, pero el registro no anota ediciones ni altas:
 /// van los que sí existen (Iván, 15-oct). Cada apunte cae en uno solo.
 private enum AccionRegistro: CaseIterable, Identifiable {
-    case todo, eliminados, depositos, membresia, cartasYActas, notas
+    case todo, eliminados, depositos, membresia, cartasYActas, notas, cierres
     var id: Self { self }
 
     var etiqueta: String {
@@ -849,6 +855,7 @@ private enum AccionRegistro: CaseIterable, Identifiable {
         case .membresia:    return L.t("Membresía", "Membership")
         case .cartasYActas: return L.t("Cartas y actas", "Letters & minutes")
         case .notas:        return L.t("Notas", "Notes")
+        case .cierres:      return L.t("Cierres de mes", "Month-end closes")
         }
     }
 
@@ -860,6 +867,7 @@ private enum AccionRegistro: CaseIterable, Identifiable {
         case .membresia:    return t == .estadoMiembro || t == .bajaMiembro
         case .cartasYActas: return t == .cartaEmitida || t == .actaCerrada
         case .notas:        return t == .nota
+        case .cierres:      return t.esDelCierre
         }
     }
 }
@@ -898,7 +906,8 @@ extension RegistroView {
     private func tonoFranja(_ a: Apunte) -> TonoFranja {
         switch a.tipo {
         case .movEliminado, .descuadre: return .rojo
-        case .corteEntregado, .corteDepositado, .segundaFirma: return .verde
+        case .corteEntregado, .corteDepositado, .segundaFirma, .mesCerrado, .mesFirmado, .mesVueltoACerrar, .mesUnaFirma: return .verde
+        case .mesDevuelto, .mesReabierto: return .aviso
         case .nota: return .aviso
         default: return .gris
         }

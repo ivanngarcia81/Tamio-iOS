@@ -1,6 +1,6 @@
 import XCTest
 
-/// **C1–C11 en el iPhone, con la maqueta y sin servidor.** `-modoRevision.cierre`
+/// **C1–C11, C15 y C20–C23 en el iPhone, con la maqueta y sin servidor.** `-modoRevision.cierre`
 /// elige en qué punto está octubre. Cada parada guarda su captura, para
 /// compararla con el dibujo del handoff. `TEST_RUNNER_CIERRE_EN=1` las saca en
 /// inglés, `TEST_RUNNER_CIERRE_OSCURO=1` en oscuro y `TEST_RUNNER_CIERRE_LETRA=1`
@@ -14,6 +14,15 @@ final class CierreDeMesUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private func abrir(_ caso: String, rol: String = "administrador") {
+        lanzar(caso, rol: rol)
+        let mosaico = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", t("Cierre de mes", "Month-end close"))).firstMatch
+        hasta(mosaico)
+        if caso == "medias" { foto("C1a-tesoreria") }
+        mosaico.tap()
+    }
+
+    /// La app en Tesorería, sin entrar en el cierre.
+    private func lanzar(_ caso: String, rol: String = "administrador") {
         app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", en ? "(en-US)" : "(es-MX)", "-AppleLocale", en ? "en_US" : "es_MX",
                                "-prefs.idioma", en ? "en" : "es",
@@ -25,27 +34,35 @@ final class CierreDeMesUITests: XCTestCase {
         if e["CIERRE_LETRA"] == "1" {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad { return }
         let pestana = app.tabBars.buttons[t("Tesorería", "Treasury")]
         XCTAssertTrue(pestana.waitForExistence(timeout: 20))
         pestana.tap()
-        let mosaico = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", t("Cierre de mes", "Month-end close"))).firstMatch
-        hasta(mosaico)
-        if caso == "medias" { foto("C1a-tesoreria") }
-        mosaico.tap()
     }
+    private func boton(_ texto: String) -> XCUIElement {
+        app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", texto)).firstMatch
+    }
+    private func entrar(_ mosaico: String) { let b = boton(mosaico); hasta(b); b.tap() }
 
+    /// En el iPad, el mes va a la derecha: por el centro se movería la lista.
+    private func baja() {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { app.swipeUp(velocity: .slow); return }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.8))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4)))
+    }
     /// Baja hasta que el elemento se pueda tocar.
     private func hasta(_ e: XCUIElement, _ veces: Int = 14) {
         _ = e.waitForExistence(timeout: 5)
-        for _ in 0..<veces where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<veces where !(e.exists && e.isHittable) { baja() }
         XCTAssertTrue(e.exists && e.isHittable, "no se alcanza \(e)")
     }
     private func toca(_ id: String) { let b = app.buttons[id].firstMatch; hasta(b); b.tap() }
 
     private func foto(_ nombre: String) {
         Thread.sleep(forTimeInterval: 0.7)
-        let a = XCTAttachment(screenshot: app.screenshot())
+        let a = XCTAttachment(screenshot: UIDevice.current.userInterfaceIdiom == .pad ? XCUIScreen.main.screenshot() : app.screenshot())
         a.name = nombre; a.lifetime = .keepAlways
         add(a)
     }
@@ -53,7 +70,11 @@ final class CierreDeMesUITests: XCTestCase {
         let e = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", texto)).firstMatch
         XCTAssertTrue(e.waitForExistence(timeout: 6), "falta «\(texto)» \(mensaje)")
     }
-    private func atras() { app.navigationBars.buttons.element(boundBy: 0).tap() }
+    /// En el iPad, el primer botón de la barra es el de la barra lateral.
+    private func atras() {
+        let b = app.navigationBars.buttons["BackButton"].firstMatch
+        (b.exists ? b : app.navigationBars.buttons.element(boundBy: 0)).tap()
+    }
 
     private func escribir(_ campo: XCUIElement, _ texto: String) {
         hasta(campo)
@@ -156,5 +177,344 @@ final class CierreDeMesUITests: XCTestCase {
         abrir("unafirma")
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", t("Octubre", "October"))).firstMatch.tap()
         hay(t("Cerrado con una sola firma", "Closed with one signature")); foto("C10u-una-firma")
+    }
+
+    /// C20 y C20b, hasta C2.
+    func test7PrimeraVez() {
+        abrir("primeravez")
+        hay(t("Cierra cada mes", "Close every month")); foto("C20-primera-vez")
+        toca("otroMes"); app.buttons[t("Agosto 2026", "August 2026")].tap()
+        hay(t("Empezar con agosto", "Start with August"))
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", t("Octubre 2026", "October 2026"))).firstMatch.tap()
+        toca("empezarCierre")
+        hay(t("Con cuánto empezó", "Starting balances"))
+        escribir(app.textFields["inicial-cheques"], "12450")
+        escribir(app.textFields["inicial-visa"], "310")
+        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap()
+        toca("anadirPrevia"); foto("C20b-elegir")
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "1042")).firstMatch.tap()
+        app.buttons["accionHoja"].tap()
+        hay("1042"); foto("C20b-con-cuanto-empezo")
+        toca("prepararMes")
+        hay(t("En preparación", "In preparation")); foto("C20-ya-en-C2")
+        toca("cuenta-cheques")
+        hay(t("Escribe el saldo final", "Enter the ending balance"))
+        escribir(app.textFields["saldoFinal"], "13854.60")
+        hay(t("Conciliada", "Reconciled")); foto("C20-cuadra")
+        atras(); atras()
+        hay(t("Toca cerrar", "Next to close"))
+    }
+
+    /// C21 y C21b.
+    func test8SinBanco() {
+        abrir("sinbanco")
+        toca("seguirCierre")
+        hay(t("Aquí no hay banco conectado", "There’s no bank connected here"))
+        hay(t("Falta 1 cosa para cerrar", "1 thing left before closing")); foto("C21-sin-banco")
+        toca("pasoIglesia")
+        hay(t("Escribe el saldo de cada cuenta", "Enter each account’s balance"))
+        escribir(app.textFields["aMano"], "13999.25")
+        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap()
+        hay(t("La iglesia entera cuadra", "The whole church balances")); foto("C21b-iglesia"); app.swipeUp(); foto("C21b-iglesia-abajo")
+        atras()
+        hay(t("Todo listo para cerrar", "Everything’s ready to close"))
+    }
+
+    /// C22: trayendo, pide volver a entrar y el historial a medias, con sus dos salidas.
+    func test9BancoNoListo() {
+        abrir("trayendo")
+        toca("seguirCierre"); foto("C22-en-C2"); toca("cuenta-cheques")
+        hay(t("Trayendo movimientos", "Bringing in transactions")); foto("C22a-trayendo")
+        app.terminate()
+        abrir("pidelogin", rol: "tesorero")
+        toca("seguirCierre"); toca("cuenta-cheques")
+        hay(t("Pide a Iván García", "Ask Iván García"))
+        app.terminate()
+        abrir("pidelogin")
+        toca("seguirCierre"); toca("cuenta-cheques")
+        escribir(app.textFields["saldoFinal"], "13854.60")
+        hay(t("Faltan líneas de octubre", "October lines are missing")); foto("C22b-pide-login")
+        XCTAssertFalse(app.buttons["encontrarDiferencia"].exists, "la diferencia sería falsa")
+        app.terminate()
+        abrir("historial")
+        toca("seguirCierre"); toca("cuenta-cheques")
+        hay(t("Faltan las líneas del 1 al 11", "Lines from October 1 to 11 are missing")); foto("C22c-historial")
+        toca("lineasDelPapel")
+        app.typeText("125")
+        XCTAssertFalse(app.staticTexts[t("Ya está en Tamio", "Already in Tamio")].exists, "el cheque 1047 es del 28: no pudo cobrarse el 1")
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "350")
+        hay(t("Ya está en Tamio", "Already in Tamio")); foto("C22c-ya-esta")
+        app.buttons[t("Cerrar", "Close")].firstMatch.tap()
+        toca("cerrarSinConciliar")
+        hay(t("Sin conciliar con el banco", "Not reconciled with the bank")); foto("C22c-sin-conciliar")
+        toca("conciliarDeNuevo")
+        hay(t("Historial incompleto", "Incomplete history"))
+    }
+
+    /// C23: Ruth lo cierra mientras aquí se escribe el saldo.
+    func testADosPersonas() {
+        abrir("dos")
+        toca("seguirCierre"); toca("cuenta-visa")
+        escribir(app.textFields["saldoFinal"], "548.10")
+        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap()
+        hay(t("Ruth Garza ya cerró octubre", "Ruth Garza already closed October"))
+        hay("$548.10"); foto("C23-dos-personas")
+        app.buttons["verElCierre"].tap()
+        hay(t("Falta la segunda firma", "Second signature missing")); foto("C23-ver-el-cierre")
+    }
+
+    /// C15: el aviso en C1, en el mes, y anotado.
+    func testBElBancoCambio() {
+        abrir("cambio")
+        hay(t("El banco cambió 1 línea", "The bank changed 1 line")); foto("C15-en-C1")
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", t("Octubre", "October"))).firstMatch.tap()
+        hay(t("Son $1.80 de diferencia", "That’s a $1.80 difference")); foto("C15-el-banco-cambio")
+        toca("dejarAnotado")
+        let anotado = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t("Anotó Iván García", "Noted by Iván García"))).firstMatch
+        hasta(anotado); foto("C15-anotado")
+        XCTAssertFalse(app.buttons["dejarAnotado"].exists)
+    }
+
+    /// C12a, b y g: los movimientos de octubre, con octubre cerrado.
+    func testCMovimientoCerrado() {
+        lanzar("cerrado")
+        entrar(t("Movimientos", "Transactions")); foto("C12b-antes")
+        app.navigationBars.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", t("filtr", "filter"))).firstMatch.tap(); foto("C12b-filtros")
+        app.buttons.matching(NSPredicate(format: "label == %@", t("Octubre", "October"))).firstMatch.tap()
+        if app.buttons[t("Listo", "Done")].exists { app.buttons[t("Listo", "Done")].tap() }
+        hay(t("Mes cerrado", "Month closed")); foto("C12b-lista")
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "$")).element(boundBy: 2).tap()
+        hay(t("Octubre está cerrado", "October is closed")); foto("C12a-movimiento")
+        app.swipeUp(); foto("C12a-movimiento-abajo")
+    }
+
+    /// C13a: el aviso sale al elegir la fecha, y «Usar el 1 de noviembre».
+    func testDFechaCerrada() {
+        lanzar("cerrado")
+        entrar(t("Movimientos", "Transactions"))
+        app.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Nuevo", "New", "Add", "Agregar", "Nuevo ingreso", "New income"])).firstMatch.tap()
+        let fecha = app.datePickers.firstMatch
+        hasta(fecha); fecha.tap()
+        // El alta nace en el día del simulador: se retrocede hasta octubre.
+        let hoy = Calendar.current.dateComponents([.year, .month], from: Date())
+        for _ in 0..<((hoy.year! - 2026) * 12 + hoy.month! - 10) { app.buttons.matching(NSPredicate(format: "label ==[c] %@", t("Mes anterior", "Previous Month"))).firstMatch.tap(); Thread.sleep(forTimeInterval: 0.6) }
+        foto("C13-calendario")
+        // Con el día de la semana: las filas de la lista de detrás también dicen «30 de octubre».
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@", t("viernes", "Friday"), t("30 de octubre", "October 30"))).firstMatch.tap()
+        foto("C13-elegido")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+        foto("C13-despues")
+        hay(t("Octubre ya está cerrado", "October is closed")); foto("C13a-fecha-cerrada")
+        XCTAssertTrue(app.buttons["usarDiaAbierto"].isHittable, "el teclado tapa el aviso")
+        toca("usarDiaAbierto"); foto("C13a-uno-de-noviembre")
+        XCTAssertFalse(app.buttons["usarDiaAbierto"].exists)
+    }
+
+    /// C12e: un traspaso de octubre, y otro en noviembre.
+    func testETraspaso() {
+        lanzar("cerrado")
+        entrar(t("Fondos", "Funds")); foto("C12e-fondos")
+        entrar(t("Misiones", "Missions")); foto("C12e-fondo")
+        boton("2026").tap(); app.swipeUp(); foto("C12e-anio")
+        boton("$300.00").tap()
+        hay(t("Octubre está cerrado", "October is closed")); foto("C12e-traspaso")
+    }
+
+    /// C17 y C14: los avisos, lo que no entró, y ponerle fecha.
+    func testFPorRevisar() {
+        lanzar("porfirmar")
+        app.tabBars.buttons[t("Por revisar", "To review")].tap()
+        hay(t("Cierre de octubre", "October close")); hay(t("Ruth Garza cerró octubre", "Ruth Garza closed October")); foto("C17-avisos")
+        toca("aviso-noEntro")
+        hay(t("No entró: octubre ya estaba cerrado", "Didn’t go in: October was already closed")); foto("C14-no-entro")
+        toca("descartar"); foto("C14-descartar")
+        app.buttons[t("Cancelar", "Cancel")].exists ? app.buttons[t("Cancelar", "Cancel")].tap() : app.tap()
+        toca("usarDiaAbierto"); foto("C14-recien-entro")
+        hay(t("entró con fecha del 1 de noviembre", "went in dated November 1")); foto("C14-entro")
+        XCTAssertFalse(app.buttons["aviso-noEntro"].exists)
+        toca("aviso-firmaCierre")
+        hay(t("Falta la segunda firma", "Second signature missing")); foto("C17-a-firmar")
+    }
+
+    /// C15 desde Por revisar; y quien cerró no ve el aviso de firma.
+    func testGAvisos() {
+        lanzar("cambio")
+        app.tabBars.buttons[t("Por revisar", "To review")].tap()
+        hay(t("El banco cambió 1 línea", "The bank changed 1 line")); foto("C17-banco")
+        toca("aviso-bancoCambio")
+        hay(t("Son $1.80 de diferencia", "That’s a $1.80 difference"))
+        app.terminate()
+        lanzar("espera")
+        app.tabBars.buttons[t("Por revisar", "To review")].tap()
+        XCTAssertTrue(app.buttons["aviso-noEntro"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["aviso-firmaCierre"].exists, "quien cerró no puede dar la segunda")
+    }
+
+    /// C17i y C17r.
+    func testHInicio() {
+        lanzar("medias")
+        app.tabBars.buttons[t("Inicio", "Home")].tap()
+        hay(t("Octubre está por cerrar", "October is due to close")); foto("C17i-por-cerrar")
+        toca("cerrarDesdeInicio")
+        hay(t("Faltan 3 cosas para cerrar", "3 things left before closing"))
+        toca("pasoPorRevisar"); hay(t("Impiden cerrar octubre", "Keeping October from closing")); foto("C17r-de-octubre")
+        app.terminate()
+        lanzar("listo", rol: "tesorero")
+        app.tabBars.buttons[t("Inicio", "Home")].tap()
+        hay(t("Octubre está listo para cerrar", "October is ready to close")); foto("C17i-listo")
+        app.terminate()
+        lanzar("primeravez")
+        app.tabBars.buttons[t("Inicio", "Home")].tap()
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(app.buttons["cerrarDesdeInicio"].exists, "nada antes del primer cierre")
+    }
+
+    /// C16.
+    func testIReportes() {
+        lanzar("cerrado")
+        entrar(t("Reportes", "Reports"))
+        hay(t("Provisional", "Provisional")); foto("C16-noviembre")
+        boton(t("nov 2026", "Nov 2026")).tap(); boton(t("ctubre", "ctober")).tap()
+        hay(t("Cerrado el 5 nov", "Closed Nov 5")); foto("C16a-octubre"); app.swipeUp(); foto("C16a-octubre-abajo")
+        app.swipeDown()
+        boton(t("Estado financiero", "Financial statement")).tap(); foto("C16b-pdf-o-reporte")
+    }
+
+    /// C19, y la secretaria no lo ve.
+    func testJRegistro() {
+        lanzar("cerrado")
+        entrar(t("Registro", "Log"))
+        boton(t("Cierres de mes", "Month-end closes")).tap()
+        hay(t("Se volvió a cerrar octubre de 2026 con $14,179.25", "October 2026 was closed again at $14,179.25")); foto("C19-registro")
+        app.swipeUp(); foto("C19-registro-abajo")
+    }
+
+    /// C18: el PDF desde el mes, desde la segunda firma y desde Reportes.
+    func testLPDF() {
+        lanzar("cerrado")
+        entrar(t("Reportes", "Reports"))
+        boton(t("nov 2026", "Nov 2026")).tap(); boton(t("ctubre", "ctober")).tap()
+        entrar(t("Vista previa PDF, Cierre de mes", "PDF preview, Month-end close"))
+        hay(t("Cierre de octubre", "October close")); hay(t("5 páginas", "5 pages")); foto("C18v-visor")
+        for i in 1...4 { app.swipeUp(); foto("C18v-\(i)") }
+        app.buttons[t("Cerrar", "Close")].firstMatch.tap()
+        app.terminate()
+        abrir("porfirmar")
+        boton(t("Octubre", "October")).tap()
+        toca("verPDF"); hay(t("Provisional: falta la segunda firma", "Provisional: second signature missing")); foto("C18-provisional")
+        app.buttons[t("Cerrar", "Close")].firstMatch.tap()
+        app.swipeDown(); app.swipeDown()
+        toca("darSegundaFirma"); toca("verPDF"); foto("C18-desde-la-firma")
+    }
+
+    /// C12f: el saldo de apertura.
+    func testKApertura() {
+        lanzar("cerrado")
+        app.tabBars.buttons[t("Ajustes", "Settings")].tap(); foto("C12f-ajustes")
+        entrar(t("Iglesia", "Church")); app.swipeUp(); foto("C12f-iglesia")
+        hay(t("Hay meses cerrados", "There are closed months"))
+    }
+
+    // MARK: - iPad
+
+    /// La app en horizontal, en una sección de la barra lateral.
+    private func tableta(_ caso: String, _ seccion: (String, String) = ("Cierre de mes", "Month-end close"), rol: String = "administrador") {
+        lanzar(caso, rol: rol)
+        // «Registro» también empieza «Registro de servicios».
+        let nombre = t(seccion.0, seccion.1)
+        let fila = app.buttons.matching(NSPredicate(format: "label == %@ OR label MATCHES %@", nombre, nombre + "[, ]+[0-9].*")).firstMatch
+        XCTAssertTrue(fila.waitForExistence(timeout: 20), "la barra lateral no enseña \(seccion.0)")
+        fila.tap()
+    }
+
+    /// C1 con C2 a la derecha, C3 a dos columnas y C6.
+    func testP1Preparar() {
+        tableta("medias")
+        hay(t("Toca cerrar", "Next to close")); hay(t("Faltan 3 cosas para cerrar", "3 things left before closing")); foto("C1-ipad")
+        XCTAssertFalse(app.buttons["revisarYCerrar"].isEnabled)
+        app.buttons["mes-2026-09"].tap(); hay(t("Versión 1", "Version 1")); foto("C1-ipad-septiembre")
+        app.buttons["mes-2026-10"].tap()
+        toca("cuenta-visa"); foto("C3a-ipad")
+        escribir(app.textFields["saldoFinal"], "548.10")
+        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap()
+        hay(t("Conciliada", "Reconciled")); foto("C3e-ipad")
+        atras()
+        hay(t("Faltan 2 cosas para cerrar", "2 things left before closing"))
+        toca("pasoCaja"); escribir(app.textFields["contado"], "490"); foto("C6-ipad")
+        app.buttons["accionHoja"].tap()
+        hay(t("Falta 1 cosa para cerrar", "1 thing left before closing"))
+    }
+
+    /// C3b con C5 al lado, C3c y C3f con C4 al lado.
+    func testP2Cuentas() {
+        tableta("nocuadra")
+        toca("cuenta-cheques"); hay(t("Lo más probable", "Most likely")); foto("C3b-ipad")
+        XCTAssertFalse(app.buttons["encontrarDiferencia"].exists)
+        toca("apuntarCargo"); foto("C5p-ipad"); app.buttons["accionHoja"].tap()
+        hay(t("Cuadra, pero quedan 2 líneas", "Balances, but 2 lines are left")); foto("C3c-ipad")
+        app.terminate()
+        tableta("anotada")
+        toca("cuenta-cheques"); hay(t("Depósitos en tránsito", "Deposits in transit")); foto("C3f-ipad")
+    }
+
+    /// C2 listo, C7, C8, C9, C10 y C11.
+    func testP3Cerrar() {
+        tableta("listo", rol: "tesorero")
+        hay(t("Todo listo para cerrar", "Everything’s ready to close"))
+        toca("pasoIglesia"); foto("C7-ipad"); atras()
+        app.buttons["revisarYCerrar"].tap(); foto("C8-ipad")
+        app.buttons["accionHoja"].tap()
+        hay(t("Octubre ya está bloqueado", "October is already locked")); foto("C9e-ipad")
+        app.terminate()
+        tableta("porfirmar")
+        toca("darSegundaFirma"); foto("C9-ipad")
+        app.buttons["accionHoja"].tap()
+        hay(t("Cerrado el", "Closed")); foto("C10-ipad")
+        toca("reabrirMes"); foto("C11-ipad")
+        app.buttons[t("Cerrar", "Close")].firstMatch.tap()
+        app.terminate()
+        tableta("v2", rol: "tesorero"); hay(t("Versión 2", "Version 2")); foto("C10b-ipad")
+        toca("verPDF"); foto("C18v-ipad")
+    }
+
+    /// C20, C21, C22, C23 y C15.
+    func testP4Casos() {
+        tableta("primeravez"); hay(t("Cierra cada mes", "Close every month")); foto("C20-ipad")
+        toca("empezarCierre"); hay(t("Con cuánto empezó", "Starting balances")); foto("C20b-ipad")
+        toca("prepararMes"); hay(t("Toca cerrar", "Next to close")); foto("C20-ipad-ya")
+        app.terminate()
+        tableta("sinbanco"); foto("C21-ipad")
+        toca("pasoIglesia"); escribir(app.textFields["aMano"], "13999.25")
+        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap(); foto("C21b-ipad")
+        app.terminate()
+        tableta("pidelogin"); toca("cuenta-cheques"); foto("C22-ipad")
+        app.terminate()
+        tableta("cambio"); hay(t("Son $1.80 de diferencia", "That’s a $1.80 difference")); foto("C15-ipad")
+        app.terminate()
+        tableta("dos"); toca("cuenta-visa"); escribir(app.textFields["saldoFinal"], "548.10")
+        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap()
+        hay(t("Ruth Garza ya cerró octubre", "Ruth Garza already closed October")); foto("C23-ipad")
+        app.buttons["verElCierre"].tap()
+        hay(t("Falta la segunda firma", "Second signature missing"))
+    }
+
+    /// C12, C16, C17 y C19 en sus pantallas.
+    func testP5Resto() {
+        tableta("listo", ("Inicio", "Home")); foto("C17i-ipad")
+        app.terminate()
+        tableta("porfirmar", ("Por revisar", "To review")); foto("C17-ipad")
+        toca("aviso-noEntro"); foto("C14-ipad")
+        app.terminate()
+        tableta("cerrado", ("Reportes", "Reports"))
+        XCTAssertTrue(app.buttons[t("Estado financiero", "Financial statement")].firstMatch.waitForExistence(timeout: 20))
+        boton(t("Nov 2026", "Nov 2026")).tap(); boton(t("ctubre", "ctober")).tap()
+        let hojas = app.buttons.matching(NSPredicate(format: "label == %@", t("Cierre de mes", "Month-end close"))).allElementsBoundByIndex
+        XCTAssertGreaterThan(hojas.count, 1, "en octubre sale la hoja del cierre")
+        hojas.max { $0.frame.minX < $1.frame.minX }!.tap(); Thread.sleep(forTimeInterval: 1.5)
+        foto("C16-ipad")
+        app.terminate()
+        tableta("cerrado", ("Registro", "Log")); foto("C19-ipad")
+        app.terminate()
+        tableta("cerrado", ("Gastos", "Expenses")); foto("C12-ipad")
     }
 }

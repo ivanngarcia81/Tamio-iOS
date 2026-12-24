@@ -319,9 +319,17 @@ struct OfflineFondosRepository: FondosRepository {
 /// En la maqueta, en memoria, como las categorías. Empieza sin fondos: una
 /// iglesia que no los crea no ve nada nuevo, y la maqueta es esa iglesia.
 struct MockFondosRepository: FondosRepository {
-    private static var almacen: [Fondo] = []
+    /// Solo con `-modoRevision.cierre`: los fondos y el traspaso de C12e y f.
+    private static var almacen: [Fondo] = ModoRevision.casoDeCierre == nil ? [] : [
+        Fondo(id: "construccion", nombre: L.t("Construcción", "Building"), restringido: true, saldoInicial: 3_200_00, orden: 1),
+        Fondo(id: "misiones", nombre: L.t("Misiones", "Missions"), restringido: true, saldoInicial: 1_500_00, orden: 2),
+        Fondo(id: "benevolencia", nombre: L.t("Benevolencia", "Benevolence"), restringido: true, saldoInicial: 900_00, orden: 3),
+    ]
     private static var ligadas: [String: String] = [:]
-    private static var historial: [TraspasoFondo] = []
+    private static var historial: [TraspasoFondo] = ModoRevision.casoDeCierre == nil ? [] : [
+        TraspasoFondo(id: "oct", fecha: Fechas.desdeISO("2026-10-18T17:00:00Z")!, de: nil, a: "misiones", monto: 300_00,
+                      motivo: L.t("Campaña de octubre", "October campaign"), registradoPor: "Ruth Garza"),
+    ]
 
     func fondos() async throws -> [Fondo] {
         Self.almacen.sorted { ($0.orden, $0.nombre) < ($1.orden, $1.nombre) }

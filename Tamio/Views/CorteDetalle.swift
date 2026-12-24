@@ -35,6 +35,11 @@ struct CorteDetalle: View {
     /// un booleano la hoja puede presentarse antes de tener el dato y salir en
     /// blanco (se vio con el CSV de Informes; ver `ActasView`).
     @State private var corteEnPDF: Corte?
+    /// C12c: depositado en un mes cerrado. Uno abierto no, aunque lleve su
+    /// fecha: se deposita en el mes que sigue.
+    @State private var candado = CandadoDeMeses.compartido
+    private var mesDelDeposito: String { String(FechasCierre.dia(corte.registro.fecha).prefix(7)) }
+    private var cerrado: Bool { !corte.sinDepositar && candado.bloqueado(periodo: mesDelDeposito) }
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -44,6 +49,7 @@ struct CorteDetalle: View {
             } else {
                 VStack(alignment: .leading, spacing: 20) {
                     cabecera
+                    if cerrado { FranjaMesCerrado(periodo: mesDelDeposito, caso: .corte) }
                     // 4a: antes de las firmas, para que quien firma segundo vea
                     // que el banco ya lo recibió (o con cuánto de diferencia).
                     if let deposito = corte.deposito, let visto = VistoEnBanco.para(deposito.id) {
@@ -119,6 +125,7 @@ struct CorteDetalle: View {
     private var ancho: some View {
         VStack(alignment: .leading, spacing: 16) {
             cabeceraAncha
+            if cerrado { FranjaMesCerrado(periodo: mesDelDeposito, caso: .corte) }
             if let deposito = corte.deposito, let visto = VistoEnBanco.para(deposito.id) {
                 VistoEnBanco(linea: visto, monto: deposito.monto)
             }

@@ -7,7 +7,9 @@ struct Aporte: Identifiable, Equatable {
     /// Fecha real, no el texto ya formateado. Antes era un `String` como
     /// "27 ago": servía para pintarlo y para nada más — con eso no se puede
     /// saber cuánto lleva alguien sin aportar.
-    let fecha: Date
+    /// `var` por C13d: al importar, lo de un mes cerrado puede entrar con el
+    /// primer día abierto.
+    var fecha: Date
     let monto: Centavos
     /// El folio del ingreso, para que la ficha diga «Diezmo · Folio 1038»
     /// (handoff 7, 4k) y el tesorero lo encuentre en Ingresos. Vacío en los

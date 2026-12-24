@@ -66,7 +66,7 @@ struct RevisarCalculado: RevisarRepository {
                                                               vistos: await presupuestos.avisosVistos())
         }
 
-        return avisosFondo + CalculadoraRevisiones.calcular(movimientos: movs,
+        return await AvisosDelCierre.asuntos() + avisosFondo + CalculadoraRevisiones.calcular(movimientos: movs,
                                                             archivados: (await bajas) ?? [],
                                                             cortesSinFirma: sinFirma) + avisosPresupuesto
     }

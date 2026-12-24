@@ -186,6 +186,8 @@ struct RootView: View {
         case "banco":
             // Tesorería y no Reportes: la secretaria no ve el banco (`Permisos.veBanco`).
             conPermiso(.tesoreria) { BancoView() }
+        case "cierre":
+            conPermiso(.tesoreria) { CierreDeMesView() }
         case "miembros":
             conPermiso(.tesoreria) { MiembrosView() }
         case "membresia":

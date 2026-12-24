@@ -1288,6 +1288,30 @@ final class BaseLocal {
             }
         }
 
+        // **El candado del cierre de mes** (24-dic). Qué meses están cerrados,
+        // para decirlo también sin conexión; qué recurrentes se quedaron sin
+        // apuntar en uno; y lo que se anotó sin conexión y llegó tarde.
+        m.registerMigration("v39_mesesCerrados") { db in
+            try db.create(table: "mesCerrado") { t in
+                t.primaryKey("periodo", .text)
+                t.column("estado", .text).notNull()
+                t.column("cerradoEn", .text)
+            }
+            try db.create(table: "mesSaltado") { t in
+                t.column("recurrenteId", .text).notNull()
+                t.column("periodo", .text).notNull()
+                t.primaryKey(["recurrenteId", "periodo"])
+            }
+            try db.create(table: "noEntro") { t in
+                t.primaryKey("id", .text)
+                t.column("operacion", .text).notNull()
+                t.column("fila", .text).notNull()
+                t.column("periodo", .text).notNull()
+                t.column("sePuedeMover", .boolean).notNull()
+                t.column("creadoEn", .double).notNull()
+            }
+        }
+
         return m
     }
 

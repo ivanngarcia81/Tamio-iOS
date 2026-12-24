@@ -264,6 +264,26 @@ enum BancoRepository {
         }) ?? []
     }
 
+    /// **Lo que pudo quedar pendiente antes del primer cierre** (C20b): apuntado
+    /// antes de ese día y sin línea del banco. Lo cobrado en mano no está: el
+    /// efectivo y los cheques que entran van al banco dentro de su depósito.
+    static func sinVer(antesDe dia: String) -> [ResumenCierre.Partida] {
+        (try? cola.read { db in
+            let usados = try ocupados(db).union(enCorte(db))
+            return try apuntes(db).filter { a in
+                let metodo = Catalogos.clave(deMetodo: a.metodo)
+                return !usados.contains(a.id) && Fechas.claveDia(a.dia) < dia
+                    && (a.tipo == .deposito || metodo != .efectivo && (a.esGasto || metodo != .cheque))
+            }
+            .sorted { $0.dia > $1.dia }
+            .map { a in
+                .init(tipo: a.tipo.rawValue, uid: a.id, clase: a.tipo == .deposito ? "deposito" : a.esGasto ? "gasto" : "ingreso",
+                      dia: Fechas.claveDia(a.dia), monto: a.monto, quien: a.quien,
+                      folio: String(a.folio.drop { !$0.isNumber }), metodo: a.metodo, visto: nil, dias: 0)
+            }
+        }) ?? []
+    }
+
     // MARK: - Banco y libros (Reportes, D y 5a)
 
     /// **El «Según Tamio» de una cuenta, y de qué está hecha la diferencia.**
@@ -790,6 +810,10 @@ enum BancoRepository {
     /// mano con su pareja. Si el banco la manda después, las junta. Nace
     /// aprobado: pendiente, impediría cerrar el mes que se está cuadrando.
     static func apuntarDelPapel(_ c: CargoDelPapel) async throws {
+        if let p = c.pareja {
+            try await lineaDelPapel(c, tipo: p.tipo, apunte: p.uid)
+            return
+        }
         let gasto = c.monto < 0
         let autor = autorActual.isEmpty ? L.t("Sin identificar", "Unidentified") : autorActual
         let dia = FechasCierre.texto(c.dia)
@@ -810,9 +834,14 @@ enum BancoRepository {
         m.fondo = c.fondo
         try await repositorioMovimientos().crear(m)
         try await subir(m.id)
+        try await lineaDelPapel(c, tipo: "movimiento", apunte: m.id)
+    }
+
+    private static func lineaDelPapel(_ c: CargoDelPapel, tipo: String, apunte: String) async throws {
         _ = try await supabase.rpc("apuntar_del_papel", params: [
-            "p_uid": AnyJSON.string(UUID().uuidString), "p_cuenta": .string(c.cuenta), "p_fecha": .string(dia),
-            "p_monto": .integer(c.monto), "p_movimiento": .string(m.id), "p_nombre": .string(c.nombre)]).execute()
+            "p_uid": AnyJSON.string(UUID().uuidString), "p_cuenta": .string(c.cuenta), "p_fecha": .string(FechasCierre.texto(c.dia)),
+            "p_monto": .integer(c.monto), "p_movimiento": .string(apunte), "p_nombre": .string(c.nombre),
+            "p_tipo": .string(tipo)]).execute()
         await MotorSincronizacion.compartido.sincronizar()
         avisar()
     }

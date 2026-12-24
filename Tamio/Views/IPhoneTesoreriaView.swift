@@ -701,7 +701,13 @@ struct HojaTraspasoIOS: View {
 
     private enum Campo { case monto, motivo }
 
-    private var original: TraspasoFondo? { pedido.original }
+    /// «Hacer un traspaso en noviembre», desde uno de un mes cerrado: la hoja
+    /// deja de mirar aquel y empieza otro.
+    @State private var haciendoOtro = false
+    @State private var candado = CandadoDeMeses.compartido
+    private var original: TraspasoFondo? { haciendoOtro ? nil : pedido.original }
+    /// C12e: ya movió saldos que se cerraron. Se ve; no se cambia.
+    private var cerrado: Bool { original.map { candado.bloqueado(periodo: CandadoDeMeses.periodo(delDia: $0.fecha)) } ?? false }
     private var monto: Centavos { Money.desdeTexto(montoTexto) ?? 0 }
 
     /// El General, los activos y, si el traspaso apunta a un archivado, ese.
@@ -726,6 +732,11 @@ struct HojaTraspasoIOS: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let o = original, cerrado {
+                    Section {
+                        FranjaMesCerrado(periodo: CandadoDeMeses.periodo(delDia: o.fecha), caso: .traspaso) { otro() }.filaSuelta()
+                    }
+                }
                 Section {
                     TextField("$0.00", text: $montoTexto)
                         .font(.system(size: 34, weight: .bold)).monospacedDigit()
@@ -734,10 +745,12 @@ struct HojaTraspasoIOS: View {
                         .focused($enfocado, equals: .monto)
                         .accessibilityLabel(L.t("Monto", "Amount"))
                 }
+                .disabled(cerrado)
                 Section {
                     selector(L.t("De", "From"), $de)
                     selector(L.t("A", "To"), $a)
                 }
+                .disabled(cerrado)
                 Section {
                     DatePicker(L.t("Fecha", "Date"), selection: $fecha, displayedComponents: .date)
                     LabeledContent(L.t("Motivo", "Reason")) {
@@ -752,7 +765,11 @@ struct HojaTraspasoIOS: View {
                         }
                     }
                 }
-                let avisos = vm.avisosTraspaso(de: de, monto: monto, original: original)
+                .disabled(cerrado)
+                if !cerrado, candado.bloqueado(periodo: CandadoDeMeses.periodo(delDia: fecha)) {
+                    Section { AvisoFechaCerrada(fecha: $fecha, que: L.t("Un traspaso", "A transfer"), soloDia: true).filaSuelta() }
+                }
+                let avisos = cerrado ? [] : vm.avisosTraspaso(de: de, monto: monto, original: original)
                 if !avisos.isEmpty {
                     Section {
                         ForEach(avisos, id: \.self) { t in
@@ -761,7 +778,7 @@ struct HojaTraspasoIOS: View {
                         }
                     }
                 }
-                if de != a {
+                if de != a, !cerrado {
                     Section {
                         comoQueda(de, -monto)
                         comoQueda(a, monto)
@@ -782,9 +799,12 @@ struct HojaTraspasoIOS: View {
                             LabeledContent(L.t("Anotado", "Recorded"), value: Fechas.cortaConHora(cuando, hora: horaDe(cuando)))
                         }
                         Button(L.t("Eliminar traspaso…", "Delete transfer…"), role: .destructive) { preguntandoBorrar = true }
+                            .disabled(cerrado)
                     } footer: {
-                        Text(L.t("Eliminarlo devuelve los \(Money.fmt(o.monto)) a \(vm.nombre(o.de)). Queda en el Registro.",
-                                 "Deleting it returns the \(Money.fmt(o.monto)) to \(vm.nombre(o.de)). It stays in the Log."))
+                        if !cerrado {
+                            Text(L.t("Eliminarlo devuelve los \(Money.fmt(o.monto)) a \(vm.nombre(o.de)). Queda en el Registro.",
+                                     "Deleting it returns the \(Money.fmt(o.monto)) to \(vm.nombre(o.de)). It stays in the Log."))
+                        }
                     }
                 }
             }
@@ -797,7 +817,7 @@ struct HojaTraspasoIOS: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(original == nil ? L.t("Hacer", "Make") : L.t("Guardar", "Save")) { Task { await hacer() } }
-                        .disabled(guardando)
+                        .disabled(guardando || cerrado || candado.bloqueado(periodo: CandadoDeMeses.periodo(delDia: fecha)))
                 }
             }
             .confirmationDialog(L.t("¿Eliminar este traspaso?", "Delete this transfer?"),
@@ -819,6 +839,13 @@ struct HojaTraspasoIOS: View {
                 if montoTexto.isEmpty { enfocado = .monto }
             }
         }
+    }
+
+    private func otro() {
+        haciendoOtro = true
+        montoTexto = ""; motivo = ""; acta = nil
+        fecha = candado.primerDiaAbierto ?? Date()
+        enfocado = .monto
     }
 
     private func horaDe(_ d: Date) -> String {

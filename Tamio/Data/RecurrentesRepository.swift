@@ -106,8 +106,8 @@ struct MockRecurrentesRepository: RecurrentesRepository {
                              nota: L.t("Renta del local", "Venue rent"),
                              monto: 850_00, metodo: L.t("Efectivo", "Cash"),
                              pagadoA: nil, rfc: nil, dia: 5,
-                             mesInicio: Fechas.clavePeriodo(),
-                             ultimoMesGenerado: Fechas.clavePeriodo()),
+                             mesInicio: ModoRevision.casoDeCierre == nil ? Fechas.clavePeriodo() : "2026-01",
+                             ultimoMesGenerado: ModoRevision.casoDeCierre == nil ? Fechas.clavePeriodo() : "2026-09"),
     ]
 
     func lista() async throws -> [MovimientoRecurrente] { Self.almacen }
@@ -162,7 +162,7 @@ enum MaterializadorRecurrentes {
     /// modo revisión. Es lo más delicado de todo esto: aquí es donde se
     /// duplican las rentas, y no hay target de tests donde atraparlo.
     @discardableResult
-    static func alDia(hoy: Date = Date(),
+    static func alDia(hoy: Date = ModoRevision.hoy,
                       autor: String? = nil,
                       repo: RecurrentesRepository = repositorioRecurrentes(),
                       movimientos: MovimientosRepository = repositorioMovimientos()) async -> Resultado {
@@ -174,13 +174,29 @@ enum MaterializadorRecurrentes {
         let mesHoy = MesesRecurrentes.mes(de: hoy)
 
         guard let definiciones = try? await repo.lista() else { return resultado }
+        let candado = await CandadoDeMeses.compartido
+        let cerradoHasta = await candado.ultimo ?? ""
 
         for def in definiciones where def.activo {
-            let (meses, marca) = MesesRecurrentes.pendientes(
+            // Un mes que se quedó sin apuntar y ya no está cerrado: ahora sí.
+            for s in MesSaltado.vigentes() where s.recurrenteId == def.id && s.periodo > cerradoHasta {
+                if s.periodo <= def.ultimoMesGenerado ?? "", let fecha = MesesRecurrentes.fecha(en: s.periodo, dia: def.dia) {
+                    guard (try? await movimientos.crear(movimiento(de: def, en: fecha, mes: s.periodo, autor: autor))) != nil else { continue }
+                    resultado.generados += 1
+                }
+                MesSaltado.quitar(s)
+            }
+
+            let (pendientes, marca) = MesesRecurrentes.pendientes(
                 mesInicio: def.mesInicio,
                 ultimoMesGenerado: def.ultimoMesGenerado,
                 hoy: mesHoy
             )
+            // **En un mes cerrado no se registra solo** (C13c): el servidor lo
+            // rechazaría. Se apunta que falta y se sigue con los abiertos; la
+            // marca puede pasar por encima porque queda dicho aquí.
+            for mes in pendientes where mes <= cerradoHasta { MesSaltado.apuntar(MesSaltado(recurrenteId: def.id, periodo: mes)) }
+            let meses = pendientes.filter { $0 > cerradoHasta }
             guard !meses.isEmpty else { continue }
 
             var generadosDeEsta = 0
@@ -210,7 +226,21 @@ enum MaterializadorRecurrentes {
                 resultado.series += 1
             }
         }
+        await candado.recordarLoQueQuedoFuera()
         return resultado
+    }
+
+    /// **La renta de octubre, con fecha del 1 de noviembre** (C13c). Lleva el id
+    /// de octubre: en otro aparato no se vuelve a pedir, y noviembre tendrá la
+    /// suya.
+    static func registrar(_ s: MesSaltado, de def: MovimientoRecurrente, el fecha: Date, autor: String?) async throws {
+        try SoloLectura.comprobar()
+        try await repositorioMovimientos().crear(movimiento(de: def, en: fecha, mes: s.periodo, autor: autor))
+        if def.ultimoMesGenerado ?? "" < s.periodo {
+            try await repositorioRecurrentes().marcarGenerado(id: def.id, hasta: s.periodo)
+        }
+        MesSaltado.quitar(s)
+        await CandadoDeMeses.compartido.recordarLoQueQuedoFuera()
     }
 
     /// **La definición que nace al marcar el interruptor** sobre un movimiento

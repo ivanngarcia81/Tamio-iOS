@@ -165,6 +165,8 @@ extension Apunte {
         case .movEliminado:    return (L.t("Eliminado", "Deleted"), .neg)
         case .traspasoEliminado: return (L.t("Traspaso eliminado", "Transfer deleted"), .neu)
         case .presupuestoReabierto: return (L.t("Presupuesto reabierto", "Budget reopened"), .neu)
+        case .mesCerrado, .mesFirmado, .mesDevuelto, .mesReabierto, .mesVueltoACerrar, .mesUnaFirma:
+            return (estiloDelCierre.capsula, estiloDelCierre.pide ? .aviso : .ok)
         case .descuadre:       return (L.t("No cuadró", "Didn't match"), .neg)
         case .corteEntregado:  return (L.t("Salió de caja", "Left the cash box"), .neu)
         case .corteDepositado: return (L.t("Depositado", "Deposited"), .ok)

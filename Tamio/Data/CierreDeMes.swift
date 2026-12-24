@@ -29,16 +29,20 @@ struct ResumenCierre: Codable, Equatable {
         var visto: String?
         var dias: Int
         var id: String { tipo + ":" + uid + ":" + clase }
+        /// Como la guarda `cierre_cuentas.previas`.
+        var clave: String { tipo + ":" + uid }
     }
 
     /// Una pareja que no suma lo mismo: $500.00 en Tamio, $497.00 en el banco.
     struct Anotada: Codable, Equatable {
         var linea: String
+        var dia: String?
+        var quien: String?
         var enTamio: Centavos
         var enBanco: Centavos
         var diferencia: Centavos
         enum CodingKeys: String, CodingKey {
-            case linea, diferencia
+            case linea, dia, quien, diferencia
             case enTamio = "en_tamio", enBanco = "en_banco"
         }
     }
@@ -79,7 +83,8 @@ struct ResumenCierre: Codable, Equatable {
         var esTarjeta: Bool { tipo == "credit" }
         var rotulo: String { (mascara ?? "").isEmpty ? nombre : "\(nombre) ••\(mascara!)" }
         /// «Cheques ••4821»: el de los títulos, donde el entero no cabe.
-        var rotuloCorto: String {
+        var rotuloCorto: String { Self.rotuloCorto(nombre, mascara) }
+        static func rotuloCorto(_ nombre: String, _ mascara: String?) -> String {
             var n = nombre
             for sobra in ["Cuenta de ", "Tarjeta "] where n.hasPrefix(sobra) { n.removeFirst(sobra.count) }
             for sobra in [" account", " card"] where n.hasSuffix(sobra) { n.removeLast(sobra.count) }
@@ -100,6 +105,32 @@ struct ResumenCierre: Codable, Equatable {
         /// banco trae el historial la diferencia es falsa y no cuenta.
         var conciliada: Bool {
             !sinConciliar && saldoFinal != nil && diferencia == 0 && sinApuntar == 0 && !trayendo
+        }
+
+        /// **El banco no está listo** (C22): faltan líneas, y con ellas la
+        /// diferencia sería falsa. Un historial a medias deja de faltar cuando
+        /// cuadra: se completó con las líneas del papel. Un banco que pide volver
+        /// a entrar solo estorba si dejó de mandar antes del corte.
+        func espera(_ b: DetalleCierre.Banco?, diferencia d: Centavos?) -> EsperaBanco? {
+            if sinConciliar { return nil }
+            if trayendo { return .trayendo(desde: b?.historiaDesde) }
+            if d == 0 { return nil }
+            if pideLogin && (b?.ultimaVez ?? "") < hasta { return .pideLogin(desde: b?.ultimaVez) }
+            if sinHistoria { return .historial(desde: b?.historiaDesde) }
+            return nil
+        }
+    }
+
+    enum EsperaBanco: Equatable {
+        case trayendo(desde: String?), pideLogin(desde: String?), historial(desde: String?)
+
+        func titulo(_ periodo: String) -> String {
+            let mes = FechasCierre.mes(periodo)
+            return switch self {
+            case .trayendo: L.t("Trayendo movimientos…", "Bringing in transactions…")
+            case .pideLogin: L.t("Faltan líneas de \(mes)", "\(mes) lines are missing")
+            case .historial: L.t("Historial incompleto", "Incomplete history")
+            }
         }
     }
 
@@ -136,8 +167,11 @@ struct ResumenCierre: Codable, Equatable {
     }
 
     struct Aviso: Codable, Equatable {
+        struct Renglon: Codable, Equatable { var nombre: String; var dia: String; var monto: Centavos }
         var aviso: String
         var cuantos: Int
+        /// Los gastos sin comprobante, por su nombre: el PDF sale de esta foto.
+        var renglones: [Renglon]?
     }
 
     var periodo: String
@@ -179,6 +213,8 @@ struct CierreFila: Codable, Equatable, Identifiable {
     var efectivoContado: Centavos?
     var efectivoNota: String
     var cuentasFuera: Centavos
+    /// Sin banco, el saldo de cada cuenta (C21): ver `SaldoAMano`.
+    var cuentasFueraNota: String?
     var sinExplicarMotivo: String
     var nota: String
     var resumen: ResumenCierre?
@@ -194,10 +230,13 @@ struct CierreFila: Codable, Equatable, Identifiable {
     var reabiertoPor: String?
     var reabiertoEn: String?
     var reabiertoMotivo: String?
+    /// «Dejar anotado» (C15).
+    var cambiosAnotados: [CambiosAnotados]?
 
     enum CodingKeys: String, CodingKey {
         case uid, periodo, version, estado, nota, resumen
         case efectivoContado = "efectivo_contado", efectivoNota = "efectivo_nota", cuentasFuera = "cuentas_fuera"
+        case cuentasFueraNota = "cuentas_fuera_nota", cambiosAnotados = "cambios_anotados"
         case sinExplicarMotivo = "sin_explicar_motivo", unaFirma = "una_firma"
         case cerradoPor = "cerrado_por", cerradoPorId = "cerrado_por_id", cerradoEn = "cerrado_en"
         case firmadoPor = "firmado_por", firmadoPorId = "firmado_por_id", firmadoEn = "firmado_en"
@@ -205,7 +244,7 @@ struct CierreFila: Codable, Equatable, Identifiable {
         case reabiertoPor = "reabierto_por", reabiertoEn = "reabierto_en", reabiertoMotivo = "reabierto_motivo"
     }
 
-    static let columnas = "uid,periodo,version,estado,nota,resumen,efectivo_contado,efectivo_nota,cuentas_fuera,"
+    static let columnas = "uid,periodo,version,estado,nota,resumen,efectivo_contado,efectivo_nota,cuentas_fuera,cuentas_fuera_nota,cambios_anotados,"
         + "sin_explicar_motivo,una_firma,cerrado_por,cerrado_por_id,cerrado_en,firmado_por,firmado_por_id,firmado_en,"
         + "devuelto_por,devuelto_nota,reabierto_por,reabierto_en,reabierto_motivo"
 
@@ -214,6 +253,55 @@ struct CierreFila: Codable, Equatable, Identifiable {
     var bloquea: Bool { estado == .porFirmar || estado == .cerrado }
     /// Cuándo quedó cerrado del todo.
     var completoEn: String? { firmadoEn ?? cerradoEn }
+    var aMano: [SaldoAMano] { SaldoAMano.leer(cuentasFueraNota ?? "") }
+}
+
+/// **Sin banco, el saldo de cada cuenta se escribe a mano** (C21). El servidor
+/// guarda una sola cifra, `cuentas_fuera`; el reparto va en su nota, una cuenta
+/// por renglón, legible también para quien mire la base: «Cheques: 13999.25».
+struct SaldoAMano: Equatable, Identifiable {
+    var nombre: String
+    var saldo: Centavos
+    var id: String { nombre }
+
+    static func leer(_ t: String) -> [SaldoAMano] {
+        t.split(separator: "\n").compactMap { r in
+            guard let dos = r.range(of: ": ", options: .backwards) else { return nil }
+            let cifra = r[dos.upperBound...], partes = cifra.drop { $0 == "-" }.split(separator: ".")
+            guard partes.count == 2, partes[1].count == 2, let e = Int(partes[0]), let c = Int(partes[1]) else { return nil }
+            return .init(nombre: String(r[..<dos.lowerBound]), saldo: (cifra.hasPrefix("-") ? -1 : 1) * (e * 100 + c))
+        }
+    }
+    static func escribir(_ s: [SaldoAMano]) -> String {
+        s.map { "\($0.nombre.replacingOccurrences(of: "\n", with: " ")): \($0.saldo < 0 ? "-" : "")"
+            + String(format: "%d.%02d", abs($0.saldo) / 100, abs($0.saldo) % 100) }.joined(separator: "\n")
+    }
+}
+
+/// Lo que el banco cambió en un mes cerrado (C15), y cómo quedó anotado.
+struct CambioDelBanco: Codable, Equatable, Identifiable {
+    var linea: String
+    var cuenta: String
+    /// Vacío: la línea no estaba al cerrar.
+    var antes: Centavos?
+    /// Vacío: el banco la quitó.
+    var ahora: Centavos?
+    var nombre: String
+    var dia: String?
+    var id: String { linea }
+    var diferencia: Centavos { (ahora ?? 0) - (antes ?? 0) }
+}
+struct CambiosDelBanco: Codable, Equatable {
+    var uid: String
+    var periodo: String
+    var cambios: [CambioDelBanco]
+    /// Se anota lo que se vio: `anotar_cambios` la pide.
+    var huella: String
+}
+struct CambiosAnotados: Codable, Equatable {
+    var en: String
+    var por: String
+    var cambios: [CambioDelBanco]
 }
 
 /// Quien tiene acceso a Tesorería, para las firmas.
@@ -242,8 +330,21 @@ struct DetalleCierre: Equatable {
         var monto: Centavos
         var dia: String
     }
+    /// Lo del banco que sabe el aparato: desde qué día trae líneas y hasta cuál.
+    struct Banco: Equatable {
+        var historiaDesde: String?
+        var ultimaVez: String?
+    }
     var cortes = 0
     var sinComprobante: [Renglon] = []
+    var bancos: [String: Banco] = [:]
+}
+
+/// Una cuenta que se va a conciliar, antes de que haya cierre (C20b).
+struct CuentaPorEmpezar: Equatable, Identifiable {
+    var id: String
+    var rotuloCorto: String
+    var esTarjeta: Bool
 }
 
 /// Una línea del banco de la cuenta que se concilia.
@@ -260,11 +361,44 @@ struct LineaCierre: Equatable, Identifiable {
 /// pisaría lo que otra persona escribió en otro paso.
 enum CambioCierre {
     case efectivo(contado: Centavos, nota: String)
-    case cuentasFuera(Centavos)
+    /// El total, y sin banco también el reparto.
+    case cuentasFuera(Centavos, aMano: [SaldoAMano])
     case motivo(String)
     case nota(String)
     case saldoFinal(cuenta: String, Centavos?)
-    case corte(cuenta: String, String)
+    /// `desde` solo en el primer cierre de la cuenta; después manda el anterior.
+    case corte(cuenta: String, String, desde: String?)
+    case sinConciliar(cuenta: String, Bool)
+    /// La primera vez (C20b): con cuánto empezó cada cuenta y lo que ya venía
+    /// pendiente, `movimiento:<uid>` o `deposito:<uid>`.
+    case inicio(saldos: [String: Centavos], previas: [String])
+
+    /// Lo que se escribió y no entró, para enseñarlo (C23).
+    func perdido(_ r: ResumenCierre?) -> CierreAjeno.Perdido? {
+        func cuenta(_ id: String) -> ResumenCierre.Cuenta? { r?.cuentas.first { $0.cuenta == id } }
+        switch self {
+        case .efectivo(let c, _): return .init(titulo: L.t("Efectivo contado", "Cash counted"), valor: Money.saldo(c))
+        case .cuentasFuera(let c, let m):
+            return .init(titulo: m.count == 1 ? m[0].nombre : L.t("Saldo de las cuentas", "Account balances"), valor: Money.saldo(c))
+        case .motivo(let t), .nota(let t): return t.isEmpty ? nil : .init(titulo: "«\(t)»", valor: "")
+        case .saldoFinal(let id, let c):
+            guard let q = cuenta(id), let c else { return nil }
+            return .init(titulo: L.t("Saldo de \(q.rotuloCorto)", "\(q.rotuloCorto) balance"), valor: Money.saldo(c * q.signo))
+        case .corte(let id, let d, _):
+            return .init(titulo: L.t("Corte de \(cuenta(id)?.rotuloCorto ?? "")", "\(cuenta(id)?.rotuloCorto ?? "") statement date"),
+                         valor: FechasCierre.corto(d))
+        case .sinConciliar: return nil
+        case .inicio: return .init(titulo: L.t("Saldos iniciales", "Starting balances"), valor: "")
+        }
+    }
+}
+
+/// Alguien cerró el mes mientras se preparaba en este aparato (C23).
+struct CierreAjeno: Equatable, Identifiable {
+    struct Perdido: Equatable { var titulo: String; var valor: String }
+    var uid: String
+    var perdido: Perdido?
+    var id: String { uid }
 }
 
 struct CargoDelPapel {
@@ -275,6 +409,8 @@ struct CargoDelPapel {
     var categoria: String
     var fondo: String?
     var nombre: String
+    /// Ya estaba apuntado en Tamio: se empareja con eso y no se crea nada.
+    var pareja: ResumenCierre.Partida?
 }
 
 enum FalloCierre: LocalizedError, Equatable {
@@ -293,13 +429,22 @@ enum FalloCierre: LocalizedError, Equatable {
 
     /// Los `detail` de las funciones de la migración. El texto del servidor
     /// viene en los dos idiomas, «es · en»: se enseña la mitad que toca.
+    /// El mes que frenó una escritura, si fue el candado: «2026-10».
+    static func mesCerrado(_ e: PostgrestError) -> String? {
+        let d = e.details ?? ""
+        return d.hasPrefix("mes_cerrado:") ? String(d.dropFirst("mes_cerrado:".count)) : nil
+    }
+
     static func de(_ error: Error) -> Error {
         if let e = error as? URLError,
            [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost,
             .cannotConnectToHost, .dataNotAllowed].contains(e.code) { return FalloCierre.sinConexion }
         guard let e = error as? PostgrestError else { return error }
         switch e.details ?? "" {
+        // El segundo es el candado: se quiso escribir en un mes que otra
+        // persona acababa de cerrar.
         case "cierre_ya_cerrado": return FalloCierre.yaCerrado
+        case let d where d.hasPrefix("mes_cerrado:"): return FalloCierre.yaCerrado
         case "cierre_cambio": return FalloCierre.cambio
         case "cierre_rol": return FalloCierre.sinPermiso
         default:
@@ -327,6 +472,17 @@ protocol CierreRepository {
     func firmar(_ uid: String) async throws
     func devolver(_ uid: String, nota: String) async throws
     func reabrir(_ uid: String, motivo: String) async throws
+    /// La primera vez (C20): qué cuentas hay y qué pudo quedar pendiente.
+    func porEmpezar() async -> [CuentaPorEmpezar]
+    func candidatas(antesDe periodo: String) async -> [ResumenCierre.Partida]
+    func previas(_ uid: String) async -> [String]
+    /// Sin banco (C21): las cuentas de Tamio.
+    func cuentasAMano() async -> [String]
+    /// Los meses cerrados en los que el banco cambió algo (C15).
+    func cambiosDelBanco() async throws -> [CambiosDelBanco]
+    /// El día en que el banco tocó una línea por última vez.
+    func cuandoCambio(_ linea: String) async -> String?
+    func anotar(_ uid: String, huella: String) async throws
 }
 
 func repositorioCierre() -> CierreRepository {
@@ -379,6 +535,11 @@ struct ServidorCierreRepository: CierreRepository {
     func detalle(periodo: String) async -> DetalleCierre {
         (try? await BaseLocal.compartida.cola.read { db -> DetalleCierre in
             var d = DetalleCierre()
+            let conexiones = Dictionary(try BancoConexionFila.fetchAll(db).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            for c in try BancoCuentaFila.fetchAll(db) {
+                guard let k = conexiones[c.conexionId] else { continue }
+                d.bancos[c.id] = .init(historiaDesde: k.historiaDesde, ultimaVez: k.sincronizadaEn.map(FechasCierre.dia))
+            }
             d.cortes = try CorteFila.filter(Column("borrado") == false).fetchAll(db)
                 .filter { FechasCierre.dia($0.fecha).hasPrefix(periodo) }.count
             d.sinComprobante = try MovimientoFila
@@ -410,23 +571,33 @@ struct ServidorCierreRepository: CierreRepository {
         func cierre(_ campos: [String: AnyJSON]) async throws {
             try await intentar { _ = try await supabase.from("cierres").update(campos).eq("uid", value: uid).execute() }
         }
-        func deCuenta(_ id: String, _ campo: String, _ valor: AnyJSON) async throws {
+        func deCuentas(_ filas: [String: [String: AnyJSON]]) async throws {
             try await intentar {
-                _ = try await supabase.from("cierre_cuentas")
-                    .upsert(["uid": AnyJSON.string("\(uid):\(id)"), "church_id": .string(iglesia),
-                             "cierre_uid": .string(uid), "cuenta_uid": .string(id), campo: valor],
-                            onConflict: "uid").execute()
+                _ = try await supabase.from("cierre_cuentas").upsert(filas.map { id, campos in
+                    campos.merging(["uid": AnyJSON.string("\(uid):\(id)"), "church_id": .string(iglesia),
+                                    "cierre_uid": .string(uid), "cuenta_uid": .string(id)]) { a, _ in a }
+                }, onConflict: "uid").execute()
             }
         }
         switch cambio {
         case .efectivo(let contado, let nota):
             try await cierre(["efectivo_contado": .integer(contado), "efectivo_nota": .string(nota),
                               "efectivo_contado_en": .string(Fechas.iso())])
-        case .cuentasFuera(let c): try await cierre(["cuentas_fuera": .integer(c)])
+        case .cuentasFuera(let c, let m):
+            try await cierre(["cuentas_fuera": .integer(c), "cuentas_fuera_nota": .string(SaldoAMano.escribir(m))])
         case .motivo(let t): try await cierre(["sin_explicar_motivo": .string(t)])
         case .nota(let t): try await cierre(["nota": .string(t)])
-        case .saldoFinal(let id, let c): try await deCuenta(id, "saldo_final", c.map { .integer($0) } ?? .null)
-        case .corte(let id, let dia): try await deCuenta(id, "corte", .string(dia))
+        case .saldoFinal(let id, let c): try await deCuentas([id: ["saldo_final": c.map { .integer($0) } ?? .null]])
+        case .corte(let id, let dia, let desde):
+            var campos: [String: AnyJSON] = ["corte": .string(dia)]
+            if let desde { campos["desde"] = .string(desde) }
+            try await deCuentas([id: campos])
+        case .sinConciliar(let id, let si): try await deCuentas([id: ["sin_conciliar": .bool(si)]])
+        case .inicio(let saldos, let previas):
+            // Las previas van en todas: el servidor sabe de qué cuenta es cada
+            // apunte y no mira las de las demás.
+            guard !saldos.isEmpty else { return }
+            try await deCuentas(saldos.mapValues { ["saldo_inicial": .integer($0), "previas": .array(previas.map { .string($0) })] })
         }
     }
 
@@ -444,6 +615,34 @@ struct ServidorCierreRepository: CierreRepository {
     }
     func reabrir(_ uid: String, motivo: String) async throws {
         try await llamar("reabrir_cierre", ["p_uid": uid, "p_motivo": motivo])
+    }
+
+    func porEmpezar() async -> [CuentaPorEmpezar] {
+        BancoRepository.conciliaciones().map {
+            .init(id: $0.cuenta.id, rotuloCorto: ResumenCierre.Cuenta.rotuloCorto($0.cuenta.nombre, $0.cuenta.mascara),
+                  esTarjeta: $0.cuenta.esTarjeta)
+        }
+    }
+    func candidatas(antesDe periodo: String) async -> [ResumenCierre.Partida] {
+        BancoRepository.sinVer(antesDe: periodo + "-01")
+    }
+    func previas(_ uid: String) async -> [String] {
+        struct Fila: Decodable { var previas: [String] }
+        let f: [Fila] = (try? await supabase.from("cierre_cuentas").select("previas").eq("cierre_uid", value: uid)
+            .eq("deleted", value: false).execute().value) ?? []
+        return Array(Set(f.flatMap(\.previas)))
+    }
+    func cuentasAMano() async -> [String] { (try? await repositorioDepositos().cuentas()) ?? [] }
+    func cambiosDelBanco() async throws -> [CambiosDelBanco] {
+        try await intentar { try await supabase.rpc("cierres_con_cambios").execute().value }
+    }
+    func cuandoCambio(_ linea: String) async -> String? {
+        try? await BaseLocal.compartida.cola.read { db in
+            try BancoLineaFila.fetchOne(db, key: linea)?.actualizadoEn.map(FechasCierre.dia)
+        }
+    }
+    func anotar(_ uid: String, huella: String) async throws {
+        try await llamar("anotar_cambios", ["p_uid": uid, "p_huella": huella])
     }
 
     private func llamar(_ f: String, _ p: [String: String]) async throws {
@@ -490,6 +689,14 @@ enum FechasCierre {
     static func diaSiguiente(_ dia: String) -> String {
         texto(Fechas.calendarioUTC.date(byAdding: .day, value: 1, to: fecha(dia))!)
     }
+    /// El primer día de un estado de cuenta por el último: el 27 de octubre
+    /// empezó el 28 de septiembre; el 31, el 1.
+    static func inicio(corte: String) -> String {
+        let p = String(corte.prefix(7))
+        guard corte != finDeMes(p) else { return p + "-01" }
+        let antes = mover(p, -1), fin = finDeMes(antes)
+        return diaSiguiente(min(antes + corte.suffix(3), fin))
+    }
     /// «octubre» · «October».
     static func mes(_ p: String) -> String { fmt("LLLL", "LLLL").string(from: fecha(p)) }
     /// «Octubre» al empezar una frase.
@@ -506,7 +713,522 @@ enum FechasCierre {
         guard let d = iso.flatMap(Fechas.desdeISO) else { return "" }
         return corto(clave(d)) + ", " + Fechas.formateadorIglesia("h:mm a").string(from: d)
     }
+    /// En el papel, con año: «5 de noviembre de 2026» · «5 nov 2026».
+    static func largoAnio(_ d: String) -> String { largo(d) + L.t(" de ", ", ") + d.prefix(4) }
+    static func cortoAnio(_ d: String) -> String { corto(d) + L.t(" ", ", ") + d.prefix(4) }
+    /// «5 nov 2026, 10:12 a. m.», o con el mes entero.
+    static func selloAnio(_ iso: String?, largo: Bool = false) -> String {
+        guard let d = iso.flatMap(Fechas.desdeISO) else { return "" }
+        return (largo ? largoAnio(clave(d)) : cortoAnio(clave(d))) + ", " + Fechas.formateadorIglesia("h:mm a").string(from: d)
+    }
     static func selloDia(_ iso: String?) -> String { iso.flatMap(Fechas.desdeISO).map { corto(clave($0)) } ?? "" }
+}
+
+// MARK: - Textos y partidas
+
+/// Lo que se repite en C2, C8, C9, Por revisar y el PDF.
+enum TextosCierre {
+    static func sinComprobante(_ n: Int) -> String {
+        n == 1 ? L.t("1 gasto sin comprobante", "1 expense without receipt")
+            : L.t("\(n) gastos sin comprobante", "\(n) expenses without receipt")
+    }
+    static func esCheque(_ p: ResumenCierre.Partida) -> Bool {
+        let m = p.metodo.lowercased()
+        return p.clase == "gasto" && (m.hasPrefix("cheque") || m.hasPrefix("check"))
+    }
+    /// «Cheque 1042», «Transferencia»… o lo que sea la partida.
+    static func medio(_ p: ResumenCierre.Partida) -> String {
+        if esCheque(p) {
+            let numero = p.metodo.split(separator: " ").dropFirst().joined(separator: " ")
+            return L.t("Cheque", "Check") + (numero.isEmpty ? "" : " " + numero)
+        }
+        return p.metodo
+    }
+    /// «Cheque 1042 · Familia Ortiz», «Corte del 31 de octubre».
+    static func titulo(_ p: ResumenCierre.Partida) -> String {
+        p.clase == "deposito" ? L.t("Corte del \(FechasCierre.largo(p.dia))", "\(FechasCierre.largo(p.dia)) batch")
+            : [medio(p), p.quien].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    static var saldoAMano: String {
+        L.t("Escribe el saldo del papel, menos los cheques que no se han cobrado y más los depósitos que no han llegado.",
+            "Enter the statement balance, minus checks that haven’t cleared and plus deposits that haven’t arrived.")
+    }
+    static func cambios(_ n: Int) -> String {
+        n == 1 ? L.t("El banco cambió 1 línea", "The bank changed 1 line")
+            : L.t("El banco cambió \(n) líneas", "The bank changed \(n) lines")
+    }
+    static func viejas(_ n: Int, _ r: ResumenCierre, hace: Bool) -> String {
+        let cheques = r.pendientes.filter { $0.dias > 90 }.allSatisfy(esCheque)
+        let de = hace ? "de hace más de 90 días" : "de más de 90 días"
+        switch (cheques, n == 1) {
+        case (true, true): return L.t("1 cheque \(de)", "1 check over 90 days old")
+        case (true, false): return L.t("\(n) cheques \(de)", "\(n) checks over 90 days old")
+        case (false, true): return L.t("1 partida \(de)", "1 item over 90 days old")
+        case (false, false): return L.t("\(n) partidas \(de)", "\(n) items over 90 days old")
+        }
+    }
+    static func cortes(_ a: ResumenCierre.Aviso) -> String {
+        a.aviso == "corte_sin_firma"
+            ? a.cuantos == 1 ? L.t("1 corte sin segunda firma", "1 batch without second signature")
+                : L.t("\(a.cuantos) cortes sin segunda firma", "\(a.cuantos) batches without second signature")
+            : a.cuantos == 1 ? L.t("1 corte sin depositar", "1 batch not deposited")
+                : L.t("\(a.cuantos) cortes sin depositar", "\(a.cuantos) batches not deposited")
+    }
+    /// «1 gasto sin comprobante y 1 cheque de más de 90 días».
+    static func avisos(_ r: ResumenCierre) -> String {
+        var t: [String] = []
+        for a in r.avisos where a.cuantos > 0 {
+            switch a.aviso {
+            case "sin_comprobante": t.append(sinComprobante(a.cuantos))
+            case "partida_vieja": t.append(viejas(a.cuantos, r, hace: false))
+            case "corte_sin_depositar", "corte_sin_firma": t.append(cortes(a))
+            default: break
+            }
+        }
+        guard t.count > 1 else { return t.first ?? "" }
+        return t.dropLast().joined(separator: ", ") + L.t(" y ", " and ") + t.last!
+    }
+}
+
+/// Las partidas por lo que son. Lo que no es ni un depósito ni un pago
+/// (un traspaso entre cuentas, algo apuntado antes de tiempo) suma aparte.
+struct GrupoPartidas: Identifiable {
+    enum Clase: Int { case deposito, pago, otra }
+    var clase: Clase
+    var partidas: [ResumenCierre.Partida]
+    var id: Int { clase.rawValue }
+    var suma: Centavos { partidas.reduce(0) { $0 + $1.monto } }
+
+    static func de(_ p: [ResumenCierre.Partida]) -> [GrupoPartidas] {
+        Dictionary(grouping: p) { x -> Clase in
+            switch x.clase { case "deposito", "ingreso": .deposito; case "gasto": .pago; default: .otra }
+        }
+        .map { GrupoPartidas(clase: $0.key, partidas: $0.value.sorted { $0.dia > $1.dia }) }
+        .sorted { $0.id < $1.id }
+    }
+
+    var titulo: String {
+        switch clase {
+        case .deposito: L.t("Depósitos en tránsito", "Deposits in transit")
+        case .pago: L.t("Cheques y pagos sin cobrar", "Outstanding checks and payments")
+        case .otra: L.t("Otras partidas", "Other items")
+        }
+    }
+    /// «2 cheques».
+    var corta: String {
+        let n = partidas.count
+        switch clase {
+        case .deposito: return n == 1 ? L.t("1 depósito", "1 deposit") : L.t("\(n) depósitos", "\(n) deposits")
+        case .pago where partidas.allSatisfy(TextosCierre.esCheque):
+            return n == 1 ? L.t("1 cheque", "1 check") : L.t("\(n) cheques", "\(n) checks")
+        case .pago: return n == 1 ? L.t("1 pago", "1 payment") : L.t("\(n) pagos", "\(n) payments")
+        case .otra: return n == 1 ? L.t("1 más", "1 other") : L.t("\(n) más", "\(n) others")
+        }
+    }
+    /// «2 cheques sin cobrar».
+    var cuenta: String {
+        let n = partidas.count
+        switch clase {
+        case .deposito: return n == 1 ? L.t("1 depósito en tránsito", "1 deposit in transit")
+            : L.t("\(n) depósitos en tránsito", "\(n) deposits in transit")
+        case .pago where partidas.allSatisfy(TextosCierre.esCheque):
+            return n == 1 ? L.t("1 cheque sin cobrar", "1 outstanding check") : L.t("\(n) cheques sin cobrar", "\(n) outstanding checks")
+        case .pago: return n == 1 ? L.t("1 pago sin cobrar", "1 outstanding payment")
+            : L.t("\(n) cheques y pagos sin cobrar", "\(n) outstanding checks and payments")
+        case .otra: return n == 1 ? L.t("1 partida más", "1 other item") : L.t("\(n) partidas más", "\(n) other items")
+        }
+    }
+}
+
+// MARK: - C12 a C14 · El candado
+
+struct MesCerrado: Codable, Equatable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "mesCerrado"
+    var periodo: String
+    /// `por_firmar` o `cerrado`: los dos bloquean.
+    var estado: String
+    /// Cuándo quedó con todas sus firmas; mientras falta una, cuándo se cerró.
+    var cerradoEn: String?
+}
+
+/// **Qué meses están cerrados, sabido en el aparato.** Quien de verdad frena es
+/// el servidor (`a4_mes_cerrado`); esto sirve para decirlo ANTES de escribir, y
+/// también sin conexión: por eso la lista se guarda en la base local, que se
+/// vacía sola al cambiar de iglesia. La ve también la secretaria, que no puede
+/// leer los cierres.
+///
+/// Se bloquea todo hasta el último mes cerrado, igual que `cerrado_hasta`:
+/// también lo anterior al primer cierre.
+@MainActor
+@Observable
+final class CandadoDeMeses {
+    static let compartido = CandadoDeMeses()
+
+    private(set) var meses: [MesCerrado]
+    /// Los meses de cada recurrente que se cerraron sin su apunte (C13c).
+    private(set) var saltados: [MesSaltado] = []
+    /// Lo que el servidor no dejó entrar porque el mes ya estaba cerrado (C14).
+    private(set) var noEntro: [NoEntro] = []
+
+    init(_ meses: [MesCerrado] = []) { self.meses = meses }
+
+    var ultimo: String? { meses.map(\.periodo).max() }
+    var primero: String? { meses.map(\.periodo).min() }
+    /// El mes abierto más antiguo.
+    var mesAbierto: String? { ultimo.map { FechasCierre.mover($0, 1) } }
+
+    /// El mes de un instante. **La medianoche UTC justa es un día suelto**: así
+    /// se lee una fecha que el servidor guarda sin hora, y allí cuenta como ese
+    /// día, no como la noche anterior de la iglesia.
+    nonisolated static func periodo(_ fecha: Date) -> String {
+        let s = fecha.timeIntervalSince1970
+        return String((s.truncatingRemainder(dividingBy: 86_400) == 0 ? FechasCierre.texto(fecha) : FechasCierre.clave(fecha)).prefix(7))
+    }
+    /// El mes de un depósito o de un traspaso, que se guardan con el día del
+    /// aparato y sin hora.
+    nonisolated static func periodo(delDia fecha: Date) -> String { String(Fechas.claveDia(fecha).prefix(7)) }
+
+    func bloqueado(_ fecha: Date) -> Bool { bloqueado(periodo: Self.periodo(fecha)) }
+    func bloqueado(periodo: String) -> Bool { ultimo.map { periodo <= $0 } ?? false }
+    /// Va antes del primer cierre: nadie lo cerró, pero moverlo cambiaría con
+    /// cuánto empezó ese primer mes.
+    func previo(_ periodo: String) -> Bool { primero.map { periodo < $0 } ?? false }
+    /// Solo se reabre el último: los demás van detrás, de uno en uno.
+    func esElUltimo(_ periodo: String) -> Bool { periodo == ultimo }
+    func estado(_ periodo: String) -> MesCerrado? { meses.first { $0.periodo == periodo } }
+
+    /// **El día 1 del mes abierto más antiguo**, a mediodía en la zona de la
+    /// iglesia: a medianoche, en un aparato más al oeste sería el día anterior.
+    var primerDiaAbierto: Date? {
+        mesAbierto.flatMap { m in
+            let n = m.split(separator: "-").compactMap { Int($0) }
+            return Fechas.calendarioIglesia.date(from: DateComponents(year: n[0], month: n[1], day: 1, hour: 12))
+        }
+    }
+    /// «1 de noviembre» · «November 1».
+    var diaAbiertoLegible: String { mesAbierto.map { FechasCierre.largo($0 + "-01") } ?? "" }
+
+    /// **La línea de un reporte** (C16): «Cerrado el 5 nov» o «Provisional: el
+    /// mes no está cerrado». Antes del primer mes cerrado no hay ninguna: esos
+    /// meses nadie los iba a cerrar. El que espera la segunda firma todavía no
+    /// está cerrado, y su PDF dice lo mismo.
+    func linea(_ periodo: String) -> (texto: String, cerrado: Bool)? {
+        guard ultimo != nil, !previo(periodo) else { return nil }
+        guard let m = estado(periodo), m.estado == "cerrado" else {
+            return (L.t("Provisional: el mes no está cerrado", "Provisional: this month isn’t closed"), false)
+        }
+        guard let d = m.cerradoEn.flatMap(Fechas.desdeISO) else { return (L.t("Cerrado", "Closed"), true) }
+        let dia = FechasCierre.corto(FechasCierre.clave(d))
+        return (L.t("Cerrado el \(dia)", "Closed \(dia)"), true)
+    }
+
+    /// Lo que hay guardado en el aparato, sin esperar a la red.
+    func recordar() {
+        if ModoRevision.sinLogin {
+            guard ModoRevision.casoDeCierre != nil else { return }
+            meses = MockCierreRepository.compartido.cerrados
+        } else {
+            meses = (try? BaseLocal.compartida.cola.read { try MesCerrado.fetchAll($0) }) ?? []
+        }
+        recordarLoQueQuedoFuera()
+    }
+    func recordarLoQueQuedoFuera() {
+        saltados = MesSaltado.vigentes()
+        noEntro = NoEntro.todos()
+    }
+
+    /// Pregunta al servidor. **Si no contesta, vale lo guardado**: sin conexión,
+    /// el candado sigue puesto.
+    func cargar() async {
+        if !ModoRevision.sinLogin {
+            struct Fila: Decodable {
+                let periodo, estado: String
+                let cerrado_en: String?
+            }
+            if let f: [Fila] = try? await supabase.rpc("meses_cerrados").execute().value {
+                let nuevos = f.map { MesCerrado(periodo: $0.periodo, estado: $0.estado, cerradoEn: $0.cerrado_en) }
+                try? await BaseLocal.compartida.cola.write { db in
+                    try MesCerrado.deleteAll(db)
+                    for m in nuevos { try m.insert(db) }
+                }
+            }
+        }
+        let antes = ultimo
+        recordar()
+        // **Se reabrió un mes**: lo que se quedó fuera por él ya puede entrar.
+        if let antes, ultimo.map({ $0 < antes }) ?? true {
+            await NoEntro.reintentar()
+            await MotorSincronizacion.compartido.despertarAtascadas()
+        }
+    }
+
+    /// **Una pareja que ya se contó en un cierre no se deshace** (C12d). Se
+    /// pregunta por la línea y no por la fecha: el estado de cuenta de una
+    /// tarjeta corta otro día, y una línea del 29 puede no estar en octubre.
+    func cierre(deLaLinea uid: String, fecha: String) async -> String? {
+        guard ultimo != nil else { return nil }
+        if ModoRevision.sinLogin {
+            let p = String(fecha.prefix(7))
+            return estado(p) == nil ? nil : p
+        }
+        struct Fila: Decodable { let periodo: String }
+        let dentro = "{\"cuentas\":[{\"sin_conciliar\":false,\"lineas\":[\"\(uid)\"]}]}"
+        let f: [Fila]? = try? await supabase.from("cierres").select("periodo")
+            .eq("church_id", value: churchIdActivo.lowercased()).eq("deleted", value: false)
+            .in("estado", values: ["por_firmar", "cerrado"])
+            .contains("resumen", value: dentro).limit(1).execute().value
+        return f?.first?.periodo
+    }
+
+    // MARK: Lo que se dice
+
+    /// «un administrador reabre octubre», o de octubre hacia atrás si hay otros
+    /// cerrados encima.
+    func quienLoReabre(_ periodo: String) -> String {
+        guard let u = ultimo, let p = primero else { return "" }
+        let hasta = max(periodo, p)
+        if hasta == u {
+            let m = FechasCierre.mes(u)
+            return L.t("un administrador reabre \(m)", "an administrator reopens \(m)")
+        }
+        let a = FechasCierre.mes(u), b = FechasCierre.mes(hasta)
+        return L.t("un administrador reabre de \(a) a \(b), mes por mes", "an administrator reopens from \(a) back to \(b), month by month")
+    }
+    /// El nombre del mes, con el año cuando no es el del último cierre.
+    func nombre(_ periodo: String) -> String {
+        guard let u = ultimo, u.prefix(4) != periodo.prefix(4) else { return FechasCierre.Mes(periodo) }
+        return L.t("\(FechasCierre.Mes(periodo)) de \(periodo.prefix(4))", "\(FechasCierre.Mes(periodo)) \(periodo.prefix(4))")
+    }
+    /// Por qué el saldo de apertura no se toca (C12f).
+    var porQueNoLaApertura: String {
+        let n = meses.count
+        let cuales = n <= 6 ? Self.lista(meses.map(\.periodo)) : L.t("los \(n) meses cerrados", "\(n) closed months")
+        let mover = L.t("Cambiar el saldo de apertura movería \(cuales).", "Changing the opening balance would move \(cuales).")
+        if n == 1 { return mover + " " + L.t("Para cambiarlo hay que reabrirlo.", "To change it, reopen it.") }
+        return mover + " " + L.t("Para cambiarlo hay que reabrirlos todos, del último al primero.",
+                                 "To change it, reopen them all, from last to first.")
+    }
+
+    /// «julio, agosto, septiembre y octubre».
+    static func lista(_ periodos: [String]) -> String {
+        let n = periodos.sorted().map(FechasCierre.mes)
+        guard n.count > 1 else { return n.first ?? "" }
+        let y = L.t("y", "and"), antes = n.dropLast().joined(separator: ", ")
+        return "\(antes) \(y) \(n.last!)"
+    }
+}
+
+/// **Un mes que se cerró antes de que Tamio apuntara un recurrente** (C13c). No
+/// se registra solo: alguien elige ponerlo el día 1 del mes abierto o reabrir.
+/// Vive en el aparato que lo vio; en otro se calcula igual, de la misma marca.
+struct MesSaltado: Codable, Equatable, Identifiable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "mesSaltado"
+    var recurrenteId: String
+    var periodo: String
+    var id: String { MaterializadorRecurrentes.idDelGenerado(recurrenteId: recurrenteId, mes: periodo) }
+
+    enum CodingKeys: String, CodingKey { case recurrenteId, periodo }
+
+    private static var maqueta: [MesSaltado] = []
+
+    static func todos() -> [MesSaltado] {
+        if ModoRevision.sinLogin { return maqueta }
+        return (try? BaseLocal.compartida.cola.read { try fetchAll($0) }) ?? []
+    }
+    /// Sin los que otro aparato ya registró: su apunte lleva el id del mes.
+    static func vigentes() -> [MesSaltado] {
+        if ModoRevision.sinLogin { return maqueta }
+        return (try? BaseLocal.compartida.cola.read { db in
+            try fetchAll(db).filter { try MovimientoFila.fetchOne(db, key: $0.id) == nil }
+        }) ?? []
+    }
+    static func apuntar(_ s: MesSaltado) {
+        if ModoRevision.sinLogin {
+            if !maqueta.contains(s) { maqueta.append(s) }
+        } else {
+            _ = try? BaseLocal.compartida.cola.write { try s.insert($0, onConflict: .ignore) }
+        }
+    }
+    static func quitar(_ s: MesSaltado) {
+        if ModoRevision.sinLogin {
+            maqueta.removeAll { $0 == s }
+        } else {
+            _ = try? BaseLocal.compartida.cola.write { db in
+                try filter(Column("recurrenteId") == s.recurrenteId && Column("periodo") == s.periodo).deleteAll(db)
+            }
+        }
+    }
+}
+
+/// **Un movimiento que se anotó sin conexión y llegó con el mes ya cerrado**
+/// (C14). Sale de la lista, así que no cuenta en ningún total, y se queda aquí
+/// entero hasta que alguien decida qué hacer con él.
+struct NoEntro: Codable, Equatable, Identifiable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "noEntro"
+    var id: String
+    /// `crear`, `actualizar` o `eliminar`, como en la cola.
+    var operacion: String
+    /// La fila tal como se escribió aquí, en JSON.
+    var fila: String
+    var periodo: String
+    /// Ponerle otra fecha lo resuelve. Con un cambio o una baja de algo que ya
+    /// estaba en el mes cerrado, no: moverlo también es cambiarlo.
+    var sePuedeMover: Bool
+    var creadoEn: Double
+
+    private var guardada: MovimientoFila? { try? JSONDecoder().decode(MovimientoFila.self, from: Data(fila.utf8)) }
+    var movimiento: Movimiento? { guardada?.movimiento }
+    var esAlta: Bool { operacion == OperacionPendiente.Operacion.crear.rawValue }
+    var esBaja: Bool { operacion == OperacionPendiente.Operacion.eliminar.rawValue }
+
+    private static var maqueta: [NoEntro]?
+
+    static func todos() -> [NoEntro] {
+        if ModoRevision.sinLogin {
+            if maqueta == nil { maqueta = MockCierreRepository.compartido.noEntro }
+            return maqueta ?? []
+        }
+        return (try? BaseLocal.compartida.cola.read { try order(Column("creadoEn")).fetchAll($0) }) ?? []
+    }
+
+    // Lo que se dice de él, en los tres aparatos.
+
+    @MainActor func nombre(_ m: Movimiento) -> String { m.nota?.isEmpty == false ? m.nota! : m.titular }
+
+    /// Quién y cuándo. La lista vive en el aparato donde se anotó, así que un
+    /// cambio o una baja no dicen quién: aquí solo se sabe quién lo creó.
+    func quePaso(_ m: Movimiento) -> String {
+        let dia = FechasCierre.largo(FechasCierre.clave(Date(timeIntervalSince1970: creadoEn)))
+        let quien = m.registradoPor.split(separator: " ").first.map(String.init)
+        let cierre = L.t(" El mes se cerró antes de que subiera.", " The month was closed before it uploaded.")
+        if esAlta {
+            return (quien.map { L.t("\($0) lo anotó sin conexión el \(dia).", "\($0) recorded it offline on \(dia).") }
+                    ?? L.t("Se anotó sin conexión el \(dia).", "It was recorded offline on \(dia).")) + cierre
+                + L.t(" No se perdió: está aquí y todavía no cuenta.", " It isn’t lost: it’s here and doesn’t count yet.")
+        }
+        return (esBaja ? L.t("Se borró sin conexión el \(dia).", "It was deleted offline on \(dia).")
+                : L.t("Se cambió sin conexión el \(dia).", "It was changed offline on \(dia).")) + cierre
+            + L.t(" El movimiento sigue como estaba.", " The transaction stays as it was.")
+    }
+
+    @MainActor func datos(_ m: Movimiento) -> [(String, String)] {
+        let aparato = Apunte(id: "", tipo: .nota, datos: ["dispositivo": Apunte.dispositivoActual], autor: "", creadoEn: Date()).dispositivo
+        return [(L.t("Categoría", "Category"), Catalogos.etiquetaDeCategoria(m.categoria)),
+                (L.t("Método", "Method"), Catalogos.etiquetaDeMetodo(m.metodo)),
+                (L.t("Anotó", "Recorded by"), [m.registradoPor, aparato ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))]
+    }
+
+    /// **Con otra fecha, el mismo apunte**: entra como si se anotara ahora, con
+    /// su id, para que una subida que sí llegó a medias no lo duplique.
+    func entrar(con fecha: Date? = nil) async throws {
+        try SoloLectura.comprobar()
+        guard var f = guardada else { return }
+        if let fecha { f.fecha = fecha.timeIntervalSince1970 }
+        if ModoRevision.sinLogin {
+            try await repositorioMovimientos().crear(f.movimiento)
+        } else {
+            let fila = f, op = OperacionPendiente.Operacion(rawValue: operacion) ?? .crear
+            try await BaseLocal.compartida.cola.write { db in
+                try fila.save(db)
+                try OfflineMovimientosRepository.encolarOtra(db, entidad: "movimiento", id: fila.id, operacion: op)
+            }
+        }
+        try await quitar()
+    }
+
+    /// Descartar deja apunte en el Registro: es dinero que alguien anotó.
+    func descartar() async throws {
+        try SoloLectura.comprobar()
+        if let m = movimiento, esAlta {
+            await anotarSuceso(.movEliminado, [
+                "concepto": (m.nota?.isEmpty == false ? m.nota! : m.categoriaCompleta),
+                "monto": "\(Money.fmt(m.monto)) \(Money.codigo)",
+                "folio": m.folio, "tipoMovimiento": m.esIngreso ? "ingreso" : "gasto"])
+        }
+        try await quitar()
+    }
+
+    private func quitar() async throws {
+        if ModoRevision.sinLogin { Self.maqueta?.removeAll { $0.id == id } }
+        else { let uid = id; _ = try await BaseLocal.compartida.cola.write { try Self.deleteOne($0, key: uid) } }
+        await CandadoDeMeses.compartido.recordarLoQueQuedoFuera()
+    }
+
+    /// Al reabrirse el mes entran solos: ya no hay nada que decidir.
+    static func reintentar() async {
+        let candado = await CandadoDeMeses.compartido
+        for n in todos() {
+            guard let m = n.movimiento, await !candado.bloqueado(m.fecha), await !candado.bloqueado(periodo: n.periodo) else { continue }
+            try? await n.entrar()
+        }
+    }
+}
+
+/// **Lo del cierre que espera en Por revisar** (C14, C15 y C17). Se calcula,
+/// como el resto de la bandeja; ninguno sale antes del primer cierre.
+@MainActor
+enum AvisosDelCierre {
+    static func asuntos() async -> [Revision] {
+        let candado = CandadoDeMeses.compartido, vm = CierreViewModel.compartido
+        guard candado.ultimo != nil else { return [] }
+        // La vuelta de sincronización sabe qué meses están cerrados; quién los
+        // cerró y qué cambió el banco solo lo sabe el cierre, que se relee
+        // cuando no coinciden.
+        if !vm.cargado || candado.meses.contains(where: { vm.vigente($0.periodo)?.estado.rawValue != $0.estado }) { await vm.cargar() }
+        return firmas(vm) + candado.noEntro.compactMap(quedoFuera) + banco(vm)
+    }
+
+    /// Solo a quien puede darla.
+    private static func firmas(_ vm: CierreViewModel) -> [Revision] {
+        vm.cierres.filter { vm.puedeFirmar($0) }.map { c in
+            let mes = FechasCierre.mes(c.periodo), quien = c.cerradoPor ?? "", dia = c.cerradoEn.map(FechasCierre.dia) ?? ""
+            let cuando = dia == vm.hoyClave ? L.t("hoy", "today") : L.t("el \(FechasCierre.largo(dia))", "on \(FechasCierre.largo(dia))")
+            var r = Revision(id: "ci-\(c.uid)-firma", tipo: .firmaCierre, concepto: L.t("Falta la segunda firma", "Second signature missing"),
+                             detalleLista: L.t("\(quien) cerró \(mes) \(cuando)", "\(quien) closed \(mes) \(cuando)"),
+                             descripcion: L.t("Revisa las cifras y firma, o devuélvelo con una nota.", "Review the figures and sign, or send it back with a note."),
+                             seccionTitulo: L.t("EL CIERRE", "THE CLOSE"),
+                             campos: [.init(label: L.t("Mes", "Month"), valor: FechasCierre.mesAnio(c.periodo)),
+                                      .init(label: L.t("Cerró", "Closed by"), valor: quien),
+                                      .init(label: L.t("Saldo", "Balance"), valor: Money.saldo(c.resumen?.libros.fin ?? 0))],
+                             acciones: [.init(label: L.t("Ver el cierre", "View the close"), kind: .verCierre, prominente: true)])
+            r.cierrePeriodo = c.periodo
+            return r
+        }
+    }
+
+    private static func banco(_ vm: CierreViewModel) -> [Revision] {
+        vm.cambios.values.sorted { $0.periodo > $1.periodo }.map { b in
+            let n = b.cambios.count, x = b.cambios.first
+            let detalle = n == 1 ? [x?.nombre, x?.dia.map(FechasCierre.corto)].compactMap { $0 }.joined(separator: " · ")
+                : L.t("\(x?.nombre ?? "") y \(n - 1) más", "\(x?.nombre ?? "") and \(n - 1) more")
+            var r = Revision(id: "ci-\(b.uid)-banco", tipo: .bancoCambio, concepto: TextosCierre.cambios(n), detalleLista: detalle,
+                             descripcion: L.t("El mes sigue cerrado con las cifras de antes.", "The month stays closed with the earlier figures."),
+                             seccionTitulo: L.t("EL CIERRE", "THE CLOSE"),
+                             campos: b.cambios.map { .init(label: $0.nombre, valor: [$0.antes, $0.ahora].map { $0.map { Money.saldo($0) } ?? "—" }.joined(separator: " → ")) },
+                             acciones: [.init(label: L.t("Ver el cierre", "View the close"), kind: .verCierre, prominente: true)])
+            r.cierrePeriodo = b.periodo
+            r.cifra = abs(b.cambios.reduce(0) { $0 + $1.diferencia })
+            return r
+        }
+    }
+
+    private static func quedoFuera(_ n: NoEntro) -> Revision? {
+        guard let m = n.movimiento else { return nil }
+        let mes = FechasCierre.mes(n.periodo), abierto = CandadoDeMeses.compartido.diaAbiertoLegible
+        var r = Revision(id: "ne-\(n.id)-noEntro", tipo: .noEntro, concepto: n.nombre(m),
+                         detalleLista: "\(n.nombre(m)) · \(FechasCierre.corto(FechasCierre.clave(m.fecha)))",
+                         descripcion: n.quePaso(m),
+                         seccionTitulo: L.t("DATOS", "DETAILS"),
+                         campos: n.datos(m).map { .init(label: $0.0, valor: $0.1) },
+                         acciones: (n.sePuedeMover ? [.init(label: L.t("Usar el \(abierto)", "Use \(abierto)"), kind: .usarDiaAbierto, prominente: true)] : [])
+                            + [.init(label: L.t("Descartar", "Discard"), kind: .descartar)],
+                         esGasto: !m.esIngreso)
+        r.notaPie = L.t("No entró: \(mes) está cerrado", "Didn’t go in: \(mes) is closed")
+        r.cierrePeriodo = n.periodo
+        r.cifra = m.esIngreso ? m.monto : -m.monto
+        r.noEntro = n
+        return r
+    }
 }
 
 // MARK: - C5 · Encontrar la diferencia
@@ -565,7 +1287,7 @@ struct PasoCierre: Identifiable, Equatable {
 
 extension ResumenCierre {
     /// Cada cuenta es un paso; «La iglesia entera» espera a los demás.
-    func pasos(_ detalle: DetalleCierre) -> [PasoCierre] {
+    func pasos(_ detalle: DetalleCierre, saldosAMano: Bool = true) -> [PasoCierre] {
         var p: [PasoCierre] = []
 
         let n = faltan.first { $0.falta == "por_revisar" }?.cuantos ?? 0
@@ -594,7 +1316,7 @@ extension ResumenCierre {
         for c in cuentas {
             let suyas = faltan.filter { $0.cuenta == c.cuenta }
             p.append(.init(clase: .cuenta(c.cuenta), estado: suyas.isEmpty ? .hecho : .impide,
-                           titulo: c.rotulo, detalle: Self.texto(c, suyas)))
+                           titulo: c.rotulo, detalle: texto(c, suyas, detalle.bancos[c.cuenta])))
         }
 
         let faltaCaja = faltan.contains { $0.falta.hasPrefix("efectivo") }
@@ -611,23 +1333,26 @@ extension ResumenCierre {
 
         let listo = !p.contains { $0.estado == .impide }
         let motivo = faltan.contains { $0.falta == "motivo" }
-        p.append(.init(clase: .iglesia, estado: !listo ? .espera : motivo ? .impide : .hecho,
+        // Sin banco, los saldos se escriben ahí mismo (C21).
+        let sinSaldos = sinBanco && !saldosAMano
+        p.append(.init(clase: .iglesia, estado: sinSaldos ? .impide : !listo ? .espera : motivo ? .impide : .hecho,
                        titulo: L.t("La iglesia entera", "The whole church"),
-                       detalle: !listo ? L.t("Se calcula al terminar lo de arriba", "Calculated once the steps above are done")
+                       detalle: sinSaldos ? L.t("Escribe el saldo de cada cuenta", "Enter each account’s balance")
+                       : !listo ? L.t("Se calcula al terminar lo de arriba", "Calculated once the steps above are done")
                        : sinExplicar == 0 ? L.t("Cuadra: sin explicar \(Money.fmt(0))", "Balances: unexplained \(Money.fmt(0))")
                        : L.t("Sin explicar \(Money.saldo(sinExplicar))", "Unexplained \(Money.saldo(sinExplicar))")))
         return p
     }
 
-    private static func texto(_ c: Cuenta, _ faltan: [Falta]) -> String {
+    private func texto(_ c: Cuenta, _ faltan: [Falta], _ banco: DetalleCierre.Banco?) -> String {
         let claves = Set(faltan.map(\.falta))
         if c.sinConciliar && c.saldoFinal != nil { return L.t("Sin conciliar con el banco", "Not reconciled with the bank") }
+        if let e = c.espera(banco, diferencia: c.diferencia) { return e.titulo(periodo) }
         if claves.contains("saldo_final") {
             return L.t("Falta el saldo del estado de cuenta", "Statement balance missing")
         }
         if claves.contains("saldo_inicial") { return L.t("Falta el saldo inicial", "Starting balance missing") }
         if claves.contains("corte") { return L.t("Revisa la fecha de corte", "Check the statement date") }
-        if claves.contains("historial") { return L.t("El banco no está listo", "The bank isn’t ready") }
         if let d = faltan.first(where: { $0.falta == "diferencia" })?.monto {
             // En la tarjeta «faltan» es que el papel dice que se debe menos.
             return d * c.signo < 0 ? L.t("No cuadra: faltan \(Money.fmt(abs(d)))", "Off by \(Money.fmt(abs(d)))")
@@ -656,7 +1381,21 @@ final class CierreViewModel {
     private(set) var resumenes: [String: ResumenCierre] = [:]
     private(set) var detalles: [String: DetalleCierre] = [:]
     private(set) var cargado = false
+    /// Las cuentas que tocará conciliar, para la primera vez (C20).
+    private(set) var porEmpezar: [CuentaPorEmpezar] = []
+    /// Lo que el banco cambió en un mes cerrado y nadie ha anotado, por uid.
+    private(set) var cambios: [String: CambiosDelBanco] = [:]
     var error: String?
+
+    /// **Alguien cerró el mes** mientras se escribía aquí (C23). Primero espera:
+    /// si se estaba en una hoja, el aviso no puede salir hasta que se vaya.
+    var ajeno: CierreAjeno?
+    @ObservationIgnored private var ajenoEnEspera: CierreAjeno?
+    func avisarDelCierreAjeno() {
+        guard let a = ajenoEnEspera else { return }
+        ajenoEnEspera = nil
+        ajeno = a
+    }
 
     /// Cerrar, firmar, devolver y reabrir los hace el servidor: sin conexión
     /// sus botones salen apagados.
@@ -682,8 +1421,15 @@ final class CierreViewModel {
         do {
             cierres = try await repo.cierres()
             if equipo.isEmpty { equipo = (try? await repo.equipo()) ?? []; yo = await repo.yo() }
+            if primero == nil { porEmpezar = await repo.porEmpezar() }
+            if ultimoCerrado != nil {
+                let c = (try? await repo.cambiosDelBanco()) ?? Array(cambios.values)
+                cambios = Dictionary(c.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
+            }
             error = nil
             if let p = porCerrar, let c = vigente(p) { await calcular(c.uid) }
+            // Cerrar, devolver o reabrir cambia lo que se puede tocar en toda la app.
+            if self === Self.compartido { await CandadoDeMeses.compartido.cargar() }
         } catch { self.error = error.localizedDescription }
         cargado = true
     }
@@ -706,6 +1452,18 @@ final class CierreViewModel {
         if let p = cierres.filter({ $0.estado == .porFirmar }).map(\.periodo).min() { return p }
         let p = ultimoCerrado.map { FechasCierre.mover($0, 1) } ?? primero
         return p.flatMap { $0 < mesEnCurso ? $0 : nil }
+    }
+
+    /// Los que se pueden elegir la primera vez: los dos últimos que terminaron
+    /// y, en «Otro mes», los de los dos años anteriores.
+    var paraEmpezar: [String] { (1...24).map { FechasCierre.mover(mesEnCurso, -$0) } }
+
+    /// **Lo primero, con cuánto empezó cada cuenta** (C20b): mientras no haya
+    /// ningún cierre del que salga y falte alguno.
+    func faltaInicio(_ periodo: String) -> Bool {
+        guard ultimoCerrado == nil else { return false }
+        guard let c = vigente(periodo) else { return !porEmpezar.isEmpty }
+        return resumen(c.uid)?.cuentas.contains { !$0.sinConciliar && !$0.encadenada && $0.saldoInicial == nil } ?? false
     }
 
     /// Los meses del año, del más nuevo al más viejo, sin el que ya sale arriba.
@@ -765,23 +1523,45 @@ final class CierreViewModel {
         guard let c = cierre(uid) else { return nil }
         return c.bloquea || c.estado == .reabierto ? c.resumen : resumenes[uid]
     }
-    func pasos(_ uid: String) -> [PasoCierre] { resumen(uid)?.pasos(detalles[uid] ?? DetalleCierre()) ?? [] }
+    func pasos(_ uid: String) -> [PasoCierre] {
+        resumen(uid)?.pasos(detalles[uid] ?? DetalleCierre(), saldosAMano: !(cierre(uid)?.aMano.isEmpty ?? true)) ?? []
+    }
 
     func lineas(_ c: ResumenCierre.Cuenta) async -> [LineaCierre] {
         await repo.lineas(cuenta: c.cuenta, desde: c.desde, hasta: c.hasta)
     }
 
     func guardar(_ uid: String, _ cambio: CambioCierre) async throws {
-        try await repo.guardar(uid, cambio)
+        do { try await repo.guardar(uid, cambio) } catch FalloCierre.yaCerrado {
+            await seCerro(uid, cambio.perdido(resumen(uid)))
+            throw FalloCierre.yaCerrado
+        }
         cierres = try await repo.cierres()
         await calcular(uid)
     }
+    /// Lo guardado antes del cierre entró; esto último, no.
+    private func seCerro(_ uid: String, _ perdido: CierreAjeno.Perdido?) async {
+        cierres = (try? await repo.cierres()) ?? cierres
+        guard cierre(uid)?.bloquea == true else { return }
+        ajenoEnEspera = CierreAjeno(uid: uid, perdido: perdido)
+    }
+    func candidatas(_ periodo: String) async -> [ResumenCierre.Partida] { await repo.candidatas(antesDe: periodo) }
+    func previas(_ uid: String) async -> [String] { await repo.previas(uid) }
+    func cuentasAMano() async -> [String] { await repo.cuentasAMano() }
+    func cuandoCambio(_ linea: String) async -> String? { await repo.cuandoCambio(linea) }
+    func anotar(_ c: CambiosDelBanco) async throws { try await mover(c.uid) { try await repo.anotar(c.uid, huella: c.huella) } }
+
     func apuntar(_ uid: String, _ cargo: CargoDelPapel) async throws {
         try await repo.apuntar(cargo)
         await calcular(uid)
     }
 
-    func cerrar(_ uid: String, huella: String) async throws { try await mover(uid) { try await repo.cerrar(uid, huella: huella) } }
+    func cerrar(_ uid: String, huella: String) async throws {
+        do { try await mover(uid) { try await repo.cerrar(uid, huella: huella) } } catch FalloCierre.yaCerrado {
+            await seCerro(uid, nil)
+            throw FalloCierre.yaCerrado
+        }
+    }
     func firmar(_ uid: String) async throws { try await mover(uid) { try await repo.firmar(uid) } }
     func devolver(_ uid: String, nota: String) async throws { try await mover(uid) { try await repo.devolver(uid, nota: nota) } }
     func reabrir(_ uid: String, motivo: String) async throws { try await mover(uid) { try await repo.reabrir(uid, motivo: motivo) } }
@@ -798,13 +1578,14 @@ final class CierreViewModel {
     // MARK: El historial (C10)
 
     struct Suceso: Identifiable, Equatable {
-        enum Clase { case cerro, firmo, reabrio }
+        enum Clase { case cerro, firmo, reabrio, anoto }
         var clase: Clase
         var titulo: String
-        var cuando: String
+        var iso: String?
         var version: Int
         var texto: String?
-        var id: String { "\(version)-\(clase)" }
+        var cuando: String { FechasCierre.sello(iso) }
+        var id: String { "\(version)-\(clase)-\(cuando)" }
     }
 
     func historial(_ periodo: String) -> [Suceso] {
@@ -812,16 +1593,23 @@ final class CierreViewModel {
             var s: [Suceso] = []
             if c.estado == .reabierto, let q = c.reabiertoPor {
                 s.append(.init(clase: .reabrio, titulo: L.t("Reabrió \(q)", "Reopened by \(q)"),
-                               cuando: FechasCierre.sello(c.reabiertoEn), version: c.version, texto: c.reabiertoMotivo))
+                               iso: c.reabiertoEn, version: c.version, texto: c.reabiertoMotivo))
+            }
+            for a in (c.cambiosAnotados ?? []).reversed() {
+                let n = a.cambios.count
+                s.append(.init(clase: .anoto, titulo: L.t("Anotó \(a.por)", "Noted by \(a.por)"),
+                               iso: a.en, version: c.version,
+                               texto: n == 1 ? L.t("El banco cambió 1 línea", "The bank changed 1 line")
+                                   : L.t("El banco cambió \(n) líneas", "The bank changed \(n) lines")))
             }
             if let q = c.firmadoPor {
                 s.append(.init(clase: .firmo, titulo: L.t("Firmó \(q)", "Signed by \(q)"),
-                               cuando: FechasCierre.sello(c.firmadoEn), version: c.version))
+                               iso: c.firmadoEn, version: c.version))
             }
             if let q = c.cerradoPor {
                 s.append(.init(clase: .cerro, titulo: c.version > 1 ? L.t("Volvió a cerrar \(q)", "Closed again by \(q)")
                                : L.t("Cerró \(q)", "Closed by \(q)"),
-                               cuando: FechasCierre.sello(c.cerradoEn), version: c.version))
+                               iso: c.cerradoEn, version: c.version))
             }
             return s
         }
@@ -833,7 +1621,9 @@ final class CierreViewModel {
 /// **El octubre del encargo**, para recorrer las pantallas sin servidor: una
 /// cuenta de cheques, una Visa y la caja, con «hoy» en el 5 de noviembre.
 /// `-modoRevision.cierre` elige dónde empieza: `medias` (por omisión), `nocuadra`,
-/// `sueltas`, `anotada`, `listo`, `porfirmar`, `espera`, `cerrado`, `v2`, `unafirma`.
+/// `sueltas`, `anotada`, `listo`, `porfirmar`, `espera`, `cerrado`, `v2`, `unafirma`;
+/// y los raros: `primeravez`, `sinbanco`, `trayendo`, `pidelogin`, `historial`,
+/// `cambio` (el banco corrigió octubre) y `dos` (Ruth lo cierra mientras escribes).
 ///
 /// Suma lo justo para que los botones respondan. **No es la regla**: la regla
 /// está en el servidor y se prueba en `supabase/pruebas/cierre_de_mes.sql`.
@@ -848,6 +1638,9 @@ final class MockCierreRepository: CierreRepository {
     private var delPapel: [LineaCierre] = []
     private let caso: String
     private var reloj = 0
+    private var previasGuardadas: [String] = []
+    /// Con octubre a medio preparar.
+    private static let aMedias = ["medias", "nocuadra", "sueltas", "anotada", "dos", "trayendo", "pidelogin", "historial", "primeravez"]
 
     var hoy: Date { Fechas.desdeISO("2026-11-05T15:12:00Z")!.addingTimeInterval(Double(reloj) * 60) }
 
@@ -860,7 +1653,7 @@ final class MockCierreRepository: CierreRepository {
                   entradas: caso == "anotada" ? 8_317_00 : 8_320_00, salidas: -6_915_40,
                   saldoFinal: caso == "nocuadra" ? 13_809_60 : caso == "anotada" ? 13_851_60 : 13_854_60,
                   diferencia: nil, sinApuntar: caso == "sueltas" || caso == "nocuadra" ? 2 : 0,
-                  anotadas: caso == "anotada" ? [.init(linea: "l9", enTamio: 500_00, enBanco: 497_00, diferencia: 3_00)] : [],
+                  anotadas: caso == "anotada" ? [.init(linea: "l9", dia: "2026-10-12", quien: L.t("Corte del 11 de octubre", "October 11 batch"), enTamio: 500_00, enBanco: 497_00, diferencia: 3_00)] : [],
                   anotadasTotal: caso == "anotada" ? 3_00 : 0, sinHistoria: false, trayendo: false, pideLogin: false,
                   partidas: [
                     .init(tipo: "movimiento", uid: "1042", clase: "gasto", dia: "2026-07-22", monto: -350_00,
@@ -872,13 +1665,24 @@ final class MockCierreRepository: CierreRepository {
             .init(cuenta: "visa", nombre: L.t("Tarjeta Visa", "Visa card"), mascara: "0044", institucion: "First Valley",
                   tipo: "credit", sinConciliar: false, encadenada: true, desde: "2026-09-28", hasta: "2026-10-27",
                   saldoInicial: -310_00, entradas: 560_00, salidas: -798_10,
-                  saldoFinal: ["medias", "nocuadra", "sueltas", "anotada"].contains(caso) ? nil : -548_10,
+                  saldoFinal: Self.aMedias.contains(caso) ? nil : -548_10,
                   diferencia: nil, sinApuntar: 0, anotadas: [], anotadasTotal: 0, sinHistoria: false, trayendo: false,
                   pideLogin: false,
                   partidas: [.init(tipo: "movimiento", uid: "pap", clase: "gasto", dia: "2026-10-29", monto: -72_25,
                                    quien: "Papelería Central", folio: "873", metodo: "Visa", visto: "2026-10-29", dias: 0)],
                   saldoLibros: nil),
         ]
+        switch caso {
+        case "primeravez":
+            for i in cuentas.indices { cuentas[i].encadenada = false; cuentas[i].saldoInicial = nil; cuentas[i].desde = "2026-10-01" }
+            cuentas[0].saldoFinal = nil; cuentas[1].hasta = "2026-10-31"
+            return
+        case "sinbanco": cuentas = []
+        case "trayendo": cuentas[0].trayendo = true
+        case "pidelogin": cuentas[0].pideLogin = true; cuentas[0].salidas = -6_700_00; cuentas[0].saldoFinal = nil
+        case "historial": cuentas[0].sinHistoria = true; cuentas[0].salidas = -6_700_00; cuentas[0].saldoFinal = nil
+        default: break
+        }
         for (p, saldo) in [("2026-07", 11_310_75), ("2026-08", 11_982_40), ("2026-09", 12_765_90)] {
             var c = nueva(p, 1)
             let m = FechasCierre.mover(p, 1)
@@ -889,7 +1693,7 @@ final class MockCierreRepository: CierreRepository {
             filas.append(c)
         }
         var o = nueva("2026-10", 1)
-        if !["medias", "nocuadra", "sueltas", "anotada"].contains(caso) {
+        if !Self.aMedias.contains(caso) {
             porRevisar = 0
             o.efectivoContado = 490_00
             o.nota = L.t("El cheque 1042 es de julio. Hablé con la familia Ortiz y lo cobrarán este mes.",
@@ -897,8 +1701,8 @@ final class MockCierreRepository: CierreRepository {
         }
         filas.append(o)
         let quien = ["espera", "unafirma"].contains(caso) ? ivan : ruth
-        if ["porfirmar", "espera", "cerrado", "v2", "unafirma"].contains(caso) { sellar(o.uid, quien) }
-        if ["cerrado", "v2"].contains(caso) { firma(o.uid, "2026-11-05T23:40:00Z") }
+        if ["porfirmar", "espera", "cerrado", "v2", "unafirma", "cambio"].contains(caso) { sellar(o.uid, quien) }
+        if ["cerrado", "v2", "cambio"].contains(caso) { firma(o.uid, "2026-11-05T23:40:00Z") }
         if caso == "unafirma" { filas[filas.count - 1].estado = .cerrado; filas[filas.count - 1].unaFirma = true }
         if caso == "v2" {
             abrir(o.uid, L.t("Un diezmo estaba en otra categoría", "A tithe was in the wrong category"), "2026-11-08T21:05:00Z")
@@ -927,9 +1731,17 @@ final class MockCierreRepository: CierreRepository {
         if porRevisar > 0 { faltan.append(.init(falta: "por_revisar", cuantos: porRevisar)) }
         let cs = cuentas.map { c0 -> ResumenCierre.Cuenta in
             var x = c0
-            x.diferencia = x.saldoFinal.map { $0 - x.saldoInicial! - x.entradas - x.salidas }
+            if x.sinConciliar {
+                x.saldoLibros = x.saldoFinal; x.partidas = []; x.anotadas = []; x.anotadasTotal = 0
+                if x.saldoFinal == nil { faltan.append(.init(falta: "saldo_final", cuenta: x.cuenta)) }
+                return x
+            }
+            x.diferencia = x.saldoFinal.flatMap { f in x.deberia.map { f - $0 } }
             x.saldoLibros = x.saldoFinal.map { $0 + x.partidas.reduce(0) { $0 + $1.monto } + x.anotadasTotal }
+            if !x.encadenada { x.partidas = x.partidas.filter { $0.dia >= x.desde || previasGuardadas.contains($0.tipo + ":" + $0.uid) } }
             if x.saldoFinal == nil { faltan.append(.init(falta: "saldo_final", cuenta: x.cuenta)) }
+            else if x.saldoInicial == nil { faltan.append(.init(falta: "saldo_inicial", cuenta: x.cuenta)) }
+            else if x.trayendo || x.sinHistoria && x.diferencia != 0 { faltan.append(.init(falta: "historial", cuenta: x.cuenta)) }
             else if x.diferencia != 0 { faltan.append(.init(falta: "diferencia", cuenta: x.cuenta, monto: x.diferencia)) }
             if x.saldoFinal != nil && x.sinApuntar > 0 {
                 faltan.append(.init(falta: "sin_apuntar", cuenta: x.cuenta, cuantos: x.sinApuntar))
@@ -953,8 +1765,8 @@ final class MockCierreRepository: CierreRepository {
                      .init(fondo: "f1", nombre: L.t("Construcción", "Building"), restringido: true, saldo: 4_500_00),
                      .init(fondo: "f2", nombre: L.t("Misiones", "Missions"), restringido: true, saldo: 2_150_00),
                      .init(fondo: "f3", nombre: L.t("Benevolencia", "Benevolence"), restringido: true, saldo: 1_200_00)],
-            cuentasFuera: c.cuentasFuera, total: total, sinExplicar: sin, sinExplicarAnterior: 0, sinBanco: false,
-            faltan: faltan, avisos: [.init(aviso: "sin_comprobante", cuantos: 1), .init(aviso: "partida_vieja", cuantos: 1)],
+            cuentasFuera: c.cuentasFuera, total: total, sinExplicar: sin, sinExplicarAnterior: 0, sinBanco: cuentas.isEmpty,
+            faltan: faltan, avisos: [.init(aviso: "sin_comprobante", cuantos: 1, renglones: [.init(nombre: "Ferretería El Clavo", dia: "2026-10-14", monto: 84_20)]), cuentas.isEmpty ? nil : .init(aviso: "partida_vieja", cuantos: 1)].compactMap { $0 },
             huella: "\(total)|\(c.efectivoNota)|\(c.sinExplicarMotivo)|\(c.nota)|\(faltan.count)")
     }
 
@@ -980,6 +1792,22 @@ final class MockCierreRepository: CierreRepository {
         filas.append(n)
     }
 
+    /// Lo que contestaría `meses_cerrados`.
+    var cerrados: [MesCerrado] {
+        filas.filter(\.bloquea).map { MesCerrado(periodo: $0.periodo, estado: $0.estado.rawValue, cerradoEn: $0.firmadoEn ?? $0.cerradoEn) }
+    }
+    /// C14: Ruth lo anotó sin conexión el 4, un día antes de cerrar.
+    var noEntro: [NoEntro] {
+        guard cerrados.contains(where: { $0.periodo == "2026-10" }) else { return [] }
+        let m = Movimiento(id: "dulces", tipo: .gasto, categoria: "Escuela dominical", persona: nil, folio: "P-874", metodo: "Efectivo",
+                           monto: 37_80, hora: "11:20", fecha: Fechas.desdeISO("2026-10-30T16:20:00Z")!, registradoPor: ruth.nombre,
+                           miembro: nil, categoriaCompleta: "Escuela dominical", nota: L.t("Dulces de la escuela", "Candy for Sunday school"),
+                           sinDepositar: false, comprobante: nil, auditoria: [], pagadoA: L.t("Dulces de la escuela", "Candy for Sunday school"))
+        guard let j = try? JSONEncoder().encode(MovimientoFila(m, folioProvisional: true)) else { return [] }
+        return [NoEntro(id: m.id, operacion: "crear", fila: String(decoding: j, as: UTF8.self), periodo: "2026-10", sePuedeMover: true,
+                        creadoEn: Fechas.desdeISO("2026-11-04T16:20:00Z")!.timeIntervalSince1970)]
+    }
+
     // El protocolo
 
     func cierres() async throws -> [CierreFila] {
@@ -994,7 +1822,9 @@ final class MockCierreRepository: CierreRepository {
     }
     func calcular(_ uid: String) async throws -> ResumenCierre { calculo(filas[indice(uid)]) }
     func detalle(periodo: String) async -> DetalleCierre {
-        DetalleCierre(cortes: 4, sinComprobante: [.init(id: "858", titulo: "Ferretería El Clavo", monto: 84_20, dia: "2026-10-14")])
+        DetalleCierre(cortes: 4, sinComprobante: [.init(id: "858", titulo: "Ferretería El Clavo", monto: 84_20, dia: "2026-10-14")],
+                      bancos: ["cheques": .init(historiaDesde: caso == "historial" ? "2026-10-12" : "2026-07-01",
+                                                ultimaVez: caso == "pidelogin" ? "2026-10-24" : "2026-11-05")])
     }
     func lineas(cuenta: String, desde: String, hasta: String) async -> [LineaCierre] {
         guard cuenta == "cheques" else { return [] }
@@ -1005,18 +1835,31 @@ final class MockCierreRepository: CierreRepository {
     }
     func guardar(_ uid: String, _ cambio: CambioCierre) async throws {
         let i = indice(uid)
+        // Ruth lo cierra justo antes de que entre lo último.
+        if caso == "dos" && !filas[i].bloquea {
+            porRevisar = 0
+            filas[i].efectivoContado = 490_00
+            cuentas[1].saldoFinal = -548_10
+            sellar(uid, ruth, Fechas.iso(hoy))
+        }
         guard !filas[i].bloquea else { throw FalloCierre.yaCerrado }
         switch cambio {
         case .efectivo(let c, let n): filas[i].efectivoContado = c; filas[i].efectivoNota = n
-        case .cuentasFuera(let c): filas[i].cuentasFuera = c
+        case .cuentasFuera(let c, let m): filas[i].cuentasFuera = c; filas[i].cuentasFueraNota = SaldoAMano.escribir(m)
+        case .sinConciliar(let id, let si): if let k = cuentas.firstIndex(where: { $0.cuenta == id }) { cuentas[k].sinConciliar = si }
+        case .inicio(let saldos, let previas):
+            for k in cuentas.indices { if let s = saldos[cuentas[k].cuenta] { cuentas[k].saldoInicial = s } }
+            previasGuardadas = previas
         case .motivo(let t): filas[i].sinExplicarMotivo = t
         case .nota(let t): filas[i].nota = t
         case .saldoFinal(let id, let c): if let k = cuentas.firstIndex(where: { $0.cuenta == id }) { cuentas[k].saldoFinal = c }
-        case .corte(let id, let d): if let k = cuentas.firstIndex(where: { $0.cuenta == id }) { cuentas[k].hasta = d }
+        case .corte(let id, let d, let desde):
+            if let k = cuentas.firstIndex(where: { $0.cuenta == id }) { cuentas[k].hasta = d; if let desde { cuentas[k].desde = desde } }
         }
     }
     func apuntar(_ cargo: CargoDelPapel) async throws {
         guard let k = cuentas.firstIndex(where: { $0.cuenta == cargo.cuenta }) else { return }
+        if let p = cargo.pareja { cuentas[k].partidas.removeAll { $0.id == p.id } }
         if cargo.monto < 0 { cuentas[k].salidas += cargo.monto } else { cuentas[k].entradas += cargo.monto }
         delPapel.append(.init(id: "papel\(delPapel.count)", nombre: cargo.nombre, dia: FechasCierre.texto(cargo.dia),
                               monto: cargo.monto, suelta: false))
@@ -1039,4 +1882,27 @@ final class MockCierreRepository: CierreRepository {
         filas[i].devueltoPor = ivan.nombre; filas[i].devueltoNota = nota
     }
     func reabrir(_ uid: String, motivo: String) async throws { reloj += 1; abrir(uid, motivo, Fechas.iso(hoy)) }
+
+    func porEmpezar() async -> [CuentaPorEmpezar] {
+        cuentas.map { .init(id: $0.cuenta, rotuloCorto: $0.rotuloCorto, esTarjeta: $0.esTarjeta) }
+    }
+    func candidatas(antesDe periodo: String) async -> [ResumenCierre.Partida] {
+        cuentas.flatMap(\.partidas).filter { $0.dia < periodo } + [
+            .init(tipo: "movimiento", uid: "988", clase: "gasto", dia: "2026-09-18", monto: -60_00, quien: "Lucía Peña",
+                  folio: "798", metodo: "Cheque 988", visto: nil, dias: 0)]
+    }
+    func previas(_ uid: String) async -> [String] { previasGuardadas }
+    func cuentasAMano() async -> [String] { [L.t("Cuenta de cheques", "Checking account")] }
+    func cambiosDelBanco() async throws -> [CambiosDelBanco] {
+        guard caso == "cambio", let c = filas.last, c.bloquea, (c.cambiosAnotados ?? []).isEmpty else { return [] }
+        return [.init(uid: c.uid, periodo: c.periodo, cambios: [
+            .init(linea: "agua", cuenta: "cheques", antes: -92_40, ahora: -94_20, nombre: "Valley Water", dia: "2026-10-16")], huella: "1")]
+    }
+    func cuandoCambio(_ linea: String) async -> String? { "2026-11-07" }
+    func anotar(_ uid: String, huella: String) async throws {
+        reloj += 1
+        let c = try await cambiosDelBanco()
+        guard let mio = c.first(where: { $0.uid == uid }) else { return }
+        filas[indice(uid)].cambiosAnotados = [.init(en: Fechas.iso(hoy), por: await yo() == ruth.id ? ruth.nombre : ivan.nombre, cambios: mio.cambios)]
+    }
 }

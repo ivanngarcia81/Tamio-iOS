@@ -66,6 +66,8 @@ struct MovimientosView: View {
     /// él— y la app enseñaba el botón igual: se borraba, la fila desaparecía,
     /// y a la siguiente sincronización volvía sin que nadie supiera por qué.
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    /// C12b: los de un mes cerrado enseñan sus acciones apagadas.
+    @State private var candado = CandadoDeMeses.compartido
     private var puedeEliminar: Bool {
         Permisos(rol: sesion?.perfil.rol ?? .administrador,
                  iglesia: ConfiguracionIglesiaViewModel.compartido.config)
@@ -590,6 +592,7 @@ struct MovimientosView: View {
     private func listaTarjetas(marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>),
                                cortes: [String: (fecha: String, depositado: Bool)]) -> some View {
         List {
+            filaMesCerrado
             seccionRecurrentes
             ForEach(gruposPorMes, id: \.encabezado) { grupo in
                 // Sin cabecera cuando hay un solo mes: no hay nada que separar,
@@ -618,7 +621,7 @@ struct MovimientosView: View {
             tarjeta(m, marcas: marcas, cortes: cortes)
                 .contentShape(Rectangle())
                 .onTapGesture { abrir(m) }
-                .swipeActions(edge: .trailing, allowsFullSwipe: puedeEliminar) {
+                .swipeActions(edge: .trailing, allowsFullSwipe: puedeEliminar && !candado.bloqueado(m.fecha)) {
                     accionesDeslizar(m)
                 }
                 .tarjetaDeLista()
@@ -639,6 +642,29 @@ struct MovimientosView: View {
 
     @ViewBuilder
     private func accionesDeslizar(_ m: Movimiento) -> some View {
+        accionesDeslizarAbierto(m).disabled(candado.bloqueado(m.fecha))
+    }
+
+    /// El total del mes y que está cerrado, encima de la lista.
+    @ViewBuilder
+    private var filaMesCerrado: some View {
+        if let mes = vm.mes, candado.bloqueado(periodo: Fechas.clavePeriodo(mes)) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Money.firmado(vm.total, ingreso: vm.tipo == .ingreso))
+                    .font(.title2.bold()).monospacedDigit().foregroundStyle(Money.color(ingreso: vm.tipo == .ingreso))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: 8)
+                Label(L.t("Mes cerrado", "Month closed"), systemImage: "lock")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Paleta.brand).labelIconToTitleSpacing(4)
+                    .accessibilityIdentifier("mesCerrado")
+            }
+            .padding(.horizontal, Esp.pantalla).padding(.top, 6)
+            .filaSuelta()
+        }
+    }
+
+    @ViewBuilder
+    private func accionesDeslizarAbierto(_ m: Movimiento) -> some View {
         if puedeEliminar {
             Button(role: .destructive) {
                 movimientoAEliminar = m
@@ -662,6 +688,7 @@ struct MovimientosView: View {
     private func listaFilas(marcas: (vistos: [String: BancoLineaFila], sinLlegar: Set<String>),
                             cortes: [String: (fecha: String, depositado: Bool)]) -> some View {
         List {
+            filaMesCerrado
             seccionRecurrentes
             ForEach(gruposPorMes, id: \.encabezado) { grupo in
                 if vm.mes == nil {
@@ -690,7 +717,7 @@ struct MovimientosView: View {
             filaVuelo(m, marcas: marcas, cortes: cortes)
                 .contentShape(Rectangle())
                 .onTapGesture { abrir(m) }
-                .swipeActions(edge: .trailing, allowsFullSwipe: puedeEliminar) {
+                .swipeActions(edge: .trailing, allowsFullSwipe: puedeEliminar && !candado.bloqueado(m.fecha)) {
                     accionesDeslizar(m)
                 }
                 .filaDePanel(primera: i == 0, ultima: i == items.count - 1, raya: i > 0 && !sel && !anteriorSel, seleccionada: sel)
@@ -1254,6 +1281,43 @@ struct MovimientosView: View {
     /// ficha. Lo destructivo, al final y aparte.
     @ViewBuilder
     private func accionesMenu(_ m: Movimiento) -> some View {
+        if candado.bloqueado(m.fecha) { accionesMenuCerrado(m) } else { accionesMenuAbierto(m) }
+    }
+
+    /// **C12b: apagadas, no escondidas**, y delante el porqué. El comprobante sí:
+    /// añadirlo no cambia ninguna cifra firmada.
+    @ViewBuilder
+    private func accionesMenuCerrado(_ m: Movimiento) -> some View {
+        let p = CandadoDeMeses.periodo(m.fecha), mes = candado.nombre(p)
+        Section(candado.previo(p)
+                ? L.t("\(mes) está bloqueado. Va antes del primer cierre.", "\(mes) is locked. It’s before the first close.")
+                : L.t("\(mes) está cerrado. Para cambiarlo, hay que reabrirlo.", "\(mes) is closed. To change it, it has to be reopened.")) {
+            if m.comprobante == nil {
+                Button { comprobantePara = m } label: {
+                    Label(L.t("Adjuntar comprobante", "Attach receipt"), systemImage: "paperclip")
+                }
+            }
+            ShareLink(item: "\(m.titular) — \(Money.fmt(m.monto)) (\(m.metodo)) · Folio \(m.folio)") {
+                Label(L.t("Compartir", "Share"), systemImage: "square.and.arrow.up")
+            }
+        }
+        Section {
+            Button {} label: { Label(L.t("Editar", "Edit"), systemImage: "pencil") }
+            if fondos.hayFondos {
+                Button {} label: { Label(L.t("Cambiar de fondo", "Change fund"), systemImage: "banknote") }
+            }
+            if !m.esIngreso {
+                Button {} label: { Label(L.t("Marcar como pendiente", "Flag for review"), systemImage: "flag") }
+            }
+            if puedeEliminar {
+                Button {} label: { Label(L.t("Eliminar", "Delete"), systemImage: "trash") }
+            }
+        }
+        .disabled(true)
+    }
+
+    @ViewBuilder
+    private func accionesMenuAbierto(_ m: Movimiento) -> some View {
         Button { hoja = .editar(m) } label: {
             Label(L.t("Editar", "Edit"), systemImage: "pencil")
         }

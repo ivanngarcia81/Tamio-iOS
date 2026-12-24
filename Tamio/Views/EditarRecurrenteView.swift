@@ -25,6 +25,15 @@ struct EditarRecurrenteView: View {
     /// toca los ya creados.
     @State private var fondo: String?
     @State private var fondos = FondosViewModel.compartido
+    @State private var candado = CandadoDeMeses.compartido
+    @State private var registrando = false
+    @State private var error: String?
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    /// C13c: los meses que se cerraron sin este apunte.
+    private var saltados: [MesSaltado] {
+        candado.saltados.filter { $0.recurrenteId == recurrente.id && candado.bloqueado(periodo: $0.periodo) }
+            .sorted { $0.periodo > $1.periodo }
+    }
 
     init(recurrente: MovimientoRecurrente,
          onGuardar: @escaping (MovimientoRecurrente) -> Void,
@@ -48,6 +57,20 @@ struct EditarRecurrenteView: View {
     var body: some View {
         NavigationStack {
             Form {
+                ForEach(saltados) { s in
+                    let mes = FechasCierre.mes(s.periodo)
+                    Section {
+                        AvisoMesCerrado(periodo: s.periodo,
+                                        titulo: L.t("\(recurrente.titular) de \(mes) no se registró",
+                                                    "\(mes)’s \(recurrente.titular) wasn’t recorded"),
+                                        texto: L.t("\(FechasCierre.Mes(s.periodo)) se cerró antes de que Tamio la apuntara.",
+                                                   "\(FechasCierre.Mes(s.periodo)) was closed before Tamio recorded it."),
+                                        boton: L.t("Registrarla el \(candado.diaAbiertoLegible)", "Record it on \(candado.diaAbiertoLegible)"),
+                                        ocupado: registrando) { Task { await registrar(s) } }
+                    }
+                    .filaSuelta()
+                }
+                if let error { Section { Text(error).foregroundStyle(Paleta.negativo) } }
                 Section {
                     TextField(L.t("Concepto", "Description"), text: $concepto)
                     LabeledContent(L.t("Importe", "Amount")) {
@@ -127,6 +150,16 @@ struct EditarRecurrenteView: View {
         // Se rellena y se guarda: familia formulario, como las otras veinte.
         .hojaFormulario()
         .task { await fondos.cargar() }
+    }
+
+    private func registrar(_ s: MesSaltado) async {
+        guard let dia = candado.primerDiaAbierto else { return }
+        registrando = true
+        defer { registrando = false }
+        do {
+            try await MaterializadorRecurrentes.registrar(s, de: recurrente, el: dia, autor: sesion?.perfil.firma)
+            await MotorSincronizacion.compartido.sincronizar()
+        } catch { self.error = error.localizedDescription }
     }
 
     private func guardar() {

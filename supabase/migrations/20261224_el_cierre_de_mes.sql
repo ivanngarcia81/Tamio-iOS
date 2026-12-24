@@ -934,21 +934,31 @@ begin
   end if;
 
   -- ── Lo que solo avisa ────────────────────────────────────────────────────
-  select coalesce(jsonb_agg(jsonb_build_object('aviso', q.aviso, 'cuantos', q.cuantos)), '[]'::jsonb) into v_avisos
+  --
+  -- Los gastos sin comprobante van también por su nombre: el PDF sale de esta
+  -- foto, y añadir un comprobante después no puede cambiar uno ya firmado. Con
+  -- más de quince va solo la cuenta.
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('aviso', q.aviso, 'cuantos', q.cuantos, 'renglones', q.renglones))),
+                  '[]'::jsonb) into v_avisos
   from (
-    select 'sin_comprobante' as aviso, count(*) as cuantos from public.transactions t
+    select 'sin_comprobante' as aviso, count(*) as cuantos,
+           case when count(*) <= 15 then jsonb_agg(jsonb_build_object(
+             'nombre', coalesce(nullif(btrim(t.beneficiario), ''), nullif(btrim(t.categoria), ''), ''),
+             'dia', public.cierre_dia(t.fecha), 'monto', round(t.monto)::bigint)
+             order by public.cierre_dia(t.fecha), t.uid) end as renglones
+    from public.transactions t
      where t.church_id = c.church_id and not t.deleted and t.tipo = 'gasto' and coalesce(t.comprobante_path, '') = ''
        and coalesce(nullif(t.estado, ''), 'aprobado') = 'aprobado' and public.cierre_dia(t.fecha) between v_ini and v_fin
     union all
-    select 'corte_sin_depositar', count(*) from public.cortes k
+    select 'corte_sin_depositar', count(*), null from public.cortes k
      where k.church_id = c.church_id and not k.deleted and coalesce(k.estado, '') <> 'depositado'
        and public.cierre_dia(k.fecha) <= v_fin
     union all
-    select 'corte_sin_firma', count(*) from public.cortes k
+    select 'corte_sin_firma', count(*), null from public.cortes k
      where k.church_id = c.church_id and not k.deleted and k.doble_firma_pedida and coalesce(btrim(k.segunda_firma), '') = ''
        and public.cierre_dia(k.fecha) between v_ini and v_fin
     union all
-    select 'partida_vieja', count(*) from jsonb_array_elements(v_cuentas) q, jsonb_array_elements(q -> 'partidas') p
+    select 'partida_vieja', count(*), null from jsonb_array_elements(v_cuentas) q, jsonb_array_elements(q -> 'partidas') p
      where (p ->> 'dias')::int > 90
   ) q where q.cuantos > 0;
 
@@ -1273,9 +1283,12 @@ end
 $fn$;
 
 -- `p_uid` lo pone la app: repetir la llamada no crea otra línea. `p_monto` lleva
--- el signo de Tamio: un cargo, en negativo.
+-- el signo de Tamio: un cargo, en negativo. `p_movimiento` es el apunte que lo
+-- explica: uno recién creado, o uno que ya estaba y al banco le falta la línea
+-- (C22c), que también puede ser un depósito (`p_tipo`).
 create or replace function public.apuntar_del_papel(p_uid text, p_cuenta text, p_fecha date, p_monto bigint,
-                                                    p_movimiento text, p_nombre text default '')
+                                                    p_movimiento text, p_nombre text default '',
+                                                    p_tipo text default 'movimiento')
 returns jsonb language plpgsql security definer set search_path = '' as $fn$
 declare
   v_church uuid := public.papel_mio();
@@ -1322,8 +1335,14 @@ begin
       using errcode = '23505', detail = 'linea_del_banco:' || v_ya;
   end if;
 
-  if not exists (select 1 from public.transactions t where t.uid = p_movimiento and t.church_id = v_church
-                   and not t.deleted and round(t.monto)::bigint = abs(p_monto)) then
+  if p_tipo not in ('movimiento', 'deposito') then
+    raise exception 'Falta el importe o la fecha · Amount or date missing' using errcode = '23514', detail = 'papel_datos';
+  end if;
+  if not exists (select 1 from public.transactions t where p_tipo = 'movimiento' and t.uid = p_movimiento and t.church_id = v_church
+                   and not t.deleted and round(t.monto)::bigint = abs(p_monto)
+                 union all
+                 select 1 from public.depositos_bancarios d where p_tipo = 'deposito' and d.uid = p_movimiento and d.church_id = v_church
+                   and not d.deleted and round(d.monto)::bigint = p_monto) then
     raise exception 'El movimiento no existe o no es de ese importe · No such record for that amount'
       using errcode = '23503', detail = 'papel_movimiento';
   end if;
@@ -1332,7 +1351,7 @@ begin
   insert into public.banco_movimientos (uid, church_id, cuenta_uid, plaid_transaction_id, origen, fecha, fecha_papel,
                                         monto, moneda, nombre, emparejado_tipo, emparejado_uid, emparejado_por)
   select p_uid, v_church, p_cuenta, null, 'papel', p_fecha, p_fecha, p_monto, coalesce(nullif(i.moneda, ''), 'USD'),
-         coalesce(btrim(p_nombre), ''), 'movimiento', p_movimiento,
+         coalesce(btrim(p_nombre), ''), p_tipo, p_movimiento,
          coalesce((select nombre from public.perfiles where id = auth.uid()), '')
   from public.iglesias i where i.id = v_church
   returning * into m;
@@ -1628,7 +1647,7 @@ revoke all on function
   public.cierre_calculo(text), public.cierre_mio(text, boolean), public.cierre_hay_otra_firma(uuid, uuid),
   public.cierre_apuntar(public.cierres, text, text, text, text, jsonb), public.cierre_caja_neta(uuid, date, date),
   public.cierre_sin_quien_firme(), public.banco_la_fecha_del_papel(), public.papel_mio(),
-  public.apuntar_del_papel(text, text, date, bigint, text, text), public.quitar_del_papel(text),
+  public.apuntar_del_papel(text, text, date, bigint, text, text, text), public.quitar_del_papel(text),
   public.banco_juntar_papel(uuid), public.banco_emparejar(uuid),
   public.cierre_cambios(public.cierres), public.cierres_con_cambios(), public.anotar_cambios(text, text),
   public.cierre_ver(text), public.cerrar_mes(text, text), public.firmar_cierre(text),
@@ -1638,7 +1657,7 @@ from public, anon, authenticated;
 grant execute on function
   public.cierre_ver(text), public.cerrar_mes(text, text), public.firmar_cierre(text),
   public.devolver_cierre(text, text), public.reabrir_cierre(text, text), public.meses_cerrados(),
-  public.apuntar_del_papel(text, text, date, bigint, text, text), public.quitar_del_papel(text),
+  public.apuntar_del_papel(text, text, date, bigint, text, text, text), public.quitar_del_papel(text),
   public.cierres_con_cambios(), public.anotar_cambios(text, text)
 to authenticated;
 

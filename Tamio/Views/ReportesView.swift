@@ -27,6 +27,10 @@ struct ReportesView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// «Crear presupuesto», desde la hoja punteada del estante.
     @State private var creandoPresupuesto = false
+    /// C16: qué meses están cerrados, y el que se abre desde su hoja.
+    @State private var candado = CandadoDeMeses.compartido
+    @State private var abriendoCierre: String?
+    @State private var pdfDelCierre: CierreFila?
     /// Con letra de Accesibilidad el estante va en una columna.
     @Environment(\.dynamicTypeSize) private var tamanoLetra
 
@@ -81,6 +85,8 @@ struct ReportesView: View {
                 }
                 // «Crear presupuesto» del estante: el presupuesto de Tesorería,
                 // el de verdad (P5 si el año está vacío), no el de solo lectura.
+                .navigationDestination(item: $abriendoCierre) { CierreDeUnMes(periodo: $0) }
+                .sheet(item: $pdfDelCierre) { CierrePDFSheet(c: $0) }
                 .navigationDestination(isPresented: $creandoPresupuesto) {
                     PresupuestoIOS()
                 }
@@ -253,7 +259,18 @@ struct ReportesView: View {
 
     private var seccionMes: some View {
         VStack(alignment: .leading, spacing: 6) {
-            cabecera(Fechas.periodoLegible(claveMes))
+            // C16: al lado si caben, debajo si no.
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    cabecera(Fechas.periodoLegible(claveMes)).fixedSize()
+                    Spacer(minLength: 8)
+                    LineaDelMes(periodo: claveMes).fixedSize().padding(.trailing, 16)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    cabecera(Fechas.periodoLegible(claveMes))
+                    LineaDelMes(periodo: claveMes).padding(.horizontal, 16)
+                }
+            }
             Button { abrirTipo("estado") } label: {
                 if grande { bandaGrande } else { bandaCompacta }
             }
@@ -439,6 +456,12 @@ struct ReportesView: View {
                                  tono: .teal))
         }
 
+        // La secretaria ve la línea del mes, no la hoja del cierre (C16).
+        if Permisos.vigentes(sesion).ve(.tesoreria), candado.estado(claveMes) != nil, let linea = candado.linea(claveMes) {
+            l.append(HojaEstante(id: "cierre", dibujo: .cierre, titulo: L.t("Cierre de mes", "Month-end close"),
+                                 sub: linea.cerrado ? linea.texto : L.t("Falta la segunda firma", "Second signature missing"), tono: .verde))
+        }
+
         if Permisos.vigentes(sesion).ve(.tesoreria) {
             l.append(HojaEstante(id: "quickbooks", dibujo: .quickbooks(lleno: !vacio), titulo: "QuickBooks",
                                  sub: vacio ? L.t("Nada que exportar todavía", "Nothing to export yet")
@@ -598,7 +621,7 @@ struct ReportesView: View {
     private func hojaActiva(_ h: HojaEstante) -> Bool {
         switch h.dibujo {
         case .presupuestoNinguno: return false
-        case .presupuestoNuevo, .quickbooks: return true
+        case .presupuestoNuevo, .quickbooks, .cierre: return true
         case .blanco: return false
         default: return tipo(h.id).map(hayHoja) ?? false
         }
@@ -608,6 +631,8 @@ struct ReportesView: View {
         switch h.dibujo {
         case .presupuestoNuevo: creandoPresupuesto = true
         case .quickbooks: exportandoQB = true
+        // La hoja abre su PDF, como las demás; el nombre, el mes.
+        case .cierre: abrirPDFDelCierre()
         case .presupuestoNinguno, .blanco: break
         default: previa(h.id)
         }
@@ -617,8 +642,19 @@ struct ReportesView: View {
         switch h.dibujo {
         case .presupuestoNuevo: creandoPresupuesto = true
         case .quickbooks: exportandoQB = true
+        case .cierre: abriendoCierre = claveMes
         case .presupuestoNinguno: break
         default: abrirTipo(h.id)
+        }
+    }
+
+    /// Si esta pantalla se abre antes que Cierre de mes, los cierres aún no
+    /// están: se traen, y si no llegan se entra en el mes, que dice por qué.
+    private func abrirPDFDelCierre() {
+        let p = claveMes, vm = CierreViewModel.compartido
+        Task {
+            if vm.vigente(p) == nil { await vm.cargar() }
+            if let c = vm.vigente(p), c.resumen != nil { pdfDelCierre = c } else { abriendoCierre = p }
         }
     }
 
@@ -924,7 +960,11 @@ struct ReportesView: View {
     private func pantallaFondos(_ r: ReporteFondos, titulo: String? = nil, empujado: Bool = false) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if let titulo { Text(titulo).font(.title2.weight(.bold)) }
+                VStack(alignment: .leading, spacing: 4) {
+                    if let titulo { Text(titulo).font(.title2.weight(.bold)) }
+                    // El del año junta meses cerrados y abiertos: sin línea.
+                    if !r.anual { LineaDelMes(periodo: vm.periodoSel) }
+                }
                 if !empujado {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 10) {
@@ -1054,7 +1094,32 @@ struct ReportesView: View {
     /// La columna derecha del iPad: el reporte que marque la selección.
     @ViewBuilder
     private var preview: some View {
-        if let t = vm.seleccion { contenido(t) } else { EmptyView() }
+        if vm.seleccionId == "cierre" { cierreEnHoja } else if let t = vm.seleccion { contenido(t) } else { EmptyView() }
+    }
+
+    /// C16a: el cierre es una hoja más, detrás del estado financiero. Solo sale
+    /// si el mes elegido tiene cierre, y nunca para la secretaria.
+    private var tiposConCierre: [ReporteTipo] {
+        guard Permisos.vigentes(sesion).ve(.tesoreria), vm.seleccionId == "cierre" || candado.estado(claveMes) != nil else { return vm.tipos }
+        let c = ReporteTipo(id: "cierre", titulo: L.t("Cierre de mes", "Month-end close"), subtitulo: candado.linea(claveMes)?.texto ?? "")
+        return Array(vm.tipos.prefix(1)) + [c] + vm.tipos.dropFirst()
+    }
+
+    private var cierreEnHoja: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                LineaDelMes(periodo: claveMes)
+                HStack(spacing: 10) {
+                    selectorReporte
+                    menuPeriodo { chipFiltro(vm.periodoEtiqueta) }.buttonStyle(.glass)
+                    Spacer(minLength: 0)
+                }
+                CierreEnReportes(periodo: claveMes)
+            }
+            .padding(compacto ? Esp.pantalla : Esp.panel)
+        }
+        .background(Color(.systemGroupedBackground))
+        .scrollEdgeEffectStyle(.soft, for: .all)
     }
 
     @ViewBuilder
@@ -1110,8 +1175,11 @@ struct ReportesView: View {
                                   empujado: Bool = false) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if let titulo {
-                    Text(titulo).font(.title2.weight(.bold))
+                VStack(alignment: .leading, spacing: 4) {
+                    if let titulo {
+                        Text(titulo).font(.title2.weight(.bold))
+                    }
+                    LineaDelMes(periodo: e.periodo.clave)
                 }
                 // **La tira de filtros solo cuando el reporte NO está
                 // empujado.** En la columna de detalle del iPad se queda aquí:
@@ -1140,12 +1208,23 @@ struct ReportesView: View {
                 if e.pendientes > 0 { avisoPendientes(e) }
                 tarjetas(e)
                 tablaMensual(e)
+                notaProvisional(e.periodo.clave)
             }
             .padding(compacto ? Esp.pantalla : Esp.panel)
         }
         .background(Color(.systemGroupedBackground))
         .scrollEdgeEffectStyle(.soft, for: .all)
         .sheet(isPresented: $mostrarPDF) { ReportePDFSheet(e: e) }
+    }
+
+    /// El pie de C16b.
+    @ViewBuilder
+    private func notaProvisional(_ clave: String) -> some View {
+        if candado.linea(clave)?.cerrado == false {
+            Text(L.t("«Provisional» sale a partir del primer cierre. El PDF lleva la misma línea bajo el título.",
+                     "“Provisional” appears after the first close. The PDF carries the same line under the title."))
+                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// **Lo que el reporte deja fuera, dicho en el reporte.** Solo cuentan los
@@ -1198,7 +1277,7 @@ struct ReportesView: View {
     private var selectorReporte: some View {
         GlassEffectContainer(spacing: Esp.hueco) {
             HStack(spacing: Esp.hueco) {
-                ForEach(vm.tipos) { t in chipReporte(t) }
+                ForEach(tiposConCierre) { t in chipReporte(t) }
             }
         }
         .fixedSize()
@@ -1773,6 +1852,8 @@ enum DibujoHoja {
     case anual([Double])
     case presupuesto([MiniHojaReporte.Barra])
     case fondos([Double])
+    /// El cierre firmado: unas cifras y sus dos firmas al pie (C16a).
+    case cierre
     /// Una hoja sin cifras: la iglesia aún no tiene nada aprobado.
     case blanco
     case presupuestoNuevo
@@ -1781,7 +1862,7 @@ enum DibujoHoja {
 
     var esPapel: Bool {
         switch self {
-        case .estado, .anual, .presupuesto, .fondos, .blanco: return true
+        case .estado, .anual, .presupuesto, .fondos, .cierre, .blanco: return true
         default: return false
         }
     }
@@ -1924,6 +2005,12 @@ struct MiniHojaReporte: View {
                 Spacer(minLength: 0)
                 Rectangle().fill(Color(hex: 0xE5E5EA)).frame(height: 1).padding(.bottom, 4)
                 HStack { raya(24, tinta); Spacer(minLength: 0); raya(22, tinta) }
+            }
+        case .cierre:
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach([80.0, 80, 58], id: \.self) { raya($0, gris) }
+                Spacer(minLength: 0)
+                HStack { raya(38, tinta, alto: 1); Spacer(minLength: 0); raya(38, tinta, alto: 1) }.padding(.bottom, 14)
             }
         default:
             Spacer(minLength: 0)

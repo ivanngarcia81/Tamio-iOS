@@ -28,6 +28,7 @@ struct RevisarView: View {
     /// Archivado es lo que ya no pide nada —`Revision.archivado`—, que hoy son
     /// los miembros dados de baja.
     @State private var verArchivados = false
+    @State private var soloCierre = false
     /// El movimiento de cada asunto, para la cabecera y «Antes de aprobar».
     @State private var movimientos: [String: Movimiento] = [:]
     @State private var fondos = FondosViewModel.compartido
@@ -36,7 +37,20 @@ struct RevisarView: View {
     @State private var lineas: [String: BancoLineaFila] = [:]
     @State private var hayBanco = false
     /// El filtro del teléfono (handoff 8, 7c). El de tipo (`vm.filtro`) es del iPad.
-    @State private var filtroTelefono: FiltroTelefono = .todos
+    @State private var filtroTelefono: FiltroTelefono
+    /// C17: abierta desde la preparación de un mes, empieza por lo que lo
+    /// impide cerrar.
+    private let mes: String?
+    /// C12: lo de un mes cerrado se ve, y sus arreglos salen apagados.
+    @State private var candado = CandadoDeMeses.compartido
+    /// C14: descartar pregunta antes.
+    @State private var descartando: Revision?
+    @State private var cierreAbierto: Revision?
+
+    init(mes: String? = nil) {
+        self.mes = mes
+        _filtroTelefono = State(initialValue: mes == nil ? .todos : .mes)
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -54,7 +68,9 @@ struct RevisarView: View {
                     listaAncha
                         .frame(width: Esp.columnaLista(geo.size.width))
                     Divider()
-                    if let a = vm.seleccion { fichaAncha(a) } else { vacio }
+                    if let a = vm.seleccion {
+                        if a.tipo.esDelCierre { DetalleAvisoCierre(asunto: a, enDetalle: true).id(a.id) } else { fichaAncha(a) }
+                    } else { vacio }
                 }
             } else {
                 // **El iPad estrecho también con el handoff 7** (como en el
@@ -78,7 +94,9 @@ struct RevisarView: View {
                         // `vm.seleccion`, que es una búsqueda por id.
                         // Barra vacía: el H1 del detalle ya dice el asunto.
                         let vigente = vm.todos.first { $0.id == a.id } ?? a
-                        if sizeClass == .compact {
+                        if vigente.tipo.esDelCierre {
+                            DetalleAvisoCierre(asunto: vigente)
+                        } else if sizeClass == .compact {
                             detalle(vigente)
                                 .navigationTitle("").navigationBarTitleDisplayMode(.inline)
                         } else {
@@ -111,6 +129,14 @@ struct RevisarView: View {
         }
         .overlay(alignment: .bottom) { toastView }
         .animation(.snappy, value: vm.toast?.id)
+        .navigationDestination(item: $cierreAbierto) { DetalleAvisoCierre(asunto: $0) }
+        .confirmationDialog(L.t("¿Descartar «\(descartando?.concepto ?? "")»?", "Discard «\(descartando?.concepto ?? "")»?"),
+                            isPresented: Binding(get: { descartando != nil }, set: { if !$0 { descartando = nil } }),
+                            titleVisibility: .visible, presenting: descartando) { a in
+            Button(L.t("Descartar", "Discard"), role: .destructive) { Task { await vm.resolver(a, kind: .descartar); await subir() } }
+        } message: { _ in
+            Text(L.t("Queda apuntado en el Registro.", "It stays noted in the Log."))
+        }
         .sheet(item: $editando) { a in
             EditarAsuntoView(r: a) { concepto, importe, categoria, metodo, aportante, uid, fecha in
                 Task {
@@ -142,7 +168,11 @@ struct RevisarView: View {
         // Por CONTENIDO y no por id: editar el importe o adjuntar el
         // comprobante no cambia el id del asunto, y la ficha se quedaba vieja.
         .task(id: vm.todos) { await cargarMovimientos() }
-        .sincronizable { await vm.cargar() }
+        .sincronizable {
+            // El banco y las firmas se mueven sin que cambie qué meses hay.
+            if candado.ultimo != nil { await CierreViewModel.compartido.cargar() }
+            await vm.cargar()
+        }
     }
 
     private func cargarMovimientos() async {
@@ -171,6 +201,10 @@ struct RevisarView: View {
     /// visto bueno" era falso desde que la bandeja lista siete cosas distintas
     /// y solo una es un visto bueno pendiente.
     private var subtituloBarra: String {
+        if let mes, filtroTelefono == .mes {
+            let n = vm.todos.filter { cae($0, en: .mes) }.count
+            return L.t("\(n) de \(FechasCierre.mes(mes))", "\(n) from \(FechasCierre.mes(mes))")
+        }
         let n = vm.porRevisarCount
         return L.t("\(n) asunto\(n == 1 ? "" : "s") por revisar",
                    "\(n) item\(n == 1 ? "" : "s") to review")
@@ -213,7 +247,8 @@ struct RevisarView: View {
     /// porque `.primary` ya cambia de lado con la apariencia.
     @ViewBuilder
     private var aprobarTodo: some View {
-        if vm.porRevisarCount == 0 {
+        if vm.porRevisarCount == 0 || filtroTelefono == .mes {
+            // Con el filtro de un mes tampoco: aprobaría también lo de otros.
             // **Con cero pendientes no va nada.** El texto de abajo cuenta
             // cuántos de los pendientes están listos, y con ninguno pendiente
             // decía "0 de 0 listos" — que no informa de nada y además se
@@ -274,7 +309,10 @@ struct RevisarView: View {
             .frame(maxWidth: 520)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: t.id) {
-                try? await Task.sleep(nanoseconds: 4_500_000_000)
+                // **Cancelado no es vencido.** Al resolver desde la ficha, el
+                // aviso nace tapado por ella y la vuelta atrás corta esta
+                // espera: con `try?` se borraba antes de verse.
+                do { try await Task.sleep(nanoseconds: 4_500_000_000) } catch { return }
                 if vm.toast?.id == t.id { vm.toast = nil }
             }
         }
@@ -321,9 +359,11 @@ struct RevisarView: View {
     /// Ediciones; las ediciones no son asuntos, y lo archivado, que en el iPad
     /// va en su segmento, aquí es un filtro más.
     fileprivate enum FiltroTelefono: CaseIterable {
-        case todos, gastos, ingresos, cortes, archivados
+        case mes, todos, cierre, gastos, ingresos, cortes, archivados
         var etiqueta: String {
             switch self {
+            case .mes:        return ""   // el nombre del mes, en `chipsTelefono`
+            case .cierre:     return L.t("Cierre de mes", "Month-end close")
             case .todos:      return L.t("Todos", "All")
             case .gastos:     return L.t("Gastos", "Expenses")
             case .ingresos:   return L.t("Ingresos", "Income")
@@ -335,10 +375,15 @@ struct RevisarView: View {
 
     private func cae(_ a: Revision, en f: FiltroTelefono) -> Bool {
         switch f {
+        // Los que cuenta `cierre_ver`: sin aprobar y hasta el fin de ese mes.
+        case .mes:
+            guard let mes, a.tipo == .vistoBueno, let d = movimientos[a.id]?.fecha ?? a.editFecha else { return false }
+            return CandadoDeMeses.periodo(d) <= mes
+        case .cierre:     return a.tipo.esDelCierre
         case .todos:      return !a.archivado
         case .archivados: return a.archivado
         case .cortes:     return !a.archivado && a.tipo == .faltaFirma
-        case .gastos:     return !a.archivado && movimientos[a.id].map { !$0.esIngreso } ?? (a.tipo != .faltaFirma && a.esGasto)
+        case .gastos:     return !a.archivado && movimientos[a.id].map { !$0.esIngreso } ?? (a.tipo != .faltaFirma && !a.tipo.esDelCierre && a.esGasto)
         case .ingresos:   return !a.archivado && movimientos[a.id].map(\.esIngreso) ?? false
         }
     }
@@ -349,15 +394,32 @@ struct RevisarView: View {
         let opciones = FiltroTelefono.allCases.compactMap { f -> (id: FiltroTelefono, etiqueta: String, n: Int)? in
             let n = vm.todos.filter { cae($0, en: f) }.count
             // «Todos» siempre, y la elegida; las demás, solo si tienen algo.
+            if f == .mes { return mes.map { (f, FechasCierre.Mes($0), n) } }
             return (f == .todos || f == filtroTelefono || n > 0) ? (f, f.etiqueta, n) : nil
         }
         return FilaCapsulasFiltro(opciones: opciones, elegida: $filtroTelefono)
     }
 
     private var listaPhone: some View {
-        List {
+        let delCierre = Dictionary(grouping: visiblesTelefono.filter(\.tipo.esDelCierre)) { $0.cierrePeriodo ?? "" }
+        let resto = visiblesTelefono.filter { !$0.tipo.esDelCierre }
+        return List {
+            // C17: lo del cierre, junto y arriba.
+            ForEach(delCierre.keys.sorted(by: >), id: \.self) { p in
+                TarjetaAvisosCierre(periodo: p, asuntos: delCierre[p] ?? []) { a in vm.seleccionId = a.id; abierto = a }
+                    .tarjetaDeLista()
+            }
+            if let mes, filtroTelefono == .mes, !resto.isEmpty {
+                HStack {
+                    Text(L.t("Impiden cerrar \(FechasCierre.mes(mes))", "Keeping \(FechasCierre.mes(mes)) from closing")).fontWeight(.semibold)
+                    Spacer()
+                    Text("\(resto.count)").foregroundStyle(.secondary).monospacedDigit()
+                }
+                .font(.subheadline).padding(.horizontal, 16)
+                .tarjetaDeLista()
+            }
             Section {
-                ForEach(visiblesTelefono) { a in
+                ForEach(resto) { a in
                     tarjetaAsunto(a)
                         .contentShape(Rectangle())
                         .onTapGesture { vm.seleccionId = a.id; abierto = a }
@@ -373,15 +435,19 @@ struct RevisarView: View {
                                 Button { activar(ac, a) } label: {
                                     Label(ac.label, systemImage: simboloAccion(ac.kind))
                                 }
+                                .disabled(apagada(ac, a))
                                 .tint(i == 0 ? Paleta.brand : Color(.systemGray))
                             }
                         }
                         .tarjetaDeLista()
                 }
             }
-            if !visiblesTelefono.isEmpty && filtroTelefono != .archivados {
+            if !resto.isEmpty && filtroTelefono != .archivados {
                 Section {
-                    Text(L.t("Desliza una tarjeta a la izquierda para ver sus acciones. Lo que apruebas entra en los totales del mes.",
+                    Text(filtroTelefono == .mes && mes != nil
+                         ? L.t("Al aprobarlos cambian los totales de \(FechasCierre.mes(mes!)). Por eso van antes de cerrar.",
+                               "Approving them changes \(FechasCierre.mes(mes!))’s totals. That’s why they come before closing.")
+                         : L.t("Desliza una tarjeta a la izquierda para ver sus acciones. Lo que apruebas entra en los totales del mes.",
                              "Swipe a card left to see its actions. What you approve counts in the monthly totals."))
                         .font(.subheadline).foregroundStyle(.secondary)
                         .listRowBackground(Color.clear)
@@ -457,6 +523,7 @@ struct RevisarView: View {
             }
             ForEach(accionesDe(a)) { ac in
                 Button { activar(ac, a) } label: { Label(ac.label, systemImage: simboloAccion(ac.kind)) }
+                    .disabled(apagada(ac, a))
             }
         }
     }
@@ -469,6 +536,13 @@ struct RevisarView: View {
         Permisos.vigentes(sesion).administraPadron
             ? a.acciones
             : a.acciones.filter { $0.kind != .restaurar }
+    }
+
+    /// **C12: en un mes cerrado, apagado lo que el servidor no dejaría pasar.**
+    /// Sí se puede adjuntar el comprobante y ligar el ingreso a su aportante.
+    private func apagada(_ ac: AccionRevision, _ a: Revision) -> Bool {
+        guard let d = movimientos[a.id]?.fecha ?? a.editFecha, candado.bloqueado(d) else { return false }
+        return [.aprobar, .devolver, .cambiarFondo].contains(ac.kind) || (ac.kind == .editar && a.tipo != .sinVincular)
     }
 
     // MARK: - Lista iPad
@@ -591,6 +665,7 @@ struct RevisarView: View {
                 Text(a.descripcion).font(.subheadline).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
+                if let d = movimientos[a.id]?.fecha, candado.bloqueado(d) { FranjaMesCerrado(periodo: CandadoDeMeses.periodo(d)) }
                 acciones(a)
 
                 tarjetaCampos(a.seccionTitulo, a.campos)
@@ -611,6 +686,7 @@ struct RevisarView: View {
     private func acciones(_ a: Revision) -> some View {
         HStack(spacing: 10) {
             ForEach(accionesDe(a)) { ac in
+                Group {
                 if ac.navegacion {
                     // Solo lleva a otro lado: chevron y tint neutro. El verde
                     // queda para lo que resuelve el pendiente.
@@ -634,6 +710,8 @@ struct RevisarView: View {
                         .buttonStyle(.glass)
                         .tint(Color.secondary)
                 }
+                }
+                .disabled(apagada(ac, a))
             }
             Spacer()
         }
@@ -646,8 +724,12 @@ struct RevisarView: View {
         case .adjuntar:
             if SoloLectura.activo { SoloLectura.avisar(); return }
             adjuntando = a
-        case .aprobar, .devolver, .restaurar:
+        case .aprobar, .devolver, .restaurar, .usarDiaAbierto:
             Task { await vm.resolver(a, kind: ac.kind); await subir() }
+        case .descartar:
+            if SoloLectura.activo { SoloLectura.avisar(); return }
+            descartando = a
+        case .verCierre: cierreAbierto = a
         case .traspaso:
             if SoloLectura.activo { SoloLectura.avisar(); return }
             traspaso = PedidoTraspaso(a: a.fondoId, monto: a.faltante)
@@ -791,20 +873,45 @@ private struct Comprobacion: Identifiable {
 
 extension RevisarView {
 
+    /// Lo del cierre primero (C17), que es como se pintan.
     private var visiblesAncha: [Revision] {
-        vm.visibles.filter { $0.archivado == verArchivados }
+        let l = vm.visibles.filter { $0.archivado == verArchivados }
+        let c = l.filter(\.tipo.esDelCierre).sorted { ($0.cierrePeriodo ?? "") > ($1.cierrePeriodo ?? "") }
+        return soloCierre && !verArchivados && !c.isEmpty ? c : c + l.filter { !$0.tipo.esDelCierre }
     }
 
     var listaAncha: some View {
         ScrollView {
             LazyVStack(spacing: Esp.hueco) {
-                ForEach(visiblesAncha) { filaAncha($0) }
+                let delCierre = Dictionary(grouping: visiblesAncha.filter(\.tipo.esDelCierre)) { $0.cierrePeriodo ?? "" }
+                ForEach(delCierre.keys.sorted(by: >), id: \.self) { p in
+                    TarjetaAvisosCierre(periodo: p, asuntos: delCierre[p] ?? [], elegido: vm.seleccionId) { a in
+                        vm.seleccionId = a.id; abierto = a
+                    }
+                    .padding(.bottom, 6)
+                }
+                ForEach(visiblesAncha.filter { !$0.tipo.esDelCierre }) { filaAncha($0) }
             }
             .padding(.horizontal, Esp.hueco)
             .padding(.vertical, 8)
         }
         .background(Paleta.sueloColumna)
-        .safeAreaBar(edge: .top, spacing: 0) { segmentoBandeja }
+        .safeAreaBar(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                segmentoBandeja
+                // Solo cuando el cierre espera algo: con todo al día, una
+                // cápsula «Todos» sola no elige nada.
+                let n = vm.todos.filter(\.tipo.esDelCierre).count
+                if n > 0 && !verArchivados {
+                    FilaCapsulasFiltro(opciones: [(id: false, etiqueta: L.t("Todos", "All"), n: vm.porRevisarCount),
+                                                  (id: true, etiqueta: L.t("Cierre de mes", "Month-end close"), n: n)],
+                                       elegida: $soloCierre)
+                }
+            }
+        }
+        .onChange(of: soloCierre) { _, _ in
+            if !visiblesAncha.contains(where: { $0.id == vm.seleccionId }) { vm.seleccionId = visiblesAncha.first?.id }
+        }
         // Aprobar el último pendiente dejaba elegido al siguiente de la lista
         // entera, que era un archivado: la lista decía «Nada pendiente» y la
         // ficha enseñaba a un miembro dado de baja.
@@ -886,6 +993,7 @@ extension RevisarView {
         switch a.tipo {
         case .faltaFirma: return "signature"
         case .archivado:  return "person.crop.circle.badge.xmark"
+        case .firmaCierre, .noEntro, .bancoCambio: return a.tipo.simboloDelCierre
         default:          return "exclamationmark.circle"
         }
     }
@@ -1133,6 +1241,7 @@ extension RevisarView {
     @ViewBuilder
     private func botonesQueFalta(_ a: Revision, _ acciones: [AccionRevision]) -> some View {
         ForEach(acciones) { ac in
+            Group {
             if ac.prominente || ac.kind == .aprobar {
                 Button { activar(ac, a) } label: {
                     Label(ac.label, systemImage: simboloAccion(ac.kind))
@@ -1153,6 +1262,8 @@ extension RevisarView {
                 }
                 .buttonStyle(.glass).tint(Color.primary)
             }
+            }
+            .disabled(apagada(ac, a))
         }
     }
 
@@ -1168,6 +1279,9 @@ extension RevisarView {
         case .cambiarFondo: return "chart.pie"
         case .verPresupuesto: return "chevron.right"
         case .enterado: return "checkmark"
+        case .verCierre: return "lock"
+        case .usarDiaAbierto: return "calendar"
+        case .descartar: return "trash"
         }
     }
 

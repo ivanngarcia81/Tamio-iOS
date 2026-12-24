@@ -1,3 +1,4 @@
+import PDFKit
 import XCTest
 @testable import Tamio
 
@@ -133,10 +134,211 @@ final class CierreDeMesTests: XCTestCase {
         XCTAssertEqual(c.rotuloCorto, "Plaid Saving ••0044", "el nombre del banco no se cambia por «Cheques»")
     }
 
+    // MARK: C18 · El PDF
+
+    /// Lo dibuja, comprueba que ninguna hoja se parte ni sobra, y lo adjunta.
+    private func pdf(_ vm: CierreViewModel, _ c: CierreFila, _ nombre: String) throws -> (hoja: HojaCierrePDF, hojas: [String]) {
+        let iglesia = ConfiguracionIglesia(nombre: "Iglesia Getsemaní", direccion: "4210 Fannin St", ciudad: "Houston", estado: "Texas")
+        let h = try XCTUnwrap(HojaCierrePDF(c, vm: vm, iglesia: iglesia))
+        let url = try XCTUnwrap(PDFExport.render(h, nombre: h.nombreArchivo))
+        let doc = try XCTUnwrap(PDFDocument(url: url))
+        XCTAssertEqual(doc.pageCount, h.numeroDePaginas, "\(nombre): el papel y la previa tienen que llevar las mismas hojas")
+        let a = XCTAttachment(contentsOfFile: url)
+        a.name = nombre; a.lifetime = .keepAlways
+        add(a)
+        // Los espacios de cifras y fechas pueden ser finos o sin corte.
+        return (h, (0..<doc.pageCount).map { (doc.page(at: $0)?.string ?? "").replacingOccurrences(of: "[\\s\u{202F}\u{00A0}]+", with: " ", options: .regularExpression) })
+    }
+
+    func testPDFCerrado() async throws {
+        let (vm, uid) = await modelo("cerrado")
+        let (h, p) = try pdf(vm, vm.cierre(uid)!, "cerrado")
+        XCTAssertEqual(h.nombreArchivo, "Cierre-2026-10-v1")
+        XCTAssertEqual(p.count, 5, "primera, dos cuentas, la iglesia entera, y notas y firmas")
+        for (i, textos) in [["$12,765.90", "$8,215.00", "$14,179.25", "Ferretería El Clavo", "$84.20", "1042"],
+                            ["$14,619.60", "$13,854.60", "604"], ["$620.35", "Papelería Central"], ["$14,179.25", "$180.00"], ["Ruth Garza", "Iván García"]].enumerated() {
+            for t in textos { XCTAssertTrue(p[i].contains(t), "falta «\(t)» en la hoja \(i + 1)") }
+        }
+        XCTAssertFalse(p.joined().contains(L.t("Falta", "Missing")))
+        XCTAssertTrue(p.allSatisfy { $0.contains(L.t(" de 5", " of 5")) })
+    }
+
+    func testPDFProvisional() async throws {
+        let (vm, uid) = await modelo("porfirmar")
+        let (h, p) = try pdf(vm, vm.cierre(uid)!, "provisional")
+        XCTAssertEqual(h.nombreArchivo, "Cierre-2026-10-provisional")
+        XCTAssertTrue(p[0].contains(L.t("falta la segunda firma", "second signature missing")))
+        XCTAssertFalse(p[0].contains(L.t("Versión", "Version")), "el número se pone con todas las firmas")
+        XCTAssertTrue(p[4].contains(L.t("Falta", "Missing")))
+    }
+
+    /// La versión 1 se conserva entera, y su PDF dice que ya no es la que vale.
+    func testPDFDeCadaVersion() async throws {
+        let (vm, _) = await modelo("v2")
+        let v = vm.versiones("2026-10")
+        XCTAssertEqual(v.map(\.version), [2, 1])
+        let dos = try pdf(vm, v[0], "v2"), uno = try pdf(vm, v[1], "v1-reabierta")
+        XCTAssertEqual([dos.hoja.nombreArchivo, uno.hoja.nombreArchivo], ["Cierre-2026-10-v2", "Cierre-2026-10-v1"])
+        XCTAssertTrue(uno.hojas[0].contains(L.t("Reabierto el 8 de noviembre de 2026", "Reopened on November 8, 2026")))
+        XCTAssertFalse(dos.hojas[0].contains(L.t("Reabierto", "Reopened")))
+        XCTAssertFalse(uno.hojas.joined().contains(L.t("versión 2", "version 2")), "su historial acaba en ella")
+    }
+
+    func testPDFUnaFirmaYSinBanco() async throws {
+        let (vm, uid) = await modelo("unafirma")
+        let una = try pdf(vm, vm.cierre(uid)!, "unafirma").hojas
+        XCTAssertTrue(una[0].contains(L.t("El cierre lleva una firma.", "The close has one signature.")))
+        XCTAssertFalse(una.joined().contains(L.t("Segunda firma", "Second signature")))
+
+        let (sin, id) = await modelo("sinbanco")
+        try await sin.guardar(id, .cuentasFuera(13_999_25, aMano: [.init(nombre: "Cheques", saldo: 13_999_25)]))
+        var c = sin.cierre(id)!
+        c.resumen = sin.resumen(id); c.estado = .cerrado; c.cerradoPor = "Ruth Garza"; c.cerradoEn = "2026-11-05T15:12:00Z"
+        let p = try pdf(sin, c, "sinbanco").hojas
+        XCTAssertEqual(p.count, 3)
+        XCTAssertTrue(p[0].contains(L.t("Sin conciliar con el banco", "Not reconciled with the bank")))
+        XCTAssertFalse(p.joined().contains(L.t("Conciliación bancaria", "Bank reconciliation")), "sin banco no hay anexo")
+    }
+
+    /// Con muchas partidas la cuenta sigue en otra hoja y repite su cabecera.
+    func testPDFLargo() async throws {
+        let (vm, uid) = await modelo("cerrado")
+        var c = vm.cierre(uid)!
+        let una = c.resumen!.cuentas[0].pendientes[0]
+        c.resumen!.cuentas[0].partidas = (1...60).map { var x = una; x.uid = "p\($0)"; return x }
+        c.nota = String(repeating: "Una nota larga que alguien escribió al cerrar el mes y que la junta tiene que poder leer entera. ", count: 60)
+        let (h, p) = try pdf(vm, c, "largo")
+        XCTAssertGreaterThan(h.numeroDePaginas, 6)
+        XCTAssertTrue(p[2].contains(c.resumen!.cuentas[0].rotulo))
+        XCTAssertTrue(p[2].contains(L.t("Partida", "Item")), "la tabla repite sus títulos")
+    }
+
+    // MARK: C12 a C16 · El candado
+
+    func testElCandado() {
+        func f(_ iso: String) -> Date { Fechas.desdeISO(iso)! }
+        XCTAssertEqual(CandadoDeMeses.periodo(f("2026-11-01T03:30:00Z")), "2026-10", "la noche del 31 en la iglesia")
+        XCTAssertEqual(CandadoDeMeses.periodo(f("2026-11-01T00:00:00Z")), "2026-11", "la medianoche UTC justa es un día suelto")
+
+        let nada = CandadoDeMeses()
+        XCTAssertFalse(nada.bloqueado(periodo: "2020-01"))
+        XCTAssertNil(nada.linea("2026-10"), "sin cierres, ni una palabra")
+        XCTAssertNil(nada.primerDiaAbierto)
+
+        let c = CandadoDeMeses([.init(periodo: "2026-09", estado: "cerrado", cerradoEn: "2026-10-05T15:00:00Z"),
+                                .init(periodo: "2026-10", estado: "por_firmar", cerradoEn: "2026-11-05T15:00:00Z")])
+        XCTAssertTrue(c.bloqueado(periodo: "2026-10"), "falta una firma, pero ya bloquea")
+        XCTAssertTrue(c.bloqueado(periodo: "2026-03"), "lo de antes del primer cierre también")
+        XCTAssertFalse(c.bloqueado(periodo: "2026-11"))
+        XCTAssertTrue(c.previo("2026-08")); XCTAssertFalse(c.previo("2026-09"))
+        XCTAssertEqual(c.mesAbierto, "2026-11")
+        XCTAssertEqual(c.primerDiaAbierto.map { CandadoDeMeses.periodo($0) }, "2026-11")
+        XCTAssertEqual(c.linea("2026-09")?.cerrado, true)
+        XCTAssertEqual(c.linea("2026-10")?.cerrado, false, "sin la segunda firma sigue siendo provisional")
+        XCTAssertEqual(c.linea("2026-11")?.cerrado, false)
+        XCTAssertNil(c.linea("2026-08"))
+    }
+
     func testFechas() {
+        XCTAssertEqual(FechasCierre.cortoAnio("2026-11-05"), L.t("5 nov 2026", "Nov 5, 2026"))
+        XCTAssertEqual(FechasCierre.largoAnio("2026-11-05"), L.t("5 de noviembre de 2026", "November 5, 2026"))
         XCTAssertEqual(FechasCierre.finDeMes("2028-02"), "2028-02-29")
         XCTAssertEqual(FechasCierre.mover("2026-01", -1), "2025-12")
         XCTAssertEqual(FechasCierre.diaSiguiente("2026-12-31"), "2027-01-01")
         XCTAssertEqual(FechasCierre.dia("2026-11-01T03:30:00Z"), "2026-10-31", "el día es el de la iglesia")
+    }
+
+    /// El reparto a mano va en una nota de texto: tiene que volver igual.
+    func testLosSaldosAManoVanYVienen() {
+        let s = [SaldoAMano(nombre: "Cheques: la grande", saldo: 13_999_25), .init(nombre: "Tarjeta", saldo: -5), .init(nombre: "Ahorro", saldo: 0)]
+        XCTAssertEqual(SaldoAMano.escribir(s), "Cheques: la grande: 13999.25\nTarjeta: -0.05\nAhorro: 0.00")
+        XCTAssertEqual(SaldoAMano.leer(SaldoAMano.escribir(s)), s)
+        XCTAssertEqual(SaldoAMano.leer("una nota cualquiera"), [])
+    }
+
+    func testDondeEmpiezaElPrimerEstadoDeCuenta() {
+        XCTAssertEqual(FechasCierre.inicio(corte: "2026-10-31"), "2026-10-01")
+        XCTAssertEqual(FechasCierre.inicio(corte: "2026-10-27"), "2026-09-28")
+        XCTAssertEqual(FechasCierre.inicio(corte: "2026-03-30"), "2026-03-01", "febrero no tiene día 30")
+        XCTAssertEqual(FechasCierre.inicio(corte: "2026-01-15"), "2025-12-16")
+    }
+
+    /// Mientras faltan líneas no hay diferencia; en cuanto cuadra, dejan de faltar.
+    func testElBancoQueNoEstaListo() async {
+        let (vm, uid) = await modelo("historial")
+        var c = vm.resumen(uid)!.cuentas[0]
+        let b = vm.detalles[uid]!.bancos["cheques"]
+        XCTAssertEqual(c.espera(b, diferencia: nil), .historial(desde: "2026-10-12"))
+        XCTAssertEqual(c.espera(b, diferencia: -5), .historial(desde: "2026-10-12"))
+        XCTAssertNil(c.espera(b, diferencia: 0), "se completó con el papel")
+        c.sinHistoria = false; c.pideLogin = true
+        XCTAssertNil(c.espera(.init(historiaDesde: nil, ultimaVez: "2026-11-02"), diferencia: -5), "dejó de mandar después del corte")
+        XCTAssertEqual(c.espera(.init(historiaDesde: nil, ultimaVez: "2026-10-24"), diferencia: -5), .pideLogin(desde: "2026-10-24"))
+        c.trayendo = true
+        XCTAssertEqual(c.espera(b, diferencia: 0), .trayendo(desde: "2026-10-12"), "una diferencia de cero también puede ser casualidad")
+
+        try? await vm.guardar(uid, .sinConciliar(cuenta: "cheques", true))
+        try? await vm.guardar(uid, .saldoFinal(cuenta: "cheques", 14_619_60))
+        XCTAssertEqual(vm.pasos(uid).first { $0.id == "cuenta-cheques" }?.estado, .hecho)
+    }
+
+    /// C20: hasta escribir con cuánto empezó, no se entra al mes; lo que no se
+    /// añade como pendiente no cuenta.
+    func testLaPrimeraVez() async throws {
+        let vm = CierreViewModel(repo: MockCierreRepository("primeravez"))
+        await vm.cargar()
+        XCTAssertNil(vm.primero)
+        XCTAssertNil(vm.insignia, "ningún aviso antes del primer cierre")
+        XCTAssertEqual(vm.paraEmpezar.first, "2026-10")
+        XCTAssertTrue(vm.faltaInicio("2026-10"))
+        let empezado = await vm.empezar("2026-10")
+        let uid = try XCTUnwrap(empezado)
+        XCTAssertTrue(vm.faltaInicio("2026-10"))
+        XCTAssertEqual(vm.resumen(uid)?.cuentas[0].partidas.count, 2, "el cheque de julio no se ha añadido")
+        try await vm.guardar(uid, .inicio(saldos: ["cheques": 12_450_00, "visa": -310_00], previas: ["movimiento:1042"]))
+        XCTAssertFalse(vm.faltaInicio("2026-10"))
+        XCTAssertEqual(vm.resumen(uid)?.cuentas[0].partidas.count, 3)
+    }
+
+    /// C21: los saldos se escriben en la iglesia entera, y es lo único que falta.
+    func testSinBanco() async throws {
+        let (vm, uid) = await modelo("sinbanco")
+        XCTAssertEqual(vm.pasos(uid).map(\.estado), [.hecho, .hecho, .hecho, .impide])
+        try await vm.guardar(uid, .cuentasFuera(13_999_25, aMano: [.init(nombre: "Cheques", saldo: 13_999_25)]))
+        XCTAssertEqual(vm.resumen(uid)?.sinExplicar, 0)
+        XCTAssertEqual(vm.pasos(uid).last?.estado, .hecho)
+    }
+
+    /// C23: lo guardado antes entra, lo último no, y se dice qué era.
+    func testDosPersonas() async {
+        let (vm, uid) = await modelo("dos")
+        do { try await vm.guardar(uid, .saldoFinal(cuenta: "visa", -548_10)); XCTFail("guardó en un mes cerrado") }
+        catch { XCTAssertEqual(error as? FalloCierre, .yaCerrado) }
+        XCTAssertNil(vm.ajeno, "espera a que se vaya la hoja")
+        vm.avisarDelCierreAjeno()
+        XCTAssertEqual(vm.ajeno?.perdido?.valor, "$548.10")
+        XCTAssertEqual(vm.cierre(uid)?.estado, .porFirmar)
+    }
+
+    /// C15: anotarlo quita el aviso y queda en el historial; las cifras no cambian.
+    func testElBancoCambioAlgo() async throws {
+        let (vm, uid) = await modelo("cambio")
+        let c = try XCTUnwrap(vm.cambios[uid])
+        XCTAssertEqual(c.cambios[0].diferencia, -1_80)
+        let antes = vm.resumen(uid)
+        try await vm.anotar(c)
+        XCTAssertNil(vm.cambios[uid])
+        XCTAssertEqual(vm.resumen(uid), antes)
+        XCTAssertEqual(vm.historial("2026-10").first?.clase, .anoto)
+    }
+
+    func testLeeLoQueCambioElBanco() throws {
+        let json = """
+        [{"uid":"i:2026-10:1","periodo":"2026-10","huella":"h","cambios":[
+          {"linea":"a","cuenta":"c","antes":-9240,"ahora":-9420,"nombre":"Water","dia":"2026-10-16"},
+          {"linea":"b","cuenta":"c","antes":-100,"ahora":null,"nombre":"","dia":null}]}]
+        """
+        let c = try JSONDecoder().decode([CambiosDelBanco].self, from: Data(json.utf8))
+        XCTAssertEqual(c[0].cambios.map(\.diferencia), [-180, 100])
     }
 }

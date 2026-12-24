@@ -42,7 +42,7 @@ final class MovimientosViewModel {
     /// Antes no existía: la lista traía TODO el historial mientras la barra y
     /// el chip anunciaban el mes en curso, así que el total del pie era el de
     /// siempre y no el del mes que se decía estar viendo.
-    var mes: Date? = Fechas.inicioDeMes(Date())
+    var mes: Date? = Fechas.inicioDeMes(ModoRevision.hoy)
     /// **Un periodo libre, el del Mac** (Semana, Mes o Año con ‹ ›). Puesto,
     /// manda sobre `mes`; el iPhone y el iPad no lo ponen y siguen con `mes`.
     /// Antes el selector del Mac no hacía nada y no había forma de ver otro

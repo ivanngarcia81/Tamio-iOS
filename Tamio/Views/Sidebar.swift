@@ -115,6 +115,7 @@ struct Sidebar: View {
     /// baja a 5.
     @State private var banco: (hay: Bool, pendientes: Int?, pideLogin: Bool) = (false, nil, false)
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    @State private var cierre = CierreViewModel.compartido
     private let motor = MotorSincronizacion.compartido
     private var iglesia: ConfiguracionIglesia { cfg.config }
     private var permisos: Permisos {
@@ -158,6 +159,8 @@ struct Sidebar: View {
             agenda = await repositorioAgenda().resumen()
         }
         .task { cargarBanco() }
+        .task { await cierre.cargar() }
+        .recargaAlSincronizar { await cierre.cargar() }
         .recargaAlSincronizar { cargarBanco() }
         .task { await fondos.cargarSaldos() }
         .recargaAlSincronizar { await fondos.cargarSaldos() }
@@ -240,6 +243,8 @@ struct Sidebar: View {
             ("reportes", L.t("Reportes", "Reports"), "chart.bar", nil, false),
             ("depositos", L.t("Depósitos", "Deposits"), "building.columns", nil, false),
         ] + (banco.hay ? [("banco", L.t("Banco", "Bank"), "banknote", banco.pendientes, false)] : []) + [
+            // Un mes por cerrar, o que espera la firma de quien mira.
+            ("cierre", L.t("Cierre de mes", "Month-end close"), "calendar.badge.checkmark", cierre.insignia, true),
             // Sin el «0» rojo cuando no hay nada (handoff 9): un contador
             // rojo en cero se lee como alarma.
             ("porRevisar", L.t("Por revisar", "To review"), "tray",

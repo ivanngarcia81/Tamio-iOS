@@ -252,6 +252,9 @@ struct TamioApp: App {
                     // porque la bajada puede traer alguna nueva y los conteos
                     // dependen de los movimientos que acaban de llegar.
                     await CategoriasViewModel.compartido.cargar()
+                    // Qué meses están cerrados, de lo guardado: hay que saberlo
+                    // aunque no haya red.
+                    CandadoDeMeses.compartido.recordar()
                     await MotorSincronizacion.compartido.sincronizar()
                     // **Y releerla después de bajar.** La bajada escribe en la
                     // base, no en `compartido`, y `cargar()` no vuelve a leer:

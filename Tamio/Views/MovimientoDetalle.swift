@@ -45,6 +45,9 @@ struct MovimientoDetalle: View {
     @State private var fondos = FondosViewModel.compartido
     /// El comprobante de donativo entregado (Iván, 2-nov), solo en gastos.
     @State private var viendoDonativo = false
+    /// C12: en un mes cerrado la ficha se ve y admite el comprobante; no se edita.
+    @State private var candado = CandadoDeMeses.compartido
+    private var cerrado: Bool { candado.bloqueado(m.fecha) }
 
     /// «Fondo general» o el nombre del fondo, con «(restringido)» si lo es.
     /// Solo sale si la iglesia separa fondos (F3 nota 9).
@@ -118,6 +121,7 @@ struct MovimientoDetalle: View {
         VStack(alignment: .leading, spacing: 20) {
             etiquetas
             cabecera
+            if cerrado { FranjaMesCerrado(periodo: CandadoDeMeses.periodo(m.fecha)) }
             // La tira de acciones entre el titular y los campos desaparece
             // en el teléfono: baja a su propia barra. Arriba se queda lo
             // que dice QUÉ es este movimiento —las etiquetas, el titular y
@@ -293,6 +297,7 @@ struct MovimientoDetalle: View {
         // la lleva el texto.
         .labelStyle(.titleAndIcon)
         .tint(Paleta.brand)
+        .disabled(cerrado)
     }
 
     /// La etiqueta de una acción secundaria: solo el icono en la barra del
@@ -464,7 +469,9 @@ struct MovimientoDetalle: View {
                 // Aquí NO va otro "Adjuntar comprobante": esa acción es la
                 // del botón de arriba. Convivían las dos, una gris y otra
                 // verde, para lo mismo. Esta tarjeta enseña el estado.
-                Text(L.t("Sin comprobante.", "No receipt."))
+                Text(cerrado ? L.t("Falta. Se puede añadir aunque el mes esté cerrado.",
+                                   "Missing. You can add it even though the month is closed.")
+                             : L.t("Sin comprobante.", "No receipt."))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             if abriendoComprobante {
@@ -521,6 +528,7 @@ extension MovimientoDetalle {
         VStack(alignment: .leading, spacing: 16) {
             accionesAncha
             tarjetaCabeceraAncha
+            if cerrado { FranjaMesCerrado(periodo: CandadoDeMeses.periodo(m.fecha)) }
             tarjetaRecorrido
             filaComprobanteYNota
             tarjetaHistorial
@@ -550,7 +558,7 @@ extension MovimientoDetalle {
                     Label(L.t("Editar", "Edit"), systemImage: "pencil").fontWeight(.semibold)
                         .padding(.horizontal, 4)
                 }
-                .buttonStyle(.glass).tint(Paleta.brand)
+                .buttonStyle(.glass).tint(Paleta.brand).disabled(cerrado)
             }
         }
     }

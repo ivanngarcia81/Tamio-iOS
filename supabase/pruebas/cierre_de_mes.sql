@@ -433,6 +433,25 @@ select pg_temp.deshaz('H19 una igual que ya estaba antes del papel es otro cargo
     update public.banco_movimientos set created_at = created_at - interval '1 day' where plaid_transaction_id = 'pl-fee2'$$,
   $$select public.banco_juntar_papel(id)::text from _ch$$, '0');
 
+-- Lo que ya estaba apuntado y al banco le falta la línea (C22c), con un depósito.
+insert into public.depositos_bancarios (uid, church_id, fecha, periodo, monto, moneda, cuenta_banco)
+select 'probe-ci-dp', id, '2026-11-10', '2026-11', 30000, 'USD', 'Cuenta general' from _ch;
+create function pg_temp.papel_de(p_monto bigint, p_apunte text, p_tipo text) returns text language sql as $$
+  select format('select public.apuntar_del_papel(''probe-ci-pd'', ''probe-ci-chk'', ''2026-11-12'', %s, %L, ''Deposit'', %L) ->> ''emparejado_uid''',
+                p_monto, p_apunte, p_tipo) $$;
+create function pg_temp.pendiente(p_uid text) returns text language sql as $$
+  select count(*)::text from jsonb_array_elements(pg_temp.calc('2026-11', 2) -> 'cuentas') c,
+                             jsonb_array_elements(c -> 'partidas') p where p ->> 'uid' = p_uid $$;
+select pg_temp.mide('H20 un depósito de otro importe, no', 'tesorero', pg_temp.papel_de(29900, 'probe-ci-dp', 'deposito'), '23503');
+select pg_temp.mide('H21 un depósito como si saliera, no', 'tesorero', pg_temp.papel_de(-30000, 'probe-ci-dp', 'deposito'), '23503');
+select pg_temp.mide('H22 un depósito dicho movimiento, no', 'tesorero', pg_temp.papel_de(30000, 'probe-ci-dp', 'movimiento'), '23503');
+select pg_temp.mide('H23 una línea no se empareja con otra desde aquí', 'tesorero', pg_temp.papel_de(30000, 'probe-ci-dp', 'linea'), '23514');
+select pg_temp.anota('H24 estaba en tránsito', pg_temp.pendiente('probe-ci-dp'), '1');
+select pg_temp.deshaz('H25 el depósito, sí, y deja de estarlo',
+  $$select set_config('probe.papel', pg_temp.como('tesorero', pg_temp.papel_de(30000, 'probe-ci-dp', 'deposito')), true)$$,
+  $$select current_setting('probe.papel') || ' ' || pg_temp.pendiente('probe-ci-dp')$$, 'probe-ci-dp 0');
+update public.depositos_bancarios set deleted = true where uid = 'probe-ci-dp';
+
 -- ─── I · La caja se cuenta hoy (C6) ─────────────────────────────────────────
 -- El ejemplo del diseño: $180.00 al 31 de octubre, entran $310.00 y hoy hay $490.00.
 -- Se reabre octubre dentro de cada caso para que haya algo que contar.
@@ -509,6 +528,21 @@ select pg_temp.deshaz('K02 y se apunta como gasto en noviembre sin reabrir octub
     || ' ' || (pg_temp.calc('2026-11', 2) -> 'cuentas' -> 0 ->> 'anotadas_total')$$, 'probe-ci-com3 0');
 select pg_temp.deshaz('K03 con un gasto de octubre, no', 'select pg_temp.con_tres_dolares()',
   $$select pg_temp.como('tesorero', 'update public.banco_movimientos set comision_uid = ''probe-ci-g1047'' where uid = ''probe-ci-l-d1''')$$, '42501');
+
+-- ─── M · Los gastos sin comprobante van por su nombre, para el PDF (C18) ────
+create function pg_temp.sin_comprobante(p_n int) returns void language sql as $$
+  insert into public.transactions (uid, church_id, tipo, categoria, beneficiario, fecha, monto, metodo_pago, estado)
+  select 'probe-ci-sc' || i, id, 'gasto', 'varios', case when i = 1 then 'Ferretería El Clavo' end, '2026-11-12T16:00:00Z', 8420, 'Efectivo', 'aprobado'
+  from _ch, generate_series(1, p_n) i $$;
+create function pg_temp.los_sin() returns jsonb language sql as $$
+  select a from jsonb_array_elements(pg_temp.calc('2026-11', 2) -> 'avisos') a where a ->> 'aviso' = 'sin_comprobante' $$;
+select pg_temp.deshaz('M01 con nombre, día y monto', 'select pg_temp.sin_comprobante(1)',
+  $$select x ->> 'nombre' || ' ' || (x ->> 'dia') || ' ' || (x ->> 'monto') from jsonb_array_elements(pg_temp.los_sin() -> 'renglones') x
+    where x ->> 'nombre' like 'Ferre%'$$, 'Ferretería El Clavo 2026-11-12 8420');
+select pg_temp.deshaz('M02 sin beneficiario, su categoría', 'select pg_temp.sin_comprobante(2)',
+  $$select count(*)::text from jsonb_array_elements(pg_temp.los_sin() -> 'renglones') x where x ->> 'nombre' = 'varios' and x ->> 'monto' = '8420'$$, '1');
+select pg_temp.deshaz('M03 con más de quince, solo la cuenta', 'select pg_temp.sin_comprobante(16)',
+  $$select ((pg_temp.los_sin() ->> 'cuantos')::int >= 16) || ' ' || (pg_temp.los_sin() ? 'renglones')$$, 'true false');
 
 -- ─── L · Quien iba a firmar pierde el acceso (C9) ───────────────────────────
 create function pg_temp.espera_firma() returns void language sql as $$

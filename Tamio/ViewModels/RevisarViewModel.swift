@@ -91,7 +91,12 @@ final class RevisarViewModel {
             if let mes = r.presupuestoMes, let cat = r.presupuestoCategoria {
                 try? await repositorioPresupuesto().marcarVisto(mes: mes, categoria: cat)
             }
-        case .editar, .irAlCorte, .adjuntar, .traspaso, .cambiarFondo, .verPresupuesto:
+        case .usarDiaAbierto, .descartar:
+            guard let n = r.noEntro else { return }
+            do {
+                if kind == .descartar { try await n.descartar() } else { try await n.entrar(con: CandadoDeMeses.compartido.primerDiaAbierto) }
+            } catch { avisar(error.localizedDescription); return }
+        case .editar, .irAlCorte, .adjuntar, .traspaso, .cambiarFondo, .verPresupuesto, .verCierre:
             return   // los resuelve otra pantalla o `adjuntar`
         }
         await cargar()
@@ -184,6 +189,7 @@ final class RevisarViewModel {
 
     // MARK: - Helpers
 
+    @MainActor
     private func mensaje(_ r: Revision, _ kind: AccionKind) -> String {
         switch kind {
         case .aprobar:
@@ -198,7 +204,12 @@ final class RevisarViewModel {
             return L.t("«\(r.concepto)» volvió al padrón.", "«\(r.concepto)» is back in the directory.")
         case .enterado:
             return L.t("Aviso archivado.", "Notice archived.")
-        case .editar, .irAlCorte, .adjuntar, .traspaso, .cambiarFondo, .verPresupuesto:
+        case .usarDiaAbierto:
+            let dia = CandadoDeMeses.compartido.diaAbiertoLegible
+            return L.t("«\(r.concepto)» entró con fecha del \(dia).", "«\(r.concepto)» went in dated \(dia).")
+        case .descartar:
+            return L.t("Se descartó «\(r.concepto)». Queda en el Registro.", "«\(r.concepto)» was discarded. It stays in the Log.")
+        case .editar, .irAlCorte, .adjuntar, .traspaso, .cambiarFondo, .verPresupuesto, .verCierre:
             return ""
         }
     }
