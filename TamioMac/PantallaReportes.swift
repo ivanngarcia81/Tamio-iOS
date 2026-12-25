@@ -27,6 +27,18 @@ struct PantallaReportes: View {
 
     private static let minimoContenido: CGFloat = 560
 
+    /// C16a: el cierre es una hoja más, detrás del estado financiero. Solo sale
+    /// si el mes elegido tiene cierre, y nunca para la secretaria.
+    private var esCierre: Bool { vm.seleccionId == "cierre" }
+    @State private var candado = CandadoDeMeses.compartido
+    @State private var hojaCierre: HojaCierrePDF?
+    private var tiposConCierre: [ReporteTipo] {
+        guard Permisos.vigentes(sesion).ve(.tesoreria), esCierre || candado.estado(vm.periodoSel) != nil else { return vm.tipos }
+        return Array(vm.tipos.prefix(1)) + [ReporteTipo(id: "cierre", titulo: L.t("Cierre de mes", "Month-end close"), subtitulo: "")] + vm.tipos.dropFirst()
+    }
+    /// Qué reportes son de un mes y llevan la línea «Cerrado…» o «Provisional…».
+    private var deUnMes: Bool { !esPresupuesto && !vm.esAnual && !(esFondos && vm.fondosAnual) }
+
     private var esFondos: Bool { vm.seleccionId == "fondos" }
     /// «Presupuesto contra lo real» (P1 nota 8): solo el aprobado, también
     /// para la secretaría, como la hoja del año completo.
@@ -50,7 +62,17 @@ struct PantallaReportes: View {
         contenido
             .frame(minWidth: Self.minimoContenido, idealWidth: Self.minimoContenido,
                    maxWidth: .infinity, maxHeight: .infinity)
-        .task { await vm.cargar() }
+        .task {
+            await vm.cargar()
+            #if DEBUG
+            // `-modoRevision.mes 2026-10`, como en Ingresos y Gastos.
+            // La ventana también carga al abrir y, si acaba después, devuelve el mes de antes.
+            if ModoRevision.sinLogin, let m = UserDefaults.standard.string(forKey: "modoRevision.mes") {
+                try? await Task.sleep(for: .seconds(1))
+                await vm.seleccionarPeriodo(m)
+            }
+            #endif
+        }
         .task { await presupuesto.cargar(); await fondos.cargarActas() }
         .onChange(of: presupuesto.anio) { Task { await presupuesto.cargar() } }
     }
@@ -60,13 +82,16 @@ struct PantallaReportes: View {
     private var contenido: some View {
         VStack(spacing: 0) {
             barra
+            if deUnMes { LineaDelMesMac(periodo: vm.periodoSel).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 24).padding(.bottom, 8).background(Color.suelo) }
             cuerpo
         }
     }
 
     @ViewBuilder
     private var cuerpo: some View {
-        if esPresupuesto {
+        if esCierre {
+            CierreEnReportesMac(periodo: vm.periodoSel, hoja: $hojaCierre)
+        } else if esPresupuesto {
             if let h = hojaPresupuesto {
                 ScrollView {
                     VStack(spacing: 20) {
@@ -145,7 +170,7 @@ struct PantallaReportes: View {
             )) {
                 // «Presupuesto», corto: con su nombre entero la fila obligaba a
                 // la ventana a 1436 pt, y ya no cabía en 1360.
-                ForEach(vm.tipos) { t in
+                ForEach(tiposConCierre) { t in
                     Text(t.id == "presupuesto" ? L.t("Presupuesto", "Budget") : t.titulo).tag(t.id)
                 }
             }
@@ -219,6 +244,7 @@ struct PantallaReportes: View {
                 // secciones: Reportes era la única que no cabía.
                 .frame(maxWidth: Letra.pt(220))
 
+                if !esCierre {
                 Picker("", selection: Binding(
                     get: { vm.categoriaSel ?? "" },
                     set: { c in Task { await vm.seleccionarCategoria(c.isEmpty ? nil : c) } }
@@ -237,6 +263,7 @@ struct PantallaReportes: View {
                 // cambiar de tamaño. Medido con `set size` en las quince
                 // secciones: Reportes era la única que no cabía.
                 .frame(maxWidth: Letra.pt(220))
+                }
             }
             // QuickBooks: no es un reporte sino una acción, y es de Tesorería
             // (decisión 2.c): la secretaria no lo ve.
@@ -249,7 +276,11 @@ struct PantallaReportes: View {
                 .buttonStyle(.bordered)
                 .font(.sistema(size: 12))
             }
-            if !esPresupuesto {
+            if esCierre {
+                Button { hojaCierre.map { PapelCierreMac.imprimir($0, anclaCompartir) } } label: { Label(L.t("Imprimir…", "Print…"), systemImage: "printer") }
+                    .labelStyle(.iconOnly).help(L.t("Imprimir…", "Print…")).buttonStyle(.bordered).font(.sistema(size: 12))
+                    .disabled(hojaCierre == nil)
+            } else if !esPresupuesto {
                 Button(verHoja ? L.t("Resumen en pantalla", "On-screen summary")
                                : L.t("Vista previa PDF", "PDF preview")) {
                     verHoja.toggle()
@@ -274,7 +305,7 @@ struct PantallaReportes: View {
             .font(.sistema(size: 12))
             // Sin datos no hay hoja que imprimir: un PDF con el membrete y
             // nada debajo parecería un reporte de un mes en ceros.
-            .disabled(esPresupuesto ? hojaPresupuesto == nil
+            .disabled(esCierre ? hojaCierre == nil : esPresupuesto ? hojaPresupuesto == nil
                       : vm.cargando || vm.sinDatos
                       || (esFondos ? reporteFondos == nil : vm.esAnual ? vm.anual == nil : vm.estado == nil))
             .background(VistaAncla(ancla: anclaCompartir))
@@ -297,6 +328,7 @@ struct PantallaReportes: View {
     /// entre que se abre la pantalla y se comparte, y un PDF hecho de
     /// antemano se quedaría con las cifras viejas.
     private func compartirPDF() {
+        if esCierre { hojaCierre.map { PapelCierreMac.compartir($0, anclaCompartir) }; return }
         // La clave del periodo y no el mes escrito, como en el iPhone: el
         // nombre del archivo ordena bien y no cambia con el idioma.
         let nombre = esFondos
@@ -608,7 +640,8 @@ struct PantallaReportes: View {
         var h = ArmadoInforme(titulo: vm.esAnual
                               ? L.t("Reporte anual de tesorería", "Annual treasury report")
                               : L.t("Estado financiero mensual", "Monthly treasury statement"),
-                              periodo: vm.esAnual ? vm.anioSel : vm.periodoEtiqueta)
+                              periodo: vm.esAnual ? vm.anioSel : vm.periodoEtiqueta,
+                              linea: vm.esAnual ? nil : candado.linea(vm.periodoSel)?.texto)
         if vm.esAnual, let a = vm.anual {
             h.cifras([
                 (L.t("Ingresos", "Income"), Money.fmt(a.totalIngresos)),

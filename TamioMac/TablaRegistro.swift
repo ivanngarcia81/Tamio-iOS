@@ -69,7 +69,7 @@ struct TablaRegistro: View {
     /// **A menos ancho la tabla suelta Quién**, que ya está en el inspector
     /// (handoff 9). `Table` no encoge sus columnas por debajo de su ancho
     /// ideal: sin esto Monto y Quién se salían por la derecha.
-    private static var anchoCompleto: CGFloat { (70 + 124 + 300 + 50 + 84 + 130 + 6 * 17 + 24) * Letra.escala }
+    private static var anchoCompleto: CGFloat { (70 + 124 + 300 + 50 + 84 + 130 + 70 + 7 * 17 + 24) * Letra.escala }
 
     private var tabla: some View {
         ViewThatFits(in: .horizontal) {
@@ -122,6 +122,11 @@ struct TablaRegistro: View {
                         .lineLimit(1)
                 }
                 .anchoTamio(min: 90, ideal: 130, max: 220)
+                // C19. Los de antes y los del web no lo guardan.
+                TableColumn(L.t("Aparato", "Device")) { a in
+                    Text(a.dispositivo ?? "—").foregroundStyle(.secondary).lineLimit(1)
+                }
+                .anchoTamio(min: 56, ideal: 70, max: 100)
             }
         } rows: {
             ForEach(dias) { d in

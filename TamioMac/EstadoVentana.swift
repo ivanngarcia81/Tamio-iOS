@@ -98,6 +98,15 @@ final class EstadoVentana {
     /// La lista con la que abrir la bandeja del banco cuando se llega desde
     /// otra pantalla (Reportes, el inspector). La bandeja la consume y la vacía.
     var bancoLista: String?
+    /// Y de qué cuenta: el cierre manda a las líneas de la que se concilia.
+    var bancoCuenta: String?
+
+    /// Cierre de mes: el mes elegido y lo que hay abierto dentro.
+    let cierre = RutaCierreMac()
+    /// El corte que pide verse desde el cierre, como `abrirGasto`.
+    var abrirCorte: Corte?
+    /// Lo que pide el cierre no ha bajado a este Mac.
+    var noEstaAqui = false
 
     /// **Lo que "Duplicar ⌘D" copia de un movimiento para la captura rápida.**
     ///
@@ -209,7 +218,14 @@ final class EstadoVentana {
     /// Un día dentro del periodo que se ve. Las flechas ‹ › lo mueven una
     /// semana, un mes o un año; cambiar de Semana a Año lo conserva, así que
     /// septiembre pasa a 2026 y no al año en curso.
-    var ancla = Date()
+    var ancla: Date = {
+        #if DEBUG
+        // `-modoRevision.mes 2026-10`: para las capturas de un mes cerrado.
+        if ModoRevision.sinLogin, let m = UserDefaults.standard.string(forKey: "modoRevision.mes"),
+           let d = Fechas.desdeISO(m + "-15T17:00:00Z") { return d }
+        #endif
+        return Date()
+    }()
 
     /// La semana, el mes o el año de `ancla`, con el mismo calendario con que
     /// el ViewModel cuenta los meses (`Fechas.inicioDeMes`).

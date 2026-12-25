@@ -629,7 +629,9 @@ struct PantallaConfiguracion: View {
             Campo(L.t("Saldo de apertura", "Opening balance"), texto: $aperturaTexto,
                   ultimo: true)
                 .onSubmit { fijarApertura() }
+                .disabled(CandadoDeMeses.compartido.ultimo != nil)
         }
+        if CandadoDeMeses.compartido.ultimo != nil { FranjaAperturaMac() }
         Nota(L.t("El saldo inicial es el dinero que la tesorería ya tenía antes del primer movimiento registrado. No se suma al saldo en caja, que es el dinero todavía sin depositar.",
                  "The opening balance is money the treasury already had before the first recorded transaction. It is not added to cash on hand, which is money not yet deposited."))
         }
@@ -2174,7 +2176,9 @@ struct FichaFondoMac: View {
                     }
                 }
                 FilaTexto(rotulo: L.t("Saldo de apertura", "Opening balance"), valor: $apertura, marcador: "$0.00")
+                    .disabled(CandadoDeMeses.compartido.ultimo != nil)
             }
+            if CandadoDeMeses.compartido.ultimo != nil { FranjaAperturaMac { cerrar() } }
             Text(restringido
                  ? L.t("El donante dijo para qué y no se puede usar en otra cosa. Tamio avisa si un gasto lo deja en negativo. El saldo de apertura se descuenta del Fondo general.",
                        "The donor said what it’s for and it can’t be used for anything else. Tamio warns you if an expense takes it below zero. The opening balance is taken from the general fund.")
@@ -2703,6 +2707,7 @@ struct HojaExportarQBMac: View {
             if let v = vista {
                 previa(v)
                 avisos(v)
+                AvisoSinCerrarMac(meses: vm.meses.filter { $0 >= min(desde, hasta) && $0 <= max(desde, hasta) })
             }
             if let hecho {
                 Label(hecho, systemImage: "checkmark.circle.fill").font(.sistema(size: 12)).foregroundStyle(Paleta.brand)

@@ -80,6 +80,7 @@ struct CapturaRapida: View {
             && !categoria.isEmpty
             && (tipo == .ingreso || !quien.trimmingCharacters(in: .whitespaces).isEmpty)
             && !guardando
+            && !CandadoDeMeses.compartido.bloqueado(fecha)
     }
 
     var body: some View {
@@ -168,9 +169,14 @@ struct CapturaRapida: View {
                         DatePicker("", selection: $fecha, displayedComponents: .date)
                             .labelsHidden()
                             .environment(\.locale, L.locale)
+                            .overlay(RoundedRectangle(cornerRadius: 6)
+                                .stroke(CandadoDeMeses.compartido.bloqueado(fecha) ? Paleta.aviso : .clear, lineWidth: 1.5))
                     }
                 }
             }
+            // C13: al elegir la fecha, no al guardar.
+            AvisoFechaCerradaMac(fecha: $fecha, que: tipo == .gasto ? L.t("Un gasto", "An expense") : L.t("Un ingreso", "Income"))
+                .environment(sesion)
 
             campo(L.t("Nota", "Note")) {
                 TextField("", text: $nota,

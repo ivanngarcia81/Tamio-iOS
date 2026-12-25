@@ -264,6 +264,18 @@ struct ImportarPersonasMac: ViewModifier {
                 estado.pidiendoImportarMovimientos = false
                 if Importaciones.puedeImportar(Permisos.vigentes(sesion)) { tipo = .movimientos; eligiendo = true }
             }
+            #if DEBUG
+            // `-modoRevision.csv 'fecha,tipo…|2026-10-03,…'`: abre la hoja de
+            // importar movimientos sin pasar por el selector de archivos, que
+            // no se deja manejar desde fuera.
+            .task {
+                guard ModoRevision.sinLogin, let filas = UserDefaults.standard.string(forKey: "modoRevision.csv") else { return }
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent("libreta.csv")
+                try? filas.replacingOccurrences(of: "|", with: "\n").write(to: url, atomically: true, encoding: .utf8)
+                tipo = .movimientos
+                abrir(url)
+            }
+            #endif
             // Se deja elegir cualquier archivo para poder DECIR qué pasa con
             // un PDF o un Excel, en vez de enseñarlos apagados sin explicación.
             .fileImporter(isPresented: $eligiendo,
@@ -899,7 +911,16 @@ private struct HojaImportarAportes: View {
         return try? ImportadorAportes.analizar(mapeado, existentes: vm.items)
     }
 
-    private var nuevos: [Aporte] {
+    @State private var candado = CandadoDeMeses.compartido
+    @State private var moverCerradas = false
+    private var nuevos: [Aporte] { conCandadoMac(delArchivo, \.fecha, mover: moverCerradas) }
+    private var cerradas: [FilaCerradaMac] {
+        delArchivo.enumerated().filter { candado.bloqueado($0.element.fecha) }.map { i, a in
+            FilaCerradaMac(id: "a\(i)", dia: FechasCierre.clave(a.fecha), periodo: CandadoDeMeses.periodo(a.fecha), titulo: a.concepto,
+                           detalle: L.t("Ingreso", "Income"), monto: a.monto)
+        }
+    }
+    private var delArchivo: [Aporte] {
         (analisis?.filas ?? []).compactMap { f in
             if case .nuevo = f.destino { return f.aporte }
             return nil
@@ -936,6 +957,8 @@ private struct HojaImportarAportes: View {
                 Divider()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
+                        // C13d: lo primero. Debajo de las columnas no se veía al abrir.
+                        SeccionCerradasMac(filas: cerradas, otras: nuevos.count, mover: $moverCerradas, aportes: true)
                         SeccionHoja(titulo: L.t("COLUMNAS DEL ARCHIVO", "FILE COLUMNS"),
                                     nota: L.t("Cada aporte se apunta a una persona que ya esté en Tamio, por su id o por su nombre.",
                                               "Each gift is linked to a person already in Tamio, by id or by name.")) {
@@ -1201,8 +1224,9 @@ private struct HojaImportarAportes: View {
                 } else {
                     Button(action: importar) {
                         HStack(spacing: 6) {
-                            Text(L.t("Importar \(nuevos.count) · \(Money.fmt(total))",
-                                     "Import \(nuevos.count) · \(Money.fmt(total))"))
+                            Text(SeccionCerradasMac.boton(cerradas.count, moverCerradas, nuevos.count)
+                                 ?? L.t("Importar \(nuevos.count) · \(Money.fmt(total))",
+                                        "Import \(nuevos.count) · \(Money.fmt(total))"))
                             Text("⌘S").opacity(0.75)
                         }
                         .etiquetaSobreRelleno()
@@ -1255,7 +1279,7 @@ private struct HojaImportarAportes: View {
 
     private func importar() {
         guard let a = analisis, !nuevos.isEmpty else { return }
-        let lote = a.porAportante
+        let lote = a.porAportante.mapValues { conCandadoMac($0, \.fecha, mover: moverCerradas) }
         let cuantos = nuevos.count
         let suma = total
         let anios = porAnio.map(\.anio)
@@ -1317,11 +1341,22 @@ private struct HojaImportarMovimientosMac: View {
     @State private var resumenHecho = ""
 
     private var campos: [CSVLector.Campo] { ImportadorMovimientos.campos }
-    private var nuevos: [Movimiento] { analisis?.aImportar ?? [] }
+    /// C13d: las filas de meses cerrados no entran, salvo que se les ponga el
+    /// primer día abierto.
+    @State private var candado = CandadoDeMeses.compartido
+    @State private var moverCerradas = false
+    private var nuevos: [Movimiento] { conCandadoMac(analisis?.aImportar ?? [], \.fecha, mover: moverCerradas) }
+    private var cerradas: [FilaCerradaMac] {
+        (analisis?.aImportar ?? []).enumerated().filter { candado.bloqueado($0.element.fecha) }.map { i, m in
+            FilaCerradaMac(id: "m\(i)", dia: FechasCierre.clave(m.fecha), periodo: CandadoDeMeses.periodo(m.fecha), titulo: m.titular,
+                           detalle: m.esIngreso ? L.t("Ingreso", "Income") : L.t("Gasto", "Expense"), monto: m.esIngreso ? m.monto : -m.monto)
+        }
+    }
     private var errores: [ImportadorMovimientos.FilaAnalizada] { analisis?.errores ?? [] }
     private func suma(_ l: [Movimiento]) -> Centavos { l.reduce(0) { $0 + $1.monto } }
     private var aperturaPropuesta: Centavos? {
-        Importaciones.aperturaAjustada(apertura: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial,
+        // Con meses cerrados la apertura no se toca (C12f).
+        candado.ultimo != nil ? nil : Importaciones.aperturaAjustada(apertura: ConfiguracionIglesiaViewModel.compartido.config.saldoInicial,
                                        importados: nuevos, existentes: existentes)
     }
     private var faltaImporte: Bool {
@@ -1365,6 +1400,8 @@ private struct HojaImportarMovimientosMac: View {
                 Divider()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
+                        // C13d: lo primero. Debajo de las columnas no se veía al abrir.
+                        SeccionCerradasMac(filas: cerradas, otras: nuevos.count, mover: $moverCerradas)
                         SeccionHoja(titulo: L.t("COLUMNAS DEL ARCHIVO", "FILE COLUMNS"),
                                     nota: L.t("Basta con la fecha y el importe: en una sola columna (en negativo los gastos) o en Entradas y Salidas.",
                                               "Date and amount are enough: in one column (expenses negative) or in Money in and Money out.")) {
@@ -1439,7 +1476,7 @@ private struct HojaImportarMovimientosMac: View {
 
     /// Lo que entra y lo que sale, y entre qué fechas.
     private var franja: some View {
-        let ingresos = analisis?.ingresos ?? [], gastos = analisis?.gastos ?? []
+        let ingresos = nuevos.filter(\.esIngreso), gastos = nuevos.filter { !$0.esIngreso }
         return HStack(alignment: .top, spacing: 28) {
             cifra(L.t("ENTRADAS", "MONEY IN"), "+\(Money.fmt(suma(ingresos)))", Paleta.brand,
                   ingresos.count == 1 ? L.t("1 ingreso", "1 income") : L.t("\(ingresos.count) ingresos", "\(ingresos.count) incomes"),
@@ -1448,7 +1485,7 @@ private struct HojaImportarMovimientosMac: View {
                   gastos.count == 1 ? L.t("1 gasto", "1 expense") : L.t("\(gastos.count) gastos", "\(gastos.count) expenses"),
                   vacio: gastos.isEmpty)
             Spacer(minLength: 0)
-            if let d = analisis?.primeraFecha, let h = analisis?.ultimaFecha {
+            if let d = nuevos.map(\.fecha).min(), let h = nuevos.map(\.fecha).max() {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(L.t("FECHAS", "DATES"))
                         .font(.sistema(size: 11, weight: .bold)).kerning(0.5).foregroundStyle(.secondary)
@@ -1698,8 +1735,9 @@ private struct HojaImportarMovimientosMac: View {
                 } else {
                     Button(action: importar) {
                         HStack(spacing: 6) {
-                            Text(nuevos.count == 1 ? L.t("Importar 1 movimiento", "Import 1 transaction")
-                                                   : L.t("Importar \(nuevos.count) movimientos", "Import \(nuevos.count) transactions"))
+                            Text(SeccionCerradasMac.boton(cerradas.count, moverCerradas, nuevos.count)
+                                 ?? (nuevos.count == 1 ? L.t("Importar 1 movimiento", "Import 1 transaction")
+                                                   : L.t("Importar \(nuevos.count) movimientos", "Import \(nuevos.count) transactions")))
                             Text("⌘S").opacity(0.75)
                         }
                         .etiquetaSobreRelleno()
@@ -1794,7 +1832,7 @@ private struct HojaImportarMovimientosMac: View {
     private func importar() {
         guard let a = analisis, !nuevos.isEmpty else { return }
         let lista = nuevos, n = lista.count
-        let ing = a.ingresos, gas = a.gastos
+        let ing = lista.filter(\.esIngreso), gas = lista.filter { !$0.esIngreso }
         let ingresos = ing.count == 1 ? L.t("1 ingreso", "1 income entry") : L.t("\(ing.count) ingresos", "\(ing.count) income entries")
         let gastos = gas.count == 1 ? L.t("1 gasto", "1 expense") : L.t("\(gas.count) gastos", "\(gas.count) expenses")
         resumenHecho = L.t("\(ingresos) por \(Money.fmt(suma(ing))) y \(gastos) por \(Money.fmt(suma(gas))). Ya cuentan en Inicio y en Reportes. Si algo no cuadra, se deshace entero desde Configuración › Datos.",

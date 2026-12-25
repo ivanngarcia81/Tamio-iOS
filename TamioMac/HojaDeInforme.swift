@@ -26,7 +26,7 @@ struct ArmadoInforme {
     private static let tinta = Color(red: 0.11, green: 0.11, blue: 0.12)
     private static let gris = Color(red: 0.41, green: 0.41, blue: 0.43)
 
-    init(titulo: String, periodo: String,
+    init(titulo: String, periodo: String, linea: String? = nil,
          iglesia: ConfiguracionIglesia = ConfiguracionIglesiaViewModel.compartido.config) {
         poner(Self.membrete(iglesia), margen: 0)
         poner(Text(titulo).font(.system(size: 19, weight: .bold)), margen: 26, arrastra: true)
@@ -34,6 +34,8 @@ struct ArmadoInforme {
             poner(Text(periodo).font(.system(size: 12)).foregroundStyle(Self.gris),
                   margen: 2, arrastra: true)
         }
+        // C16: «Cerrado el 5 nov» o «Provisional: …», también en el papel.
+        if let linea { poner(Text(linea).font(.system(size: 11, weight: .semibold)), margen: 3, arrastra: true) }
     }
 
     /// Todo con la tinta de la hoja: el papel es blanco aunque la app esté en

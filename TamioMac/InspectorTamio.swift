@@ -22,6 +22,8 @@ enum FichaInspector {
     case corte(Corte)
     /// El fondo elegido en Tesorería › Fondos (F4 nota 7). nil es el General.
     case fondo(String?, abrir: () -> Void, traspaso: (() -> Void)?)
+    /// C14: lo que llegó con su mes ya cerrado.
+    case noEntro(Revision)
     /// Para las pantallas que no eligen una fila sino que resumen lo que hay
     /// delante: Inicio, Cartas, Informes y Servicios. El handoff les da a las
     /// cuatro su propio contenido de inspector.
@@ -62,6 +64,7 @@ struct InspectorTamio: View {
     let ficha: FichaInspector
     /// La línea del banco de cada movimiento, para el logo de Plaid.
     @State private var marcas = MarcasBancoMac.compartido
+    @State private var candado = CandadoDeMeses.compartido
 
     var body: some View {
         ScrollView {
@@ -76,6 +79,7 @@ struct InspectorTamio: View {
                 case .resumen(let r):    fichaResumen(r)
                 case .fondo(let id, let abrir, let traspaso):
                     FichaFondoInspectorMac(fondoId: id, abrir: abrir, traspaso: traspaso)
+                case .noEntro(let r):    FichaNoEntroMac(asunto: r).id(r.id)
                 case .nada:              vacio
                 }
             }
@@ -122,6 +126,7 @@ struct InspectorTamio: View {
 
         PildoraMac(texto: EstadoFila(m).texto, tono: EstadoFila(m).tono)
             .padding(.top, 8)
+        if candado.bloqueado(m.fecha) { FranjaMesCerradoMac(periodo: CandadoDeMeses.periodo(m.fecha)).padding(.top, 14) }
 
         // Los datos que no dice la cabecera.
         VStack(spacing: 0) {
@@ -137,6 +142,7 @@ struct InspectorTamio: View {
 
         // F3 nota 5: el fondo, debajo de lo de arriba, y se cambia aquí mismo.
         FondoInspectorMac(m: m).padding(.top, 10)
+        ComprobanteInspectorMac(m: m).padding(.top, 10)
 
         // M4: con qué línea del banco casa, o que todavía no llega.
         VistoEnBancoMac(id: m.id).padding(.top, 14)
@@ -470,6 +476,12 @@ struct InspectorTamio: View {
         PildoraMac(texto: c.pastilla.0, tono: c.pastilla.1 == Paleta.aviso ? .aviso : .ok)
             .padding(.top, 8)
 
+        // C12c: uno abierto no, aunque lleve su fecha: se deposita en el mes que sigue.
+        let mesDelDeposito = String(FechasCierre.dia(c.registro.fecha).prefix(7))
+        if !c.sinDepositar, candado.bloqueado(periodo: mesDelDeposito) {
+            FranjaMesCerradoMac(periodo: mesDelDeposito, caso: .corte).padding(.top, 14)
+        }
+
         VStack(spacing: 0) {
             campo(L.t("Folios", "Folios"), c.rangoDeFolios)
             campo(L.t("Partidas", "Items"), "\(c.cuantosMovimientos)", ultimo: true)
@@ -753,7 +765,7 @@ private struct FondoInspectorMac: View {
                         .font(.sistema(size: 13)).foregroundStyle(.secondary)
                         .frame(minWidth: Letra.pt(104), alignment: .leading)
                     SelectorFondoMac(fondo: $fondo, tocado: $tocado)
-                        .disabled(!Permisos.vigentes(sesion).escribe)
+                        .disabled(!Permisos.vigentes(sesion).escribe || CandadoDeMeses.compartido.bloqueado(m.fecha))
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 6)

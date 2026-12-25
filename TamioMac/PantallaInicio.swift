@@ -24,6 +24,7 @@ struct PantallaInicio: View {
             VStack(alignment: .leading, spacing: 14) {
                 saludo
                 tarjetas
+                if Permisos.vigentes(sesion).ve(.tesoreria) { TarjetaCierreInicioMac() }
                 // **P7 y F7, una fila nueva bajo las cuatro tarjetas** (nota 3):
                 // Presupuesto a lo ancho y Fondos a 300 pt a la derecha. Si
                 // solo hay una de las dos, ocupa la fila entera; sin ninguna,

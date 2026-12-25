@@ -15,6 +15,7 @@ struct TablaMovimientos: View {
     /// «Visto en el banco» (M4): la columna Banco, solo con un banco conectado.
     @State private var marcas = MarcasBancoMac.compartido
     @State private var fondos = FondosViewModel.compartido
+    @State private var candado = CandadoDeMeses.compartido
 
     /// **Quién puede borrar, y por qué se pregunta.** El permiso vive en
     /// Supabase con un disparador que deshace la baja de un tesorero sin él;
@@ -51,6 +52,13 @@ struct TablaMovimientos: View {
 
     var body: some View {
         VStack(spacing: 14) {
+            // C12: el mes que se mira, a la derecha del periodo.
+            let mes = Fechas.clavePeriodo(estado.intervalo.start)
+            if estado.periodo == .mes, candado.bloqueado(periodo: mes) {
+                MarcaMac(candado.previo(mes) ? L.t("Mes bloqueado", "Month locked") : L.t("Mes cerrado", "Month closed"), "lock", Paleta.brand)
+                    .frame(maxWidth: .infinity, alignment: .trailing).padding(.bottom, -4)
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("mesCerrado")
+            }
             FranjaKPIMac(kpis: kpis)
                 .task(id: estado.recarga) { await fondos.cargar() }
             ViewThatFits(in: .horizontal) {
@@ -218,11 +226,24 @@ struct TablaMovimientos: View {
                 .keyboardShortcut("r", modifiers: .command)
                 Divider()
             }
+            // C12b: el porqué delante, y lo que no se puede hacer, apagado.
+            let cerrado = filas.first { ids.contains($0.id) && candado.bloqueado($0.fecha) }.map { CandadoDeMeses.periodo($0.fecha) }
+            if let p = cerrado {
+                let n = candado.nombre(p)
+                Text(candado.previo(p) ? L.t("\(n) está bloqueado. Va antes del primer cierre.", "\(n) is locked. It’s before the first close.")
+                     : L.t("\(n) está cerrado. Para cambiarlo, hay que reabrirlo.", "\(n) is closed. To change it, it has to be reopened."))
+                Divider()
+            }
             if let m = filas.first(where: { ids.contains($0.id) }) {
+                if ids.count == 1, (m.comprobante ?? "").isEmpty, Permisos.vigentes(sesion).escribe {
+                    Button(L.t("Adjuntar comprobante…", "Attach receipt…")) { ComprobanteMac.adjuntar(a: m, al: estado) }
+                }
                 // Solo con UNA fila: la captura rápida es de un apunte, y
                 // duplicar seis a la vez tendría que elegir cuál sin decirlo.
                 if ids.count == 1 {
-                    Button(L.t("Duplicar", "Duplicate")) { duplicar(m) }
+                    // La copia nace hoy: con el original en un mes cerrado, se dice en cuál.
+                    let hoy = FechasCierre.mes(CandadoDeMeses.periodo(Date()))
+                    Button(cerrado == nil ? L.t("Duplicar", "Duplicate") : L.t("Duplicar en \(hoy)", "Duplicate in \(hoy)")) { duplicar(m) }
                         .keyboardShortcut("d", modifiers: .command)
                     Divider()
                 }
@@ -240,6 +261,7 @@ struct TablaMovimientos: View {
                     Button(L.t("Eliminar…", "Delete…"), role: .destructive) {
                         aEliminar = filas.filter { ids.contains($0.id) }
                     }
+                    .disabled(cerrado != nil)
                 }
             }
         }
@@ -820,7 +842,8 @@ struct HojaTraspasoMac: View {
     var body: some View {
         HojaMac(titulo: L.t("Traspaso entre fondos", "Transfer between funds"),
                 rotuloGuardar: original == nil ? L.t("Hacer traspaso", "Make transfer") : L.t("Guardar cambios", "Save changes"),
-                faltan: faltan, intentoGuardar: intento, alGuardar: guardar) {
+                faltan: faltan, intentoGuardar: intento, alGuardar: guardar,
+                apagado: CandadoDeMeses.compartido.bloqueado(periodo: CandadoDeMeses.periodo(delDia: fecha))) {
             Group { campos }.disabled(!Permisos.vigentes(sesion).escribe)
         }
         .task {
@@ -858,6 +881,7 @@ struct HojaTraspasoMac: View {
                 }
             }
         }
+        AvisoFechaCerradaMac(fecha: $fecha, que: L.t("Un traspaso", "A transfer"), soloDia: true)
         ForEach(vm.avisosTraspaso(de: de, monto: monto, original: original), id: \.self) { t in
             Label(t, systemImage: "exclamationmark.triangle.fill")
                 .font(.sistema(size: 12)).foregroundStyle(Paleta.aviso)

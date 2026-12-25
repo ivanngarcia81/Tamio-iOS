@@ -431,27 +431,41 @@ enum BancoRepository {
     /// la fecha. **En una tarjeta, solo gastos pagados con tarjeta**: lo pagado
     /// en efectivo o cheque no compite (F del iPad).
     static func candidatos(para l: BancoLineaFila, maximo: Int = 4) -> [Candidato] {
-        (try? cola.read { db -> [Candidato] in
-            let cuenta = try BancoCuentaFila.fetchOne(db, key: l.cuentaId)
+        candidatos(para: [l], maximo: maximo)[l.id] ?? []
+    }
+
+    /// Los de toda una lista con UNA lectura. La tabla del Mac los pedía línea
+    /// por línea y cada una releía todos los apuntes: con 128 líneas la ventana
+    /// se quedaba parada medio minuto.
+    static func candidatos(para lineas: [BancoLineaFila], maximo: Int = 4) -> [String: [Candidato]] {
+        (try? cola.read { db -> [String: [Candidato]] in
             let usados = try ocupados(db)
-            let diaLinea = Fechas.diaDeCalendario(l.fecha) ?? Date()
-            let tolerancia = max(abs(l.monto) / 10, 100)
-            return try apuntes(db)
-                .filter { a in
-                    guard !usados.contains(a.id), (a.monto > 0) == (l.monto > 0) else { return false }
-                    guard abs(abs(a.monto) - abs(l.monto)) <= tolerancia else { return false }
-                    guard abs(a.dia.timeIntervalSince(diaLinea)) <= 30 * 86_400 else { return false }
-                    if a.tipo == .deposito { return cuenta?.esTarjeta != true }
-                    if cuenta?.esTarjeta == true { return pagadoCon(tarjeta: cuenta, metodo: a.metodo) }
-                    return true
-                }
-                .map { Candidato(apunte: $0, diferencia: abs($0.monto) - abs(l.monto)) }
-                .sorted {
-                    (abs($0.diferencia), abs($0.apunte.dia.timeIntervalSince(diaLinea)))
-                        < (abs($1.diferencia), abs($1.apunte.dia.timeIntervalSince(diaLinea)))
-                }
-                .prefix(maximo).map { $0 }
-        }) ?? []
+            let libres = try apuntes(db).filter { !usados.contains($0.id) }
+            var cuentas: [String: BancoCuentaFila] = [:]
+            for c in try BancoCuentaFila.fetchAll(db) { cuentas[c.id] = c }
+            var hallados: [String: [Candidato]] = [:]
+            for l in lineas {
+                let cuenta = cuentas[l.cuentaId]
+                let diaLinea = Fechas.diaDeCalendario(l.fecha) ?? Date()
+                let tolerancia = max(abs(l.monto) / 10, 100)
+                hallados[l.id] = libres
+                    .filter { a in
+                        guard (a.monto > 0) == (l.monto > 0) else { return false }
+                        guard abs(abs(a.monto) - abs(l.monto)) <= tolerancia else { return false }
+                        guard abs(a.dia.timeIntervalSince(diaLinea)) <= 30 * 86_400 else { return false }
+                        if a.tipo == .deposito { return cuenta?.esTarjeta != true }
+                        if cuenta?.esTarjeta == true { return pagadoCon(tarjeta: cuenta, metodo: a.metodo) }
+                        return true
+                    }
+                    .map { Candidato(apunte: $0, diferencia: abs($0.monto) - abs(l.monto)) }
+                    .sorted {
+                        (abs($0.diferencia), abs($0.apunte.dia.timeIntervalSince(diaLinea)))
+                            < (abs($1.diferencia), abs($1.apunte.dia.timeIntervalSince(diaLinea)))
+                    }
+                    .prefix(maximo).map { $0 }
+            }
+            return hallados
+        }) ?? [:]
     }
 
     /// **El parecido que se enseña en la lista** (handoff 4e): solo el claro,

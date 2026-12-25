@@ -73,6 +73,7 @@ struct VentanaPrincipal: View {
             VStack(spacing: 0) {
                 FranjaSuscripcionMac()
                 contenido
+                    .modifier(BuscadorDeLaBarra(texto: estado.seccion == .cierre ? nil : bindingFiltro))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     // **El inspector flotando**, a media pantalla (handoff 8):
                     // encima del contenido y sin empujarlo. Es una capa, no
@@ -168,6 +169,16 @@ struct VentanaPrincipal: View {
             estado.inspectorAbierto = true
             estado.abrirGasto = nil
         }
+        .onChange(of: estado.abrirCorte?.id) {
+            guard let c = estado.abrirCorte else { return }
+            estado.seccion = .depositos
+            selDepositos = [c.id]
+            estado.inspectorAbierto = true
+            estado.abrirCorte = nil
+        }
+        .alert(L.t("No está en este aparato", "Not on this device"), isPresented: $estado.noEstaAqui) {
+            Button(L.t("Entendido", "OK"), role: .cancel) {}
+        }
         // «Ver movimientos» del presupuesto: la tabla con la categoría en el
         // buscador de la barra, que se ve y se borra (un filtro escondido
         // dejaría Gastos a medias sin decirlo). La clave guardada encuentra
@@ -181,8 +192,6 @@ struct VentanaPrincipal: View {
             ingresos.intervalo = i
             gastos.intervalo = i
         }
-        .searchable(text: bindingFiltro, placement: .toolbar,
-                    prompt: L.t("Filtrar", "Filter"))
         // **⌘K además del ⌘F que trae `searchable`.** El handoff manda las dos
         // al mismo sitio —`if (key === 'f' || key === 'k')`— y su barra lateral
         // dibuja un "Search Tamio ⌘K": quien lo lee ahí espera que funcione
@@ -258,6 +267,8 @@ struct VentanaPrincipal: View {
             TablaDepositos(vm: depositos, seleccion: $selDepositos)
         case .banco:
             PantallaBanco()
+        case .cierre:
+            PantallaCierreMac()
         case .membresia:
             PantallaMembresia(vm: membresia, seleccion: $selMembresia, sub: $subMembresia)
         case .porRevisar:
@@ -508,6 +519,12 @@ struct VentanaPrincipal: View {
             let anotado = t.creadoEn.flatMap(Fechas.desdeISO).map {
                 L.formateador(L.t("d MMM, h:mm a", "MMM d, h:mm a")).string(from: $0).replacingOccurrences(of: ".", with: "")
             }
+            // C12e: el traspaso de un mes cerrado no se toca; se hace otro.
+            let candado = CandadoDeMeses.compartido, p = CandadoDeMeses.periodo(delDia: t.fecha), cerrado = candado.bloqueado(periodo: p)
+            let abierto = candado.mesAbierto.map(FechasCierre.mes) ?? ""
+            let otro = !cerrado ? [] : [AccionInspector(titulo: L.t("Hacer un traspaso en \(abierto)", "Make a transfer in \(abierto)"), principal: true, activa: escribe) {
+                estado.traspasoPedido = PedidoTraspaso(a: t.a)
+            }]
             return .resumen(.init(
                 antetitulo: L.t("TRASPASO", "TRANSFER"),
                 titulo: Money.fmt(t.monto),
@@ -519,14 +536,15 @@ struct VentanaPrincipal: View {
                     (L.t("Lo hizo", "Made by"), t.registradoPor.flatMap { $0.isEmpty ? nil : $0 } ?? "—"),
                     (L.t("Anotado", "Recorded"), anotado ?? "—"),
                 ],
-                estado: nil,
-                nota: L.t("Eliminarlo devuelve los \(Money.fmt(t.monto)) a \(fondos.nombre(t.de)). Queda en el Registro.",
+                estado: cerrado ? FranjaMesCerradoMac.titulo(p) : nil,
+                tono: .neu,
+                nota: cerrado ? FranjaMesCerradoMac.texto(p, .traspaso) : L.t("Eliminarlo devuelve los \(Money.fmt(t.monto)) a \(fondos.nombre(t.de)). Queda en el Registro.",
                           "Deleting it returns the \(Money.fmt(t.monto)) to \(fondos.nombre(t.de)). It stays in the Log."),
-                acciones: [
-                    AccionInspector(titulo: L.t("Editar traspaso…", "Edit transfer…"), activa: escribe) {
+                acciones: otro + [
+                    AccionInspector(titulo: L.t("Editar traspaso…", "Edit transfer…"), activa: escribe && !cerrado) {
                         estado.traspasoPedido = PedidoTraspaso(original: t)
                     },
-                    AccionInspector(titulo: L.t("Eliminar traspaso…", "Delete transfer…"), activa: escribe) {
+                    AccionInspector(titulo: L.t("Eliminar traspaso…", "Delete transfer…"), activa: escribe && !cerrado) {
                         estado.traspasoABorrar = t
                     },
                 ]))
@@ -540,7 +558,8 @@ struct VentanaPrincipal: View {
     /// (`campos`, y en un duplicado el otro movimiento) y las dos decisiones
     /// que el Mac ya toma en la tarjeta, Aprobar y Devolver.
     private func fichaDeRevision(_ r: Revision) -> FichaInspector {
-        let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo, .verPresupuesto, .enterado].contains($0.kind) }
+        if r.tipo == .noEntro { return .noEntro(r) }
+        let botones = r.acciones.filter { [.aprobar, .devolver, .traspaso, .cambiarFondo, .verPresupuesto, .enterado, .verCierre].contains($0.kind) }
         let escribe = Permisos.vigentes(sesion).escribe
         let tinta: (CampoRevision) -> Color? = {
             $0.resalte == .verde ? Paleta.brand : $0.resalte == .rojo ? Paleta.negativo : nil
@@ -561,9 +580,9 @@ struct VentanaPrincipal: View {
             nota: r.notaPie,
             acciones: botones.map { ac in
                 let deFondo = ac.kind == .traspaso || ac.kind == .cambiarFondo
-                return AccionInspector(titulo: ac.label, principal: ac.kind == .aprobar || ac.kind == .traspaso,
+                return AccionInspector(titulo: ac.label, principal: ac.kind == .aprobar || ac.kind == .traspaso || ac.kind == .verCierre,
                                        activa: (!deFondo && ac.kind != .enterado) || escribe) {
-                    if deFondo || ac.kind == .verPresupuesto { PantallaRevisar.abrir(r, ac.kind, en: estado); return }
+                    if deFondo || ac.kind == .verPresupuesto || ac.kind == .verCierre { PantallaRevisar.abrir(r, ac.kind, en: estado); return }
                     Task {
                         await registroDeRevisiones.resolver(r, kind: ac.kind)
                         await MotorSincronizacion.compartido.sincronizar()
@@ -825,6 +844,16 @@ struct VentanaPrincipal: View {
     private var barraDeHerramientas: some ToolbarContent {
         @Bindable var estado = estado
 
+        // La flecha atrás de lo que se abre dentro del cierre (C3, C7).
+        if estado.seccion == .cierre && !estado.cierre.pila.isEmpty {
+            ToolbarItem(placement: .navigation) {
+                Button { estado.cierre.pila.removeLast() } label: { Label(L.t("Atrás", "Back"), systemImage: "chevron.left") }
+                    .keyboardShortcut("[", modifiers: .command)
+                    .help(L.t("Atrás (⌘[)", "Back (⌘[)"))
+                    .accessibilityIdentifier("atrasCierre")
+            }
+        }
+
         // **El título grande con su subtítulo** (handoff 9, 8a–8m: «título
         // grande con subtítulo»): 20 pt en negrita y debajo de qué va la
         // pantalla, como en el iPad. Sin la cápsula de cristal que el sistema
@@ -833,6 +862,7 @@ struct VentanaPrincipal: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(estado.seccion == .fondos ? (fondoAbierto.map { fondos.nombre($0.id) } ?? estado.seccion.titulo)
                      : estado.seccion == .presupuesto ? L.t("Presupuesto \(String(presupuesto.anio))", "\(String(presupuesto.anio)) budget")
+                     : estado.seccion == .cierre ? estado.cierre.titulo
                      : estado.seccion.titulo)
                     .font(.sistema(size: 20, weight: .bold))
                     .kerning(-0.3)
@@ -882,6 +912,11 @@ struct VentanaPrincipal: View {
             }
         }
 
+        if estado.seccion == .cierre {
+            ToolbarItem(placement: .primaryAction) { BarraCierreMac() }
+                .sharedBackgroundVisibility(.hidden)
+        }
+
         // El filtro del Registro por área va encima de su tabla (8m), no aquí.
 
         // «Constancias anuales…» en la barra de Aportantes (decisión 1.e).
@@ -921,6 +956,8 @@ struct VentanaPrincipal: View {
             }
         }
 
+        // En el cierre no se crea nada: su barra lleva el año y «Revisar y cerrar».
+        if estado.seccion != .cierre {
         ToolbarItem(placement: .primaryAction) {
             Button {
                 // **El botón "Nuevo" hace lo de la pantalla en la que estás**,
@@ -952,10 +989,11 @@ struct VentanaPrincipal: View {
                       || !estado.seccion.altaPermitida(Permisos.vigentes(sesion))
                       || (estado.seccion == .banco && !estado.bancoPuedeCrear))
         }
+        }
 
         // En Banco no: la bandeja trae su propio inspector, siempre a la vista,
         // y este botón salía apagado al lado del + (Iván, 7-oct).
-        if estado.seccion != .banco {
+        if estado.seccion != .banco && estado.seccion != .cierre {
         ToolbarItem(placement: .primaryAction) {
             Button {
                 estado.alternarInspector()
@@ -1014,6 +1052,7 @@ struct VentanaPrincipal: View {
     private var subtitulo: String {
         if estado.seccion == .fondos { return estado.tituloPeriodo }
         if estado.seccion == .presupuesto { return presupuesto.estadoLegible }
+        if estado.seccion == .cierre { return estado.cierre.subtitulo }
         if let vm = vmActual {
             let n = vm.itemsFiltrados.count
             let registros = n == 1 ? L.t("registro", "record") : L.t("registros", "records")
@@ -1165,6 +1204,16 @@ struct PantallaPorEscribir: View {
 /// `searchable` registra su ⌘F y no deja añadir un segundo atajo, así que este
 /// va por debajo: un botón sin dibujo que solo existe para llevar el atajo y
 /// que pide el mismo comando de sistema al que responde la lupa de la barra.
+/// El campo «Filtrar» de la barra, menos en el cierre, donde no hay lista que
+/// filtrar. Va en el contenido y no en la ventana entera: quitarlo cambia la
+/// identidad de lo que envuelve, y así solo es la pantalla que ya cambiaba.
+private struct BuscadorDeLaBarra: ViewModifier {
+    let texto: Binding<String>?
+    func body(content: Content) -> some View {
+        if let texto { content.searchable(text: texto, placement: .toolbar, prompt: L.t("Filtrar", "Filter")) } else { content }
+    }
+}
+
 private struct AtajoBuscar: View {
     var body: some View {
         Button("") {

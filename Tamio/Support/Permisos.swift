@@ -166,7 +166,11 @@ struct Permisos {
     /// app puede ir a la tienda con el banco dentro y apagado hasta que Plaid
     /// apruebe producción.
     var veBanco: Bool {
-        rol != .secretaria
+        #if DEBUG
+        // Los datos de ejemplo llevan el banco apagado: `-modoRevision.banco YES` lo enseña.
+        if ModoRevision.sinLogin, UserDefaults.standard.bool(forKey: "modoRevision.banco") { return rol != .secretaria }
+        #endif
+        return rol != .secretaria
             && iglesia.bancoHabilitado
             && iglesia.moneda.trimmingCharacters(in: .whitespaces).uppercased() == "USD"
     }

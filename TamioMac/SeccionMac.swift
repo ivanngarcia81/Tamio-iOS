@@ -23,7 +23,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
     // Fondos después de Gastos (F4 nota 1); solo sale si la iglesia separa
     // fondos, y eso lo decide la barra, que es quien lee los fondos.
     // Presupuesto, después de Fondos (diseño P1 iPad y Mac).
-    case ingresos, gastos, fondos, presupuesto, miembros, reportes, depositos, banco, porRevisar
+    case ingresos, gastos, fondos, presupuesto, miembros, reportes, depositos, banco, cierre, porRevisar
     // El orden de SECRETARÍA sigue al handoff donde éste manda —Membresía,
     // Actas, Informes de membresía, Agenda—; Servicios y Cartas, que el
     // handoff no dibuja, se colocan detrás de Informes.
@@ -55,7 +55,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
     var grupo: Grupo {
         switch self {
         case .inicio: return .portada
-        case .ingresos, .gastos, .fondos, .presupuesto, .miembros, .reportes, .depositos, .banco, .porRevisar:
+        case .ingresos, .gastos, .fondos, .presupuesto, .miembros, .reportes, .depositos, .banco, .cierre, .porRevisar:
             return .tesoreria
         case .membresia, .actas, .servicios, .cartas, .informes, .agenda:
             return .secretaria
@@ -76,6 +76,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .reportes:   return L.t("Reportes", "Reports")
         case .depositos:  return L.t("Depósitos", "Deposits")
         case .banco:      return L.t("Banco", "Bank")
+        case .cierre:     return L.t("Cierre de mes", "Month-end close")
         case .porRevisar: return L.t("Por revisar", "To review")
         case .membresia:  return L.t("Membresía", "Membership")
         case .actas:      return L.t("Actas", "Minutes")
@@ -177,7 +178,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .inicio:    return p.ve(.inicio)
         case .reportes:  return p.ve(.reportes)
         case .banco:     return p.veBanco
-        case .ingresos, .gastos, .fondos, .presupuesto, .miembros, .depositos, .porRevisar:
+        case .ingresos, .gastos, .fondos, .presupuesto, .miembros, .depositos, .cierre, .porRevisar:
             return p.ve(.tesoreria)
         case .membresia: return p.vePadron
         case .actas, .servicios, .cartas, .informes, .agenda:
@@ -205,6 +206,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .reportes:   return "chart.bar"
         case .depositos:  return "building.columns"
         case .banco:      return "banknote"
+        case .cierre:     return "calendar.badge.checkmark"
         case .porRevisar: return "tray"
         case .membresia:  return "person.text.rectangle"
         case .actas:      return "doc.text"
@@ -234,7 +236,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         case .registro:   return "0"
         case .membresia:  return "8"
         case .actas:      return "9"
-        case .servicios, .cartas, .informes, .agenda, .config, .banco, .fondos, .presupuesto:
+        case .servicios, .cartas, .informes, .agenda, .config, .banco, .cierre, .fondos, .presupuesto:
             return nil
         }
     }
@@ -258,7 +260,7 @@ enum SeccionMac: String, CaseIterable, Identifiable {
         switch self {
         // Actas sí desde el 8h: la ficha del acta con sus firmas y botones.
         // Informes tampoco: el 8j no le da inspector.
-        case .reportes, .config, .banco, .informes: return false
+        case .reportes, .config, .banco, .cierre, .informes: return false
         default: return true
         }
     }

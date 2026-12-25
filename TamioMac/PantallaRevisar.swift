@@ -28,7 +28,15 @@ struct PantallaRevisar: View {
                 if vm.visibles.isEmpty {
                     vacio
                 } else {
-                    ForEach(vm.visibles) { tarjeta($0) }
+                    // C17: lo del cierre, junto y arriba.
+                    let delCierre = Dictionary(grouping: vm.visibles.filter(\.tipo.esDelCierre)) { $0.cierrePeriodo ?? "" }
+                    ForEach(delCierre.keys.sorted(by: >), id: \.self) { p in
+                        TarjetaAvisosCierreMac(periodo: p, asuntos: delCierre[p] ?? [], elegido: elegido) { r in
+                            seleccion = r.id
+                            if r.tipo == .noEntro { if !estado.inspectorVisible { estado.alternarInspector() } } else { Self.abrir(r, .verCierre, en: estado) }
+                        }
+                    }
+                    ForEach(vm.visibles.filter { !$0.tipo.esDelCierre }) { tarjeta($0) }
                 }
             }
             .frame(maxWidth: Letra.pt(980), alignment: .leading)
@@ -237,7 +245,9 @@ struct PantallaRevisar: View {
     /// Las dos del aviso de fondo: el traspaso con este fondo en «A» y lo que
     /// falta, o el gasto que lo dejó así. Las usa también el inspector.
     static func abrir(_ r: Revision, _ kind: AccionKind, en estado: EstadoVentana) {
-        if kind == .verPresupuesto {
+        if kind == .verCierre {
+            estado.verCierre(r.cierrePeriodo)
+        } else if kind == .verPresupuesto {
             estado.presupuestoCategoria = r.presupuestoCategoria
             estado.editandoPresupuesto = false
             estado.seccion = .presupuesto

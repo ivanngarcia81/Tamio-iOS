@@ -50,6 +50,8 @@ struct HojaMac<C: View>: View {
     /// «Cancelar» abajo había dos botones para lo mismo. Queda «Cancelar», que
     /// es el que lleva el Esc.
     var cerrarArriba = true
+    /// No se puede guardar, y el porqué está a la vista dentro de la hoja.
+    var apagado = false
     @ViewBuilder let contenido: () -> C
 
     @Environment(\.dismiss) private var cerrar
@@ -139,6 +141,7 @@ struct HojaMac<C: View>: View {
             .keyboardShortcut("s", modifiers: .command)
             .buttonStyle(.borderedProminent)
             .tint(Paleta.brand)
+            .disabled(apagado)
         }
         .padding(.horizontal, 16)
         .frame(height: Letra.pt(54))

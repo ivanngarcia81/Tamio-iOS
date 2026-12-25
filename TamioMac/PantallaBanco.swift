@@ -509,7 +509,15 @@ struct PantallaBanco: View {
 
     @State private var estado = BancoRepository.Estado(conexiones: [], cuentas: [])
     @State private var lista: Lista = .sinApuntar
-    @State private var filtro = BancoRepository.Filtro(cuentaId: nil, mes: Fechas.claveMes())
+    @State private var filtro = BancoRepository.Filtro(cuentaId: nil, mes: Self.mesAlAbrir)
+
+    private static var mesAlAbrir: String {
+        #if DEBUG
+        // `-modoRevision.mes 2026-10`, como en Ingresos y Gastos.
+        if ModoRevision.sinLogin, let m = UserDefaults.standard.string(forKey: "modoRevision.mes") { return m }
+        #endif
+        return Fechas.claveMes()
+    }
     @State private var sinApuntar: [BancoLineaFila] = []
     /// «Tamio sugiere» de cada línea (8f), calculado una vez por lista y no
     /// en cada celda: buscar candidatos lee la base, y una tabla pinta muchas.
@@ -521,6 +529,8 @@ struct PantallaBanco: View {
     @State private var seleccion: Set<String> = []
     @State private var quien: Quien = .todos
     @State private var conexion: Conexion = .normal
+    /// C12d: el mes cerrado en el que ya se contó la pareja que se quiso deshacer.
+    @State private var parejaCerrada: String?
     @State private var fallosSeguidos = 0
     /// M12: las líneas de las que se crean movimientos (una o varias).
     @State private var creando: [BancoLineaFila]?
@@ -594,6 +604,9 @@ struct PantallaBanco: View {
             let lineas = lineasElegidas.filter { !$0.pendiente }
             if acciones, lista == .sinApuntar, !lineas.isEmpty { creando = lineas }
         }
+        .alert(parejaCerrada.map(FranjaMesCerradoMac.titulo) ?? "", isPresented: Binding(get: { parejaCerrada != nil }, set: { if !$0 { parejaCerrada = nil } })) {
+            Button(L.t("Entendido", "OK"), role: .cancel) {}
+        } message: { Text(parejaCerrada.map { FranjaMesCerradoMac.texto($0, .pareja) } ?? "") }
         .sheet(item: $conciliacion) { c in VistaPreviaConciliacionMac(hoja: c.hoja) }
         .sheet(item: Binding(get: { creando.map(LoteCrear.init) }, set: { if $0 == nil { creando = nil } })) { lote in
             HojaCrearDesdeBanco(lineas: lote.lineas) { hechas, fallos in
@@ -651,6 +664,7 @@ struct PantallaBanco: View {
         }
         // Lo de Reportes y del inspector no es solo de este mes.
         filtro.mes = nil
+        if let c = ventana.bancoCuenta { filtro.cuentaId = c; ventana.bancoCuenta = nil }
         cargar()
     }
 
@@ -902,8 +916,10 @@ struct PantallaBanco: View {
     /// Lo primero que casa en Tamio, en verde; si no hay, lo que se crearía.
     private func calcularSugerencias() {
         var d: [String: SugerenciaFila] = [:]
-        for l in filasSinApuntar where !l.pendiente && l.emparejadoTipo != "linea" {
-            if let c = BancoRepository.candidatos(para: l, maximo: 1).first {
+        let lineas = filasSinApuntar.filter { !$0.pendiente && $0.emparejadoTipo != "linea" }
+        let parecidos = BancoRepository.candidatos(para: lineas, maximo: 1)
+        for l in lineas {
+            if let c = parecidos[l.id]?.first {
                 d[l.id] = SugerenciaFila(texto: c.apunte.titulo, tono: .ok)
             } else {
                 let p = BancoRepository.propuesta(para: l)
@@ -1234,6 +1250,8 @@ struct PantallaBanco: View {
     }
 
     private func deshacer(_ l: BancoLineaFila) async {
+        // C12d: la que ya se contó en un cierre se queda como está.
+        if let p = await CandadoDeMeses.compartido.cierre(deLaLinea: l.id, fecha: l.fecha) { parejaCerrada = p; return }
         do { try await BancoRepository.deshacer(l) }
         catch BancoRepository.Fallo.sinConexion { conexion = .sinInternet }
         catch {}
@@ -1271,6 +1289,8 @@ struct InspectorLineaMac: View {
     let alTerminar: () -> Void
     let alSinRed: () -> Void
 
+    /// C12d: el mes cerrado en el que ya se contó esta pareja.
+    @State private var cerradaEn: String?
     @State private var candidatos: [BancoRepository.Candidato] = []
     @State private var elegido: BancoRepository.Candidato?
     @State private var texto = ""
@@ -1283,6 +1303,7 @@ struct InspectorLineaMac: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             cabecera
+            if let cerradaEn, linea.emparejada || linea.ignorado { FranjaMesCerradoMac(periodo: cerradaEn, caso: .pareja) }
             Divider()
             if linea.emparejada || linea.ignorado {
                 emparejada
@@ -1316,6 +1337,7 @@ struct InspectorLineaMac: View {
             }
         }
         .task {
+            cerradaEn = await CandadoDeMeses.compartido.cierre(deLaLinea: linea.id, fecha: linea.fecha)
             candidatos = BancoRepository.candidatos(para: linea)
             if let primero = candidatos.first, candidatos.count == 1 || primero.diferencia == 0 { elegido = primero }
         }
@@ -1504,7 +1526,7 @@ struct InspectorLineaMac: View {
                                         : L.t("Deshacer pareja", "Undo match")).frame(maxWidth: .infinity)
                 }
                 .keyboardShortcut(.delete, modifiers: [])
-                .disabled(trabajando)
+                .disabled(trabajando || cerradaEn != nil)
                 Text(linea.ignorado
                      ? L.t("La línea vuelve a la bandeja para apuntarla o emparejarla.",
                            "The line goes back to the inbox to record or match it.")
@@ -1576,6 +1598,7 @@ struct HojaCrearDesdeBanco: View {
 
     private var unaSola: Bool { lineas.count == 1 }
     private var mezclados: Bool { Set(filas.map(\.tipo)).count > 1 }
+    private var cerradas: [Fila] { filas.filter { CandadoDeMeses.compartido.bloqueado($0.fecha) } }
     private var faltaCategoria: Bool { filas.contains { $0.categoria.isEmpty } }
 
     private var titulo: String {
@@ -1593,6 +1616,7 @@ struct HojaCrearDesdeBanco: View {
             } else if !filas.isEmpty {
                 lote
             }
+            if let c = cerradas.first { avisoCerradas(c) }
             HStack {
                 Spacer()
                 Button(L.t("Cancelar", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -1605,12 +1629,30 @@ struct HojaCrearDesdeBanco: View {
                 }
                 .buttonStyle(.borderedProminent).tint(Paleta.brand)
                 .keyboardShortcut(.defaultAction)
-                .disabled(trabajando || faltaCategoria)
+                .disabled(trabajando || faltaCategoria || !cerradas.isEmpty)
             }
         }
         .padding(22)
         .frame(width: unaSola ? 480 : 600)
         .onAppear { if filas.isEmpty { filas = lineas.map(Self.fila) } }
+    }
+
+    /// C13b: el banco la trae de un mes que ya se cerró.
+    private func avisoCerradas(_ c: Fila) -> some View {
+        let candado = CandadoDeMeses.compartido, n = cerradas.count, dia = candado.diaAbiertoLegible, p = CandadoDeMeses.periodo(c.fecha)
+        return AvisoMesCerradoMac(
+            periodo: cerradas.allSatisfy { CandadoDeMeses.periodo($0.fecha) == p } ? p : "",
+            titulo: unaSola ? nil : n == 1 ? L.t("1 línea es de un mes cerrado", "1 line is from a closed month")
+                : L.t("\(n) líneas son de meses cerrados", "\(n) lines are from closed months"),
+            texto: unaSola ? L.t("Esta línea del banco es del \(FechasCierre.largo(FechasCierre.clave(c.fecha))).", "This bank line is from \(FechasCierre.largo(FechasCierre.clave(c.fecha))).")
+                : SeccionCerradasMac.reparto(cerradas.map { CandadoDeMeses.periodo($0.fecha) }),
+            boton: !unaSola ? (n == 1 ? L.t("Ponerle el \(dia)", "Date it \(dia)") : L.t("Ponerles el \(dia)", "Date them \(dia)"))
+                : c.tipo == .gasto ? L.t("Crear el gasto el \(dia)", "Create the expense on \(dia)") : L.t("Crear el ingreso el \(dia)", "Create the income on \(dia)"),
+            ocupado: trabajando) {
+            guard let d = candado.primerDiaAbierto else { return }
+            for i in filas.indices where candado.bloqueado(filas[i].fecha) { filas[i].fecha = d }
+            if unaSola && !faltaCategoria { Task { await crear() } }
+        }
     }
 
     private static func fila(_ l: BancoLineaFila) -> Fila {
@@ -1698,7 +1740,7 @@ struct HojaCrearDesdeBanco: View {
                     Divider()
                     HStack {
                         Text(filas[i].descripcion).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(Fechas.diaLegibleCorto(filas[i].linea.fecha)).foregroundStyle(.secondary).frame(width: Letra.pt(70), alignment: .leading)
+                        Text(FechasCierre.corto(FechasCierre.clave(filas[i].fecha))).foregroundStyle(.secondary).frame(width: Letra.pt(70), alignment: .leading)
                         selectorCategoria($filas[i].categoria, tipo: filas[i].tipo).frame(width: Letra.pt(190))
                         Text(BancoTextos.monto(filas[i].linea.monto)).monospacedDigit().fontWeight(.semibold)
                             .foregroundStyle(filas[i].linea.monto > 0 ? Paleta.brand : Paleta.negativo)

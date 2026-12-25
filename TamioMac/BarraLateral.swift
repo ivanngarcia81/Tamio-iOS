@@ -8,6 +8,7 @@ struct BarraLateral: View {
     @Binding var seleccion: SeccionMac
     @State private var iglesia = ConfiguracionIglesiaViewModel.compartido
     @State private var revisar = RevisarViewModel.compartido
+    @State private var cierre = CierreViewModel.compartido
     /// Qué grupos están plegados. Vacío al arrancar: todo abierto.
     @State private var plegados: Set<SeccionMac.Grupo.ID> = []
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
@@ -28,6 +29,8 @@ struct BarraLateral: View {
         .task { await revisar.cargar() }
         .task { leerBanco() }
         .task { await fondos.cargarSaldos() }
+        // Sin entrar en la sección: la insignia dice que hay un mes por cerrar.
+        .task(id: visibles.contains(.cierre)) { if visibles.contains(.cierre) { await cierre.cargar() } }
         .task { await presupuesto.cargar() }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in leerBanco() }
         // La ventana arranca en Inicio, que la secretaria no tiene; y un
@@ -203,6 +206,16 @@ struct BarraLateral: View {
                         .monospacedDigit()
                         .foregroundStyle(Paleta.aviso)
                         .help(L.t("Fondos restringidos en negativo", "Restricted funds below zero"))
+                }
+                // Un mes por cerrar o uno que espera su firma: nunca pasa de 1.
+                if s == .cierre, let n = cierre.insignia {
+                    Text("\(n)")
+                        .font(.sistema(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Paleta.sobreRelleno)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 1)
+                        .background(Paleta.aviso, in: Capsule())
                 }
                 if s == .porRevisar, revisar.porRevisarCount > 0 {
                     Text("\(revisar.porRevisarCount)")
