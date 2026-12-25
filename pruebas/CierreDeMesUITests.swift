@@ -47,16 +47,38 @@ final class CierreDeMesUITests: XCTestCase {
     private func entrar(_ mosaico: String) { let b = boton(mosaico); hasta(b); b.tap() }
 
     /// En el iPad, el mes va a la derecha: por el centro se movería la lista.
-    private func baja() {
-        guard UIDevice.current.userInterfaceIdiom == .pad else { app.swipeUp(velocity: .slow); return }
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.8))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4)))
+    /// Tramos cortos: con el teclado fuera, uno largo se pasa del botón. Y en el
+    /// iPhone por el margen izquierdo: sobre un campo se mueve el cursor y no la
+    /// pantalla, y a la derecha se agarra la barrita de desplazamiento.
+    /// La altura alterna: junto al campo activo, el dedo tampoco mueve la pantalla.
+    /// Y al subir se empieza por debajo de los filtros flotantes de Por revisar.
+    private var alto = false
+    private func baja(_ sube: Bool = false) {
+        alto.toggle()
+        let x = UIDevice.current.userInterfaceIdiom == .pad ? 0.8 : 0.025, y = alto ? 0.48 : 0.6, a = sube ? y + 0.02 : y, b = sube ? y + 0.26 : y - 0.24
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: a))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: b)),
+                   withVelocity: .default, thenHoldForDuration: 0.1)
     }
-    /// Baja hasta que el elemento se pueda tocar.
-    private func hasta(_ e: XCUIElement, _ veces: Int = 14) {
+    /// A la vista y sin la barra de pestañas encima: debajo de ella dice que se
+    /// puede tocar, y el toque se lo lleva la barra.
+    private func libre(_ e: XCUIElement) -> Bool {
+        guard e.exists && e.isHittable else { return false }
+        let barra = app.tabBars.firstMatch
+        guard !barra.exists || !barra.isHittable || e.frame.midY < barra.frame.minY else { return false }
+        // La franja de «Listo», encima del teclado, también se lleva el toque.
+        let listo = app.toolbars.buttons[t("Listo", "Done")].firstMatch
+        guard !listo.exists || !listo.isHittable || e.frame.midY < listo.frame.minY - 8 || e.frame == listo.frame else { return false }
+        // Los filtros de Por revisar flotan sobre la lista, y se llevarían el toque.
+        let filtro = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", t("Archivados", "Archived"))).firstMatch
+        return !filtro.exists || e.frame.midY > filtro.frame.maxY
+    }
+    /// Baja, y si no está sube, hasta que el elemento se pueda tocar.
+    private func hasta(_ e: XCUIElement, _ veces: Int = ProcessInfo.processInfo.environment["CIERRE_LETRA"] == "1" ? 45 : 24) {
         _ = e.waitForExistence(timeout: 5)
-        for _ in 0..<veces where !(e.exists && e.isHittable) { baja() }
-        XCTAssertTrue(e.exists && e.isHittable, "no se alcanza \(e)")
+        for n in 0..<(veces * 2) where !libre(e) { baja(n >= veces) }
+        if !libre(e) { foto("FALLO") }
+        XCTAssertTrue(libre(e), "no se alcanza \(e)")
     }
     private func toca(_ id: String) { let b = app.buttons[id].firstMatch; hasta(b); b.tap() }
 
@@ -68,12 +90,24 @@ final class CierreDeMesUITests: XCTestCase {
     }
     private func hay(_ texto: String, _ mensaje: String = "") {
         let e = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", texto)).firstMatch
-        XCTAssertTrue(e.waitForExistence(timeout: 6), "falta «\(texto)» \(mensaje)")
+        if e.waitForExistence(timeout: 6) { return }
+        // Con letra grande puede estar más abajo, y las listas no lo crean hasta llegar.
+        if ProcessInfo.processInfo.environment["CIERRE_LETRA"] == "1" { for _ in 0..<40 where !e.exists { baja() } }
+        if !e.exists { foto("FALLO") }
+        XCTAssertTrue(e.exists, "falta «\(texto)» \(mensaje)")
     }
     /// En el iPad, el primer botón de la barra es el de la barra lateral.
     private func atras() {
         let b = app.navigationBars.buttons["BackButton"].firstMatch
         (b.exists ? b : app.navigationBars.buttons.element(boundBy: 0)).tap()
+    }
+
+    /// El simulador del iPad a veces esconde el teclado en ese mismo toque y se lo come.
+    private func soltarCampo() {
+        let b = app.toolbars.buttons[t("Listo", "Done")].firstMatch
+        b.tap()
+        Thread.sleep(forTimeInterval: 1)
+        if b.exists && b.isHittable { b.tap() }
     }
 
     private func escribir(_ campo: XCUIElement, _ texto: String) {
@@ -190,7 +224,7 @@ final class CierreDeMesUITests: XCTestCase {
         hay(t("Con cuánto empezó", "Starting balances"))
         escribir(app.textFields["inicial-cheques"], "12450")
         escribir(app.textFields["inicial-visa"], "310")
-        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap()
+        soltarCampo()
         toca("anadirPrevia"); foto("C20b-elegir")
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "1042")).firstMatch.tap()
         app.buttons["accionHoja"].tap()
@@ -214,7 +248,7 @@ final class CierreDeMesUITests: XCTestCase {
         toca("pasoIglesia")
         hay(t("Escribe el saldo de cada cuenta", "Enter each account’s balance"))
         escribir(app.textFields["aMano"], "13999.25")
-        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap()
+        soltarCampo()
         hay(t("La iglesia entera cuadra", "The whole church balances")); foto("C21b-iglesia"); app.swipeUp(); foto("C21b-iglesia-abajo")
         atras()
         hay(t("Todo listo para cerrar", "Everything’s ready to close"))
@@ -256,7 +290,7 @@ final class CierreDeMesUITests: XCTestCase {
         abrir("dos")
         toca("seguirCierre"); toca("cuenta-visa")
         escribir(app.textFields["saldoFinal"], "548.10")
-        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap()
+        soltarCampo()
         hay(t("Ruth Garza ya cerró octubre", "Ruth Garza already closed October"))
         hay("$548.10"); foto("C23-dos-personas")
         app.buttons["verElCierre"].tap()
@@ -283,7 +317,10 @@ final class CierreDeMesUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@", t("Octubre", "October"))).firstMatch.tap()
         if app.buttons[t("Listo", "Done")].exists { app.buttons[t("Listo", "Done")].tap() }
         hay(t("Mes cerrado", "Month closed")); foto("C12b-lista")
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "$")).element(boundBy: 2).tap()
+        let cifras = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "$"))
+        // Con letra grande solo cabe un movimiento, y la cifra 0 es el total.
+        let cifra = cifras.element(boundBy: ProcessInfo.processInfo.environment["CIERRE_LETRA"] == "1" ? 1 : 2)
+        hasta(cifra); cifra.tap()
         hay(t("Octubre está cerrado", "October is closed")); foto("C12a-movimiento")
         app.swipeUp(); foto("C12a-movimiento-abajo")
     }
@@ -302,10 +339,17 @@ final class CierreDeMesUITests: XCTestCase {
         // Con el día de la semana: las filas de la lista de detrás también dicen «30 de octubre».
         app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@", t("viernes", "Friday"), t("30 de octubre", "October 30"))).firstMatch.tap()
         foto("C13-elegido")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+        // Por el borde: con letra grande, abajo está el menú del método de pago.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).tap()
         foto("C13-despues")
-        hay(t("Octubre ya está cerrado", "October is closed")); foto("C13a-fecha-cerrada")
-        XCTAssertTrue(app.buttons["usarDiaAbierto"].isHittable, "el teclado tapa el aviso")
+        hay(t("Octubre ya está cerrado", "October is already closed")); foto("C13a-fecha-cerrada")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "el teclado tapa el aviso")
+        hasta(app.buttons["usarDiaAbierto"])
+        app.swipeDown(velocity: .fast)
+        app.textFields.firstMatch.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "tocar el importe sí saca el teclado")
+        app.textFields.firstMatch.typeText("5")
+        XCTAssertTrue(((app.textFields.firstMatch.value as? String) ?? "").contains("5"))
         toca("usarDiaAbierto"); foto("C13a-uno-de-noviembre")
         XCTAssertFalse(app.buttons["usarDiaAbierto"].exists)
     }
@@ -328,10 +372,12 @@ final class CierreDeMesUITests: XCTestCase {
         toca("aviso-noEntro")
         hay(t("No entró: octubre ya estaba cerrado", "Didn’t go in: October was already closed")); foto("C14-no-entro")
         toca("descartar"); foto("C14-descartar")
-        app.buttons[t("Cancelar", "Cancel")].exists ? app.buttons[t("Cancelar", "Cancel")].tap() : app.tap()
+        app.buttons[t("Cancelar", "Cancel")].exists ? app.buttons[t("Cancelar", "Cancel")].tap() : app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).tap()
         toca("usarDiaAbierto"); foto("C14-recien-entro")
         hay(t("entró con fecha del 1 de noviembre", "went in dated November 1")); foto("C14-entro")
         XCTAssertFalse(app.buttons["aviso-noEntro"].exists)
+        // La firma es la primera de la lista: está más arriba.
+        for _ in 0..<12 where !libre(app.buttons["aviso-firmaCierre"].firstMatch) { baja(true) }
         toca("aviso-firmaCierre")
         hay(t("Falta la segunda firma", "Second signature missing")); foto("C17-a-firmar")
     }
@@ -412,7 +458,7 @@ final class CierreDeMesUITests: XCTestCase {
         lanzar("cerrado")
         app.tabBars.buttons[t("Ajustes", "Settings")].tap(); foto("C12f-ajustes")
         entrar(t("Iglesia", "Church")); app.swipeUp(); foto("C12f-iglesia")
-        hay(t("Hay meses cerrados", "There are closed months"))
+        hay(t("Hay meses cerrados", "Some months are closed"))
     }
 
     // MARK: - iPad
@@ -436,7 +482,7 @@ final class CierreDeMesUITests: XCTestCase {
         app.buttons["mes-2026-10"].tap()
         toca("cuenta-visa"); foto("C3a-ipad")
         escribir(app.textFields["saldoFinal"], "548.10")
-        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap()
+        soltarCampo()
         hay(t("Conciliada", "Reconciled")); foto("C3e-ipad")
         atras()
         hay(t("Faltan 2 cosas para cerrar", "2 things left before closing"))
@@ -485,14 +531,14 @@ final class CierreDeMesUITests: XCTestCase {
         app.terminate()
         tableta("sinbanco"); foto("C21-ipad")
         toca("pasoIglesia"); escribir(app.textFields["aMano"], "13999.25")
-        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap(); foto("C21b-ipad")
+        soltarCampo(); foto("C21b-ipad")
         app.terminate()
         tableta("pidelogin"); toca("cuenta-cheques"); foto("C22-ipad")
         app.terminate()
         tableta("cambio"); hay(t("Son $1.80 de diferencia", "That’s a $1.80 difference")); foto("C15-ipad")
         app.terminate()
         tableta("dos"); toca("cuenta-visa"); escribir(app.textFields["saldoFinal"], "548.10")
-        app.toolbars.buttons[t("Listo", "Done")].firstMatch.tap()
+        soltarCampo()
         hay(t("Ruth Garza ya cerró octubre", "Ruth Garza already closed October")); foto("C23-ipad")
         app.buttons["verElCierre"].tap()
         hay(t("Falta la segunda firma", "Second signature missing"))
@@ -507,7 +553,7 @@ final class CierreDeMesUITests: XCTestCase {
         app.terminate()
         tableta("cerrado", ("Reportes", "Reports"))
         XCTAssertTrue(app.buttons[t("Estado financiero", "Financial statement")].firstMatch.waitForExistence(timeout: 20))
-        boton(t("Nov 2026", "Nov 2026")).tap(); boton(t("ctubre", "ctober")).tap()
+        boton(t("noviembre 2026", "November 2026")).tap(); boton(t("ctubre", "ctober")).tap()
         let hojas = app.buttons.matching(NSPredicate(format: "label == %@", t("Cierre de mes", "Month-end close"))).allElementsBoundByIndex
         XCTAssertGreaterThan(hojas.count, 1, "en octubre sale la hoja del cierre")
         hojas.max { $0.frame.minX < $1.frame.minX }!.tap(); Thread.sleep(forTimeInterval: 1.5)

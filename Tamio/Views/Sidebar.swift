@@ -27,7 +27,8 @@ private struct SidebarRow: View {
                 Text(titulo)
                     .font(.subheadline)
                     .foregroundStyle(seleccionado ? Paleta.brand : .primary)
-                Spacer(minLength: 6)
+                    // Sin `Spacer`: con sus dos separaciones, «Month-end close» se partía con insignia.
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if aviso {
                     Text("!")
                         .font(.caption2.weight(.bold))

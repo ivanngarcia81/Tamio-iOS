@@ -649,18 +649,26 @@ struct MovimientosView: View {
     @ViewBuilder
     private var filaMesCerrado: some View {
         if let mes = vm.mes, candado.bloqueado(periodo: Fechas.clavePeriodo(mes)) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(Money.firmado(vm.total, ingreso: vm.tipo == .ingreso))
-                    .font(.title2.bold()).monospacedDigit().foregroundStyle(Money.color(ingreso: vm.tipo == .ingreso))
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                Spacer(minLength: 8)
-                Label(L.t("Mes cerrado", "Month closed"), systemImage: "lock")
-                    .font(.footnote.weight(.semibold)).foregroundStyle(Paleta.brand).labelIconToTitleSpacing(4)
-                    .accessibilityIdentifier("mesCerrado")
+            // Con letra grande, uno debajo del otro: el total no se recorta.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) { totalDelMes.fixedSize(); Spacer(minLength: 8); marcaMesCerrado.fixedSize() }
+                VStack(alignment: .leading, spacing: 4) { totalDelMes.minimumScaleFactor(0.6); marcaMesCerrado }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, Esp.pantalla).padding(.top, 6)
             .filaSuelta()
         }
+    }
+
+    private var totalDelMes: some View {
+        Text(Money.firmado(vm.total, ingreso: vm.tipo == .ingreso))
+            .font(.title2.bold()).monospacedDigit().foregroundStyle(Money.color(ingreso: vm.tipo == .ingreso)).lineLimit(1)
+    }
+
+    private var marcaMesCerrado: some View {
+        Label(L.t("Mes cerrado", "Month closed"), systemImage: "lock")
+            .font(.footnote.weight(.semibold)).foregroundStyle(Paleta.brand).labelIconToTitleSpacing(4)
+            .accessibilityIdentifier("mesCerrado")
     }
 
     @ViewBuilder

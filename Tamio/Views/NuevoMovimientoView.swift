@@ -67,6 +67,9 @@ struct NuevoMovimientoView: View {
     /// El importe es el primer campo: se enfoca al presentar la hoja para que
     /// salga el teclado y se lea como editable y no como texto gris estático.
     @FocusState private var importeEnfocado: Bool
+    /// Al cerrarse, el calendario le devuelve el teclado al importe. Encendido
+    /// si se eligió un mes cerrado: el teclado taparía el aviso y sus botones.
+    @State private var soltarTeclado = false
     /// Se enciende al intentar guardar, no al abrir.
     @State private var mostrarFaltan = false
     /// **Una hoja, un movimiento.** Guardar llama a `onGuardar` y luego a
@@ -436,9 +439,7 @@ struct NuevoMovimientoView: View {
                     if desdeBanco != nil { insigniaBanco }
                 }
             }
-            // Sin esto, al cerrar el calendario volvía el teclado del importe
-            // justo encima del aviso de que ese mes está cerrado.
-            .simultaneousGesture(TapGesture().onEnded { importeEnfocado = false })
+            .onChange(of: fecha) { soltarTeclado = fechaCerrada }
             Picker(L.t("Método de pago", "Payment method"), selection: $metodo) {
                 ForEach(metodos, id: \.self) { Text($0).tag($0) }
             }
@@ -607,6 +608,15 @@ struct NuevoMovimientoView: View {
                 TextField(Self.aTexto(0), text: $importe)
                     .keyboardType(.decimalPad)
                     .focused($importeEnfocado)
+                    // Por el teclado y no por el foco: con el calendario abierto el
+                    // importe sigue enfocado y `importeEnfocado` no cambia.
+                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                        guard soltarTeclado && importeEnfocado else { return }
+                        soltarTeclado = false
+                        DispatchQueue.main.async { importeEnfocado = false }
+                    }
+                    // Tocar el importe sí lo enfoca, aunque el mes esté cerrado.
+                    .simultaneousGesture(TapGesture().onEnded { soltarTeclado = false; importeEnfocado = true })
                     .multilineTextAlignment(.center)
                     .font(.system(size: 44, weight: .bold, design: .rounded))
                     .monospacedDigit()

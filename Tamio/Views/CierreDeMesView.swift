@@ -275,7 +275,8 @@ extension CierreDeMesView {
                         .labelStyle(EtiquetaCierre()).foregroundStyle(Paleta.aviso)
                 }
             }
-            Spacer(minLength: 8)
+            // Sin `Spacer`: con sus dos separaciones, «Closed by Ruth Garza» no cabía en una línea.
+            .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 3) {
                 Text(Money.saldo(c.resumen?.libros.fin ?? 0)).fontWeight(.semibold).monospacedDigit().fixedSize()
                 Label(L.t("Cerrado", "Closed"), systemImage: "lock")
@@ -640,21 +641,36 @@ private struct AvisoYaCerrado: View {
     let ajeno: CierreAjeno
     @State private var vm = CierreViewModel.compartido
 
+    /// Con letra grande no cabe: se desliza, y el botón siempre se alcanza.
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            contenido
+            ScrollView { contenido }
+        }
+        .frame(maxWidth: 320)
+        .background(Color(.systemGroupedBackground), in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .presentationBackground(.black.opacity(0.4))
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private var contenido: some View {
         let c = vm.cierre(ajeno.uid), mes = FechasCierre.mes(c?.periodo ?? "")
         let quien = c?.cerradoPor ?? L.t("Alguien", "Someone")
-        VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 14) {
             Image(systemName: "lock").font(.title2.weight(.medium)).foregroundStyle(Paleta.brand).accessibilityHidden(true)
             Text(L.t("\(quien) ya cerró \(mes)", "\(quien) already closed \(mes)")).font(.title3.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             Text(cuando(c) + L.t(" Lo que resolviste antes sí entró.", " What you resolved before did go in.")
                  + (ajeno.perdido == nil ? "" : L.t(" Lo último que escribiste no se guardó.", " The last thing you typed wasn’t saved.")))
                 .fixedSize(horizontal: false, vertical: true)
             if let p = ajeno.perdido {
-                HStack(spacing: 12) {
-                    Text(p.titulo)
-                    Spacer(minLength: 8)
-                    Text(p.valor).fontWeight(.semibold).monospacedDigit()
+                FilaCierre {
+                    Text(p.titulo).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(p.valor).fontWeight(.semibold).monospacedDigit().fixedSize()
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -662,12 +678,7 @@ private struct AvisoYaCerrado: View {
             }
             BotonCierre(L.t("Ver el cierre", "View the close")) { vm.ajeno = nil }.accessibilityIdentifier("verElCierre")
         }
-        .padding(22).frame(maxWidth: 320, alignment: .leading)
-        .background(Color(.systemGroupedBackground), in: RoundedRectangle(cornerRadius: 34, style: .continuous))
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .presentationBackground(.black.opacity(0.4))
-        .accessibilityAddTraits(.isModal)
+        .padding(22).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func cuando(_ c: CierreFila?) -> String {
@@ -1389,7 +1400,7 @@ private struct TarjetaEspera: View {
 
     private func texto(_ s: String, _ color: Color, _ t: String, _ d: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: s).font(.body.weight(.medium)).foregroundStyle(color).frame(width: 24).accessibilityHidden(true)
+            Image(systemName: s).font(.body.weight(.medium)).foregroundStyle(color).modifier(AnchoIcono(ancho: 24)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(t).fontWeight(.semibold)
                 Text(d).font(.subheadline).foregroundStyle(.secondary)
@@ -2188,7 +2199,7 @@ struct HojaCerrarMes: View {
 
     private func renglon(_ simbolo: String, _ t: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: simbolo).foregroundStyle(Paleta.brand).frame(width: 22)
+            Image(systemName: simbolo).foregroundStyle(Paleta.brand).modifier(AnchoIcono(ancho: 22))
             Text(t).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -2309,7 +2320,7 @@ struct MesCerradoView: View {
         let espera = c.estado == .porFirmar
         let fin = FechasCierre.largo(FechasCierre.finDeMes(c.periodo))
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
+            FilaCierre {
                 PlacaCierre(espera ? "signature" : "lock", espera ? Paleta.aviso : Paleta.brand)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(FechasCierre.mesAnio(c.periodo)).font(.title3.weight(.semibold))
@@ -2437,8 +2448,8 @@ struct MesCerradoView: View {
                 Text(titulo)
                 if let detalle { Text(detalle).font(.subheadline).foregroundStyle(.secondary) }
             }
-            Spacer(minLength: 8)
-            if let valor { Text(valor).fontWeight(.semibold).monospacedDigit() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let valor { Text(valor).fontWeight(.semibold).monospacedDigit().fixedSize() }
             if entra { Flecha() }
         }
         .padding(.vertical, 12).contentShape(Rectangle())
@@ -2455,7 +2466,7 @@ struct MesCerradoView: View {
                     // Cada suceso abre el PDF de su versión: la 1 se guarda entera.
                     Button { pdf = vm.versiones(p).first { $0.version == x.version } } label: { HStack(spacing: 12) {
                         Image(systemName: x.clase == .firmo ? "lock" : x.clase == .cerro ? "signature" : x.clase == .anoto ? "building.columns" : "lock.open")
-                            .foregroundStyle(x.clase == .firmo ? Paleta.brand : Paleta.aviso).frame(width: 22)
+                            .foregroundStyle(x.clase == .firmo ? Paleta.brand : Paleta.aviso).modifier(AnchoIcono(ancho: 22))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(x.titulo)
                             Text(x.cuando + (x.texto.map { L.t(" · «\($0)»", " · “\($0)”") }
@@ -2798,7 +2809,7 @@ struct HojaReabrir: View {
 
     private func fila(_ s: String, _ color: Color, _ t: String, _ d: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: s).foregroundStyle(color).frame(width: 22)
+            Image(systemName: s).foregroundStyle(color).modifier(AnchoIcono(ancho: 22))
             VStack(alignment: .leading, spacing: 2) {
                 Text(t)
                 Text(d).font(.subheadline).foregroundStyle(.secondary)
@@ -3325,6 +3336,14 @@ private struct FilaCierre<C: View>: View {
             : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
         marco { contenido }.frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+/// Los textos de varias filas empiezan en la misma línea; con letra grande el
+/// símbolo crece y toma lo que necesita, en vez de montarse en el texto.
+private struct AnchoIcono: ViewModifier {
+    let ancho: CGFloat
+    @Environment(\.dynamicTypeSize) private var letra
+    func body(content: Content) -> some View { content.frame(width: letra.isAccessibilitySize ? nil : ancho) }
 }
 
 private struct PlacaCierre: View {
