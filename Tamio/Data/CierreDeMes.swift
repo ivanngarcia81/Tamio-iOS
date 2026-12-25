@@ -1845,9 +1845,13 @@ final class CierreViewModel {
             await seCerro(uid, nil)
             throw FalloCierre.yaCerrado
         }
+        traerElApunte()
     }
-    func firmar(_ uid: String) async throws { try await mover(uid) { try await repo.firmar(uid) } }
-    func devolver(_ uid: String, nota: String) async throws { try await mover(uid) { try await repo.devolver(uid, nota: nota) } }
+    func firmar(_ uid: String) async throws { try await mover(uid) { try await repo.firmar(uid) }; traerElApunte() }
+    func devolver(_ uid: String, nota: String) async throws { try await mover(uid) { try await repo.devolver(uid, nota: nota) }; traerElApunte() }
+    /// El apunte del Registro lo escribe el servidor: sin bajarlo, aquí no se
+    /// vería lo que se acaba de hacer. Aparte, para no hacer esperar a la hoja.
+    private func traerElApunte() { Task { await MotorSincronizacion.compartido.sincronizar() } }
     func reabrir(_ uid: String, motivo: String) async throws {
         try await mover(uid) { try await repo.reabrir(uid, motivo: motivo) }
         // Lo que esperaba acaba de volver a contar aquí. Que suba ya: hasta la

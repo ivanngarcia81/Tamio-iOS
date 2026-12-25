@@ -666,8 +666,11 @@ struct MovimientosView: View {
     }
 
     private var marcaMesCerrado: some View {
-        Label(L.t("Mes cerrado", "Month closed"), systemImage: "lock")
-            .font(.footnote.weight(.semibold)).foregroundStyle(Paleta.brand).labelIconToTitleSpacing(4)
+        // A mano y no con `Label`: dentro de la lista, y sin ancho fijo, `Label`
+        // se quedaba solo con el candado y dejaba un hueco debajo del total.
+        HStack(spacing: 4) { Image(systemName: "lock").accessibilityHidden(true); Text(L.t("Mes cerrado", "Month closed")) }
+            .font(.footnote.weight(.semibold)).foregroundStyle(Paleta.brand)
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("mesCerrado")
     }
 

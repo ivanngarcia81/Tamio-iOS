@@ -117,6 +117,17 @@ final class CierreDeMesUITests: XCTestCase {
         campo.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count) + texto)
     }
 
+    /// El botón de la hoja después de `escribir`. `typeText` escribe como un
+    /// teclado físico: al tocar luego la pantalla, el simulador saca o esconde
+    /// el suyo y ese gesto se come el toque. Solo se repite si la hoja sigue ahí.
+    /// Que a una persona le basta uno lo mira `testUnSoloToque`.
+    private func accionTrasEscribir() {
+        let b = app.buttons["accionHoja"]
+        b.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        if b.exists && b.isHittable { b.tap() }
+    }
+
     /// C1, C2, C3 de la tarjeta, C6 y C2 sin lo que falta.
     func test1Preparar() {
         abrir("medias")
@@ -137,8 +148,24 @@ final class CierreDeMesUITests: XCTestCase {
         XCTAssertFalse(app.buttons["accionHoja"].isEnabled, "sin nota no se guarda")
         escribir(contado, "490")
         hay(t("Cuadra", "It balances")); foto("C6-cuadra")
-        app.buttons["accionHoja"].tap()
+        accionTrasEscribir()
         hay(t("Falta 1 cosa para cerrar", "1 thing left before closing"))
+    }
+
+    /// **Con las teclas de la pantalla, como una persona:** contar la caja y
+    /// guardar de un solo toque. Vale para el iPhone y para el iPad.
+    func testUnSoloToque() {
+        if UIDevice.current.userInterfaceIdiom == .pad { tableta("medias") } else { abrir("medias"); toca("seguirCierre") }
+        toca("pasoCaja")
+        app.textFields["contado"].tap()
+        for n in ["4", "9", "0"] {
+            let tecla = app.keys[n].firstMatch
+            XCTAssertTrue(tecla.waitForExistence(timeout: 5), "no sale el teclado en pantalla")
+            tecla.tap()
+        }
+        hay(t("Cuadra", "It balances")); foto("C6-con-teclas")
+        app.buttons["accionHoja"].tap()
+        XCTAssertTrue(app.buttons["accionHoja"].waitForNonExistence(timeout: 5), "un solo toque no guardó")
     }
 
     /// C3 que no cuadra, C5 y su hoja.
@@ -195,7 +222,7 @@ final class CierreDeMesUITests: XCTestCase {
         let nota = app.textViews["notaCierre"].exists ? app.textViews["notaCierre"] : app.textFields["notaCierre"]
         XCTAssertFalse(app.buttons["accionHoja"].isEnabled, "el motivo es obligatorio")
         escribir(nota, "Un diezmo estaba en otra categoria."); foto("C11-reabrir")
-        app.buttons["accionHoja"].tap()
+        accionTrasEscribir()
         hay(t("Reabierto", "Reopened"))
     }
 
@@ -534,7 +561,7 @@ final class CierreDeMesUITests: XCTestCase {
         atras()
         hay(t("Faltan 2 cosas para cerrar", "2 things left before closing"))
         toca("pasoCaja"); escribir(app.textFields["contado"], "490"); foto("C6-ipad")
-        app.buttons["accionHoja"].tap()
+        accionTrasEscribir()
         hay(t("Falta 1 cosa para cerrar", "1 thing left before closing"))
     }
 
