@@ -506,4 +506,13 @@ final class CierreDeMesTests: XCTestCase {
         XCTAssertEqual(otra?.operacion, "crear")
         try await limpiar()
     }
+
+    /// En la iglesia de verdad hay perfiles sin nombre: «␣ recibe el aviso».
+    func testQuienNoTieneNombreSaleComoTesoreria() {
+        let e = FirmanteCierre.ordenar([.init(id: "a", nombre: "", rol: .administrador), .init(id: "b", nombre: " Ruth ", rol: .tesorero)])
+        XCTAssertEqual(e.map(\.id), ["b", "a"], "se nombra antes a quien tiene nombre")
+        XCTAssertEqual(e[0].nombre, "Ruth")
+        XCTAssertEqual(e[1].nombre, L.t("Tesorería", "Treasury"))
+        XCTAssertEqual(FirmanteCierre.nombrado("  "), e[1].nombre)
+    }
 }

@@ -1334,9 +1334,9 @@ struct ConciliarCuentaView: View {
                     Divider()
                     CifraCierre(L.t("Pagos", "Payments"), nil, "−" + Money.fmt(c.entradas))
                 } else {
-                    CifraCierre(L.t("Entradas", "Money in"), nil, Money.firmado(c.entradas, ingreso: true), color: Paleta.brand)
+                    CifraCierre(L.t("Entradas", "Money in"), nil, c.entradas == 0 ? Money.fmt(0) : Money.firmado(c.entradas, ingreso: true), color: Paleta.brand)
                     Divider()
-                    CifraCierre(L.t("Salidas", "Money out"), nil, Money.firmado(-c.salidas, ingreso: false), color: Paleta.negativo)
+                    CifraCierre(L.t("Salidas", "Money out"), nil, c.salidas == 0 ? Money.fmt(0) : Money.firmado(-c.salidas, ingreso: false), color: Paleta.negativo)
                 }
                 // Con líneas por llegar, esta suma sería falsa.
                 if !espera {

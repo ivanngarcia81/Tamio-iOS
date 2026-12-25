@@ -254,6 +254,15 @@ struct CierreFila: Codable, Equatable, Identifiable {
     /// Cuándo quedó cerrado del todo.
     var completoEn: String? { firmadoEn ?? cerradoEn }
     var aMano: [SaldoAMano] { SaldoAMano.leer(cuentasFueraNota ?? "") }
+
+    /// Con un nombre en cada firma, también en las de quien no puso el suyo.
+    var conNombres: CierreFila {
+        var c = self
+        c.cerradoPor = cerradoPor.map(FirmanteCierre.nombrado); c.firmadoPor = firmadoPor.map(FirmanteCierre.nombrado)
+        c.devueltoPor = devueltoPor.map(FirmanteCierre.nombrado); c.reabiertoPor = reabiertoPor.map(FirmanteCierre.nombrado)
+        c.cambiosAnotados = cambiosAnotados?.map { .init(en: $0.en, por: FirmanteCierre.nombrado($0.por), cambios: $0.cambios) }
+        return c
+    }
 }
 
 /// **Sin banco, el saldo de cada cuenta se escribe a mano** (C21). El servidor
@@ -319,6 +328,19 @@ struct FirmanteCierre: Equatable, Identifiable {
     }
     var iniciales: String {
         nombre.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
+    }
+
+    /// **Hay perfiles sin nombre** (la invitación no lo pide), y «␣ recibe el
+    /// aviso» o «Cerró ␣» no dicen nada. «Tesorería» encaja en todas las frases.
+    static func nombrado(_ n: String) -> String {
+        let limpio = n.trimmingCharacters(in: .whitespacesAndNewlines)
+        return limpio.isEmpty ? L.t("Tesorería", "Treasury") : limpio
+    }
+
+    /// Quien sí tiene nombre va antes: es a quien se nombra para la segunda firma.
+    static func ordenar(_ e: [FirmanteCierre]) -> [FirmanteCierre] {
+        let vacio = { (f: FirmanteCierre) in f.nombre.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return (e.filter { !vacio($0) } + e.filter(vacio)).map { .init(id: $0.id, nombre: nombrado($0.nombre), rol: $0.rol) }
     }
 }
 
@@ -501,17 +523,18 @@ struct ServidorCierreRepository: CierreRepository {
     }
 
     func cierres() async throws -> [CierreFila] {
-        try await intentar {
+        let filas: [CierreFila] = try await intentar {
             try await supabase.from("cierres").select(CierreFila.columnas)
                 .eq("church_id", value: iglesia).eq("deleted", value: false)
                 .order("periodo", ascending: false).order("version", ascending: false).execute().value
         }
+        return filas.map(\.conNombres)
     }
 
     func equipo() async throws -> [FirmanteCierre] {
         try await intentar {
-            try await EquipoIglesia.cargar().filter { $0.rol != .secretaria }
-                .map { FirmanteCierre(id: $0.id.lowercased(), nombre: $0.nombre, rol: $0.rol) }
+            FirmanteCierre.ordenar(try await EquipoIglesia.cargar().filter { $0.rol != .secretaria }
+                .map { FirmanteCierre(id: $0.id.lowercased(), nombre: $0.nombre, rol: $0.rol) })
         }
     }
 
@@ -1295,7 +1318,7 @@ struct FichaNoEntro: Equatable {
         case .movimiento:
             guard let m = n.movimiento else { return nil }
             let x = n.movimientoAntes ?? m
-            nombre = x.nota?.isEmpty == false ? x.nota! : x.titular
+            nombre = (x.nota?.isEmpty == false ? x.nota! : x.titular).trimmingCharacters(in: .whitespaces)
             debajo = FechasCierre.conDia(FechasCierre.clave(x.fecha))
             cifra = x.esIngreso ? x.monto : -x.monto
             conSigno = true
@@ -1825,7 +1848,12 @@ final class CierreViewModel {
     }
     func firmar(_ uid: String) async throws { try await mover(uid) { try await repo.firmar(uid) } }
     func devolver(_ uid: String, nota: String) async throws { try await mover(uid) { try await repo.devolver(uid, nota: nota) } }
-    func reabrir(_ uid: String, motivo: String) async throws { try await mover(uid) { try await repo.reabrir(uid, motivo: motivo) } }
+    func reabrir(_ uid: String, motivo: String) async throws {
+        try await mover(uid) { try await repo.reabrir(uid, motivo: motivo) }
+        // Lo que esperaba acaba de volver a contar aquí. Que suba ya: hasta la
+        // vuelta siguiente, las cifras del mes que se prepara no lo tendrían.
+        await MotorSincronizacion.compartido.sincronizar()
+    }
 
     /// Aunque falle se relee: «las cifras cambiaron» enseña las nuevas.
     private func mover(_ uid: String, _ f: () async throws -> Void) async throws {

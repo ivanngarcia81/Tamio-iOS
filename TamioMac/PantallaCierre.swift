@@ -130,9 +130,13 @@ struct PantallaCierreMac: View {
             } else if vm.primero == nil && vm.error == nil {
                 PrimeraVezMac()
             } else if let mes = ruta.elegido {
-                HStack(alignment: .top, spacing: 0) {
-                    ListaMesesMac(mes: mes).frame(width: Letra.pt(330))
-                    MesDeCierreMac(periodo: mes).id(mes).frame(maxWidth: .infinity, maxHeight: .infinity)
+                // En la ventana mínima, con 330 fijos al mes le quedaban 200
+                // puntos y «November» se partía: ahí la lista cede.
+                GeometryReader { geo in
+                    HStack(alignment: .top, spacing: 0) {
+                        ListaMesesMac(mes: mes).frame(width: min(Letra.pt(330), max(Letra.pt(220), geo.size.width - Letra.pt(282))))
+                        MesDeCierreMac(periodo: mes).id(mes).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
             } else {
                 ContentUnavailableView(vm.error ?? "", systemImage: "wifi.exclamationmark")
@@ -1089,9 +1093,9 @@ private struct ConciliarCuentaMac: View {
                     Divider()
                     CifraMac(L.t("Pagos", "Payments"), nil, "−" + Money.fmt(c.entradas))
                 } else {
-                    CifraMac(L.t("Entradas", "Money in"), nil, Money.firmado(c.entradas, ingreso: true), color: Paleta.brand)
+                    CifraMac(L.t("Entradas", "Money in"), nil, c.entradas == 0 ? Money.fmt(0) : Money.firmado(c.entradas, ingreso: true), color: Paleta.brand)
                     Divider()
-                    CifraMac(L.t("Salidas", "Money out"), nil, Money.firmado(-c.salidas, ingreso: false), color: Paleta.negativo)
+                    CifraMac(L.t("Salidas", "Money out"), nil, c.salidas == 0 ? Money.fmt(0) : Money.firmado(-c.salidas, ingreso: false), color: Paleta.negativo)
                 }
                 // Con líneas por llegar, esta suma sería falsa.
                 if !espera {
@@ -1970,13 +1974,10 @@ private struct MesCerradoMac: View {
     @ViewBuilder
     private func cuerpo(_ c: CierreFila) -> some View {
         let r = c.resumen, larga = c.version > 1
-        HStack(alignment: .bottom, spacing: 16) {
-            firmas(c).frame(maxWidth: .infinity)
-            if larga {
-                if let r, tieneMas(r) { TarjetaCierreMac { mas(r) }.frame(maxWidth: .infinity) }
-            } else if c.estado == .cerrado {
-                historial(c.periodo).frame(maxWidth: .infinity)
-            }
+        // En la ventana mínima no caben dos: cada palabra se partía. Una debajo de otra.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .bottom, spacing: 16) { firmasYAlLado(c, larga) }
+            VStack(alignment: .leading, spacing: 16) { firmasYAlLado(c, larga) }
         }
         if larga { historial(c.periodo) }
         if let r, !r.cuentas.isEmpty {
@@ -2004,6 +2005,7 @@ private struct MesCerradoMac: View {
                 // El número se pone cuando el mes tiene todas sus firmas.
                 if !espera {
                     Text(L.t("Versión \(c.version)", "Version \(c.version)")).font(.sistema(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                        .fixedSize()
                 }
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -2071,6 +2073,17 @@ private struct MesCerradoMac: View {
             SaldoMac(r.caja.alTerminar ?? 0)
         }
         .padding(.vertical, 7).accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func firmasYAlLado(_ c: CierreFila, _ larga: Bool) -> some View {
+        let lado = Letra.pt(210)
+        firmas(c).frame(minWidth: lado, idealWidth: lado, maxWidth: .infinity)
+        if larga {
+            if let r = c.resumen, tieneMas(r) { TarjetaCierreMac { mas(r) }.frame(minWidth: lado, idealWidth: lado, maxWidth: .infinity) }
+        } else if c.estado == .cerrado {
+            historial(c.periodo).frame(minWidth: lado, idealWidth: lado, maxWidth: .infinity)
+        }
     }
 
     private func tieneMas(_ r: ResumenCierre) -> Bool { !r.cuentas.isEmpty && (!r.pendientes.isEmpty || (r.fondos?.count ?? 0) > 1) }
@@ -2600,7 +2613,7 @@ struct CantidadMac: View {
         let t = Money.saldo(c), i = t.count > 3 ? t.index(t.endIndex, offsetBy: -3) : t.endIndex
         (Text(t[..<i]).font(.sistema(size: 28, weight: .bold, design: .rounded))
             + Text(t[i...]).font(.sistema(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(.secondary))
-            .monospacedDigit().lineLimit(1).accessibilityLabel(t)
+            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).accessibilityLabel(t)
     }
 }
 
@@ -2699,7 +2712,8 @@ struct BotonMac: View {
         Button(action: accion) {
             HStack(spacing: 7) {
                 if let simbolo { Image(systemName: simbolo) }
-                Text(t).lineLimit(1)
+                // En la ventana más estrecha, antes un poco más chico que cortado.
+                Text(t).lineLimit(1).minimumScaleFactor(0.8)
             }
         }
         .buttonStyle(Capsula(estilo: estilo, lleno: lleno))
