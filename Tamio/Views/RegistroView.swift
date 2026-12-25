@@ -549,6 +549,17 @@ extension RegistroView {
                 capsula: e.capsula, colorCapsula: e.pide ? Paleta.aviso : Paleta.brand, icono: e.simbolo,
                 titulo: a.texto, subtitulo: "", tipo: L.t("Cierre de mes", "Month-end close"),
                 monto: nil, tachado: false, folio: nil, guardado: a.guardadoLegible.map { ($0.etiqueta, $0.valor) }, corteId: nil)
+        case .noEntroDescartado:
+            return ResumenApunte(
+                capsula: L.t("No entró", "Didn’t go in"), colorCapsula: .secondary, icono: "lock",
+                titulo: a.texto, subtitulo: "", tipo: L.t("Mes cerrado", "Closed month"),
+                monto: nil, tachado: false, folio: nil, guardado: a.guardadoLegible.map { ($0.etiqueta, $0.valor) }, corteId: nil)
+        case .recurrenteSaltado:
+            return ResumenApunte(
+                capsula: L.t("Mes sin registrar", "Month skipped"), colorCapsula: .secondary,
+                icono: "arrow.trianglehead.2.clockwise.rotate.90",
+                titulo: a.texto, subtitulo: "", tipo: L.t("Recurrente", "Recurring"),
+                monto: nil, tachado: false, folio: nil, guardado: a.guardadoLegible.map { ($0.etiqueta, $0.valor) }, corteId: nil)
         case .presupuestoReabierto:
             return ResumenApunte(
                 capsula: L.t("Presupuesto reabierto", "Budget reopened"), colorCapsula: Paleta.brand,

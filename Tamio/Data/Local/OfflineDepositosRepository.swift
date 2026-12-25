@@ -80,26 +80,31 @@ struct OfflineDepositosRepository: DepositosRepository {
     /// depósito inexistente sería peor que no haberlo cerrado.
     func registrarDeposito(corteId: String, _ deposito: DepositoBancario) async throws {
         let llegoAlBanco: [String: String]? = try await cola.write { db in
-            try DepositoFila(deposito).insert(db)
-            try Self.encolar(db, entidad: "deposito", id: deposito.id, operacion: .crear)
-
-            guard var corte = try CorteFila.fetchOne(db, key: corteId) else { return nil }
-            // Solo al CRUZAR el umbral: volver a registrar el depósito de un
-            // corte que ya está en el banco no es llevarlo dos veces.
-            let yaEstaba = corte.estado == CorteFila.depositado
-            corte.estado = CorteFila.depositado
-            corte.depositoId = deposito.id
-            corte.fecha = deposito.fecha
-            corte.periodo = deposito.periodo
-            corte.descripcion = L.t("Depositado el \(Fechas.diaLegible(deposito.fecha))",
-                                    "Deposited \(Fechas.diaLegible(deposito.fecha))")
-            try corte.update(db)
-            try Self.encolar(db, entidad: "corte", id: corteId, operacion: .actualizar)
-            return yaEstaba ? nil : try Self.fotoDelCorte(corte, db)
+            try Self.enganchar(deposito, corteId: corteId, db)
         }
         if let foto = llegoAlBanco {
             await anotarSuceso(.corteDepositado, foto)
         }
+    }
+
+    /// Devuelve la foto del corte si acaba de cruzar el umbral.
+    static func enganchar(_ deposito: DepositoBancario, corteId: String, _ db: Database) throws -> [String: String]? {
+        try DepositoFila(deposito).insert(db)
+        try Self.encolar(db, entidad: "deposito", id: deposito.id, operacion: .crear)
+
+        guard var corte = try CorteFila.fetchOne(db, key: corteId) else { return nil }
+        // Solo al CRUZAR el umbral: volver a registrar el depósito de un
+        // corte que ya está en el banco no es llevarlo dos veces.
+        let yaEstaba = corte.estado == CorteFila.depositado
+        corte.estado = CorteFila.depositado
+        corte.depositoId = deposito.id
+        corte.fecha = deposito.fecha
+        corte.periodo = deposito.periodo
+        corte.descripcion = L.t("Depositado el \(Fechas.diaLegible(deposito.fecha))",
+                                "Deposited \(Fechas.diaLegible(deposito.fecha))")
+        try corte.update(db)
+        try Self.encolar(db, entidad: "corte", id: corteId, operacion: .actualizar)
+        return yaEstaba ? nil : try Self.fotoDelCorte(corte, db)
     }
 
     /// El recibo ya está en el bucket: se guarda la ruta y se suelta la copia

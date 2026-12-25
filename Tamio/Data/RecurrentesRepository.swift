@@ -177,6 +177,7 @@ enum MaterializadorRecurrentes {
         let candado = await CandadoDeMeses.compartido
         let cerradoHasta = await candado.ultimo ?? ""
 
+        let descartados = MesSaltado.descartados()
         for def in definiciones where def.activo {
             // Un mes que se quedó sin apuntar y ya no está cerrado: ahora sí.
             for s in MesSaltado.vigentes() where s.recurrenteId == def.id && s.periodo > cerradoHasta {
@@ -187,11 +188,13 @@ enum MaterializadorRecurrentes {
                 MesSaltado.quitar(s)
             }
 
-            let (pendientes, marca) = MesesRecurrentes.pendientes(
+            let (todos, marca) = MesesRecurrentes.pendientes(
                 mesInicio: def.mesInicio,
                 ultimoMesGenerado: def.ultimoMesGenerado,
                 hoy: mesHoy
             )
+            // Lo que alguien dijo que no se registrara no vuelve, ni al reabrir.
+            let pendientes = todos.filter { !descartados.contains(idDelGenerado(recurrenteId: def.id, mes: $0)) }
             // **En un mes cerrado no se registra solo** (C13c): el servidor lo
             // rechazaría. Se apunta que falta y se sigue con los abiertos; la
             // marca puede pasar por encima porque queda dicho aquí.
@@ -236,7 +239,27 @@ enum MaterializadorRecurrentes {
     static func registrar(_ s: MesSaltado, de def: MovimientoRecurrente, el fecha: Date, autor: String?) async throws {
         try SoloLectura.comprobar()
         try await repositorioMovimientos().crear(movimiento(de: def, en: fecha, mes: s.periodo, autor: autor))
-        if def.ultimoMesGenerado ?? "" < s.periodo {
+        try await darPorResuelto(s, de: def)
+    }
+
+    /// **«No registrarla en octubre»** (C13c): salta solo ese mes; en noviembre
+    /// la serie sigue. El salto queda en el Registro, que es además lo que lo
+    /// lleva a los otros aparatos: `MesSaltado` vive solo en el que lo vio, y
+    /// sin eso el iPad seguiría pidiendo la renta que aquí ya se decidió.
+    static func noRegistrar(_ s: MesSaltado, de def: MovimientoRecurrente) async throws {
+        try SoloLectura.comprobar()
+        await anotarSuceso(.recurrenteSaltado, [
+            "concepto": def.titular, "monto": "\(Money.fmt(def.monto)) \(Money.codigo)",
+            "periodo": s.periodo, "recurrente": s.id])
+        MesSaltado.descartarEnMaqueta(s)
+        try await darPorResuelto(s, de: def)
+    }
+
+    /// La marca solo pasa por encima de este mes si no queda otro anterior por
+    /// decidir: subiría con él dentro y nadie volvería a preguntarlo.
+    private static func darPorResuelto(_ s: MesSaltado, de def: MovimientoRecurrente) async throws {
+        let quedaOtro = MesSaltado.vigentes().contains { $0.recurrenteId == def.id && $0.periodo < s.periodo }
+        if !quedaOtro, def.ultimoMesGenerado ?? "" < s.periodo {
             try await repositorioRecurrentes().marcarGenerado(id: def.id, hasta: s.periodo)
         }
         MesSaltado.quitar(s)

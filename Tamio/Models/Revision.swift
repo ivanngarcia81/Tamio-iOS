@@ -250,6 +250,7 @@ struct Revision: Identifiable {
     var cierrePeriodo: String? = nil
     var cifra: Centavos? = nil
     var noEntro: NoEntro? = nil
+    var ficha: FichaNoEntro? = nil
 
     var editable: Bool { editImporte != nil }
 }
@@ -292,7 +293,7 @@ extension Revision: Equatable {
             && l.toastResuelto == r.toastResuelto
             && l.fondoId == r.fondoId && l.faltante == r.faltante && l.movimientoId == r.movimientoId
             && l.presupuestoMes == r.presupuestoMes && l.presupuestoCategoria == r.presupuestoCategoria
-            && l.cierrePeriodo == r.cierrePeriodo && l.cifra == r.cifra && l.noEntro == r.noEntro
+            && l.cierrePeriodo == r.cierrePeriodo && l.cifra == r.cifra && l.noEntro == r.noEntro && l.ficha == r.ficha
     }
 }
 

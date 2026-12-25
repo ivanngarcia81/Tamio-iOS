@@ -1,3 +1,4 @@
+import GRDB
 import PDFKit
 import XCTest
 @testable import Tamio
@@ -257,10 +258,9 @@ final class CierreDeMesTests: XCTestCase {
     }
 
     func testDondeEmpiezaElPrimerEstadoDeCuenta() {
-        XCTAssertEqual(FechasCierre.inicio(corte: "2026-10-31"), "2026-10-01")
-        XCTAssertEqual(FechasCierre.inicio(corte: "2026-10-27"), "2026-09-28")
-        XCTAssertEqual(FechasCierre.inicio(corte: "2026-03-30"), "2026-03-01", "febrero no tiene día 30")
-        XCTAssertEqual(FechasCierre.inicio(corte: "2026-01-15"), "2025-12-16")
+        XCTAssertEqual(FechasCierre.diaSiguiente("2026-09-27"), "2026-09-28")
+        XCTAssertEqual(FechasCierre.diaSiguiente("2026-09-30"), "2026-10-01")
+        XCTAssertEqual(FechasCierre.diaAnterior("2026-01-01"), "2025-12-31")
     }
 
     /// Mientras faltan líneas no hay diferencia; en cuanto cuadra, dejan de faltar.
@@ -295,7 +295,7 @@ final class CierreDeMesTests: XCTestCase {
         let uid = try XCTUnwrap(empezado)
         XCTAssertTrue(vm.faltaInicio("2026-10"))
         XCTAssertEqual(vm.resumen(uid)?.cuentas[0].partidas.count, 2, "el cheque de julio no se ha añadido")
-        try await vm.guardar(uid, .inicio(saldos: ["cheques": 12_450_00, "visa": -310_00], previas: ["movimiento:1042"]))
+        try await vm.guardar(uid, .inicio(saldos: ["cheques": 12_450_00, "visa": -310_00], desde: ["cheques": "2026-10-01", "visa": "2026-09-28"], previas: ["movimiento:1042"]))
         XCTAssertFalse(vm.faltaInicio("2026-10"))
         XCTAssertEqual(vm.resumen(uid)?.cuentas[0].partidas.count, 3)
     }
@@ -340,5 +340,170 @@ final class CierreDeMesTests: XCTestCase {
         """
         let c = try JSONDecoder().decode([CambiosDelBanco].self, from: Data(json.utf8))
         XCTAssertEqual(c[0].cambios.map(\.diferencia), [-180, 100])
+    }
+
+    // MARK: C14 y C20c
+
+    /// Un depósito, un traspaso y un cambio: qué dice cada uno, y que solo lo
+    /// nuevo ofrece otra fecha.
+    func testLoQueNoEntroDiceQueEs() async throws {
+        let n = MockCierreRepository("fuera").noEntro
+        XCTAssertEqual(n.map(\.clase), [.deposito, .traspaso, .movimiento])
+        XCTAssertEqual(n.map(\.sePuedeMover), [true, true, false])
+        let fondos = try await MockFondosRepository().fondos()
+        let f = n.compactMap { FichaNoEntro($0, fondos: fondos) }
+        XCTAssertEqual(f.map(\.cifra), [180_00, 150_00, -84_20])
+        XCTAssertEqual(f.map(\.conSigno), [false, false, true])
+        XCTAssertFalse(f[1].nombre.contains("benevolencia"), "el nombre del fondo, no su clave")
+        XCTAssertEqual(f[2].datos.count, 3, "solo el importe cambió")
+        XCTAssertEqual(f[2].datos[0].valor, f[2].datos[2].valor, "ahora sigue como estaba")
+        XCTAssertNotEqual(f[2].datos[1].valor, f[2].datos[0].valor)
+    }
+
+    /// Borrar no compara campos: no se quiso cambiar ninguno.
+    func testUnBorradoNoComparaCampos() throws {
+        var n = MockCierreRepository("fuera").noEntro[2]
+        n.operacion = OperacionPendiente.Operacion.eliminar.rawValue
+        let f = try XCTUnwrap(FichaNoEntro(n, fondos: []))
+        XCTAssertEqual(f.simbolo, "trash")
+        XCTAssertFalse(f.datos.contains { $0.fuerte })
+    }
+
+    /// Lo guardado antes de la v40 no trae esas columnas y sigue siendo un movimiento.
+    func testLaColaViejaSigueSiendoMovimiento() throws {
+        let cola = try DatabaseQueue()
+        try BaseLocal.migrador.migrate(cola, upTo: "v39_mesesCerrados")
+        let m = MockCierreRepository("cerrado").noEntro[0]
+        try cola.write {
+            try $0.execute(sql: "insert into noEntro (id, operacion, fila, periodo, sePuedeMover, creadoEn) values (?,?,?,?,?,?)",
+                           arguments: [m.id, m.operacion, m.fila, m.periodo, m.sePuedeMover, m.creadoEn])
+        }
+        try BaseLocal.migrador.migrate(cola)
+        let n = try XCTUnwrap(cola.read { try NoEntro.fetchOne($0) })
+        XCTAssertEqual(n.clase, .movimiento)
+        XCTAssertNotNil(n.movimiento)
+        try cola.write { try MockCierreRepository("fuera").noEntro[0].save($0) }
+        XCTAssertEqual(try cola.read { try NoEntro.fetchCount($0) }, 2)
+    }
+
+    func testEmpezarPorOtroMes() async throws {
+        let vm = CierreViewModel(repo: MockCierreRepository("primeravez"))
+        await vm.cargar()
+        let empezado = await vm.empezar("2026-10")
+        let uid = try XCTUnwrap(empezado)
+        await vm.cargar()
+        XCTAssertTrue(vm.esElPrimero(vm.cierre(uid)!))
+        try await vm.empezarPorOtro(uid)
+        XCTAssertNil(vm.vigente("2026-10"))
+        XCTAssertNil(vm.primero)
+        let (otro, _) = await modelo("cerrado")
+        XCTAssertFalse(otro.esElPrimero(otro.vigente("2026-10")!), "cerrado ya no se cambia")
+    }
+
+    // MARK: La cola, contra la base del aparato y sin servidor
+
+    private var cola: DatabaseQueue { BaseLocal.compartida.cola }
+    private func limpiar() async throws {
+        try await cola.write { db in
+            for t in ["movimiento", "corte", "deposito", "traspasoFondo", "noEntro"] {
+                try db.execute(sql: "delete from \(t) where id like 'qa-c14-%'")
+            }
+            try db.execute(sql: "delete from corteMovimiento where corteId like 'qa-c14-%'")
+            try db.execute(sql: "delete from outbox where registroId like 'qa-c14-%'")
+        }
+    }
+    private func op(_ entidad: String, _ id: String) async throws -> OperacionPendiente? {
+        try await cola.read { try OperacionPendiente.filter(Column("entidad") == entidad && Column("registroId") == id).fetchOne($0) }
+    }
+
+    /// **El depósito que no entró devuelve el dinero a la caja**, venga primero
+    /// en la cola el depósito o su corte; y al reabrir el mes vuelve a quedar
+    /// igual que se hizo.
+    func testElDepositoVuelveALaCajaYEntraAlReabrir() async throws {
+        for primero in ["deposito", "corte"] {
+            try await limpiar()
+            let ingreso = Movimiento(id: "qa-c14-m", tipo: .ingreso, categoria: "Diezmo", persona: nil, folio: "", metodo: "Efectivo",
+                                     monto: 120_00, hora: "", fecha: Date(), registradoPor: "", miembro: nil, categoriaCompleta: "Diezmo",
+                                     nota: nil, sinDepositar: true, comprobante: nil, auditoria: [])
+            let cheque: Movimiento = { var m = ingreso; m.id = "qa-c14-m2"; m.monto = 60_00; m.metodo = "Cheque"; return m }()
+            let deposito = DepositoBancario(id: "qa-c14-d", fecha: "2026-10-31", periodo: "2026-10", monto: 180_00, cuenta: "First Valley")
+            try await cola.write { db in
+                var c = CorteFila(id: "qa-c14-c")
+                c.titulo = "Corte"; c.segundaFirma = "Ana"
+                try c.insert(db)
+                for m in [ingreso, cheque] {
+                    try MovimientoFila(m, folioProvisional: false).insert(db)
+                    try CorteMovimientoFila(id: "qa-c14-cm-" + m.id, corteId: "qa-c14-c", movimientoId: m.id, actualizadoEn: nil, borrado: false).insert(db)
+                }
+                _ = try OfflineDepositosRepository.enganchar(deposito, corteId: "qa-c14-c", db)
+            }
+            let encolada = try await op(primero, primero == "corte" ? "qa-c14-c" : "qa-c14-d")
+            await MotorSincronizacion.compartido.recontarPendientes()
+            try await MotorSincronizacion.compartido.apartarPorMesCerrado(try XCTUnwrap(encolada), "2026-10")
+
+            let (c, d, leido) = try await cola.read { db in
+                (try CorteFila.fetchOne(db, key: "qa-c14-c"), try DepositoFila.fetchOne(db, key: "qa-c14-d"), try NoEntro.fetchOne(db, key: "qa-c14-d"))
+            }
+            let n = try XCTUnwrap(leido, primero)
+            XCTAssertEqual(c?.estado, CorteFila.abierto)
+            XCTAssertNil(c?.depositoId)
+            XCTAssertEqual(c?.segundaFirma, "Ana", "la firma se queda")
+            XCTAssertNil(d)
+            XCTAssertEqual(n.efectivo, 120_00)
+            XCTAssertTrue(n.sePuedeMover)
+            let quedaDeposito = try await op("deposito", "qa-c14-d"), quedaCorte = try await op("corte", "qa-c14-c")
+            XCTAssertNil(quedaDeposito)
+            XCTAssertNotNil(quedaCorte, "el corte sube, abierto")
+
+            try await n.entrar()
+            let (c2, d2, n2) = try await cola.read { db in
+                (try CorteFila.fetchOne(db, key: "qa-c14-c"), try DepositoFila.fetchOne(db, key: "qa-c14-d"), try NoEntro.fetchOne(db, key: "qa-c14-d"))
+            }
+            XCTAssertEqual(c2?.estado, CorteFila.depositado)
+            XCTAssertEqual(c2?.depositoId, "qa-c14-d")
+            XCTAssertEqual(d2?.monto, 180_00)
+            XCTAssertNil(n2)
+        }
+        try await limpiar()
+    }
+
+    /// Si mientras tanto se depositó otra vez, el que esperaba no lo repite.
+    func testNoSeDepositaDosVeces() async throws {
+        try await limpiar()
+        var c = CorteFila(id: "qa-c14-c")
+        c.estado = CorteFila.depositado; c.depositoId = "qa-c14-otro"
+        let d = DepositoFila(DepositoBancario(id: "qa-c14-d", fecha: "2026-10-31", periodo: "2026-10", monto: 180_00, cuenta: "First Valley"))
+        let n = NoEntro(id: "qa-c14-d", entidad: "deposito", operacion: "crear", fila: try NoEntro.json(d), antes: try NoEntro.json(c),
+                        periodo: "2026-10", sePuedeMover: true, creadoEn: 0)
+        let fila = c
+        try await cola.write { try fila.insert($0); try n.insert($0) }
+        try await n.entrar(con: Fechas.desdeISO("2026-11-01T16:00:00Z")!)
+        let (d2, n2) = try await cola.read { (try DepositoFila.fetchOne($0, key: "qa-c14-d"), try NoEntro.fetchOne($0, key: "qa-c14-d")) }
+        XCTAssertNil(d2); XCTAssertNil(n2)
+        try await limpiar()
+    }
+
+    /// Un traspaso nuevo sale de los fondos y vuelve con la fecha que se elija.
+    func testElTraspasoEsperaYEntraConOtraFecha() async throws {
+        try await limpiar()
+        let t = TraspasoFondoFila(TraspasoFondo(id: "qa-c14-t", fecha: Fechas.desdeISO("2026-10-30T16:00:00Z")!, de: nil, a: "x", monto: 150_00,
+                                                motivo: "Ayuda", registradoPor: "Ruth"))
+        try await cola.write { db in
+            try t.insert(db)
+            try OfflineMovimientosRepository.encolarOtra(db, entidad: "traspasoFondo", id: t.id, operacion: .crear)
+        }
+        let encolada = try await op("traspasoFondo", t.id)
+        try await MotorSincronizacion.compartido.apartarPorMesCerrado(try XCTUnwrap(encolada), "2026-10")
+        let (fuera, leido) = try await cola.read { (try TraspasoFondoFila.fetchOne($0, key: t.id), try NoEntro.fetchOne($0, key: t.id)) }
+        XCTAssertNil(fuera, "los fondos siguen como estaban")
+        let n = try XCTUnwrap(leido)
+        XCTAssertEqual(n.dia, "2026-10-30")
+        try await n.entrar(con: Fechas.desdeISO("2026-11-01T16:00:00Z")!)
+        let dentro = try await cola.read { try TraspasoFondoFila.fetchOne($0, key: t.id) }
+        XCTAssertEqual(dentro.map { FechasCierre.dia($0.fecha) }, "2026-11-01")
+        XCTAssertEqual(dentro?.monto, 150_00)
+        let otra = try await op("traspasoFondo", t.id)
+        XCTAssertEqual(otra?.operacion, "crear")
+        try await limpiar()
     }
 }

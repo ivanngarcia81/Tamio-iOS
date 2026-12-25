@@ -225,6 +225,7 @@ final class CierreDeMesUITests: XCTestCase {
         escribir(app.textFields["inicial-cheques"], "12450")
         escribir(app.textFields["inicial-visa"], "310")
         soltarCampo()
+        hay(t("El de octubre empieza el 1 de octubre", "October’s starts on October 1")); foto("C20b-corte")
         toca("anadirPrevia"); foto("C20b-elegir")
         app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "1042")).firstMatch.tap()
         app.buttons["accionHoja"].tap()
@@ -280,7 +281,8 @@ final class CierreDeMesUITests: XCTestCase {
         hay(t("Ya está en Tamio", "Already in Tamio")); foto("C22c-ya-esta")
         app.buttons[t("Cerrar", "Close")].firstMatch.tap()
         toca("cerrarSinConciliar")
-        hay(t("Sin conciliar con el banco", "Not reconciled with the bank")); foto("C22c-sin-conciliar")
+        hay(t("Sin conciliar con el banco", "Not reconciled with the bank")); foto("C22d-sin-conciliar")
+        hay(t("Esta cuenta no se compara con el banco", "This account isn’t compared with the bank"))
         toca("conciliarDeNuevo")
         hay(t("Historial incompleto", "Incomplete history"))
     }
@@ -380,6 +382,51 @@ final class CierreDeMesUITests: XCTestCase {
         for _ in 0..<12 where !libre(app.buttons["aviso-firmaCierre"].firstMatch) { baja(true) }
         toca("aviso-firmaCierre")
         hay(t("Falta la segunda firma", "Second signature missing")); foto("C17-a-firmar")
+    }
+
+    /// C14b, c y d: un depósito, un traspaso y un cambio.
+    func testMLoQueNoEntro() {
+        lanzar("fuera")
+        app.tabBars.buttons[t("Por revisar", "To review")].tap()
+        let avisos = app.buttons.matching(identifier: "aviso-noEntro")
+        hay(t("Depósito · 31 oct", "Deposit · Oct 31")); hay(t("Traspaso · 30 oct", "Transfer · Oct 30")); foto("C14-lista")
+        func abre(_ texto: String) {
+            let b = avisos.containing(NSPredicate(format: "label CONTAINS %@", texto)).firstMatch
+            hasta(b); b.tap()
+        }
+        abre(t("Depósito · ", "Deposit · "))
+        hay(t("El dinero sigue en caja, sin depositar.", "The money is still in the cash box")); hay(t("$180.00 en efectivo", "$180.00 in cash")); foto("C14b-deposito")
+        atras()
+        abre(t("Traspaso · ", "Transfer · "))
+        hay(t("Los dos fondos siguen como estaban.", "Both funds stay as they were.")); foto("C14c-traspaso")
+        toca("usarDiaAbierto"); hay(t("entró con fecha del 1 de noviembre", "went in dated November 1"))
+        abre(t("El cambio no entró", "The change didn’t go in"))
+        hay(t("Sigue como estaba", "Stays as it was")); foto("C14d-cambio")
+        XCTAssertFalse(app.buttons["usarDiaAbierto"].exists, "a un cambio no se le pone otra fecha")
+        toca("descartar"); foto("C14d-descartar")
+        app.buttons.matching(NSPredicate(format: "label == %@", t("Descartar el cambio", "Discard the change"))).allElementsBoundByIndex.last!.tap()
+        hay(t("Queda en el Registro", "It stays in the Log"))
+        XCTAssertEqual(avisos.count, 1, "queda el depósito")
+    }
+
+    /// C20c y d: dejar octubre y volver a elegir. El tesorero no puede.
+    func testNEmpezarPorOtro() {
+        for rol in ["tesorero", "administrador"] {
+            lanzar("primeravez", rol: rol)
+            entrar(t("Cierre de mes", "Month-end close"))
+            toca("empezarCierre"); toca("prepararMes")
+            hay(t("Octubre es el primer mes que cierras", "October is the first month you’re closing"))
+            foto("C20c-\(rol)")
+            guard rol == "administrador" else {
+                XCTAssertFalse(app.buttons["empezarPorOtro"].isEnabled)
+                hay(t("Solo el administrador puede empezar por otro mes", "Only the administrator can start with another month"))
+                app.terminate(); continue
+            }
+            toca("empezarPorOtro")
+            hay(t("No se borra ningún movimiento.", "No transactions are deleted.")); foto("C20d-confirmar")
+            app.buttons[t("Borrar y elegir otro mes", "Delete and pick another month")].firstMatch.tap()
+            hay(t("Cierra cada mes", "Close every month")); foto("C20d-otra-vez")
+        }
     }
 
     /// C15 desde Por revisar; y quien cerró no ve el aviso de firma.
@@ -527,7 +574,7 @@ final class CierreDeMesUITests: XCTestCase {
     func testP4Casos() {
         tableta("primeravez"); hay(t("Cierra cada mes", "Close every month")); foto("C20-ipad")
         toca("empezarCierre"); hay(t("Con cuánto empezó", "Starting balances")); foto("C20b-ipad")
-        toca("prepararMes"); hay(t("Toca cerrar", "Next to close")); foto("C20-ipad-ya")
+        toca("prepararMes"); hay(t("Faltan 4 cosas para cerrar", "4 things left before closing")); foto("C20-ipad-ya")
         app.terminate()
         tableta("sinbanco"); foto("C21-ipad")
         toca("pasoIglesia"); escribir(app.textFields["aMano"], "13999.25")
@@ -542,6 +589,18 @@ final class CierreDeMesUITests: XCTestCase {
         hay(t("Ruth Garza ya cerró octubre", "Ruth Garza already closed October")); foto("C23-ipad")
         app.buttons["verElCierre"].tap()
         hay(t("Falta la segunda firma", "Second signature missing"))
+    }
+
+    /// C14b y C20d en el iPad.
+    func testP6Nuevos() {
+        tableta("fuera", ("Por revisar", "To review"))
+        app.buttons.matching(identifier: "aviso-noEntro").element(boundBy: 2).tap()
+        hay(t("Lo que se quiso cambiar", "What was going to change")); foto("C14d-ipad")
+        app.terminate()
+        tableta("primeravez"); toca("empezarCierre"); toca("prepararMes")
+        toca("empezarPorOtro"); foto("C20d-ipad")
+        app.buttons[t("Borrar y elegir otro mes", "Delete and pick another month")].firstMatch.tap()
+        hay(t("Cierra cada mes", "Close every month")); foto("C20d-ipad-otra-vez")
     }
 
     /// C12, C16, C17 y C19 en sus pantallas.

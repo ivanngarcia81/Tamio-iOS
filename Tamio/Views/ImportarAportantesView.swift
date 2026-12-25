@@ -531,6 +531,8 @@ private struct HojaImportarIOS: View {
     private var seccionCerradas: some View {
         let f = filasCerradas
         if let ultimo = candado.ultimo, !f.isEmpty {
+            // Reabrir solo sirve si con ese mes basta (C13e).
+            let solo = f.allSatisfy { $0.periodo == ultimo }
             let mes = FechasCierre.mes(ultimo), n = f.count, otras = cuantos
             if moverCerradas {
                 Section {
@@ -545,14 +547,17 @@ private struct HojaImportarIOS: View {
                     LabeledContent { Text("\(otras)").monospacedDigit() } label: { Text(L.t("Entran", "Going in")) }
                     LabeledContent { Text("\(n)").monospacedDigit().foregroundStyle(Paleta.aviso) } label: {
                         Text(L.t("No entran", "Not going in"))
-                        Text(L.t("Tienen fecha de \(mes) o antes", "Dated \(FechasCierre.Mes(ultimo)) or earlier"))
+                        Text(solo ? L.t("Tienen fecha de \(mes)", "Dated \(FechasCierre.Mes(ultimo))")
+                                 : L.t("Tienen fecha de \(mes) o antes", "Dated \(FechasCierre.Mes(ultimo)) or earlier"))
                     }
                 }
                 Section {
-                    AvisoMesCerrado(periodo: f.allSatisfy { $0.periodo == ultimo } ? ultimo : "",
-                                    titulo: n == 1 ? L.t("1 fila es de un mes cerrado", "1 row is from a closed month")
+                    AvisoMesCerrado(periodo: solo ? ultimo : "",
+                                    titulo: solo ? (n == 1 ? L.t("1 fila es de \(mes), que está cerrado", "1 row is from \(FechasCierre.Mes(ultimo)), which is closed")
+                                                    : L.t("\(n) filas son de \(mes), que está cerrado", "\(n) rows are from \(FechasCierre.Mes(ultimo)), which is closed"))
+                                        : n == 1 ? L.t("1 fila es de un mes cerrado", "1 row is from a closed month")
                                                    : L.t("\(n) filas son de meses cerrados", "\(n) rows are from closed months"),
-                                    texto: Self.reparto(f.map(\.periodo)) + (otras == 0 ? "" : " " + (otras == 1
+                                    texto: (solo ? "" : Self.reparto(f.map(\.periodo)) + (otras == 0 ? "" : " ")) + (otras == 0 ? "" : (otras == 1
                                         ? L.t("La otra se puede importar.", "The other one can be imported.")
                                         : L.t("Las otras \(otras) se pueden importar.", "The other \(otras) can be imported."))),
                                     boton: n == 1 ? L.t("Ponerle el \(candado.diaAbiertoLegible)", "Date it \(candado.diaAbiertoLegible)")
@@ -565,7 +570,7 @@ private struct HojaImportarIOS: View {
                     ForEach(f.prefix(3)) { c in
                         HStack {
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("\(FechasCierre.corto(c.dia)) · \(c.titulo)")
+                                Text([FechasCierre.corto(c.dia), c.titulo].filter { !$0.isEmpty }.joined(separator: " · "))
                                 Text(c.detalle).font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer()

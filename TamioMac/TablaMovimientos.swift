@@ -51,6 +51,7 @@ struct TablaMovimientos: View {
     private static var anchoCompleto: CGFloat { (48 + 320 + 120 + 130 + 90 + 120 + 6 * 17 + 32) * Letra.escala }
 
     var body: some View {
+        @Bindable var estado = estado
         VStack(spacing: 14) {
             // C12: el mes que se mira, a la derecha del periodo.
             let mes = Fechas.clavePeriodo(estado.intervalo.start)
@@ -61,6 +62,11 @@ struct TablaMovimientos: View {
             }
             FranjaKPIMac(kpis: kpis)
                 .task(id: estado.recarga) { await fondos.cargar() }
+            if enCurso, !vm.recurrentes.isEmpty {
+                RecurrentesMac(vm: vm)
+                RotuloSeccionMac(estado.periodo == .mes ? FechasCierre.Mes(mes) : estado.tituloPeriodo)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4).padding(.bottom, -6)
+            }
             ViewThatFits(in: .horizontal) {
                 tabla(estrecha: false)
                     .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
@@ -86,6 +92,15 @@ struct TablaMovimientos: View {
             .opacity(0)
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
+            // ⌘E, por lo mismo: un movimiento o un recurrente, el elegido.
+            Button(L.t("Editar", "Edit")) {
+                if let m = seleccionUnica { estado.editando = m } else { estado.editandoSerie = serieElegida }
+            }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(!escribe || (seleccionUnica.map { candado.bloqueado($0.fecha) } ?? (serieElegida == nil)))
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
             // El ⌘R, por lo mismo que el ⌘D.
             Button(L.t("Aprobar", "Approve")) { aprobar(seleccionPendiente) }
                 .keyboardShortcut("r", modifiers: .command)
@@ -108,8 +123,18 @@ struct TablaMovimientos: View {
             Text(L.t("Se va del libro de la iglesia y de todos los aparatos. El Registro guarda quién lo hizo.",
                      "It leaves the church's books and every device. The Log keeps who did it."))
         }
-
+        // La ficha de la derecha es una sola: elegir abajo suelta lo de arriba.
+        .onChange(of: seleccion) { if !seleccion.isEmpty { estado.serieElegida = nil } }
+        .onChange(of: estado.serieElegida) { if estado.serieElegida != nil { seleccion = [] } }
+        .sheet(item: $estado.editando) { m in HojaEditarMovimientoMac(m: m, vm: vm) }
+        .sheet(item: $estado.editandoSerie) { r in HojaEditarSerieMac(r: r, vm: vm) }
+        .preguntaPararSerie($estado.parandoSerie, vm: vm)
     }
+
+    private var escribe: Bool { Permisos.vigentes(sesion).escribe }
+    private var serieElegida: MovimientoRecurrente? { vm.recurrentes.first { $0.id == estado.serieElegida } }
+    /// Los recurrentes hablan de «este mes»: en otro periodo no salen.
+    private var enCurso: Bool { estado.intervalo.contains(ModoRevision.hoy) }
 
     private func tabla(estrecha: Bool) -> some View {
         Table(filas, selection: $seleccion, sortOrder: $orden) {
@@ -167,7 +192,11 @@ struct TablaMovimientos: View {
 
             TableColumn(L.t("Estado", "Status"), value: \.ordenDeEstado) { m in
                 let e = EstadoFila(m)
-                PildoraMac(texto: e.texto, tono: e.tono)
+                if ComprobantesMac.compartido.subiendo[m.id] != nil {
+                    PildoraMac(texto: L.t("Subiendo…", "Uploading…"), tono: .neu)
+                } else {
+                    PildoraMac(texto: e.texto, tono: e.tono)
+                }
             }
             .anchoTamio(min: 104, ideal: estrecha ? 118 : 130, max: 180)
 
@@ -199,71 +228,83 @@ struct TablaMovimientos: View {
         // las dos cosas la que más se parece es no alternar.
         .tableStyle(.inset)
         .alternatingRowBackgrounds(.disabled)
-        // **El menú contextual del handoff, con lo que de verdad funciona.**
-        //
-        // El diseño lista ocho órdenes: Aprobar ⌘R, Marcar depositado ⇧⌘B,
-        // Devolver a la bandeja, Duplicar ⌘D, Copiar folio ⌘C, Eliminar… y
-        // dos más. Las que mueven dinero o estado de revisión todavía no están
-        // escritas; ponerlas apagadas o, peor, que no hagan nada, promete lo
-        // que no hay. Entran las tres de copiar —las que se usan para cuadrar
-        // contra el talonario sin soltar el teclado— y Duplicar, que no mueve
-        // nada: solo rellena la captura rápida, y guardar sigue siendo ⌘S.
+        // **El menú del botón derecho** (Mac 1): Editar, Duplicar, Adjuntar y
+        // Copiar; detrás, lo que mueve dinero de sitio o lo quita. Lo que no se
+        // puede hacer sale apagado y no escondido, con el porqué delante.
+        // "Marcar depositado" y "Devolver a la bandeja" no entran: el primero no
+        // existe en ninguna plataforma y el segundo no se sabe si es devolver al
+        // tesorero o volver a pendiente. Decidido por Iván el 23-sep.
         .contextMenu(forSelectionType: Movimiento.ID.self) { ids in
-            // **Aprobar ⌘R, solo si hay algo que aprobar.** Pasa por la misma
-            // bandeja que Por revisar —el asunto de visto bueno del
-            // movimiento—, así que aprueba igual, deja el mismo Deshacer y el
-            // contador de la barra lateral baja a la vez. "Marcar depositado"
-            // y "Devolver a la bandeja" no entran: el primero no existe en
-            // ninguna plataforma y el segundo no se sabe si es devolver al
-            // tesorero o volver a pendiente. Decidido por Iván el 23-sep.
-            let aprobables = filas.filter { ids.contains($0.id) && $0.estadoRevision == .pendiente }
-            if !aprobables.isEmpty {
-                Button(aprobables.count == 1
-                       ? L.t("Aprobar", "Approve")
-                       : L.t("Aprobar \(aprobables.count)", "Approve \(aprobables.count)")) {
-                    aprobar(aprobables)
-                }
+            let elegidas = filas.filter { ids.contains($0.id) }
+            if let m = elegidas.first { ordenes(m, elegidas) }
+        }
+    }
+
+    @ViewBuilder
+    private func ordenes(_ m: Movimiento, _ elegidas: [Movimiento]) -> some View {
+        let una = elegidas.count == 1
+        // C12b: el porqué delante.
+        let cerrado = elegidas.first { candado.bloqueado($0.fecha) }.map { CandadoDeMeses.periodo($0.fecha) }
+        if let p = cerrado {
+            let n = candado.nombre(p)
+            Text(candado.previo(p) ? L.t("\(n) está bloqueado. Va antes del primer cierre.", "\(n) is locked. It’s before the first close.")
+                 : L.t("\(n) está cerrado. Para cambiarlo, hay que reabrirlo.", "\(n) is closed. To change it, it has to be reopened."))
+        }
+        Button(L.t("Editar…", "Edit…")) { estado.editando = m }
+            .keyboardShortcut("e", modifiers: .command)
+            .disabled(!una || cerrado != nil || !escribe)
+        // Solo con UNA fila: la captura rápida es de un apunte. La copia nace
+        // hoy: con el original en un mes cerrado, se dice en cuál.
+        let hoy = FechasCierre.mes(CandadoDeMeses.periodo(ModoRevision.hoy))
+        Button(cerrado == nil ? L.t("Duplicar", "Duplicate") : L.t("Duplicar en \(hoy)", "Duplicate in \(hoy)")) { duplicar(m) }
+            .keyboardShortcut("d", modifiers: .command)
+            .disabled(!una || !escribe)
+        Button((m.comprobante ?? "").isEmpty ? L.t("Adjuntar comprobante…", "Attach receipt…") : L.t("Reemplazar comprobante…", "Replace receipt…")) {
+            ComprobantesMac.compartido.adjuntar(a: m, al: estado)
+        }
+        .disabled(!una || !escribe || ComprobantesMac.compartido.subiendo[m.id] != nil)
+        Menu(L.t("Copiar", "Copy")) {
+            Button(L.t("Folio", "Folio")) { copiar(m.folio) }
+            Button(L.t("Concepto", "Description")) {
+                copiar([Catalogos.etiquetaDeCategoria(m.categoria), quien(m)].filter { !$0.isEmpty }.joined(separator: " · "))
+            }
+            Button(L.t("Importe", "Amount")) { copiar(Money.fmt(m.monto)) }
+        }
+        .disabled(!una)
+        Divider()
+        // **Aprobar ⌘R, solo si hay algo que aprobar.** Pasa por la misma
+        // bandeja que Por revisar, así que aprueba igual y deja el mismo Deshacer.
+        let aprobables = elegidas.filter { $0.estadoRevision == .pendiente }
+        if !aprobables.isEmpty {
+            Button(aprobables.count == 1 ? L.t("Aprobar", "Approve") : L.t("Aprobar \(aprobables.count)", "Approve \(aprobables.count)")) { aprobar(aprobables) }
                 .keyboardShortcut("r", modifiers: .command)
-                Divider()
+        }
+        if fondos.hayFondos {
+            Menu(L.t("Cambiar de fondo", "Change fund")) {
+                Picker("", selection: Binding(get: { m.fondo ?? "" }, set: { cambiarFondo(m, $0) })) {
+                    Text(L.t("Fondo general", "General fund")).tag("")
+                    ForEach(fondos.activos + fondos.fondos.filter { !$0.activo && $0.id == m.fondo }) { Text($0.nombre).tag($0.id) }
+                }
+                .pickerStyle(.inline).labelsHidden()
             }
-            // C12b: el porqué delante, y lo que no se puede hacer, apagado.
-            let cerrado = filas.first { ids.contains($0.id) && candado.bloqueado($0.fecha) }.map { CandadoDeMeses.periodo($0.fecha) }
-            if let p = cerrado {
-                let n = candado.nombre(p)
-                Text(candado.previo(p) ? L.t("\(n) está bloqueado. Va antes del primer cierre.", "\(n) is locked. It’s before the first close.")
-                     : L.t("\(n) está cerrado. Para cambiarlo, hay que reabrirlo.", "\(n) is closed. To change it, it has to be reopened."))
-                Divider()
-            }
-            if let m = filas.first(where: { ids.contains($0.id) }) {
-                if ids.count == 1, (m.comprobante ?? "").isEmpty, Permisos.vigentes(sesion).escribe {
-                    Button(L.t("Adjuntar comprobante…", "Attach receipt…")) { ComprobanteMac.adjuntar(a: m, al: estado) }
-                }
-                // Solo con UNA fila: la captura rápida es de un apunte, y
-                // duplicar seis a la vez tendría que elegir cuál sin decirlo.
-                if ids.count == 1 {
-                    // La copia nace hoy: con el original en un mes cerrado, se dice en cuál.
-                    let hoy = FechasCierre.mes(CandadoDeMeses.periodo(Date()))
-                    Button(cerrado == nil ? L.t("Duplicar", "Duplicate") : L.t("Duplicar en \(hoy)", "Duplicate in \(hoy)")) { duplicar(m) }
-                        .keyboardShortcut("d", modifiers: .command)
-                    Divider()
-                }
-                Button(L.t("Copiar folio", "Copy folio")) { copiar(m.folio) }
-                Button(L.t("Copiar concepto", "Copy concept")) {
-                    copiar([Catalogos.etiquetaDeCategoria(m.categoria), quien(m)].filter { !$0.isEmpty }.joined(separator: " · "))
-                }
-                Button(L.t("Copiar importe", "Copy amount")) {
-                    copiar(Money.fmt(m.monto))
-                }
-                if puedeEliminar {
-                    Divider()
-                    // **Con puntos suspensivos porque pregunta.** La convención
-                    // del Mac, y aquí no es cortesía: borra dinero de un libro.
-                    Button(L.t("Eliminar…", "Delete…"), role: .destructive) {
-                        aEliminar = filas.filter { ids.contains($0.id) }
-                    }
-                    .disabled(cerrado != nil)
-                }
-            }
+            .disabled(!una || cerrado != nil || !escribe)
+        }
+        if puedeEliminar {
+            // Con puntos suspensivos porque pregunta: borra dinero de un libro.
+            Button(L.t("Eliminar…", "Delete…"), role: .destructive) { aEliminar = elegidas }
+                .disabled(cerrado != nil)
+        }
+    }
+
+    private func cambiarFondo(_ m: Movimiento, _ fondo: String) {
+        var n = m
+        n.fondo = fondo.isEmpty ? nil : fondo
+        guard n.fondo != m.fondo else { return }
+        Task {
+            await vm.actualizar(n)
+            estado.recargar()
+            await fondos.cargarSaldos()
+            await MotorSincronizacion.compartido.sincronizar()
         }
     }
 
@@ -384,8 +425,7 @@ struct TablaMovimientos: View {
     /// como siempre. La plantilla viaja por `EstadoVentana` porque la captura
     /// es otra escena y no hay otro sitio que vean las dos.
     private func duplicar(_ m: Movimiento) {
-        estado.plantillaCaptura = .init(tipo: m.tipo, categoria: m.categoria,
-                                        metodo: m.metodo, monto: m.monto)
+        estado.plantillaCaptura = .init(m)
         abrirVentana(id: CapturaRapida.idVentana)
     }
 
@@ -399,6 +439,243 @@ struct TablaMovimientos: View {
     private func quien(_ m: Movimiento) -> String {
         (m.esIngreso ? m.persona : m.pagadoA)?
             .trimmingCharacters(in: .whitespaces) ?? ""
+    }
+}
+
+// MARK: - Mac 1 y Mac 2 · Editar y los recurrentes
+
+extension EstadoVentana.PlantillaCaptura {
+    init(_ m: Movimiento) { self.init(tipo: m.tipo, categoria: m.categoria, metodo: m.metodo, monto: m.monto) }
+}
+
+/// «Editar» y «Duplicar» en la ficha.
+struct BotonesMovimientoMac: View {
+    let m: Movimiento
+    @State private var candado = CandadoDeMeses.compartido
+    @Environment(EstadoVentana.self) private var estado
+    @Environment(\.openWindow) private var abrirVentana
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    var body: some View {
+        let escribe = Permisos.vigentes(sesion).escribe
+        HStack(spacing: 8) {
+            BotonMac(L.t("Editar", "Edit"), "pencil", estilo: .suave, lleno: true, id: "editarMovimiento") { estado.editando = m }
+                .disabled(!escribe || candado.bloqueado(m.fecha))
+            BotonMac(L.t("Duplicar", "Duplicate"), estilo: .gris, lleno: true, id: "duplicarMovimiento") {
+                estado.plantillaCaptura = .init(m)
+                abrirVentana(id: CapturaRapida.idVentana)
+            }
+            .disabled(!escribe)
+        }
+    }
+}
+
+/// **Lo que se repite cada mes, encima de la tabla** (Mac 2). Todavía no cuenta
+/// en el total: quien no sepa que le vienen 850 al terminar el mes está mirando
+/// un saldo que no es el suyo.
+private struct RecurrentesMac: View {
+    let vm: MovimientosViewModel
+    @AppStorage("mac.recurrentesPlegados") private var plegados = false
+    @State private var candado = CandadoDeMeses.compartido
+    @Environment(EstadoVentana.self) private var estado
+
+    var body: some View {
+        @Bindable var estado = estado
+        let alto = max(estado.altoDeFila, Letra.pt(40))
+        VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation(.snappy) { plegados.toggle() } } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "chevron.down").font(.sistema(size: 11, weight: .semibold)).rotationEffect(.degrees(plegados ? -90 : 0))
+                    RotuloSeccionMac(vm.tipo == .ingreso ? L.t("Ingresos fijos recurrentes", "Recurring fixed income") : L.t("Gastos fijos recurrentes", "Recurring fixed expenses"))
+                    if plegados { Text("\(vm.recurrentes.count)").font(.sistema(size: 13)).foregroundStyle(.secondary).monospacedDigit() }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityIdentifier("plegarRecurrentes")
+            .accessibilityValue(plegados ? L.t("Plegado", "Collapsed") : L.t("Desplegado", "Expanded"))
+            if !plegados {
+                Table(vm.recurrentes, selection: $estado.serieElegida) {
+                    TableColumn(L.t("Concepto", "Concept")) { r in
+                        // El mes que falta va con el nombre y no en una columna
+                        // suya: con una más, el importe se salía de la tabla.
+                        HStack(spacing: 8) {
+                            CeldaPrincipalMac(glifo: GlifoMac(simbolo: "arrow.clockwise", tinta: tinta(r), relleno: tinta(r).opacity(0.14)), titulo: r.titularLegible)
+                            if let s = candado.saltados(de: r).last {
+                                PildoraMac(texto: L.t("Falta \(FechasCierre.mes(s.periodo))", "\(FechasCierre.Mes(s.periodo)) missing"), tono: .aviso).fixedSize()
+                            }
+                        }
+                        .frame(height: alto)
+                    }
+                    .anchoTamio(min: 150, ideal: 240)
+                    TableColumn(L.t("Día", "Day")) { r in Text(L.t("Día \(r.dia)", "Day \(r.dia)")).font(.sistema(size: 13)) }
+                        .anchoTamio(min: 54, ideal: 70, max: 90)
+                    TableColumn(L.t("Categoría", "Category")) { r in Text(Catalogos.etiquetaDeCategoria(r.categoria)).font(.sistema(size: 13)) }
+                        .anchoTamio(min: 80, ideal: 110, max: 170)
+                    TableColumn(L.t("Al mes", "Per month")) { r in
+                        Text(Money.firmado(r.monto, ingreso: r.tipo == .ingreso)).font(.sistema(size: 14, weight: .bold)).monospacedDigit()
+                            .foregroundStyle(Money.color(ingreso: r.tipo == .ingreso)).frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .anchoTamio(min: 96, ideal: 112, max: 180)
+                }
+                .tableStyle(.inset).alternatingRowBackgrounds(.disabled)
+                .contextMenu(forSelectionType: MovimientoRecurrente.ID.self) { ids in
+                    if let r = vm.recurrentes.first(where: { ids.contains($0.id) }) { OrdenesSerieMac(r: r) }
+                }
+                .tablaEnTarjetaMac()
+                // Con muchos se desplaza: la tabla del mes no puede quedarse sin sitio.
+                .frame(height: AltoTablaMac.para(filas: min(vm.recurrentes.count, 5), alto: alto))
+                Text(L.t("Aún no cuentan en el total de este mes. Se registran solos cuando el mes termina.",
+                         "Not counted in this month’s total yet. They’re recorded on their own when the month ends."))
+                    .font(.sistema(size: 11)).foregroundStyle(.secondary).lineLimit(2).padding(.horizontal, 14)
+            }
+        }
+        .onChange(of: plegados) { if plegados { estado.serieElegida = nil } }
+    }
+
+    private func tinta(_ r: MovimientoRecurrente) -> Color { Paleta.categoria(Catalogos.clave(deEtiqueta: r.categoria), nombre: r.categoria) }
+}
+
+/// Un `TituloMac` de una línea. **Sin `fixedSize`**: esto va suelto en la
+/// ventana y no en un `ScrollView`, y el alto mínimo de la ventana se mide con
+/// el ancho mínimo — el texto se partía letra a letra y la estiraba a 1.960 pt.
+private struct RotuloSeccionMac: View {
+    let t: String
+    init(_ t: String) { self.t = t }
+    var body: some View { Text(t).font(.sistema(size: 15, weight: .semibold)).lineLimit(1).accessibilityAddTraits(.isHeader) }
+}
+
+private struct OrdenesSerieMac: View {
+    let r: MovimientoRecurrente
+    @Environment(EstadoVentana.self) private var estado
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+    var body: some View {
+        Group {
+            Button(L.t("Editar…", "Edit…")) { estado.editandoSerie = r }.keyboardShortcut("e", modifiers: .command)
+            Button(L.t("Dejar de repetir…", "Stop repeating…")) { estado.parandoSerie = r }
+        }
+        .disabled(!Permisos.vigentes(sesion).escribe)
+    }
+}
+
+extension MovimientoRecurrente {
+    /// El concepto, o la categoría en el idioma de ahora y no su clave.
+    var titularLegible: String { (nota ?? "").trimmingCharacters(in: .whitespaces).isEmpty ? Catalogos.etiquetaDeCategoria(categoria) : nota! }
+
+    /// Lo que no se edita. En la ficha, además, el día y el fondo.
+    @MainActor func datosDeLaSerie(completos: Bool) -> [(String, String)] {
+        let fondos = FondosViewModel.compartido
+        var d: [(String, String)] = completos ? [(L.t("Día del mes", "Day of month"), "\(dia)")] : []
+        d.append((L.t("Categoría", "Category"), [Catalogos.etiquetaDeCategoria(categoria), subcategoria ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")))
+        if completos, fondos.hayFondos { d.append((L.t("Fondo", "Fund"), fondos.fondo(fondo)?.nombre ?? L.t("General", "General"))) }
+        d.append((L.t("Método", "Method"), Catalogos.etiquetaDeMetodo(metodo)))
+        if let pagadoA, !pagadoA.isEmpty { d.append((L.t("Pagado a", "Paid to"), pagadoA)) }
+        d.append((L.t("Se repite desde", "Repeating since"), Fechas.periodoLegible(mesInicio)))
+        d.append((L.t("Último mes registrado", "Last month recorded"), ultimoMesGenerado.map(Fechas.periodoLegible) ?? L.t("Ninguno todavía", "None yet")))
+        return d
+    }
+}
+
+/// La ficha de un recurrente: lo que es, el aviso del mes que le falta y lo que
+/// se puede hacer con él.
+struct FichaSerieMac: View {
+    let r: MovimientoRecurrente
+    @State private var candado = CandadoDeMeses.compartido
+    @State private var ocupado = false
+    @State private var fallo: String?
+    @Environment(EstadoVentana.self) private var estado
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+
+    var body: some View {
+        let escribe = Permisos.vigentes(sesion).escribe, esIngreso = r.tipo == .ingreso
+        VStack(alignment: .leading, spacing: 0) {
+            Text(esIngreso ? L.t("INGRESO FIJO RECURRENTE", "RECURRING FIXED INCOME") : L.t("GASTO FIJO RECURRENTE", "RECURRING FIXED EXPENSE"))
+                .font(.sistema(size: 11, weight: .bold)).kerning(0.55).foregroundStyle(.secondary)
+            Text(r.titularLegible).font(.sistema(size: 17, weight: .bold)).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+            Text(Money.firmado(r.monto, ingreso: esIngreso)).font(.sistema(size: 30, weight: .heavy)).kerning(-0.8).monospacedDigit()
+                .foregroundStyle(Money.color(ingreso: esIngreso)).padding(.top, 3)
+            Text(L.t("al mes", "per month")).font(.sistema(size: 13)).foregroundStyle(.secondary)
+            ForEach(candado.saltados(de: r)) { s in
+                let mes = FechasCierre.mes(s.periodo), Mes = FechasCierre.Mes(s.periodo)
+                AvisoMesCerradoMac(periodo: s.periodo,
+                                   titulo: L.t("\(r.titularLegible) de \(mes) no se registró", "\(Mes)’s \(r.titularLegible) wasn’t recorded"),
+                                   texto: L.t("\(Mes) se cerró antes de que Tamio la apuntara.", "\(Mes) was closed before Tamio recorded it."),
+                                   boton: L.t("Registrarla el \(candado.diaAbiertoLegible)", "Record it on \(candado.diaAbiertoLegible)"),
+                                   ocupado: ocupado || !escribe,
+                                   otra: (L.t("No registrarla en \(mes)", "Don’t record it in \(Mes)"), { resolver { try await MaterializadorRecurrentes.noRegistrar(s, de: r) } })) {
+                    guard let dia = candado.primerDiaAbierto else { return }
+                    resolver { try await MaterializadorRecurrentes.registrar(s, de: r, el: dia, autor: sesion?.perfil.firma) }
+                }
+                .padding(.top, 14)
+            }
+            if let fallo { Text(fallo).font(.sistema(size: 12)).foregroundStyle(Paleta.negativo).padding(.top, 8) }
+            HStack(spacing: 8) {
+                BotonMac(L.t("Editar", "Edit"), "pencil", estilo: .suave, lleno: true, id: "editarSerie") { estado.editandoSerie = r }
+                BotonMac(L.t("Dejar de repetir", "Stop repeating"), estilo: .gris, lleno: true, id: "pararSerie") { estado.parandoSerie = r }
+            }
+            .disabled(!escribe).padding(.top, 14)
+            VStack(spacing: 0) {
+                let datos = r.datosDeLaSerie(completos: true)
+                ForEach(Array(datos.enumerated()), id: \.offset) { i, d in
+                    FilaDatoMac(d.0, d.1).padding(.horizontal, 14)
+                    if i < datos.count - 1 { Divider().padding(.horizontal, 14) }
+                }
+            }
+            .tarjetaMac(14).padding(.top, 14)
+        }
+    }
+
+    private func resolver(_ que: @escaping () async throws -> Void) {
+        ocupado = true
+        fallo = nil
+        Task {
+            defer { ocupado = false }
+            do {
+                try await que()
+                estado.recargar()
+                await MotorSincronizacion.compartido.sincronizar()
+            } catch { fallo = error.localizedDescription }
+        }
+    }
+}
+
+struct FilaDatoMac: View {
+    let rotulo: String
+    let valor: String
+    init(_ rotulo: String, _ valor: String) { self.rotulo = rotulo; self.valor = valor }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(rotulo).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+            Text(valor).fontWeight(.semibold).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .font(.sistema(size: 13)).padding(.vertical, 8).accessibilityElement(children: .combine)
+    }
+}
+
+extension CandadoDeMeses {
+    /// Los meses que se cerraron sin este recurrente, el último al final.
+    func saltados(de r: MovimientoRecurrente) -> [MesSaltado] {
+        saltados.filter { $0.recurrenteId == r.id && bloqueado(periodo: $0.periodo) }.sorted { $0.periodo < $1.periodo }
+    }
+}
+
+extension View {
+    /// **Parar no es borrar**: lo dice la pregunta, y por eso pregunta.
+    func preguntaPararSerie(_ serie: Binding<MovimientoRecurrente?>, vm: MovimientosViewModel, despues: @escaping () -> Void = {}) -> some View {
+        confirmationDialog(serie.wrappedValue.map { L.t("¿Dejar de repetir \($0.titularLegible)?", "Stop repeating \($0.titularLegible)?") } ?? "",
+                           isPresented: Binding(get: { serie.wrappedValue != nil }, set: { if !$0 { serie.wrappedValue = nil } }),
+                           titleVisibility: .visible, presenting: serie.wrappedValue) { r in
+            Button(L.t("Dejar de repetir", "Stop repeating"), role: .destructive) {
+                Task {
+                    await vm.pararSerie(r)
+                    despues()
+                    await MotorSincronizacion.compartido.sincronizar()
+                }
+            }
+            Button(L.t("Cancelar", "Cancel"), role: .cancel) {}
+        } message: { _ in
+            Text(L.t("Dejará de registrarse en los meses siguientes. Lo ya registrado se conserva.",
+                     "It will stop being recorded in the months ahead. What’s already recorded stays."))
+        }
     }
 }
 

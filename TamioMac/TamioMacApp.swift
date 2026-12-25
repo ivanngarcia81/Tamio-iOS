@@ -242,6 +242,10 @@ struct TamioMacApp: App {
                     // un campo en Configuración la subía ENTERA, vaciando en el
                     // servidor lo que la iglesia ya tenía—.
                     await ConfiguracionIglesiaViewModel.compartido.recargar()
+                    // Los recurrentes, DESPUÉS de bajar y como en iOS: faltaba, y
+                    // en una iglesia que solo usa el Mac la renta no se
+                    // registraba nunca.
+                    await Self.recurrentesAlDia(estado)
                     // La tienda: compras pendientes de avisar y renovaciones (`SuscripcionApple`).
                     SuscripcionApple.compartido.empezar()
                     await CategoriasViewModel.compartido.cargar()
@@ -269,6 +273,9 @@ struct TamioMacApp: App {
                         // Lo mismo que hace iOS al volver al frente: un permiso
                         // o un pastor cambiado desde otro aparato se nota aquí.
                         await ConfiguracionIglesiaViewModel.compartido.recargar()
+                        // La ventana del Mac pasa días abierta: el mes puede
+                        // terminar sin que nadie vuelva a arrancar la app.
+                        await Self.recurrentesAlDia(estado)
                         estado.recargar()
                     }
                 }
@@ -298,6 +305,20 @@ struct TamioMacApp: App {
                     }
                 }
         }
+    }
+
+    /// De una en una: al arrancar, la app también «vuelve al frente», y dos
+    /// pasadas a la vez pedirían dos folios para la misma renta.
+    @MainActor private static var registrandoRecurrentes = false
+    @MainActor private static func recurrentesAlDia(_ estado: EstadoVentana) async {
+        guard !registrandoRecurrentes else { return }
+        registrandoRecurrentes = true
+        defer { registrandoRecurrentes = false }
+        // Lo cerrado, leído ya: en un mes cerrado no se registra solo.
+        CandadoDeMeses.compartido.recordar()
+        guard await MaterializadorRecurrentes.alDia().generados > 0 else { return }
+        estado.recargar()
+        await MotorSincronizacion.compartido.sincronizar()
     }
 
     /// Los cursores de la bajada, juntos. Solo se mueven cuando baja algo del

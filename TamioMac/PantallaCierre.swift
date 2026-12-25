@@ -332,7 +332,7 @@ struct MesDeCierreMac: View {
                 if let e = vm.error { Text(e).font(.sistema(size: 13)).foregroundStyle(.secondary) } else { ProgressView() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .task { await vm.empezar(periodo) }
+            .task { await vm.entrar(periodo) }
         }
     }
 }
@@ -449,6 +449,7 @@ private struct PrimeraVezMac: View {
     private func empezar(_ p: String) async {
         empezando = true
         defer { empezando = false }
+        vm.elegir(p)
         if vm.faltaInicio(p) { estado.cierre.pila = [.inicio(p)] } else {
             await vm.empezar(p)
             await vm.cargar()
@@ -466,6 +467,8 @@ private struct InicioCuentasMac: View {
     @State private var vm = CierreViewModel.compartido
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
     @State private var saldos: [String: Centavos] = [:]
+    /// Tarjeta → el corte del estado de cuenta anterior.
+    @State private var cortes: [String: Date] = [:]
     @State private var candidatas: [ResumenCierre.Partida] = []
     @State private var previas: [String] = []
     @State private var listo = false
@@ -490,8 +493,19 @@ private struct InicioCuentasMac: View {
                 if listo {
                     ForEach(cuentas) { c in
                         let s = c.esTarjeta ? -1 : 1
-                        CampoSaldoMac(titulo: c.esTarjeta ? L.t("\(c.rotuloCorto): lo que se debía", "\(c.rotuloCorto): what was owed") : c.rotuloCorto,
+                        let saldo = CampoSaldoMac(titulo: c.esTarjeta ? L.t("\(c.rotuloCorto): se debía", "\(c.rotuloCorto): owed") : c.rotuloCorto,
                                       valor: saldos[c.id].map { $0 * s }, id: "inicial-\(c.id)") { saldos[c.id] = $0.map { $0 * s } }
+                        if c.esTarjeta {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(alignment: .top, spacing: 10) {
+                                    saldo
+                                    EtiquetaCampoMac(L.t("Fecha de corte", "Statement date")) {
+                                        CampoDiaMac(dia: corte(c.id), titulo: L.t("Fecha de corte", "Statement date"), entre: vm.mesAnterior(periodo))
+                                    }
+                                }
+                                PieMac(TextosCierre.corteAnterior(periodo, desde: empieza(c.id))).padding(.horizontal, -14)
+                            }
+                        } else { saldo }
                     }
                     pendientes(mes)
                 }
@@ -505,12 +519,24 @@ private struct InicioCuentasMac: View {
         }
         .task {
             guard !listo else { return }
-            for c in uid.flatMap(vm.resumen)?.cuentas ?? [] { saldos[c.cuenta] = c.saldoInicial }
+            for c in cuentas where c.esTarjeta { cortes[c.id] = FechasCierre.fecha(FechasCierre.finDeMes(FechasCierre.mover(periodo, -1))) }
+            for c in uid.flatMap(vm.resumen)?.cuentas ?? [] {
+                saldos[c.cuenta] = c.saldoInicial
+                if c.esTarjeta { cortes[c.cuenta] = FechasCierre.fecha(FechasCierre.diaAnterior(c.desde)) }
+            }
             candidatas = await vm.candidatas(periodo)
             if let uid { previas = await vm.previas(uid) }
             listo = true
         }
         .sheet(isPresented: $anadiendo) { HojaPreviasMac(periodo: periodo, candidatas: candidatas, elegidas: previas) { previas = $0 } }
+    }
+
+    /// El estado nuevo empieza al día siguiente del corte de antes.
+    private func empieza(_ id: String) -> String {
+        cortes[id].map { FechasCierre.diaSiguiente(FechasCierre.texto($0)) } ?? periodo + "-01"
+    }
+    private func corte(_ id: String) -> Binding<Date> {
+        Binding(get: { cortes[id] ?? FechasCierre.fecha(periodo) }, set: { cortes[id] = $0 })
     }
 
     private func pendientes(_ mes: String) -> some View {
@@ -543,7 +569,9 @@ private struct InicioCuentasMac: View {
         try? await Task.sleep(nanoseconds: 100_000_000)
         guard let uid = await vm.empezar(periodo) else { fallo = vm.error; return }
         do {
-            try await vm.guardar(uid, .inicio(saldos: saldos, previas: previas))
+            // Las de cheques empiezan el día 1, y por eso no preguntan.
+            let desde = Dictionary(cuentas.map { ($0.id, empieza($0.id)) }) { a, _ in a }
+            try await vm.guardar(uid, .inicio(saldos: saldos, desde: desde, previas: previas))
             alTerminar()
         } catch { fallo = error.localizedDescription; vm.avisarDelCierreAjeno() }
     }
@@ -629,6 +657,9 @@ private struct PrepararMesMac: View {
     @Environment(EstadoVentana.self) private var estado
     @State private var vm = CierreViewModel.compartido
     @State private var contando = false
+    @State private var cambiandoDeMes = false
+    @State private var borrando = false
+    @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
 
     var body: some View {
         let c = vm.cierre(uid), pasos = vm.pasos(uid)
@@ -649,6 +680,7 @@ private struct PrepararMesMac: View {
                 if let q = c?.devueltoPor, let nota = c?.devueltoNota, !nota.isEmpty {
                     AvisoMac(titulo: L.t("Nota de \(q)", "Note from \(q)"), detalle: nota, simbolo: "arrow.uturn.backward")
                 }
+                if let c, vm.esElPrimero(c) { elPrimero(c) }
                 TarjetaCierreMac {
                     ForEach(pasos) { p in
                         if p.id != pasos.first?.id { Divider() }
@@ -664,6 +696,33 @@ private struct PrepararMesMac: View {
         .task { await vm.calcular(uid) }
         .onReceive(NotificationCenter.default.publisher(for: BancoRepository.cambio)) { _ in Task { await vm.calcular(uid) } }
         .sheet(isPresented: $contando) { HojaEfectivoMac(uid: uid) }
+    }
+
+    /// C20c: hasta cerrar el primero se puede empezar por otro. Solo quien
+    /// administra: borra lo que escribió cualquiera.
+    private func elPrimero(_ c: CierreFila) -> some View {
+        let mes = FechasCierre.mes(c.periodo), admin = Permisos.vigentes(sesion).administraPermisos
+        return TarjetaCierreMac {
+            VStack(alignment: .leading, spacing: 10) {
+                CuerpoFilaMac(placa: PlacaMac("flag", .secondary), titulo: TextosCierre.elPrimero(c.periodo), detalle: TextosCierre.sePuedeCambiar(admin)) { EmptyView() }
+                BotonMac(L.t("Empezar por otro mes", "Start with another month"), estilo: .gris, lleno: true, id: "empezarPorOtro") { cambiandoDeMes = true }
+                    .disabled(!admin || borrando || !vm.conConexion)
+            }
+            .padding(.vertical, 10)
+        }
+        .alert(TextosCierre.porOtroTitulo, isPresented: $cambiandoDeMes) {
+            Button(TextosCierre.porOtroSi, role: .destructive) { Task { await porOtro(c.uid) } }
+            Button(L.t("Seguir con \(mes)", "Stay with \(FechasCierre.Mes(c.periodo))"), role: .cancel) {}
+        } message: { Text(TextosCierre.porOtro(c.periodo)) }
+    }
+
+    private func porOtro(_ uid: String) async {
+        borrando = true
+        defer { borrando = false }
+        do {
+            try await vm.empezarPorOtro(uid)
+            estado.cierre.pila = []; estado.cierre.mes = nil; estado.cierre.preparados = []
+        } catch { vm.error = error.localizedDescription }
     }
 
     @ViewBuilder
@@ -822,6 +881,7 @@ private struct ConciliarCuentaMac: View {
         let espera = espera(c) != nil
         franja(c)
         campos(c)
+        if c.sinConciliar { PieMac(TextosCierre.saldoAMano) }
         if escribiendo {
             PieMac(siguiente == nil ? L.t("Tabulador pasa al campo siguiente. Intro guarda el saldo.", "Tab moves to the next field. Return saves the balance.")
                    : L.t("Tabulador pasa al campo siguiente. Intro guarda el saldo y va a la cuenta siguiente.",
@@ -907,9 +967,7 @@ private struct ConciliarCuentaMac: View {
     private func guardarCorte(_ d: Date) async {
         let dia = FechasCierre.texto(d)
         guard editable, let c, dia != c.hasta else { return }
-        // El primer estado de cuenta empieza donde acabó el de antes; los
-        // demás salen del cierre anterior.
-        await guardar(.corte(cuenta: cuenta, dia, desde: c.encadenada ? nil : FechasCierre.inicio(corte: dia)))
+        await guardar(.corte(cuenta: cuenta, dia))
         if let c = self.c { lineas = await vm.lineas(c) }
     }
     private func guardar(_ cambio: CambioCierre) async {
@@ -926,7 +984,7 @@ private struct ConciliarCuentaMac: View {
     @ViewBuilder
     private func franja(_ c: ResumenCierre.Cuenta) -> some View {
         if c.sinConciliar {
-            FranjaMac(.neu, "building.columns", L.t("Sin conciliar con el banco", "Not reconciled with the bank"), nil)
+            FranjaMac(.neu, "wifi.slash", L.t("Sin conciliar con el banco", "Not reconciled with the bank"), TextosCierre.sinConciliar(c))
         } else if let e = espera(c) {
             FranjaMac(.neu, c.trayendo ? "clock" : "exclamationmark.circle", e.titulo(periodo),
                       L.t("La diferencia sale cuando estén todas", "The difference appears once they’re all here"))
@@ -955,14 +1013,22 @@ private struct ConciliarCuentaMac: View {
     /// La cuenta se cierra con el saldo escrito a mano (C22c). Se puede volver
     /// atrás mientras el mes siga abierto.
     private func sinConciliar(_ c: ResumenCierre.Cuenta) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            PieMac(TextosCierre.saldoAMano)
-            if editable {
-                BotonMac(L.t("Conciliar con el banco", "Reconcile with the bank"), estilo: .suave, lleno: true, id: "conciliarDeNuevo") {
-                    Task { await guardar(.sinConciliar(cuenta: cuenta, false)) }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "wifi.slash").font(.sistema(size: 14, weight: .medium)).foregroundStyle(.secondary).frame(width: Letra.pt(20)).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L.t("Esta cuenta no se compara con el banco", "This account isn’t compared with the bank")).font(.sistema(size: 13, weight: .semibold))
+                    Text(TextosCierre.noSeCompara(FechasCierre.mes(periodo), FechasCierre.Mes(periodo))).font(.sistema(size: 12)).foregroundStyle(.secondary)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
+            .accessibilityElement(children: .combine)
+            BotonMac(L.t("Conciliar esta cuenta", "Reconcile this account"), estilo: .suave, lleno: true, id: "conciliarDeNuevo") {
+                Task { await guardar(.sinConciliar(cuenta: cuenta, false)) }
+            }
+            .disabled(!editable)
         }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading).tarjetaMac(16)
     }
 
     private func campos(_ c: ResumenCierre.Cuenta) -> some View {
@@ -2787,6 +2853,8 @@ struct HojaCierreMac<C: View, B: View>: View {
     let apagado: Bool
     let conIntro: Bool
     let cancelar: Bool
+    /// ⌘S guarda: en las hojas donde se escribe, no en las que firman.
+    var guardaConS = false
     let accion: () async throws -> Void
     let botones: B
     let contenido: C
@@ -2796,7 +2864,8 @@ struct HojaCierreMac<C: View, B: View>: View {
     @State private var alto: CGFloat = 200
 
     init(titulo: String, ancho: CGFloat, boton: String, simbolo: String? = nil, estilo: BotonMac.Estilo = .lleno, apagado: Bool = false,
-         conIntro: Bool = false, cancelar: Bool = false, accion: @escaping () async throws -> Void, @ViewBuilder botones: () -> B, @ViewBuilder contenido: () -> C) {
+         conIntro: Bool = false, cancelar: Bool = false, guardaConS: Bool = false, accion: @escaping () async throws -> Void, @ViewBuilder botones: () -> B, @ViewBuilder contenido: () -> C) {
+        self.guardaConS = guardaConS
         self.titulo = titulo; self.ancho = ancho; self.boton = boton; self.simbolo = simbolo; self.estilo = estilo; self.apagado = apagado
         self.conIntro = conIntro; self.cancelar = cancelar; self.accion = accion; self.botones = botones(); self.contenido = contenido()
     }
@@ -2824,9 +2893,10 @@ struct HojaCierreMac<C: View, B: View>: View {
             .padding(.horizontal, -14)
             if let fallo { AvisoMac(titulo: fallo, simbolo: "exclamationmark.triangle") }
             HStack(spacing: 8) {
+                if guardaConS { botones }
                 Spacer(minLength: 0)
                 if cancelar { BotonMac(L.t("Cancelar", "Cancel"), estilo: .gris, id: "cancelarHoja") { cerrar() } }
-                botones
+                if !guardaConS { botones }
                 principal
             }
         }
@@ -2841,7 +2911,7 @@ struct HojaCierreMac<C: View, B: View>: View {
     @ViewBuilder
     private var principal: some View {
         let b = BotonMac(boton, simbolo, estilo: estilo, id: "accionHoja") { Task { await hacer() } }.disabled(apagado)
-        if conIntro { b.keyboardShortcut(.defaultAction) } else { b }
+        if conIntro { b.keyboardShortcut(.defaultAction) } else if guardaConS { b.keyboardShortcut("s", modifiers: .command) } else { b }
     }
 
     private func hacer() async {
@@ -2852,8 +2922,8 @@ struct HojaCierreMac<C: View, B: View>: View {
 }
 extension HojaCierreMac where B == EmptyView {
     init(titulo: String, ancho: CGFloat, boton: String, simbolo: String? = nil, estilo: BotonMac.Estilo = .lleno, apagado: Bool = false,
-         conIntro: Bool = false, cancelar: Bool = false, accion: @escaping () async throws -> Void, @ViewBuilder contenido: () -> C) {
-        self.init(titulo: titulo, ancho: ancho, boton: boton, simbolo: simbolo, estilo: estilo, apagado: apagado, conIntro: conIntro, cancelar: cancelar,
+         conIntro: Bool = false, cancelar: Bool = false, guardaConS: Bool = false, accion: @escaping () async throws -> Void, @ViewBuilder contenido: () -> C) {
+        self.init(titulo: titulo, ancho: ancho, boton: boton, simbolo: simbolo, estilo: estilo, apagado: apagado, conIntro: conIntro, cancelar: cancelar, guardaConS: guardaConS,
                   accion: accion, botones: { EmptyView() }, contenido: contenido)
     }
 }
@@ -2970,6 +3040,8 @@ struct AvisoMesCerradoMac: View {
     /// «Usar el 1 de noviembre»; vacío si con otra fecha no se arregla (C14).
     let boton: String?
     var ocupado = false
+    /// La salida de más, debajo de «Reabrir»: «No registrarla en octubre».
+    var otra: (titulo: String, hacer: () -> Void)?
     let usar: () -> Void
     @State private var candado = CandadoDeMeses.compartido
     @State private var vm = CierreViewModel.compartido
@@ -3001,6 +3073,7 @@ struct AvisoMesCerradoMac: View {
                         .font(.sistema(size: 11)).foregroundStyle(.secondary).padding(.horizontal, 2)
                 }
             }
+            if let otra { sobreAviso(BotonMac(otra.titulo, estilo: .gris, lleno: true, id: "otraSalida", accion: otra.hacer).disabled(ocupado)) }
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background(Paleta.avisoFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -3052,54 +3125,123 @@ struct LineaDelMesMac: View {
     }
 }
 
-/// **El comprobante se añade aunque el mes esté cerrado**: no cambia ninguna
-/// cifra firmada. El Mac no tenía dónde, y el cierre manda aquí los gastos a los
-/// que les falta.
-@MainActor
-enum ComprobanteMac {
-    static func adjuntar(a m: Movimiento, al estado: EstadoVentana) {
+/// **El comprobante (Mac 3): PDF o foto, también en un mes cerrado**, porque no
+/// cambia ninguna cifra firmada. Lo que sube vive aquí y no en la ficha: se
+/// puede ir a otra pantalla mientras tanto y se guarda solo al terminar.
+@MainActor @Observable
+final class ComprobantesMac {
+    static let compartido = ComprobantesMac()
+    /// Movimiento → nombre del archivo que está subiendo.
+    private(set) var subiendo: [String: String] = [:]
+    /// Ruta → nombre original. En el servidor el archivo lleva un nombre
+    /// inventado, así que el de verdad solo se sabe en esta sesión.
+    private var nombres: [String: String] = [:]
+
+    static func elegir() -> URL? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.pdf, .image]
         panel.allowsMultipleSelection = false
         panel.prompt = L.t("Adjuntar", "Attach")
         panel.message = L.t("Elige la foto o el PDF del comprobante", "Choose the photo or PDF of the receipt")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    func adjuntar(a m: Movimiento, al estado: EstadoVentana) {
+        if SoloLectura.activo { SoloLectura.avisar(); return }
+        guard subiendo[m.id] == nil, let url = Self.elegir() else { return }
+        subiendo[m.id] = url.lastPathComponent
         Task {
+            defer { subiendo[m.id] = nil }
             do {
-                var n = m
-                n.comprobante = try await almacenComprobantes().subir(url)
+                let ruta = try await subir(url)
+                // Se relee: mientras subía, alguien pudo cambiar el importe.
+                guard var n = try await repositorioMovimientos().porId(m.id) else { return }
+                n.comprobante = ruta
                 try await repositorioMovimientos().actualizar(n)
                 estado.recargar()
                 await MotorSincronizacion.compartido.sincronizar()
-            } catch {
-                let a = NSAlert()
-                a.messageText = L.t("No se pudo subir el comprobante", "Couldn’t upload the receipt")
-                a.informativeText = error.localizedDescription
-                a.runModal()
-            }
+            } catch { Self.avisar(L.t("No se pudo subir el comprobante", "Couldn’t upload the receipt"), error) }
         }
+    }
+
+    func subir(_ url: URL) async throws -> String {
+        let ruta = try await almacenComprobantes().subir(url)
+        nombres[ruta] = url.lastPathComponent
+        return ruta
+    }
+
+    static func ver(_ ruta: String) async {
+        do { NSWorkspace.shared.open(try await almacenComprobantes().urlFirmada(ruta)) }
+        catch { avisar(L.t("No se pudo abrir el comprobante", "Couldn’t open the receipt"), error) }
+    }
+
+    /// El nombre del archivo, o qué es cuando el del servidor no dice nada.
+    func nombre(_ ruta: String) -> String {
+        if let n = nombres[ruta] { return n }
+        let archivo = (ruta as NSString).lastPathComponent as NSString
+        guard UUID(uuidString: archivo.deletingPathExtension) != nil else { return archivo as String }
+        return archivo.pathExtension == "pdf" ? L.t("Documento PDF", "PDF document") : L.t("Foto", "Photo")
+    }
+
+    private static func avisar(_ titulo: String, _ error: Error) {
+        let a = NSAlert()
+        a.messageText = titulo
+        a.informativeText = error.localizedDescription
+        a.runModal()
     }
 }
 
-/// «Comprobante» en el inspector de un gasto: solo cuando falta.
+/// «Comprobante» en el inspector. En un gasto sale siempre; en un ingreso, solo
+/// si lo tiene: nadie espera el recibo de un diezmo.
 struct ComprobanteInspectorMac: View {
     let m: Movimiento
-    @State private var candado = CandadoDeMeses.compartido
+    @State private var archivos = ComprobantesMac.compartido
     @Environment(EstadoVentana.self) private var estado
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
+
+    private var ruta: String? { (m.comprobante ?? "").isEmpty ? nil : m.comprobante }
+
     var body: some View {
-        if m.tipo == .gasto, (m.comprobante ?? "").isEmpty {
+        let sube = archivos.subiendo[m.id], escribe = Permisos.vigentes(sesion).escribe
+        if m.tipo == .gasto || ruta != nil || sube != nil {
             VStack(alignment: .leading, spacing: 8) {
-                Text(candado.bloqueado(m.fecha) ? L.t("Falta. Se puede añadir aunque el mes esté cerrado.", "Missing. You can add it even though the month is closed.")
-                     : L.t("Falta el comprobante.", "The receipt is missing."))
-                    .font(.sistema(size: 13)).fixedSize(horizontal: false, vertical: true)
-                BotonMac(L.t("Adjuntar comprobante…", "Attach receipt…"), "paperclip", estilo: .suave, lleno: true, id: "adjuntarComprobante") {
-                    ComprobanteMac.adjuntar(a: m, al: estado)
+                Text(L.t("COMPROBANTE", "RECEIPT")).font(.sistema(size: 11, weight: .bold)).kerning(0.55).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    if let sube {
+                        archivo(sube, L.t("Subiendo…", "Uploading…"))
+                        ProgressView().progressViewStyle(.linear).tint(Paleta.brand).accessibilityLabel(L.t("Subiendo el comprobante", "Uploading the receipt"))
+                        Text(L.t("Puedes seguir trabajando. Se guarda solo al terminar.", "You can keep working. It saves on its own when it’s done."))
+                            .font(.sistema(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    } else if let ruta {
+                        archivo(archivos.nombre(ruta), L.t("Comprobante adjunto", "Receipt attached"))
+                        HStack(spacing: 8) {
+                            BotonMac(L.t("Ver", "View"), estilo: .gris, lleno: true, id: "verComprobante") { Task { await ComprobantesMac.ver(ruta) } }
+                            BotonMac(L.t("Reemplazar", "Replace"), estilo: .gris, lleno: true, id: "reemplazarComprobante") { archivos.adjuntar(a: m, al: estado) }
+                                .disabled(!escribe)
+                        }
+                    } else {
+                        Text(L.t("Falta. Puede ser un PDF o una foto.", "Missing. It can be a PDF or a photo."))
+                            .font(.sistema(size: 13)).fixedSize(horizontal: false, vertical: true)
+                        BotonMac(L.t("Adjuntar comprobante", "Attach receipt"), "paperclip", estilo: .suave, lleno: true, id: "adjuntarComprobante") {
+                            archivos.adjuntar(a: m, al: estado)
+                        }
+                        .disabled(!escribe)
+                    }
                 }
-                .disabled(!Permisos.vigentes(sesion).escribe)
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).tarjetaMac(14)
             }
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading).tarjetaMac(14)
         }
+    }
+
+    private func archivo(_ nombre: String, _ detalle: String) -> some View {
+        HStack(spacing: 10) {
+            PlacaMac("paperclip", .secondary)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(nombre).font(.sistema(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                Text(detalle).font(.sistema(size: 12)).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -3142,13 +3284,13 @@ struct TarjetaAvisosCierreMac: View {
     }
 
     private func fila(_ a: Revision, _ si: Bool) -> some View {
-        let noEntro = a.tipo == .noEntro
-        return CuerpoFilaMac(placa: PlacaMac(a.tipo.simboloDelCierre, Paleta.aviso, sobreVerde: si),
+        let noEntro = a.tipo == .noEntro, signo = a.ficha?.conSigno == true
+        return CuerpoFilaMac(placa: PlacaMac(a.ficha?.simbolo ?? a.tipo.simboloDelCierre, Paleta.aviso, sobreVerde: si),
                              titulo: noEntro ? a.notaPie ?? a.concepto : a.concepto, detalle: a.detalleLista) {
             VStack(alignment: .trailing, spacing: 1) {
                 if let c = a.cifra {
-                    Text(noEntro ? Money.firmado(abs(c), ingreso: c > 0) : Money.fmt(c)).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
-                        .foregroundStyle(noEntro ? Money.color(ingreso: c > 0) : .primary)
+                    Text(signo ? Money.firmado(abs(c), ingreso: c > 0) : Money.fmt(c)).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(signo ? Money.color(ingreso: c > 0) : .primary)
                 }
                 MarcaMac(a.noEntro?.sePuedeMover == false ? L.t("Ver", "View") : a.tipo.etiquetaCorta, "exclamationmark.circle", Paleta.aviso)
             }
@@ -3173,35 +3315,33 @@ struct FichaNoEntroMac: View {
     @Environment(SesionSupabase.self) private var sesion: SesionSupabase?
 
     var body: some View {
-        if let n = asunto.noEntro, let m = n.movimiento {
-            let mes = FechasCierre.mes(n.periodo)
+        if let n = asunto.noEntro, let f = asunto.ficha {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(asunto.concepto).font(.sistema(size: 15, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                    Text(dia(m.fecha)).font(.sistema(size: 13)).foregroundStyle(.secondary)
-                    Text(Money.firmado(m.monto, ingreso: m.esIngreso)).font(.sistema(size: 30, weight: .heavy)).kerning(-0.8).monospacedDigit()
-                        .foregroundStyle(Money.color(ingreso: m.esIngreso)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(f.nombre).font(.sistema(size: 15, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                    Text(f.debajo).font(.sistema(size: 13)).foregroundStyle(.secondary)
+                    Text(f.conSigno ? Money.firmado(abs(f.cifra), ingreso: f.cifra > 0) : Money.fmt(f.cifra))
+                        .font(.sistema(size: 30, weight: .heavy)).kerning(-0.8).monospacedDigit()
+                        .foregroundStyle(f.conSigno ? Money.color(ingreso: f.cifra > 0) : .primary).lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .accessibilityElement(children: .combine)
                 AvisoMesCerradoMac(periodo: n.periodo,
-                                   titulo: L.t("No entró: \(mes) ya estaba cerrado", "Didn’t go in: \(mes) was already closed"),
-                                   texto: n.quePaso(m),
+                                   titulo: f.titulo, texto: f.texto,
                                    boton: n.sePuedeMover ? L.t("Usar el \(candado.diaAbiertoLegible)", "Use \(candado.diaAbiertoLegible)") : nil,
                                    ocupado: ocupado || !Permisos.vigentes(sesion).escribe) { resolver(.usarDiaAbierto) }
-                TituloMac(L.t("Datos", "Details"))
+                TituloMac(f.tituloDatos)
                 TarjetaCierreMac {
-                    ForEach(Array(n.datos(m).enumerated()), id: \.offset) { i, d in
+                    ForEach(Array(f.datos.enumerated()), id: \.offset) { i, d in
                         if i > 0 { Divider() }
-                        CifraMac(d.0, nil, d.1)
+                        CifraMac(d.rotulo, d.detalle, d.valor, fuerte: d.fuerte)
                     }
                 }
-                BotonMac(L.t("Descartar", "Discard"), estilo: .gris, id: "descartar") { preguntando = true }
+                BotonMac(f.descartar, estilo: .gris, id: "descartar") { preguntando = true }
                     .disabled(ocupado || !Permisos.vigentes(sesion).escribe)
-                    .confirmationDialog(L.t("¿Descartar «\(asunto.concepto)»?", "Discard “\(asunto.concepto)”?"), isPresented: $preguntando, titleVisibility: .visible) {
-                        Button(L.t("Descartar", "Discard"), role: .destructive) { resolver(.descartar) }
+                    .confirmationDialog(L.t("¿Descartar «\(f.nombre)»?", "Discard “\(f.nombre)”?"), isPresented: $preguntando, titleVisibility: .visible) {
+                        Button(f.descartar, role: .destructive) { resolver(.descartar) }
                     } message: {
-                        Text(n.esAlta ? L.t("No contará en ningún mes. Queda apuntado en el Registro.", "It won’t count in any month. It stays noted in the Log.")
-                             : L.t("El movimiento se queda como está en \(mes).", "The transaction stays as it is."))
+                        Text(f.alDescartar)
                     }
             }
             // Entró solo porque alguien reabrió el mes, desde aquí o desde otro aparato.
@@ -3209,11 +3349,6 @@ struct FichaNoEntroMac: View {
                 if !quedan.contains(where: { $0.id == n.id }) { Task { await vm.cargar(); estado.recargar() } }
             }
         }
-    }
-
-    private func dia(_ d: Date) -> String {
-        let t = Fechas.formateadorIglesia(L.t("EEE d MMM yyyy", "EEE, MMM d, yyyy")).string(from: d).replacingOccurrences(of: ".", with: "")
-        return t.prefix(1).uppercased() + t.dropFirst()
     }
 
     private func resolver(_ k: AccionKind) {
@@ -3350,6 +3485,8 @@ struct SeccionCerradasMac: View {
     var body: some View {
         let f = filas.sorted { $0.dia > $1.dia }, n = f.count
         if let ultimo = candado.ultimo, n > 0 {
+            // Reabrir solo sirve si con ese mes basta (C13e).
+            let solo = f.allSatisfy { $0.periodo == ultimo }
             let mes = FechasCierre.mes(ultimo)
             if mover {
                 VStack(alignment: .leading, spacing: 8) {
@@ -3367,13 +3504,16 @@ struct SeccionCerradasMac: View {
                     TarjetaCierreMac {
                         CifraMac(L.t("Entran", "Going in"), nil, cuenta(otras), color: Paleta.brand)
                         Divider()
-                        CifraMac(L.t("No entran", "Not going in"), L.t("Tienen fecha de \(mes) o antes", "Dated \(FechasCierre.Mes(ultimo)) or earlier"),
+                        CifraMac(L.t("No entran", "Not going in"), solo ? L.t("Tienen fecha de \(mes)", "Dated \(FechasCierre.Mes(ultimo))")
+                                 : L.t("Tienen fecha de \(mes) o antes", "Dated \(FechasCierre.Mes(ultimo)) or earlier"),
                                  cuenta(n), color: Paleta.aviso)
                     }
-                    AvisoMesCerradoMac(periodo: f.allSatisfy { $0.periodo == ultimo } ? ultimo : "",
-                                       titulo: n == 1 ? L.t("1 fila es de un mes cerrado", "1 row is from a closed month")
+                    AvisoMesCerradoMac(periodo: solo ? ultimo : "",
+                                       titulo: solo ? (n == 1 ? L.t("1 fila es de \(mes), que está cerrado", "1 row is from \(FechasCierre.Mes(ultimo)), which is closed")
+                                                    : L.t("\(n) filas son de \(mes), que está cerrado", "\(n) rows are from \(FechasCierre.Mes(ultimo)), which is closed"))
+                                        : n == 1 ? L.t("1 fila es de un mes cerrado", "1 row is from a closed month")
                                                       : L.t("\(n) filas son de meses cerrados", "\(n) rows are from closed months"),
-                                       texto: Self.reparto(f.map(\.periodo)) + (otras == 0 ? "" : " " + (otras == 1
+                                       texto: (solo ? "" : Self.reparto(f.map(\.periodo)) + (otras == 0 ? "" : " ")) + (otras == 0 ? "" : (otras == 1
                                            ? L.t("La otra se puede importar.", "The other one can be imported.")
                                            : L.t("Las otras \(otras) se pueden importar.", "The other \(otras) can be imported."))),
                                        boton: n == 1 ? L.t("Ponerle el \(candado.diaAbiertoLegible)", "Date it \(candado.diaAbiertoLegible)")
@@ -3383,7 +3523,7 @@ struct SeccionCerradasMac: View {
                             if c.id != f.first?.id { Divider() }
                             HStack {
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Text("\(FechasCierre.corto(c.dia)) · \(c.titulo)").font(.sistema(size: 13))
+                                    Text([FechasCierre.corto(c.dia), c.titulo].filter { !$0.isEmpty }.joined(separator: " · ")).font(.sistema(size: 13))
                                     Text(c.detalle).font(.sistema(size: 11)).foregroundStyle(.secondary)
                                 }
                                 Spacer()

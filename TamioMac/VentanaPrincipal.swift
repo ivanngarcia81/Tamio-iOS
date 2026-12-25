@@ -323,9 +323,9 @@ struct VentanaPrincipal: View {
     private var ficha: FichaInspector {
         switch estado.seccion {
         case .ingresos:
-            return unico(selIngresos, en: ingresos).map(FichaInspector.movimiento) ?? .nada
+            return serie(en: ingresos) ?? unico(selIngresos, en: ingresos).map(FichaInspector.movimiento) ?? .nada
         case .gastos:
-            return unico(selGastos, en: gastos).map(FichaInspector.movimiento) ?? .nada
+            return serie(en: gastos) ?? unico(selGastos, en: gastos).map(FichaInspector.movimiento) ?? .nada
         case .registro:
             guard selRegistro.count == 1, let id = selRegistro.first,
                   let a = registro.todos.first(where: { $0.id == id }) else { return .nada }
@@ -813,6 +813,10 @@ struct VentanaPrincipal: View {
                     }
                 },
             ] : []))
+    }
+
+    private func serie(en vm: MovimientosViewModel) -> FichaInspector? {
+        estado.serieElegida.flatMap { id in vm.recurrentes.first { $0.id == id } }.map(FichaInspector.serie)
     }
 
     private func unico(_ sel: Set<Movimiento.ID>, en vm: MovimientosViewModel) -> Movimiento? {

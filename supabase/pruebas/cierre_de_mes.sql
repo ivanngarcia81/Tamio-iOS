@@ -578,6 +578,58 @@ select pg_temp.deshaz('L07 cerrar otra vez después de reabrir es otro suceso',
   $$select r.tipo || ' ' || (r.datos::jsonb ->> 'total') from public.registro r where r.church_id = (select id from _ch)
      and r.datos::jsonb ->> 'periodo' = '2026-11' and r.datos::jsonb ->> 'version' = '2'$$, 'mesVueltoACerrar 1417425');
 
+-- ─── N · Empezar por otro mes (C20c y d) ────────────────────────────────────
+-- Todavía no hay nada cerrado: octubre se está preparando, con su efectivo, una
+-- cuenta escrita y una línea «Del papel» con su gasto.
+create function pg_temp.primera_vez() returns void language sql as $$
+  delete from public.cierre_cuentas where church_id = (select id from _ch);
+  delete from public.cierres where church_id = (select id from _ch);
+  insert into public.cierres (uid, church_id, periodo, version, efectivo_contado, efectivo_contado_en)
+  select pg_temp.k('2026-10'), id, '2026-10', 1, 18000, now() from _ch;
+  insert into public.cierre_cuentas (uid, church_id, cierre_uid, cuenta_uid, saldo_inicial, saldo_final)
+  select pg_temp.k('2026-10') || ':probe-ci-chk', id, pg_temp.k('2026-10'), 'probe-ci-chk', 1000, 2000 from _ch;
+  update public.banco_movimientos set deleted = true, emparejado_tipo = null, emparejado_uid = null
+   where church_id = (select id from _ch) and origen = 'papel';
+  insert into public.transactions (uid, church_id, tipo, categoria, fecha, monto, metodo_pago, estado, comprobante_path)
+  select 'probe-ci-n-luz', id, 'gasto', 'varios', '2026-10-20T16:00:00Z', 105630, 'Transfer', 'aprobado', 'x' from _ch;
+  insert into public.banco_movimientos (uid, church_id, cuenta_uid, fecha, monto, nombre, origen, emparejado_tipo, emparejado_uid, emparejado_por)
+  select 'probe-ci-otro', id, 'probe-ci-chk', '2026-10-20', -105630, 'x', 'papel', 'movimiento', 'probe-ci-n-luz', 'T' from _ch $$;
+create function pg_temp.por_otro(p_rol text, p_uid text) returns text language sql as $$
+  select pg_temp.como(p_rol, format('select coalesce(public.empezar_por_otro_mes(%L)::text, '''') || ''ok''', p_uid)) $$;
+create function pg_temp.nuevo(p_mes text, p_v int) returns text language sql as $$
+  select pg_temp.como('tesorero', format('insert into public.cierres (uid, church_id, periodo, version) values (%L, %L, %L, %s)',
+    pg_temp.k(p_mes, p_v), (select id from _ch), p_mes, p_v)) $$;
+create function pg_temp.queda() returns text language sql as $$
+  select (select count(*) from public.cierres where church_id = (select id from _ch)) || ' '
+      || (select count(*) from public.cierre_cuentas where church_id = (select id from _ch)) || ' '
+      || (select deleted::text || coalesce(emparejado_uid, '') from public.banco_movimientos where uid = 'probe-ci-otro') || ' '
+      || (select deleted::text from public.transactions where uid = 'probe-ci-n-luz') $$;
+select pg_temp.deshaz('N01 el tesorero no', 'select pg_temp.primera_vez()',
+  $$select pg_temp.por_otro('tesorero', pg_temp.k('2026-10')) || ' ' || pg_temp.queda()$$, '42501 1 1 falseprobe-ci-n-luz false');
+select pg_temp.deshaz('N02 el administrador sí: se va lo escrito y el gasto se queda', 'select pg_temp.primera_vez()',
+  $$select pg_temp.por_otro('administrador', pg_temp.k('2026-10')) || ' ' || pg_temp.queda()$$, 'ok 0 0 true false');
+select pg_temp.deshaz('N03 se puede empezar por septiembre, o por octubre otra vez y en blanco',
+  $$select pg_temp.primera_vez(); select pg_temp.por_otro('administrador', pg_temp.k('2026-10'));
+    select set_config('probe.nuevos', pg_temp.nuevo('2026-09', 1) || ' ' || pg_temp.nuevo('2026-10', 1), true)$$,
+  $$select current_setting('probe.nuevos') || ' '
+        || (select (efectivo_contado is null)::text from public.cierres where uid = pg_temp.k('2026-10'))$$, 'ok ok true');
+select pg_temp.deshaz('N04 con un mes cerrado, no',
+  $$select pg_temp.primera_vez(); insert into public.cierres (uid, church_id, periodo, version, estado) select pg_temp.k('2026-09'), id, '2026-09', 1, 'cerrado' from _ch$$,
+  $$select pg_temp.por_otro('administrador', pg_temp.k('2026-10'))$$, '55000');
+select pg_temp.deshaz('N05 a la espera de la segunda firma, tampoco',
+  $$select pg_temp.primera_vez(); update public.cierres set estado = 'por_firmar' where uid = pg_temp.k('2026-10')$$,
+  $$select pg_temp.por_otro('administrador', pg_temp.k('2026-10'))$$, '42501');
+-- Octubre se cerró, se reabrió y se deja por otro: la versión 1 se guarda, y si
+-- luego se vuelve a octubre toca la 2.
+select pg_temp.deshaz('N06 si se había reabierto, la versión guardada no se toca y se vuelve por la 2',
+  $$select pg_temp.primera_vez(); update public.cierres set estado = 'reabierto' where uid = pg_temp.k('2026-10');
+    insert into public.cierres (uid, church_id, periodo, version) select pg_temp.k('2026-10', 2), id, '2026-10', 2 from _ch;
+    select pg_temp.por_otro('administrador', pg_temp.k('2026-10', 2))$$,
+  $$select (select string_agg(version || estado, ',') from public.cierres where church_id = (select id from _ch))
+        || ' ' || pg_temp.nuevo('2026-10', 3) || ' ' || pg_temp.nuevo('2026-10', 2)$$, '1reabierto 42501 ok');
+select pg_temp.deshaz('N07 y una versión 2 sin una 1 reabierta sigue sin pasar', 'select pg_temp.primera_vez()',
+  $$select pg_temp.nuevo('2026-10', 2) || ' ' || pg_temp.nuevo('2026-09', 2)$$, '42501 42501');
+
 select orden, caso, resultado, esperado,
        case when resultado = esperado then 'ok' else '### REVISAR' end as veredicto
 from _res order by orden;

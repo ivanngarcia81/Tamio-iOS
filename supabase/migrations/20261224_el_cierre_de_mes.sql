@@ -533,8 +533,11 @@ begin
     raise exception 'Falta el cierre de esa cuenta' using errcode = '23503';
   end if;
   if v_estado is null then
-    -- Una versión nueva la crea `reabrir_cierre`; la app solo empieza la 1.
-    if new.version <> 1 then
+    -- Una versión nueva la crea `reabrir_cierre`; la app solo empieza la 1, o la
+    -- que sigue a una reabierta que se dejó por otro mes (C20d).
+    if new.version <> 1 and not exists (
+         select 1 from public.cierres k where k.church_id = new.church_id and to_jsonb(new) ->> 'periodo' = k.periodo
+           and k.version = new.version - 1 and k.estado = 'reabierto' and not k.deleted) then
       raise exception 'Una versión nueva nace al reabrir el mes' using errcode = '42501';
     end if;
     return new;
@@ -1188,6 +1191,35 @@ begin
 end
 $fn$;
 
+-- **Empezar por otro mes** (C20d). Mientras no haya ninguno cerrado, el que se
+-- eligió primero se puede cambiar. Se va lo escrito —los saldos, las fechas de
+-- corte, el efectivo contado y las líneas «Del papel»— y se quedan todos los
+-- movimientos, también los que se apuntaron con esas líneas.
+create or replace function public.empezar_por_otro_mes(p_uid text)
+returns void language plpgsql security definer set search_path = '' as $fn$
+declare
+  c public.cierres := public.cierre_mio(p_uid, true);
+begin
+  perform pg_advisory_xact_lock(hashtextextended('cierre:' || c.church_id::text, 0));
+  c := public.cierre_mio(p_uid, true);
+  if c.estado <> 'preparando' then
+    raise exception 'Mes cerrado: hay que reabrirlo para cambiarlo · Month closed: reopen it to make changes'
+      using errcode = '42501', detail = 'mes_cerrado:' || c.periodo;
+  end if;
+  if public.cerrado_hasta(c.church_id) is not null then
+    raise exception 'Ya hay un mes cerrado antes: el siguiente es este · An earlier month is already closed: this one is next'
+      using errcode = '55000', detail = 'cierre_orden';
+  end if;
+  update public.banco_movimientos
+     set deleted = true, emparejado_tipo = null, emparejado_uid = null, emparejado_por = null
+   where church_id = c.church_id and origen = 'papel' and not deleted;
+  -- De verdad y no con lápida: el mismo mes puede volver a empezarse, con el
+  -- mismo uid y en blanco. Las dos tablas no se guardan en ningún aparato.
+  delete from public.cierre_cuentas where cierre_uid = c.uid;
+  delete from public.cierres where uid = c.uid;
+end
+$fn$;
+
 -- Para la secretaria, que no lee `cierres`: en Reportes solo ve si el mes está
 -- cerrado, sin saldos ni notas.
 create or replace function public.meses_cerrados()
@@ -1651,12 +1683,13 @@ revoke all on function
   public.banco_juntar_papel(uuid), public.banco_emparejar(uuid),
   public.cierre_cambios(public.cierres), public.cierres_con_cambios(), public.anotar_cambios(text, text),
   public.cierre_ver(text), public.cerrar_mes(text, text), public.firmar_cierre(text),
-  public.devolver_cierre(text, text), public.reabrir_cierre(text, text), public.meses_cerrados()
+  public.devolver_cierre(text, text), public.reabrir_cierre(text, text), public.meses_cerrados(),
+  public.empezar_por_otro_mes(text)
 from public, anon, authenticated;
 
 grant execute on function
   public.cierre_ver(text), public.cerrar_mes(text, text), public.firmar_cierre(text),
-  public.devolver_cierre(text, text), public.reabrir_cierre(text, text), public.meses_cerrados(),
+  public.devolver_cierre(text, text), public.reabrir_cierre(text, text), public.meses_cerrados(), public.empezar_por_otro_mes(text),
   public.apuntar_del_papel(text, text, date, bigint, text, text, text), public.quitar_del_papel(text),
   public.cierres_con_cambios(), public.anotar_cambios(text, text)
 to authenticated;

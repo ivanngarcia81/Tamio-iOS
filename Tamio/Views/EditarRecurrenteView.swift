@@ -66,7 +66,10 @@ struct EditarRecurrenteView: View {
                                         texto: L.t("\(FechasCierre.Mes(s.periodo)) se cerró antes de que Tamio la apuntara.",
                                                    "\(FechasCierre.Mes(s.periodo)) was closed before Tamio recorded it."),
                                         boton: L.t("Registrarla el \(candado.diaAbiertoLegible)", "Record it on \(candado.diaAbiertoLegible)"),
-                                        ocupado: registrando) { Task { await registrar(s) } }
+                                        ocupado: registrando,
+                                        otra: (L.t("No registrarla en \(mes)", "Don’t record it in \(mes)"), { Task { await noRegistrar(s) } })) {
+                            Task { await registrar(s) }
+                        }
                     }
                     .filaSuelta()
                 }
@@ -87,8 +90,8 @@ struct EditarRecurrenteView: View {
                 } footer: {
                     // El día 31 no se salta los meses cortos: cae en el último.
                     // Decirlo aquí evita que alguien elija el 28 "por si acaso".
-                    Text(L.t("Solo afecta a los meses que se generen de aquí en adelante. En los meses más cortos se registra el último día.",
-                             "Only affects months generated from now on. In shorter months it lands on the last day."))
+                    Text(L.t("Solo afecta a los meses que se registren de aquí en adelante. En los meses más cortos se registra el último día.",
+                             "Only affects months recorded from now on. In shorter months it lands on the last day."))
                 }
 
                 Section {
@@ -158,6 +161,15 @@ struct EditarRecurrenteView: View {
         defer { registrando = false }
         do {
             try await MaterializadorRecurrentes.registrar(s, de: recurrente, el: dia, autor: sesion?.perfil.firma)
+            await MotorSincronizacion.compartido.sincronizar()
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func noRegistrar(_ s: MesSaltado) async {
+        registrando = true
+        defer { registrando = false }
+        do {
+            try await MaterializadorRecurrentes.noRegistrar(s, de: recurrente)
             await MotorSincronizacion.compartido.sincronizar()
         } catch { self.error = error.localizedDescription }
     }

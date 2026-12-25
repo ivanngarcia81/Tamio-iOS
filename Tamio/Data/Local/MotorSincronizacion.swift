@@ -391,22 +391,45 @@ final class MotorSincronizacion {
     }
 
     /// **El mes se cerró antes de que esto subiera** (C14). Reintentarlo no lo
-    /// arregla: lo decide una persona. Un movimiento sale de la lista —aquí lo
-    /// contaba y en el servidor no— y espera en Por revisar; si ya estaba en el
-    /// servidor, vuelve a verse como está allí. Lo demás (un corte, un traspaso)
-    /// se queda en la cola diciendo por qué, y entra solo si se reabre el mes.
-    private func apartarPorMesCerrado(_ op: OperacionPendiente, _ periodo: String) async throws {
-        guard op.entidad == "movimiento" else {
-            let mes = FechasCierre.Mes(periodo)
-            let motivo = L.t("\(mes) ya está cerrado. Usa una fecha de un mes abierto o pide que lo reabran.",
-                             "\(mes) is already closed. Use a date in an open month or ask to have it reopened.")
-            try await cola.write { db in
-                try db.execute(sql: "update outbox set intentos = ?, ultimoError = ? where id = ?",
-                               arguments: [Self.maxIntentos, motivo, op.id])
+    /// arregla: lo decide una persona. Deja de contar aquí —en el servidor no
+    /// está— y espera en Por revisar; un cambio en algo que ya estaba vuelve a
+    /// verse como está allí. Lo que no es de esos tres (la cuenta de un corte ya
+    /// depositado) se queda en la cola diciendo por qué, y entra si se reabre.
+    func apartarPorMesCerrado(_ op: OperacionPendiente, _ periodo: String) async throws {
+        switch op.entidad {
+        case "movimiento": try await apartarMovimiento(op, periodo)
+        case "traspasoFondo": try await apartarTraspaso(op, periodo)
+        case "deposito" where op.operacion == OperacionPendiente.Operacion.crear.rawValue:
+            try await apartarDeposito(op.registroId, periodo)
+        case "corte":
+            // El corte se marcó depositado con su depósito: si ese aún no subió,
+            // los dos esperan juntos, y el corte sube después, abierto.
+            let deposito = try await cola.read { db -> String? in
+                guard let d = try CorteFila.fetchOne(db, key: op.registroId)?.depositoId else { return nil }
+                return try Self.alta(db, "deposito", d) == nil ? nil : d
             }
-            return
+            if let deposito { try await apartarDeposito(deposito, periodo) } else { try await dejarEnCola(op, periodo) }
+        default: try await dejarEnCola(op, periodo)
         }
-        let alta = op.operacion == OperacionPendiente.Operacion.crear.rawValue
+    }
+
+    private static func alta(_ db: Database, _ entidad: String, _ id: String) throws -> OperacionPendiente? {
+        try OperacionPendiente.filter(Column("entidad") == entidad && Column("registroId") == id
+                                      && Column("operacion") == OperacionPendiente.Operacion.crear.rawValue).fetchOne(db)
+    }
+
+    private func dejarEnCola(_ op: OperacionPendiente, _ periodo: String) async throws {
+        let mes = FechasCierre.Mes(periodo)
+        let motivo = L.t("\(mes) ya está cerrado. Usa una fecha de un mes abierto o pide que lo reabran.",
+                         "\(mes) is already closed. Use a date in an open month or ask to have it reopened.")
+        try await cola.write { db in
+            try db.execute(sql: "update outbox set intentos = ?, ultimoError = ? where id = ?",
+                           arguments: [Self.maxIntentos, motivo, op.id])
+        }
+    }
+
+    private func apartarMovimiento(_ op: OperacionPendiente, _ periodo: String) async throws {
+        let alta = op.operacion == OperacionPendiente.Operacion.crear.rawValue, autor = autorActual
         // Sin saber cómo está en el servidor no se puede deshacer aquí: la
         // operación sigue en la cola y se prueba en la vuelta siguiente.
         let remota = alta ? nil : try await filaRemota(op.registroId)
@@ -415,10 +438,11 @@ final class MotorSincronizacion {
                 _ = try OperacionPendiente.deleteOne(db, key: op.id)
                 return
             }
-            let json = String(decoding: try JSONEncoder().encode(fila), as: UTF8.self)
-            let abierto = remota.map { CandadoDeMeses.periodo(Date(timeIntervalSince1970: $0.fecha)) > periodo } ?? alta
-            try NoEntro(id: fila.id, operacion: op.operacion, fila: json, periodo: periodo,
-                        sePuedeMover: abierto && !fila.borrado, creadoEn: op.creadoEn).save(db)
+            // Si en el servidor ya no está, no queda nada que cambiar.
+            if alta || remota != nil {
+                try NoEntro(id: fila.id, operacion: op.operacion, fila: NoEntro.json(fila), antes: remota.map(NoEntro.json), autor: autor,
+                            periodo: periodo, sePuedeMover: alta && !fila.borrado, creadoEn: op.creadoEn).save(db)
+            }
             if alta {
                 // Con él se va de su corte: allí tampoco puede contar.
                 try db.execute(sql: "delete from outbox where entidad = 'corteMovimiento' and registroId in (select id from corteMovimiento where movimientoId = ?)",
@@ -429,6 +453,56 @@ final class MotorSincronizacion {
                 try remota.save(db)
             } else {
                 try fila.delete(db)
+            }
+            _ = try OperacionPendiente.deleteOne(db, key: op.id)
+        }
+    }
+
+    /// **El dinero vuelve a la caja**: el corte se queda abierto, como si nadie
+    /// hubiera ido al banco, y conserva sus movimientos y su segunda firma.
+    private func apartarDeposito(_ id: String, _ periodo: String) async throws {
+        let autor = autorActual
+        try await cola.write { db in
+            guard let op = try Self.alta(db, "deposito", id) else { return }
+            guard let d = try DepositoFila.fetchOne(db, key: id) else {
+                _ = try OperacionPendiente.deleteOne(db, key: op.id)
+                return
+            }
+            var corte = try CorteFila.filter(Column("depositoId") == id && Column("borrado") == false).fetchOne(db)
+            let dentro = try MovimientoFila.fetchAll(db, sql: """
+                select m.* from movimiento m join corteMovimiento c on c.movimientoId = m.id
+                where c.corteId = ? and c.borrado = 0 and m.borrado = 0
+                """, arguments: [corte?.id ?? ""])
+            corte?.estado = CorteFila.abierto
+            corte?.depositoId = nil
+            corte?.descripcion = ""
+            let efectivo = dentro.isEmpty ? d.monto : dentro.filter { Catalogos.clave(deMetodo: $0.metodo) == .efectivo }
+                .reduce(0) { $0 + ($1.tipo == "gasto" ? -$1.monto : $1.monto) }
+            try NoEntro(id: id, entidad: NoEntro.Clase.deposito.rawValue, operacion: op.operacion, fila: NoEntro.json(d),
+                        antes: corte.map(NoEntro.json), efectivo: min(max(efectivo, 0), d.monto), autor: autor, periodo: periodo,
+                        sePuedeMover: corte != nil, creadoEn: op.creadoEn).save(db)
+            if let corte {
+                try corte.update(db)
+                // Lo pudo subir ya otra vuelta como depositado, o llevar otros cambios.
+                try OfflineMovimientosRepository.encolarOtra(db, entidad: "corte", id: corte.id, operacion: .actualizar)
+            }
+            try d.delete(db)
+            _ = try OperacionPendiente.deleteOne(db, key: op.id)
+        }
+    }
+
+    private func apartarTraspaso(_ op: OperacionPendiente, _ periodo: String) async throws {
+        let alta = op.operacion == OperacionPendiente.Operacion.crear.rawValue, autor = autorActual
+        let filas: [TraspasoFondoLeido] = alta ? [] : try await supabase.from("traspasos_fondo").select()
+            .eq("church_id", value: churchIdActivo).eq("uid", value: op.registroId).limit(1).execute().value
+        let remota = filas.first.flatMap { $0.deleted == true ? nil : $0.local }
+        try await cola.write { db in
+            if let fila = try TraspasoFondoFila.fetchOne(db, key: op.registroId) {
+                if alta || remota != nil {
+                    try NoEntro(id: fila.id, entidad: op.entidad, operacion: op.operacion, fila: NoEntro.json(fila), antes: remota.map(NoEntro.json),
+                                autor: autor, periodo: periodo, sePuedeMover: alta && !fila.borrado, creadoEn: op.creadoEn).save(db)
+                }
+                if let remota { try remota.save(db) } else { try fila.delete(db) }
             }
             _ = try OperacionPendiente.deleteOne(db, key: op.id)
         }
@@ -3447,6 +3521,15 @@ final class MotorSincronizacion {
             case createdAt       = "created_at"
             case updatedAt       = "updated_at"
         }
+
+        var local: TraspasoFondoFila {
+            var t = TraspasoFondoFila(
+                TraspasoFondo(id: uid, fecha: Date(), de: deFondo, a: aFondo, monto: monto ?? 0, motivo: motivo, acta: actaUid,
+                              registradoPor: registradoPor, registradoPorId: registradoPorId, creadoEn: createdAt),
+                actualizadoEn: updatedAt, borrado: deleted ?? false)
+            t.fecha = String((fecha ?? "").prefix(10))
+            return t
+        }
     }
 
     /// Las tres tablas de fondos, cada una con su cursor, como las
@@ -3472,13 +3555,7 @@ final class MotorSincronizacion {
         }
         try await bajarPaginas("traspasoFondo", tabla: "traspasos_fondo") { (r: TraspasoFondoLeido) in
             (r.uid, r.updatedAt, { db in
-                var t = TraspasoFondoFila(
-                    TraspasoFondo(id: r.uid, fecha: Date(), de: r.deFondo, a: r.aFondo, monto: r.monto ?? 0,
-                                  motivo: r.motivo, acta: r.actaUid, registradoPor: r.registradoPor,
-                                  registradoPorId: r.registradoPorId, creadoEn: r.createdAt),
-                    actualizadoEn: r.updatedAt, borrado: r.deleted ?? false)
-                t.fecha = String((r.fecha ?? "").prefix(10))
-                try t.save(db)
+                try r.local.save(db)
             })
         }
     }

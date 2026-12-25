@@ -1312,6 +1312,16 @@ final class BaseLocal {
             }
         }
 
+        // Lo que no entró ya no es solo un movimiento (C14b a d).
+        m.registerMigration("v40_noEntroDeTodo") { db in
+            try db.alter(table: "noEntro") { t in
+                t.add(column: "entidad", .text).notNull().defaults(to: "movimiento")
+                t.add(column: "antes", .text)
+                t.add(column: "efectivo", .integer)
+                t.add(column: "autor", .text).notNull().defaults(to: "")
+            }
+        }
+
         return m
     }
 

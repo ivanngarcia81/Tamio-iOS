@@ -169,6 +169,8 @@ extension Apunte {
         switch tipo {
         case .movEliminado:    return (L.t("Eliminado", "Deleted"), .neg)
         case .traspasoEliminado: return (L.t("Traspaso eliminado", "Transfer deleted"), .neu)
+        case .noEntroDescartado: return (L.t("No entró", "Didn’t go in"), .neu)
+        case .recurrenteSaltado: return (L.t("Mes sin registrar", "Month skipped"), .neu)
         case .presupuestoReabierto: return (L.t("Presupuesto reabierto", "Budget reopened"), .neu)
         case .mesCerrado, .mesFirmado, .mesDevuelto, .mesReabierto, .mesVueltoACerrar, .mesUnaFirma:
             return (estiloDelCierre.capsula, estiloDelCierre.pide ? .aviso : .ok)

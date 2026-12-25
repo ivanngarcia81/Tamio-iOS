@@ -15,6 +15,8 @@ import AppKit
 enum FichaInspector {
     case nada
     case movimiento(Movimiento)
+    /// Un gasto o ingreso fijo que se repite cada mes (Mac 2).
+    case serie(MovimientoRecurrente)
     case apunte(Apunte)
     case servicio(Servicio)
     case aportante(Aportante, anio: Int)
@@ -71,6 +73,7 @@ struct InspectorTamio: View {
             VStack(alignment: .leading, spacing: 0) {
                 switch ficha {
                 case .movimiento(let m): fichaMovimiento(m)
+                case .serie(let r):      FichaSerieMac(r: r).id(r.id)
                 case .apunte(let a):     fichaApunte(a)
                 case .servicio(let s):   fichaServicio(s)
                 case .aportante(let a, let anio): fichaAportante(a, anio: anio)
@@ -127,6 +130,7 @@ struct InspectorTamio: View {
         PildoraMac(texto: EstadoFila(m).texto, tono: EstadoFila(m).tono)
             .padding(.top, 8)
         if candado.bloqueado(m.fecha) { FranjaMesCerradoMac(periodo: CandadoDeMeses.periodo(m.fecha)).padding(.top, 14) }
+        BotonesMovimientoMac(m: m).padding(.top, 14)
 
         // Los datos que no dice la cabecera.
         VStack(spacing: 0) {
@@ -142,7 +146,7 @@ struct InspectorTamio: View {
 
         // F3 nota 5: el fondo, debajo de lo de arriba, y se cambia aquí mismo.
         FondoInspectorMac(m: m).padding(.top, 10)
-        ComprobanteInspectorMac(m: m).padding(.top, 10)
+        ComprobanteInspectorMac(m: m).padding(.top, 18)
 
         // M4: con qué línea del banco casa, o que todavía no llega.
         VistoEnBancoMac(id: m.id).padding(.top, 14)
@@ -652,7 +656,11 @@ struct InspectorTamio: View {
         case .config:
             return L.t("La configuración se edita en el panel de la izquierda",
                        "Settings are edited in the panel on the left")
-        case .ingresos, .gastos, .registro, .servicios, .miembros, .membresia, .depositos:
+        case .ingresos:
+            return L.t("Elige un ingreso o un recurrente para ver su ficha.", "Pick an income entry or a recurring one to see its details.")
+        case .gastos:
+            return L.t("Elige un gasto o un recurrente para ver su ficha.", "Pick an expense or a recurring one to see its details.")
+        case .registro, .servicios, .miembros, .membresia, .depositos:
             return L.t("Elige una fila para ver su ficha aquí",
                        "Pick a row to see its details here")
         case .porRevisar:

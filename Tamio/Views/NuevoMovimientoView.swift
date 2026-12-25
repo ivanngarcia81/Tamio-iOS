@@ -744,6 +744,9 @@ struct NuevoMovimientoView: View {
             incluidoEnCorte: incluidoEnCorte,
             darConstanciaAnual: tipo == .ingreso && darConstanciaAnual,
             repiteMensual: repiteMensual,
+            // Sin él, editar una renta que registró su serie la dejaba suelta y
+            // creaba otra serie igual: la renta del mes siguiente salía dos veces.
+            recurrenteId: existente?.recurrenteId,
             // Se conservan los del movimiento original: la pantalla no los
             // edita, y perderlos aquí los borraría también en el servidor.
             // El `member_uid` solo se mantiene si el aportante sigue siendo el

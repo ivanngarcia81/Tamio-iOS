@@ -122,6 +122,15 @@ final class EstadoVentana {
     }
     var plantillaCaptura: PlantillaCaptura?
 
+    /// **El movimiento que se está editando** (Mac 1). Lo piden la ficha, el
+    /// menú del botón derecho y ⌘E; la hoja la presenta la tabla.
+    var editando: Movimiento?
+    /// El recurrente elegido (Mac 2). Excluye a la fila elegida abajo: la ficha
+    /// de la derecha es una sola.
+    var serieElegida: MovimientoRecurrente.ID?
+    var editandoSerie: MovimientoRecurrente?
+    var parandoSerie: MovimientoRecurrente?
+
     /// El testigo de "Importar personas…", por el mismo motivo que
     /// `pidiendoAlta`: el menú es una escena hermana y no alcanza el estado de
     /// una vista. Lo encienden el menú, la invitación, el estado vacío de

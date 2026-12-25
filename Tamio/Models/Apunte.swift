@@ -42,6 +42,12 @@ enum TipoSuceso: String, CaseIterable {
     /// El cierre de mes (C19). Los escribe el servidor al cerrar, firmar,
     /// devolver o reabrir: la app solo los lee.
     case mesCerrado, mesFirmado, mesDevuelto, mesReabierto, mesVueltoACerrar, mesUnaFirma
+    /// Alguien dijo «No registrarla en octubre» de un recurrente cuyo mes se
+    /// cerró antes (C13c). Lo escribe la app.
+    case recurrenteSaltado
+    /// Se descartó un depósito, un traspaso o un cambio que llegó con el mes ya
+    /// cerrado (C14).
+    case noEntroDescartado
     // Secretaría
     case estadoMiembro, bajaMiembro, cartaEmitida, actaCerrada
     // De la casa: el único que escribe una persona, y el único que usa `cuerpo`.
@@ -52,7 +58,8 @@ enum TipoSuceso: String, CaseIterable {
     var area: ApunteArea {
         switch self {
         case .movEliminado, .corteEntregado, .corteDepositado, .segundaFirma, .descuadre, .traspasoEliminado,
-             .presupuestoReabierto, .mesCerrado, .mesFirmado, .mesDevuelto, .mesReabierto, .mesVueltoACerrar, .mesUnaFirma:
+             .presupuestoReabierto, .mesCerrado, .mesFirmado, .mesDevuelto, .mesReabierto, .mesVueltoACerrar, .mesUnaFirma,
+             .recurrenteSaltado, .noEntroDescartado:
             return .tesoreria
         case .estadoMiembro, .bajaMiembro, .cartaEmitida, .actaCerrada:
             return .secretaria
@@ -193,6 +200,18 @@ struct Apunte: Identifiable, Hashable {
             return L.t("\(autor) devolvió \(mesDelCierre): «\(d("nota"))»", "\(autor) sent \(mesDelCierre) back: “\(d("nota"))”")
         case .mesReabierto:
             return L.t("Se reabrió \(mesDelCierre): «\(d("nota"))»", "\(mesDelCierre) was reopened: “\(d("nota"))”")
+        case .noEntroDescartado:
+            let q = d("concepto"), m = d("monto")
+            switch d("que") {
+            case "deposito": return L.t("Se descartó el depósito «\(q)» de \(m): \(mesDelCierre) ya estaba cerrado",
+                                        "The deposit “\(q)” for \(m) was discarded: \(mesDelCierre) was already closed")
+            case "traspasoFondo": return L.t("Se descartó el traspaso «\(q)» de \(m): \(mesDelCierre) ya estaba cerrado",
+                                             "The transfer “\(q)” for \(m) was discarded: \(mesDelCierre) was already closed")
+            default: return L.t("Se descartó un cambio en «\(q)» de \(m): \(mesDelCierre) ya estaba cerrado",
+                                "A change to “\(q)” for \(m) was discarded: \(mesDelCierre) was already closed")
+            }
+        case .recurrenteSaltado:
+            return L.t("«\(d("concepto"))» no se registró en \(mesDelCierre)", "“\(d("concepto"))” wasn’t recorded in \(mesDelCierre)")
         case .corteEntregado:
             // Con su plural: «con 1 movimiento», «con 18 movimientos» (QA,
             // 3-oct; antes «movimiento(s)»).
@@ -319,7 +338,7 @@ struct Apunte: Identifiable, Hashable {
         let orden = ["concepto", "monto", "folio", "tipoMovimiento", "corte", "movimientos",
                      "primeraFirma", "firmante", "quien", "modo", "contado", "nombre",
                      "destinatario", "titulo", "de", "a", "motivo", "periodo", "total", "version", "nota", "sin_acceso", "dispositivo"]
-        let claves = datos.keys.filter { $0 != "corteId" && !(tipo.esDelCierre && (datos[$0] ?? "").isEmpty) }.sorted { x, y in
+        let claves = datos.keys.filter { $0 != "corteId" && $0 != "recurrente" && $0 != "que" && !(tipo.esDelCierre && (datos[$0] ?? "").isEmpty) }.sorted { x, y in
             let ix = orden.firstIndex(of: x) ?? orden.count
             let iy = orden.firstIndex(of: y) ?? orden.count
             return ix != iy ? ix < iy : x < y

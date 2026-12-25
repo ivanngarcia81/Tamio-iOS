@@ -776,8 +776,8 @@ struct MovimientosView: View {
                     .foregroundStyle(.secondary)
                     .textCase(nil)
             } footer: {
-                Text(L.t("Aún no cuentan en el total de este mes — se registran solos cuando el mes cierra.",
-                         "Not counted in this month's total yet — they are recorded on their own when the month closes."))
+                Text(L.t("Aún no cuentan en el total de este mes. Se registran solos cuando el mes termina.",
+                         "Not counted in this month’s total yet. They’re recorded on their own when the month ends."))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     // El pie de un `Section` en `.plain` se pinta con fondo
