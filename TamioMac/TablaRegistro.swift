@@ -82,7 +82,7 @@ struct TablaRegistro: View {
     private func tabla(estrecha: Bool) -> some View {
         Table(of: Apunte.self, selection: $seleccion) {
             TableColumn(L.t("Hora", "Time")) { a in
-                Text(a.creadoEn.formatted(.dateTime.hour().minute()))
+                Text(a.hora)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .frame(height: max(estado.altoDeFila, Letra.pt(40)))
@@ -100,7 +100,9 @@ struct TablaRegistro: View {
                     .lineLimit(1)
                     .help(a.texto)
             }
-            .anchoTamio(min: 180, ideal: estrecha ? 260 : 300)
+            // `Table` no baja del ancho ideal: con 260, a 1280 el Monto se salía
+            // por la derecha. Lo que sobre se lo queda esta columna igual.
+            .anchoTamio(min: 180, ideal: estrecha ? 180 : 300)
 
             TableColumn(L.t("Folio", "Folio")) { a in
                 Text(a.folio ?? "—").monospacedDigit()

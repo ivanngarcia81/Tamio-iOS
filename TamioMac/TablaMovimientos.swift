@@ -48,7 +48,9 @@ struct TablaMovimientos: View {
     /// vista a mitad del layout de AppKit y tumbaba la app (`PantallaReportes`).
     /// El `idealWidth` es la suma de los anchos ideales de las seis columnas y
     /// sus márgenes: por debajo, la completa tendría que desplazarse.
-    private static var anchoCompleto: CGFloat { (48 + 320 + 120 + 130 + 90 + 120 + 6 * 17 + 32) * Letra.escala }
+    /// El Fondo suma lo suyo cuando la iglesia los separa.
+    private var anchoCompleto: CGFloat { (48 + 320 + 120 + 130 + 90 + 120 + (fondos.hayFondos ? 110 + 17 : 0) + 6 * 17 + 32) * Letra.escala }
+    private var conBanco: Bool { marcas.hayBanco && Permisos.vigentes(sesion).veBanco }
 
     var body: some View {
         @Bindable var estado = estado
@@ -69,7 +71,7 @@ struct TablaMovimientos: View {
             }
             ViewThatFits(in: .horizontal) {
                 tabla(estrecha: false)
-                    .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minWidth: 0, idealWidth: anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
                 tabla(estrecha: true)
             }
             .tablaEnTarjetaMac()
@@ -162,7 +164,9 @@ struct TablaMovimientos: View {
                                       l.pendiente ? nil : l.logoUrl.flatMap(URL.init(string:))
                                   })
             }
-            .anchoTamio(min: 160, ideal: estrecha ? 220 : 320)
+            // Con el banco conectado hay una columna más: a 1280 el Monto salía
+            // sin su último centavo.
+            .anchoTamio(min: 160, ideal: !estrecha ? 320 : conBanco ? 180 : 220)
 
             // El método ya sale en el inspector: es la que se suelta.
             if !estrecha {
@@ -200,7 +204,7 @@ struct TablaMovimientos: View {
             }
             .anchoTamio(min: 104, ideal: estrecha ? 118 : 130, max: 180)
 
-            if marcas.hayBanco && Permisos.vigentes(sesion).veBanco {
+            if conBanco {
                 TableColumn(L.t("Banco", "Bank")) { m in
                     CeldaBancoMac(linea: marcas.vistos[m.id], sinLlegar: marcas.sinLlegar.contains(m.id))
                 }
@@ -280,14 +284,19 @@ struct TablaMovimientos: View {
                 .keyboardShortcut("r", modifiers: .command)
         }
         if fondos.hayFondos {
-            Menu(L.t("Cambiar de fondo", "Change fund")) {
-                Picker("", selection: Binding(get: { m.fondo ?? "" }, set: { cambiarFondo(m, $0) })) {
-                    Text(L.t("Fondo general", "General fund")).tag("")
-                    ForEach(fondos.activos + fondos.fondos.filter { !$0.activo && $0.id == m.fondo }) { Text($0.nombre).tag($0.id) }
+            // Un submenú no se apaga con `.disabled`: en un mes cerrado salía
+            // encendido y se abría. Apagado, es un renglón.
+            if !una || cerrado != nil || !escribe {
+                Button(L.t("Cambiar de fondo", "Change fund")) {}.disabled(true)
+            } else {
+                Menu(L.t("Cambiar de fondo", "Change fund")) {
+                    Picker("", selection: Binding(get: { m.fondo ?? "" }, set: { cambiarFondo(m, $0) })) {
+                        Text(L.t("Fondo general", "General fund")).tag("")
+                        ForEach(fondos.activos + fondos.fondos.filter { !$0.activo && $0.id == m.fondo }) { Text($0.nombre).tag($0.id) }
+                    }
+                    .pickerStyle(.inline).labelsHidden()
                 }
-                .pickerStyle(.inline).labelsHidden()
             }
-            .disabled(!una || cerrado != nil || !escribe)
         }
         if puedeEliminar {
             // Con puntos suspensivos porque pregunta: borra dinero de un libro.

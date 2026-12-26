@@ -282,7 +282,7 @@ extension CierreDeMesView {
             }
             // Sin `Spacer`: con sus dos separaciones, «Closed by Ruth Garza» no cabía en una línea.
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 3) {
+            FinDeFila {
                 Text(Money.saldo(c.resumen?.libros.fin ?? 0)).fontWeight(.semibold).monospacedDigit().fixedSize()
                 Label(L.t("Cerrado", "Closed"), systemImage: "lock")
                     .labelStyle(EtiquetaCierre()).foregroundStyle(Paleta.brand)
@@ -505,6 +505,7 @@ struct InicioCuentasView: View {
             .frame(maxWidth: 560).frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .modifier(SitioParaListo())
         .background(Color(.systemGroupedBackground))
         .encabezadoCierre(!enDetalle, L.t("Con cuánto empezó", "Starting balances"), FechasCierre.mesAnio(periodo))
         .task {
@@ -1015,7 +1016,7 @@ struct ConciliarCuentaView: View {
     var body: some View {
         GeometryReader { geo in
             if let c {
-                if geo.size.width >= Esp.anchoMaestroDetalle {
+                if geo.size.width >= Esp.anchoMaestroDetalle && !letra.isAccessibilitySize {
                     HStack(alignment: .top, spacing: 0) {
                         fijando(c) { izquierda(c) }
                         ScrollView {
@@ -1060,6 +1061,7 @@ struct ConciliarCuentaView: View {
             }
             .padding(.horizontal, Esp.pantalla).padding(.top, 12).padding(.bottom, 24)
         }
+        .modifier(SitioParaListo())
         .safeAreaInset(edge: .top, spacing: 0) {
             if !letra.isAccessibilitySize {
                 franja(c).padding(.horizontal, Esp.pantalla).padding(.vertical, 6)
@@ -1604,7 +1606,7 @@ private struct PanelPartidas: View {
                 Text(d.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 3) {
+            FinDeFila {
                 Text(Money.firmado(abs(p.monto), ingreso: p.monto > 0)).fontWeight(.semibold).monospacedDigit()
                     .foregroundStyle(Money.color(ingreso: p.monto > 0))
                 if vieja {
@@ -1926,7 +1928,7 @@ struct HojaCargoDelPapel: View {
     }
 
     private func fila<P: View>(_ t: String, @ViewBuilder _ p: () -> P) -> some View {
-        HStack { Text(t); Spacer(); p().labelsHidden().tint(Paleta.brand) }.frame(minHeight: 44)
+        FilaCierre(spacing: 8) { Text(t); Spacer(minLength: 0); p().labelsHidden().tint(Paleta.brand) }.frame(minHeight: 44)
     }
 
     private func crear() async throws {
@@ -2063,6 +2065,7 @@ struct IglesiaEnteraView: View {
         }
         .onGeometryChange(for: Bool.self) { $0.size.width >= Esp.anchoMaestroDetalle } action: { ancha = $0 }
         .scrollDismissesKeyboard(.interactively)
+        .modifier(SitioParaListo())
         .background(Color(.systemGroupedBackground))
         .encabezadoNav(L.t("La iglesia entera", "The whole church"), L.t("Al \(FechasCierre.largo(fin))", "As of \(FechasCierre.largo(fin))"))
         .navigationBarTitleDisplayMode(.inline)
@@ -2318,6 +2321,7 @@ struct MesCerradoView: View {
     @State private var firmando = false
     @State private var reabriendo = false
     @State private var pdf: CierreFila?
+    @Environment(\.dynamicTypeSize) private var letra
 
     var body: some View {
         GeometryReader { geo in
@@ -2333,7 +2337,7 @@ struct MesCerradoView: View {
                                         detalle: L.t("Nadie más tenía acceso a Tesorería. El PDF lo dice en la primera hoja.",
                                                      "No one else had access to Treasury. The PDF says so on the first page."), simbolo: "lock")
                         }
-                        if geo.size.width >= 480 { enAncho(c) } else { enColumna(c) }
+                        if geo.size.width >= 480 && !letra.isAccessibilitySize { enAncho(c) } else { enColumna(c) }
                         if c.estado == .cerrado {
                             FilaCierre(spacing: 8) {
                                 Button { pdf = c } label: { RotuloBoton(L.t("Ver el PDF", "View PDF"), "doc.text", estilo: .suave) }
@@ -3132,7 +3136,7 @@ struct TarjetaAvisosCierre: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 3) {
+            FinDeFila {
                 if let c = a.cifra {
                     let signo = a.ficha?.conSigno == true
                     Text(signo ? Money.firmado(abs(c), ingreso: c > 0) : Money.fmt(c)).fontWeight(.semibold).monospacedDigit()
@@ -3365,11 +3369,13 @@ private struct DosColumnas<A: View, B: View>: View {
     let ancha: Bool
     @ViewBuilder let izquierda: A
     @ViewBuilder let derecha: B
+    @Environment(\.dynamicTypeSize) private var letra
     init(ancha: Bool, @ViewBuilder izquierda: () -> A, @ViewBuilder derecha: () -> B) {
         self.ancha = ancha; self.izquierda = izquierda(); self.derecha = derecha()
     }
     var body: some View {
-        let marco = ancha ? AnyLayout(HStackLayout(alignment: .top, spacing: 20)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+        // Con la letra muy grande, dos columnas dejan una palabra por renglón.
+        let marco = ancha && !letra.isAccessibilitySize ? AnyLayout(HStackLayout(alignment: .top, spacing: 20)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
         marco {
             VStack(alignment: .leading, spacing: 20) { izquierda }.frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 20) { derecha }.frame(maxWidth: .infinity, alignment: .leading)
@@ -3422,6 +3428,16 @@ private struct FilaCierre<C: View>: View {
         let marco = letra.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
         marco { contenido }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// El importe y lo que lleva debajo, al final de la fila. Con letra grande la
+/// fila se apila, y pegados a la derecha quedaban bailando.
+private struct FinDeFila<C: View>: View {
+    @ViewBuilder let contenido: C
+    @Environment(\.dynamicTypeSize) private var letra
+    var body: some View {
+        VStack(alignment: letra.isAccessibilitySize ? .leading : .trailing, spacing: 3) { contenido }
     }
 }
 
@@ -3628,6 +3644,19 @@ private struct CampoDinero: View {
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(enfocado.wrappedValue ? Paleta.brand : Color(.separator), lineWidth: enfocado.wrappedValue ? 2 : 0.5))
+    }
+}
+
+/// **Sitio para la barra de «Listo».** Al subir el campo, el sistema cuenta el
+/// teclado y no la barra que flota encima: con la letra muy grande le tapaba 34
+/// puntos, y los centavos con ellos.
+private struct SitioParaListo: ViewModifier {
+    @State private var teclado = false
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: teclado ? 52 : 0) }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in teclado = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in teclado = false }
     }
 }
 

@@ -568,13 +568,19 @@ final class CierreDeMesUITests: XCTestCase {
     /// C3b con C5 al lado, C3c y C3f con C4 al lado.
     func testP2Cuentas() {
         tableta("nocuadra")
-        toca("cuenta-cheques"); hay(t("Lo más probable", "Most likely")); foto("C3b-ipad")
+        toca("cuenta-cheques")
+        // Con la letra al máximo la cuenta va en una columna, como en el iPhone.
+        if ProcessInfo.processInfo.environment["CIERRE_LETRA"] == "1" { toca("encontrarDiferencia") }
+        hay(t("Lo más probable", "Most likely")); foto("C3b-ipad")
         XCTAssertFalse(app.buttons["encontrarDiferencia"].exists)
         toca("apuntarCargo"); foto("C5p-ipad"); app.buttons["accionHoja"].tap()
+        if ProcessInfo.processInfo.environment["CIERRE_LETRA"] == "1" { hay(t("Conciliada", "Reconciled")); atras() }
         hay(t("Cuadra, pero quedan 2 líneas", "Balances, but 2 lines are left")); foto("C3c-ipad")
         app.terminate()
         tableta("anotada")
-        toca("cuenta-cheques"); hay(t("Depósitos en tránsito", "Deposits in transit")); foto("C3f-ipad")
+        toca("cuenta-cheques")
+        if ProcessInfo.processInfo.environment["CIERRE_LETRA"] == "1" { toca("verPartidas") }
+        hay(t("Depósitos en tránsito", "Deposits in transit")); foto("C3f-ipad")
     }
 
     /// C2 listo, C7, C8, C9, C10 y C11.

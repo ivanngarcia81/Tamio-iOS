@@ -26,14 +26,15 @@ struct TablaDepositos: View {
     /// inspector»). `Table` nace en el ancho ideal de sus columnas y no las
     /// encoge, así que por debajo de esa suma las últimas quedaban fuera de la
     /// vista. `ViewThatFits` y no medir el ancho, como en `TablaMovimientos`.
-    private static var anchoCompleto: CGFloat { (48 + 300 + 140 + 108 + 136 + 140 + 6 * 17 + 32) * Letra.escala }
+    private var anchoCompleto: CGFloat { (48 + 300 + 140 + 108 + 136 + 140 + (conBanco ? 90 + 17 : 0) + 6 * 17 + 32) * Letra.escala }
+    private var conBanco: Bool { marcas.hayBanco && Permisos.vigentes(sesion).veBanco }
 
     var body: some View {
         VStack(spacing: 14) {
             FranjaKPIMac(kpis: kpis)
             ViewThatFits(in: .horizontal) {
                 tabla(estrecha: false)
-                    .frame(minWidth: 0, idealWidth: Self.anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minWidth: 0, idealWidth: anchoCompleto, maxWidth: .infinity, maxHeight: .infinity)
                 tabla(estrecha: true)
             }
             .tablaEnTarjetaMac()
@@ -89,7 +90,7 @@ struct TablaDepositos: View {
                     titulo: c.registro.cuenta.isEmpty ? "—" : c.registro.cuenta,
                     detalle: c.titulo)
             }
-            .anchoTamio(min: 160, ideal: estrecha ? 220 : 300)
+            .anchoTamio(min: 160, ideal: !estrecha ? 300 : conBanco ? 180 : 220)
 
             // Los folios ya salen en el inspector: es la que se suelta.
             if !estrecha {
@@ -102,13 +103,17 @@ struct TablaDepositos: View {
                 .anchoTamio(min: 110, ideal: 140, max: 200)
             }
 
-            TableColumn(L.t("Partidas", "Items"), value: \.cuantosMovimientos) { c in
-                Text("\(c.cuantosMovimientos)")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+            // También está en el inspector. Con el banco conectado hay una
+            // columna más, y a 1280 el Monto se quedaba fuera de la vista.
+            if !(estrecha && conBanco) {
+                TableColumn(L.t("Partidas", "Items"), value: \.cuantosMovimientos) { c in
+                    Text("\(c.cuantosMovimientos)")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .anchoTamio(min: 56, ideal: estrecha ? 64 : 108, max: 150)
             }
-            .anchoTamio(min: 56, ideal: estrecha ? 64 : 108, max: 150)
 
             TableColumn(L.t("Estado", "Status"), value: \.ordenDeEstado) { c in
                 let (texto, tinta) = c.pastilla
@@ -116,7 +121,7 @@ struct TablaDepositos: View {
             }
             .anchoTamio(min: 104, ideal: estrecha ? 118 : 136, max: 190)
 
-            if marcas.hayBanco && Permisos.vigentes(sesion).veBanco {
+            if conBanco {
                 TableColumn(L.t("Banco", "Bank")) { c in
                     let d = c.deposito?.id ?? ""
                     CeldaBancoMac(linea: marcas.vistos[d], sinLlegar: marcas.sinLlegar.contains(d))

@@ -174,22 +174,26 @@ struct InspectorTamio: View {
     }
 
     private func campo(_ rotulo: String, _ valor: String,
-                       tinta: Color? = nil, ultimo: Bool = false) -> some View {
+                       tinta: Color? = nil, importe: Bool = false, ultimo: Bool = false) -> some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 // El rótulo entero en una línea («Fecha de membresía»); el
-                // valor es el que se parte si no cabe.
+                // valor es el que se parte si no cabe. Con un importe es al
+                // revés: «$1,280.0 / 0» no se lee, y cede el rótulo.
                 Text(rotulo)
                     .font(.sistema(size: 13))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .frame(minWidth: Letra.pt(104), alignment: .leading)
-                    .fixedSize()
+                    .minimumScaleFactor(importe ? 0.85 : 1)
+                    .frame(minWidth: importe ? nil : Letra.pt(104), maxWidth: importe ? .infinity : nil, alignment: .leading)
+                    .fixedSize(horizontal: !importe, vertical: true)
+                    .help(importe ? rotulo : "")
                 Text(valor)
                     .font(.sistema(size: 13, weight: .semibold))
                     .foregroundStyle(tinta ?? .primary)
                     .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .fixedSize(horizontal: importe, vertical: false)
+                    .frame(maxWidth: importe ? nil : .infinity, alignment: .trailing)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
@@ -508,7 +512,7 @@ struct InspectorTamio: View {
             VStack(spacing: 0) {
                 ForEach(Array(c.movimientos.enumerated()), id: \.element.id) { i, m in
                     campo("\(m.folio) · \(Catalogos.etiquetaDeCategoria(m.categoria))", Money.fmt(m.monto),
-                          ultimo: i == c.movimientos.count - 1)
+                          importe: true, ultimo: i == c.movimientos.count - 1)
                 }
             }
             .tarjetaMac(14)

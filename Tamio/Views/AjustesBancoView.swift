@@ -299,6 +299,12 @@ struct SeccionBanco: View {
         .padding(.vertical, 10)
     }
 
+    /// Con saldo a favor no se debe nada: «Debe −$35.10» había que traducirlo.
+    private static func deuda(_ debe: Centavos) -> String {
+        debe < 0 ? L.t("A favor \(Money.fmt(-debe))", "Credit balance \(Money.fmt(-debe))")
+                 : L.t("Debe \(Money.fmt(debe))", "Owes \(Money.fmt(debe))")
+    }
+
     private func filaTarjeta(_ c: BancoCuentaFila) -> some View {
         let debe = c.saldoActual ?? 0
         return HStack(alignment: .center, spacing: 12) {
@@ -308,7 +314,7 @@ struct SeccionBanco: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(L.t("Debe \(Money.saldo(debe))", "Owes \(Money.saldo(debe))"))
+                Text(Self.deuda(debe))
                     .font(.subheadline.weight(.semibold)).monospacedDigit()
                 // «Crédito libre» = límite − lo que se debe (fase 3). Sin
                 // «corte», «pago mínimo» ni «vence»: son de otro producto de
@@ -585,7 +591,7 @@ struct SeccionBanco: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(BancoTextos.nombre(c)).font(.subheadline.weight(.semibold))
                 Spacer(minLength: 8)
-                Text(c.esTarjeta ? L.t("Debe \(Money.saldo(c.saldoActual ?? 0))", "Owes \(Money.saldo(c.saldoActual ?? 0))")
+                Text(c.esTarjeta ? Self.deuda(c.saldoActual ?? 0)
                                  : Money.saldo(c.saldoActual ?? 0))
                     .font(.subheadline.weight(.semibold)).monospacedDigit()
             }
