@@ -413,6 +413,40 @@ enum CambioCierre {
         case .inicio: return .init(titulo: L.t("Saldos iniciales", "Starting balances"), valor: "")
         }
     }
+
+    /// El campo que cambia, si es de los que se guardan solos al dejarlos. Los
+    /// demás tienen su botón: si falla, lo escrito sigue delante de quien lo pulsó.
+    var campo: String? {
+        switch self {
+        case .saldoFinal(let id, _): "saldo-" + id
+        case .corte(let id, _): "corte-" + id
+        case .motivo: "motivo"
+        case .cuentasFuera: "fuera"
+        case .efectivo, .nota, .sinConciliar, .inicio: nil
+        }
+    }
+
+    /// Lo que se escribió y lo que hay en el servidor, con la misma forma: así
+    /// se sabe si ya entró o si otra persona lo cambió mientras tanto.
+    var valor: String {
+        switch self {
+        case .saldoFinal(_, let c): c.map(String.init) ?? ""
+        case .corte(_, let d): d
+        case .motivo(let t): t
+        case .cuentasFuera(let c, let m): "\(c)|\(SaldoAMano.escribir(m))"
+        case .efectivo, .nota, .sinConciliar, .inicio: ""
+        }
+    }
+    func guardado(_ c: CierreFila?, _ r: ResumenCierre?) -> String {
+        func cuenta(_ id: String) -> ResumenCierre.Cuenta? { r?.cuentas.first { $0.cuenta == id } }
+        switch self {
+        case .saldoFinal(let id, _): return cuenta(id)?.saldoFinal.map(String.init) ?? ""
+        case .corte(let id, _): return cuenta(id)?.hasta ?? ""
+        case .motivo: return c?.sinExplicarMotivo ?? ""
+        case .cuentasFuera: return "\(c?.cuentasFuera ?? 0)|\(SaldoAMano.escribir(c?.aMano ?? []))"
+        case .efectivo, .nota, .sinConciliar, .inicio: return ""
+        }
+    }
 }
 
 /// Alguien cerró el mes mientras se preparaba en este aparato (C23).
@@ -814,6 +848,20 @@ enum TextosCierre {
         L.t("Escribe el saldo del papel, menos los cheques que no se han cobrado y más los depósitos que no han llegado.",
             "Enter the statement balance, minus checks that haven’t cleared and plus deposits that haven’t arrived.")
     }
+    /// Lo escrito sin conexión, que espera a la red.
+    static var noSeGuardo: String { L.t("No se guardó", "Not saved") }
+    static var seGuardara: String {
+        L.t("Se guardará al volver la conexión. No cierres Tamio.", "It’ll save when you’re back online. Don’t quit Tamio.")
+    }
+    static func noSeGuardo(_ p: [CierreAjeno.Perdido]) -> String {
+        (p.map { $0.valor.isEmpty ? $0.titulo : "\($0.titulo): \($0.valor)" } + [seGuardara]).joined(separator: "\n")
+    }
+    static var loCambioOtro: String { L.t("Alguien lo cambió antes que tú", "Someone changed it before you") }
+    static func loCambioOtro(_ p: CierreAjeno.Perdido) -> String {
+        L.t("Sin conexión escribiste esto y no se guardó:", "You typed this offline and it wasn’t saved:")
+            + "\n" + (p.valor.isEmpty ? p.titulo : "\(p.titulo): \(p.valor)")
+    }
+
     static func cambios(_ n: Int) -> String {
         n == 1 ? L.t("El banco cambió 1 línea", "The bank changed 1 line")
             : L.t("El banco cambió \(n) líneas", "The bank changed \(n) lines")
@@ -1664,7 +1712,12 @@ final class CierreViewModel {
         self.repo = repo
         red.pathUpdateHandler = { [weak self] camino in
             let hay = camino.status == .satisfied
-            Task { @MainActor in self?.conConexion = hay }
+            Task { @MainActor in
+                guard let self else { return }
+                let vuelve = hay && !self.conConexion
+                self.conConexion = hay
+                if vuelve { await self.volvioLaRed() }
+            }
         }
         red.start(queue: .global(qos: .utility))
     }
@@ -1794,6 +1847,7 @@ final class CierreViewModel {
             detalles[uid] = await repo.detalle(periodo: c.periodo)
             resumenes[uid] = r
             error = nil
+            await reintentar(uid)
         } catch { self.error = error.localizedDescription }
     }
 
@@ -1812,12 +1866,104 @@ final class CierreViewModel {
 
     func guardar(_ uid: String, _ cambio: CambioCierre) async throws {
         do { try await repo.guardar(uid, cambio) } catch FalloCierre.yaCerrado {
+            if let k = cambio.campo { olvidar(uid, k) }
             await seCerro(uid, cambio.perdido(resumen(uid)))
             throw FalloCierre.yaCerrado
+        } catch FalloCierre.sinConexion {
+            apartar(uid, cambio)
+            throw FalloCierre.sinConexion
         }
+        if let k = cambio.campo { olvidar(uid, k) }
+        if !reintentando { choque = nil }
         cierres = try await repo.cierres()
         await calcular(uid)
     }
+
+    // MARK: Lo que se escribió sin conexión
+
+    /// **Estos campos se guardan solos al salir de la pantalla**, y sin red lo
+    /// escrito se perdía sin que nadie lo dijera (26-dic): al volver a entrar, el
+    /// campo estaba vacío. Se conserva aquí y se manda cuando vuelve la red.
+    ///
+    /// **Solo en memoria**: si Tamio se cierra, se pierde, y el aviso lo dice.
+    /// Preparar el mes entero sin conexión es otra cosa y sigue sin estar
+    /// (`ServidorCierreRepository`).
+    struct SinGuardar: Identifiable {
+        var uid: String
+        var cambio: CambioCierre
+        /// Lo que había en el servidor cuando se escribió.
+        var habia: String
+        var quien: String
+        var id: String { uid + (cambio.campo ?? "") }
+    }
+    private(set) var sinGuardar: [SinGuardar] = []
+    /// Lo que no se mandó porque otra persona cambió ese campo mientras tanto.
+    var choque: CierreAjeno.Perdido?
+    @ObservationIgnored private var reintentando = false
+
+    func borrador(_ uid: String, _ campo: String) -> CambioCierre? {
+        sinGuardar.first { $0.uid == uid && $0.cambio.campo == campo }?.cambio
+    }
+    func quedaSinGuardar(_ uid: String, cuenta: String) -> Bool {
+        borrador(uid, "saldo-" + cuenta) != nil || borrador(uid, "corte-" + cuenta) != nil
+    }
+    /// Lo que enseña cada campo: lo escrito, o lo que hay en el servidor.
+    func saldoEscrito(_ uid: String, _ c: ResumenCierre.Cuenta) -> Centavos? {
+        if case .saldoFinal(_, let s)? = borrador(uid, "saldo-" + c.cuenta) { return s }
+        return c.saldoFinal
+    }
+    func corteEscrito(_ uid: String, _ c: ResumenCierre.Cuenta) -> String {
+        if case .corte(_, let d)? = borrador(uid, "corte-" + c.cuenta) { return d }
+        return c.hasta
+    }
+    func motivoEscrito(_ uid: String) -> String? {
+        if case .motivo(let t)? = borrador(uid, "motivo") { return t }
+        return nil
+    }
+    func fueraEscrito(_ uid: String) -> (total: Centavos, aMano: [SaldoAMano]) {
+        if case .cuentasFuera(let c, let m)? = borrador(uid, "fuera") { return (c, m) }
+        return (cierre(uid)?.cuentasFuera ?? 0, cierre(uid)?.aMano ?? [])
+    }
+
+    private func apartar(_ uid: String, _ cambio: CambioCierre) {
+        guard let k = cambio.campo else { return }
+        olvidar(uid, k)
+        sinGuardar.append(.init(uid: uid, cambio: cambio, habia: cambio.guardado(cierre(uid), resumen(uid)), quien: autorActual))
+    }
+    /// También cuando se vuelve a dejar el campo como estaba.
+    func olvidar(_ uid: String, _ campo: String) {
+        sinGuardar.removeAll { $0.uid == uid && $0.cambio.campo == campo }
+    }
+    func olvidarTodo() { sinGuardar = []; choque = nil }
+
+    /// El aviso de que hay red llega antes de que la red conteste.
+    private func volvioLaRed() async {
+        for segundos in [1, 5, 15] where !sinGuardar.isEmpty {
+            try? await Task.sleep(for: .seconds(segundos))
+            for uid in Set(sinGuardar.map(\.uid)) { await calcular(uid) }
+        }
+    }
+
+    /// Después de calcular, que es cuando se sabe qué hay en el servidor. **Lo
+    /// que otra persona cambió mientras tanto no se pisa**: se enseña.
+    private func reintentar(_ uid: String) async {
+        guard !reintentando, sinGuardar.contains(where: { $0.uid == uid }) else { return }
+        reintentando = true
+        defer { reintentando = false }
+        guard let nuevos = try? await repo.cierres() else { return }
+        cierres = nuevos
+        for s in sinGuardar where s.uid == uid {
+            let ahora = s.cambio.guardado(cierre(uid), resumen(uid)), campo = s.cambio.campo ?? ""
+            if ahora == s.cambio.valor || s.quien != autorActual { olvidar(uid, campo); continue }
+            guard ahora == s.habia else {
+                olvidar(uid, campo)
+                choque = s.cambio.perdido(resumen(uid))
+                continue
+            }
+            do { try await guardar(uid, s.cambio) } catch FalloCierre.yaCerrado { avisarDelCierreAjeno() } catch {}
+        }
+    }
+
     /// Lo guardado antes del cierre entró; esto último, no.
     private func seCerro(_ uid: String, _ perdido: CierreAjeno.Perdido?) async {
         cierres = (try? await repo.cierres()) ?? cierres
@@ -1932,6 +2078,8 @@ final class MockCierreRepository: CierreRepository {
     private let caso: String
     private var reloj = 0
     private var previasGuardadas: [String] = []
+    /// Las pruebas la cortan y la devuelven.
+    var sinRed = false
     /// Con octubre a medio preparar.
     private static let aMedias = ["medias", "nocuadra", "sueltas", "anotada", "dos", "trayendo", "pidelogin", "historial", "primeravez"]
 
@@ -2140,7 +2288,10 @@ final class MockCierreRepository: CierreRepository {
         delPapel = []; previasGuardadas = []
         for k in cuentas.indices { cuentas[k].saldoInicial = nil; cuentas[k].saldoFinal = nil; cuentas[k].sinConciliar = false }
     }
-    func calcular(_ uid: String) async throws -> ResumenCierre { calculo(filas[indice(uid)]) }
+    func calcular(_ uid: String) async throws -> ResumenCierre {
+        if sinRed { throw FalloCierre.sinConexion }
+        return calculo(filas[indice(uid)])
+    }
     func detalle(periodo: String) async -> DetalleCierre {
         DetalleCierre(cortes: 4, sinComprobante: [.init(id: "858", titulo: "Ferretería El Clavo", monto: 84_20, dia: "2026-10-14")],
                       bancos: ["cheques": .init(historiaDesde: caso == "historial" ? "2026-10-12" : "2026-07-01",
@@ -2154,6 +2305,7 @@ final class MockCierreRepository: CierreRepository {
                       monto: 150_00, suelta: sueltas)] + delPapel
     }
     func guardar(_ uid: String, _ cambio: CambioCierre) async throws {
+        if sinRed { throw FalloCierre.sinConexion }
         let i = indice(uid)
         // Ruth lo cierra justo antes de que entre lo último.
         if caso == "dos" && !filas[i].bloquea {

@@ -144,7 +144,8 @@ struct MovimientoDetalle: View {
             // ahora. Una categoría de la iglesia sale con su propio nombre.
             Pill(texto: Catalogos.etiquetaDeCategoria(m.categoria), color: color)
             Pill(texto: "Folio \(m.folio)", color: .gray)
-            if m.sinDepositar {
+            // Un gasto en efectivo no va a ningún corte.
+            if m.esIngreso && m.sinDepositar {
                 Pill(texto: L.t("Sin depositar", "Not deposited"), color: Paleta.aviso)
             }
             // Un gasto marcado para revisar sale en "Por revisar". Se capturaba

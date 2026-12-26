@@ -320,6 +320,63 @@ final class CierreDeMesTests: XCTestCase {
         XCTAssertEqual(vm.cierre(uid)?.estado, .porFirmar)
     }
 
+    /// Lo escrito sin red no se pierde al salir, no cuenta como guardado y entra
+    /// solo cuando la red vuelve.
+    func testLoEscritoSinRedEntraAlVolver() async throws {
+        let repo = MockCierreRepository("medias"), vm = CierreViewModel(repo: repo)
+        await vm.cargar()
+        let uid = vm.vigente("2026-10")!.uid
+        func visa() -> ResumenCierre.Cuenta { vm.resumen(uid)!.cuentas.first { $0.cuenta == "visa" }! }
+        repo.sinRed = true
+        do { try await vm.guardar(uid, .saldoFinal(cuenta: "visa", -548_10)); XCTFail("guardó sin red") }
+        catch { XCTAssertEqual(error as? FalloCierre, .sinConexion) }
+        XCTAssertNil(visa().saldoFinal, "en el servidor no está")
+        XCTAssertEqual(vm.saldoEscrito(uid, visa()), -548_10)
+        XCTAssertTrue(vm.quedaSinGuardar(uid, cuenta: "visa"))
+        XCTAssertFalse(vm.quedaSinGuardar(uid, cuenta: "cheques"))
+        await vm.calcular(uid)
+        XCTAssertEqual(vm.sinGuardar.count, 1, "sigue sin red")
+        repo.sinRed = false
+        await vm.calcular(uid)
+        XCTAssertEqual(visa().saldoFinal, -548_10)
+        XCTAssertTrue(vm.sinGuardar.isEmpty)
+        XCTAssertNil(vm.choque)
+    }
+
+    /// Si otra persona puso otro mientras tanto, el suyo se queda y el mío se enseña.
+    func testLoEscritoSinRedNoPisaLoDeOtro() async throws {
+        let repo = MockCierreRepository("medias"), vm = CierreViewModel(repo: repo)
+        await vm.cargar()
+        let uid = vm.vigente("2026-10")!.uid
+        repo.sinRed = true
+        try? await vm.guardar(uid, .saldoFinal(cuenta: "visa", -548_10))
+        try? await vm.guardar(uid, .motivo("Falta un recibo"))
+        repo.sinRed = false
+        try await repo.guardar(uid, .saldoFinal(cuenta: "visa", -600_00))
+        await vm.calcular(uid)
+        XCTAssertEqual(vm.resumen(uid)?.cuentas.first { $0.cuenta == "visa" }?.saldoFinal, -600_00)
+        XCTAssertEqual(vm.choque?.valor, "$548.10")
+        XCTAssertEqual(vm.cierre(uid)?.sinExplicarMotivo, "Falta un recibo", "lo que nadie tocó sí entra")
+        XCTAssertTrue(vm.sinGuardar.isEmpty)
+    }
+
+    /// Lo que tiene botón no se guarda a espaldas de nadie.
+    func testLoQueTieneBotonNoEspera() async {
+        let repo = MockCierreRepository("medias"), vm = CierreViewModel(repo: repo)
+        await vm.cargar()
+        let uid = vm.vigente("2026-10")!.uid
+        repo.sinRed = true
+        try? await vm.guardar(uid, .efectivo(contado: 490_00, nota: ""))
+        XCTAssertTrue(vm.sinGuardar.isEmpty)
+    }
+
+    /// Quedarse sin red no gasta los intentos de un registro que no tiene nada malo.
+    func testSinRedNoCuentaComoIntento() {
+        XCTAssertTrue(MotorSincronizacion.esFaltaDeRed(URLError(.notConnectedToInternet)))
+        XCTAssertFalse(MotorSincronizacion.esFaltaDeRed(URLError(.timedOut)))
+        XCTAssertFalse(MotorSincronizacion.esFaltaDeRed(FalloCierre.cambio))
+    }
+
     /// C15: anotarlo quita el aviso y queda en el historial; las cifras no cambian.
     func testElBancoCambioAlgo() async throws {
         let (vm, uid) = await modelo("cambio")

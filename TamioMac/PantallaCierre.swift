@@ -105,7 +105,8 @@ struct BarraCierreMac: View {
                     let pasos = vm.pasos(c.uid)
                     // Con el del sistema, apagado casi no se veía en la barra.
                     BotonMac(L.t("Revisar y cerrar", "Review and close"), id: "revisarYCerrar") { ruta.cerrando = true }
-                        .disabled(pasos.isEmpty || pasos.contains { $0.estado == .impide } || !vm.conConexion || !Permisos.vigentes(sesion).escribe)
+                        .disabled(pasos.isEmpty || pasos.contains { $0.estado == .impide } || !vm.conConexion
+                                  || vm.sinGuardar.contains { $0.uid == c.uid } || !Permisos.vigentes(sesion).escribe)
                         .help(vm.conConexion ? L.t("Revisar las cifras y firmar", "Check the figures and sign")
                               : L.t("Para cerrar hace falta conexión", "You need to be online to close"))
                 }
@@ -669,7 +670,15 @@ private struct PrepararMesMac: View {
         let c = vm.cierre(uid), pasos = vm.pasos(uid)
         let faltan = pasos.filter { $0.estado == .impide }.count
         ColumnaMesMac {
-            if let e = vm.error { AvisoMac(titulo: e, simbolo: "wifi.exclamationmark") }
+            let esperan = vm.sinGuardar.filter { $0.uid == uid }
+            if !esperan.isEmpty {
+                AvisoMac(titulo: TextosCierre.noSeGuardo,
+                         detalle: TextosCierre.noSeGuardo(esperan.compactMap { $0.cambio.perdido(vm.resumen(uid)) }), simbolo: "wifi.slash")
+            } else if let e = vm.error { AvisoMac(titulo: e, simbolo: "wifi.exclamationmark") }
+            if let p = vm.choque {
+                AvisoMac(titulo: TextosCierre.loCambioOtro, detalle: TextosCierre.loCambioOtro(p), simbolo: "person.2")
+                    .onDisappear { vm.choque = nil }
+            }
             if let r = vm.resumen(uid) {
                 if faltan > 0 {
                     FranjaMac(.aviso, "exclamationmark.circle",
@@ -930,8 +939,8 @@ private struct ConciliarCuentaMac: View {
 
     private func preparar() async {
         guard let c, !listo else { if let c { lineas = await vm.lineas(c) }; return }
-        texto = c.saldoFinal.map { Money.saldo($0 * c.signo) } ?? ""
-        corte = FechasCierre.fecha(c.hasta)
+        texto = vm.saldoEscrito(uid, c).map { Money.saldo($0 * c.signo) } ?? ""
+        corte = FechasCierre.fecha(vm.corteEscrito(uid, c))
         lineas = await vm.lineas(c)
         // El `onChange` de poner la fecha salta en la vuelta siguiente.
         try? await Task.sleep(nanoseconds: 50_000_000)
@@ -962,32 +971,40 @@ private struct ConciliarCuentaMac: View {
     private func guardarSaldo() async {
         guard listo, editable, let c else { return }
         // Un texto que no es dinero no borra lo que había guardado.
-        if !texto.isEmpty && escrito == nil { texto = c.saldoFinal.map { Money.saldo($0 * c.signo) } ?? ""; return }
+        if !texto.isEmpty && escrito == nil { texto = vm.saldoEscrito(uid, c).map { Money.saldo($0 * c.signo) } ?? ""; return }
         let nuevo = escrito.map { $0 * c.signo }
         if let e = escrito { texto = Money.saldo(e) }
-        guard nuevo != c.saldoFinal else { return }
+        guard nuevo != c.saldoFinal else { vm.olvidar(uid, "saldo-" + cuenta); return }
         await guardar(.saldoFinal(cuenta: cuenta, nuevo))
     }
     private func guardarCorte(_ d: Date) async {
         let dia = FechasCierre.texto(d)
-        guard editable, let c, dia != c.hasta else { return }
+        guard editable, let c else { return }
+        guard dia != c.hasta else { vm.olvidar(uid, "corte-" + cuenta); return }
         await guardar(.corte(cuenta: cuenta, dia))
         if let c = self.c { lineas = await vm.lineas(c) }
     }
     private func guardar(_ cambio: CambioCierre) async {
-        do { try await vm.guardar(uid, cambio); fallo = nil } catch { fallo = error.localizedDescription; vm.avisarDelCierreAjeno() }
+        do { try await vm.guardar(uid, cambio); fallo = nil } catch {
+            // Sin red, lo dice lo que quedó esperando (`vm.sinGuardar`).
+            fallo = cambio.campo != nil && error as? FalloCierre == .sinConexion ? nil : error.localizedDescription
+            vm.avisarDelCierreAjeno()
+        }
     }
     private func intro() {
         Task {
             await guardarSaldo()
-            guard fallo == nil else { return }
+            guard fallo == nil, !vm.quedaSinGuardar(uid, cuenta: cuenta) else { return }
             if let s = siguiente { estado.cierre.pila[estado.cierre.pila.count - 1] = .cuenta(uid, s) } else { escribiendo = false }
         }
     }
 
     @ViewBuilder
     private func franja(_ c: ResumenCierre.Cuenta) -> some View {
-        if c.sinConciliar {
+        // Antes que «Conciliada»: esa cuenta sale de un saldo que no ha entrado.
+        if vm.quedaSinGuardar(uid, cuenta: cuenta) {
+            FranjaMac(.aviso, "wifi.slash", TextosCierre.noSeGuardo, TextosCierre.seGuardara)
+        } else if c.sinConciliar {
             FranjaMac(.neu, "wifi.slash", L.t("Sin conciliar con el banco", "Not reconciled with the bank"), TextosCierre.sinConciliar(c))
         } else if let e = espera(c) {
             FranjaMac(.neu, c.trayendo ? "clock" : "exclamationmark.circle", e.titulo(periodo),
@@ -1655,9 +1672,10 @@ private struct IglesiaEnteraMac: View {
 
     private var fila: CierreFila? { vm.cierre(uid) }
     private var editable: Bool { fila?.estado == .preparando && Permisos.vigentes(sesion).escribe }
-    private var aMano: [SaldoAMano] { fila?.aMano ?? [] }
+    private var aMano: [SaldoAMano] { vm.fueraEscrito(uid).aMano }
     /// Lo que no es de ninguna de esas cuentas.
-    private var otras: Centavos { (fila?.cuentasFuera ?? 0) - aMano.reduce(0) { $0 + $1.saldo } }
+    private var otras: Centavos { vm.fueraEscrito(uid).total - aMano.reduce(0) { $0 + $1.saldo } }
+    private var sinGuardar: Bool { vm.borrador(uid, "motivo") != nil || vm.borrador(uid, "fuera") != nil }
 
     var body: some View {
         GeometryReader { geo in
@@ -1666,7 +1684,9 @@ private struct IglesiaEnteraMac: View {
                     VStack(alignment: .leading, spacing: 16) {
                         if r.sinBanco { SinBancoMac() }
                         cabecera(r)
-                        if let fallo { AvisoMac(titulo: fallo, simbolo: "exclamationmark.triangle") }
+                        if sinGuardar {
+                            AvisoMac(titulo: TextosCierre.noSeGuardo, detalle: TextosCierre.seGuardara, simbolo: "wifi.slash")
+                        } else if let fallo { AvisoMac(titulo: fallo, simbolo: "exclamationmark.triangle") }
                         let marco = geo.size.width >= Letra.pt(700) ? AnyLayout(HStackLayout(alignment: .top, spacing: 20))
                             : AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
                         marco {
@@ -1691,7 +1711,7 @@ private struct IglesiaEnteraMac: View {
         .onAppear {
             guard !cargado, let c = fila else { return }
             // La nota de la caja llega puesta como motivo.
-            motivo = c.sinExplicarMotivo.isEmpty ? c.efectivoNota : c.sinExplicarMotivo
+            motivo = vm.motivoEscrito(uid) ?? (c.sinExplicarMotivo.isEmpty ? c.efectivoNota : c.sinExplicarMotivo)
             cargado = true
         }
         .onChange(of: escribiendo) { _, dentro in if !dentro { Task { await guardarMotivo() } } }
@@ -1725,10 +1745,14 @@ private struct IglesiaEnteraMac: View {
     private func guardarMotivo() async {
         guard editable, let c = fila, let r = vm.resumen(uid), r.sinExplicar != 0 else { return }
         let t = motivo.trimmingCharacters(in: .whitespacesAndNewlines)
-        if t != c.sinExplicarMotivo { await guardar(.motivo(t)) }
+        if t != c.sinExplicarMotivo { await guardar(.motivo(t)) } else { vm.olvidar(uid, "motivo") }
     }
     private func guardar(_ cambio: CambioCierre) async {
-        do { try await vm.guardar(uid, cambio); fallo = nil } catch { fallo = error.localizedDescription; vm.avisarDelCierreAjeno() }
+        do { try await vm.guardar(uid, cambio); fallo = nil } catch {
+            // Sin red, lo dice lo que quedó esperando (`vm.sinGuardar`).
+            fallo = cambio.campo != nil && error as? FalloCierre == .sinConexion ? nil : error.localizedDescription
+            vm.avisarDelCierreAjeno()
+        }
     }
     private func escribir(_ nombre: String, _ c: Centavos?) async {
         let fuera = otras

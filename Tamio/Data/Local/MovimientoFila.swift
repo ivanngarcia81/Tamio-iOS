@@ -167,6 +167,10 @@ struct OperacionPendiente: Codable, FetchableRecord, MutablePersistableRecord {
         case id, entidad, registroId, operacion, creadoEn, intentos, ultimoError
     }
 
+    /// Lo que mueve dinero y ninguna pantalla del iPhone mandaba al guardarlo.
+    /// Los cortes, el presupuesto y la agenda ya lo hacen por su cuenta.
+    static let subenAlGuardar: Set<String> = ["movimiento", "movimientoRecurrente", "traspasoFondo"]
+
     /// **La barrera de solo lectura** (`SoloLectura`). Todo lo que la app va a
     /// subir entra por aquí, en la misma transacción que su fila local: lanzar
     /// deshace las dos. La bajada del servidor no inserta en esta tabla.
@@ -174,6 +178,13 @@ struct OperacionPendiente: Codable, FetchableRecord, MutablePersistableRecord {
         if permitidaEnSoloLectura { return }
         if entidad == "iglesia" && SoloLectura.dejaGuardarLaIglesia { return }
         try SoloLectura.comprobar()
+        #if os(iOS)
+        // Al confirmarse, no antes: hasta entonces no hay nada que subir. El Mac
+        // ya lo pide en cada pantalla.
+        if Self.subenAlGuardar.contains(entidad) {
+            db.afterNextTransaction { _ in Task { @MainActor in MotorSincronizacion.compartido.subirPronto() } }
+        }
+        #endif
     }
 
     mutating func didInsert(_ inserted: InsertionSuccess) {

@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import Network
 import Observation
 import Supabase
 
@@ -119,7 +120,57 @@ final class MotorSincronizacion {
     private var cola: DatabaseQueue { BaseLocal.compartida.cola }
     private let repoRemoto = SupabaseMovimientosRepository()
 
+    #if os(iOS)
+    @ObservationIgnored private let red = NWPathMonitor()
+    @ObservationIgnored private var espera: Task<Void, Never>?
+    /// Se guardó algo y aún no ha salido: se manda en cuanto haya red.
+    @ObservationIgnored private var porSubir = false
+
+    private init() {
+        red.pathUpdateHandler = { [weak self] camino in
+            guard camino.status == .satisfied else { return }
+            Task { @MainActor in if self?.porSubir == true { self?.subirPronto() } }
+        }
+        red.start(queue: .global(qos: .utility))
+    }
+
+    /// **Lo guardado sale al guardar.** En el iPhone y el iPad un gasto, su
+    /// recibo o su corrección esperaban a que la app se cerrara y volviera: en
+    /// un iPad abierto sobre la mesa son horas, y mientras tanto el Mac y el
+    /// cierre de mes no lo tenían (26-dic).
+    ///
+    /// Espera un momento para que un guardado de varias filas suba de una vez.
+    /// Sin red no lo intenta: cada intento fallido acerca a `maxIntentos`.
+    @MainActor
+    func subirPronto() {
+        // Las pruebas unitarias cuentan la cola: que no se vacíe sola.
+        guard !ModoRevision.sinLogin, NSClassFromString("XCTestCase") == nil else { return }
+        porSubir = true
+        espera?.cancel()
+        espera = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            // Al arrancar, o en Por revisar, puede haberlo subido ya otra vuelta.
+            guard !Task.isCancelled, await quedaPorSubir() else { return }
+            // La que está en marcha pudo leer la cola antes de este cambio.
+            while estado == .sincronizando, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(300)) }
+            guard !Task.isCancelled, red.currentPath.status == .satisfied else { return }
+            porSubir = false
+            // Aparte: guardar otra cosa cancela la espera, no la subida.
+            Task {
+                await sincronizar()
+                if await quedaPorSubir() { porSubir = true }
+            }
+        }
+    }
+
+    private func quedaPorSubir() async -> Bool {
+        ((try? await cola.read { db in
+            try OperacionPendiente.filter(Column("intentos") < Self.maxIntentos).fetchCount(db)
+        }) ?? 0) > 0
+    }
+    #else
     private init() {}
+    #endif
 
     // MARK: - Lo que se enseña
 
@@ -380,14 +431,24 @@ final class MotorSincronizacion {
             } catch {
                 // Se anota el fallo y se sigue con las demás: que un registro
                 // dé problemas no puede bloquear la cola entera para siempre.
+                // **Quedarse sin red no cuenta como intento**: el registro no
+                // tiene nada malo, y con cinco se quedaría apartado hasta que
+                // alguien sincronizara a mano.
+                let intento = Self.esFaltaDeRed(error) ? 0 : 1
                 try? await cola.write { db in
                     try db.execute(sql: """
-                        update outbox set intentos = intentos + 1, ultimoError = ?
+                        update outbox set intentos = intentos + ?, ultimoError = ?
                         where id = ?
-                        """, arguments: [error.localizedDescription, op.id])
+                        """, arguments: [intento, error.localizedDescription, op.id])
                 }
             }
         }
+    }
+
+    /// Sin `timedOut`: uno que siempre tarda demasiado sí tiene algo que mirar.
+    static func esFaltaDeRed(_ error: Error) -> Bool {
+        guard let e = error as? URLError else { return false }
+        return [.notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dataNotAllowed].contains(e.code)
     }
 
     /// **El mes se cerró antes de que esto subiera** (C14). Reintentarlo no lo

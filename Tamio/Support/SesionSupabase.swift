@@ -552,6 +552,8 @@ final class SesionSupabase {
         // La ficha de la iglesia en memoria, también: si no, quien entre
         // después con otra cuenta la heredaría y la subiría a su iglesia.
         ConfiguracionIglesiaViewModel.compartido.olvidar()
+        // Y lo escrito en un cierre sin conexión: lo mandaría otra persona.
+        CierreViewModel.compartido.olvidarTodo()
         perfil = Perfil()
         modoSinConexion = false
         configurando = false
