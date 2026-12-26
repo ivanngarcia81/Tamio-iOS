@@ -408,7 +408,7 @@ struct PantallaReportes: View {
                 cifra(L.t("Gastos del año", "Expenses for the year"),
                       Money.fmt(a.totalGastos), Paleta.negativo, nil, nil)
                 cifra(L.t("Balance del año", "Year balance"),
-                      Money.fmt(a.balance), a.balance >= 0 ? Color.primary : Paleta.negativo,
+                      Money.saldo(a.balance), a.balance >= 0 ? Color.primary : Paleta.negativo,
                       L.t("ingresos menos gastos", "income less expenses"), nil)
                 // La cuarta cifra del handoff. Va aparte y con su nota porque
                 // un depósito no es un ingreso: es efectivo que pasa de la caja
@@ -424,10 +424,10 @@ struct PantallaReportes: View {
                       Money.fmt(e.gastosMes), Paleta.negativo,
                       nota(e.deltaGastos, e), tintaDelta(e.deltaGastos, alRevés: true))
                 cifra(L.t("Balance neto", "Net balance"),
-                      Money.fmt(e.balanceNeto), e.balanceNeto >= 0 ? Color.primary : Paleta.negativo,
+                      Money.saldo(e.balanceNeto), e.balanceNeto >= 0 ? Color.primary : Paleta.negativo,
                       nota(e.deltaBalance, e), tintaDelta(e.deltaBalance, alRevés: false))
                 cifra(L.t("Saldo al cierre", "Ending balance"),
-                      Money.fmt(e.saldoFinal), e.saldoFinal >= 0 ? Color.primary : Paleta.negativo,
+                      Money.saldo(e.saldoFinal), e.saldoFinal >= 0 ? Color.primary : Paleta.negativo,
                       L.t("incluye el saldo anterior", "including previous balance"), nil)
             }
         }
@@ -560,7 +560,7 @@ struct PantallaReportes: View {
     /// un vistazo cuál es "este" mes.
     private func saldoDelPeriodo(_ e: EstadoFinanciero) -> some View {
         panel(L.t("BALANCE DEL PERIODO", "PERIOD BALANCE"),
-              cifra: Money.fmt(e.balanceNeto),
+              cifra: Money.saldo(e.balanceNeto),
               tinta: e.balanceNeto >= 0 ? Color.primary : Paleta.negativo) {
             VStack(alignment: .leading, spacing: 8) {
                 Chart(e.saldoSerie) { m in
@@ -617,7 +617,7 @@ struct PantallaReportes: View {
                         Text(f.mes).frame(maxWidth: .infinity, alignment: .leading)
                         Text(Money.fmt(f.ingresos)).frame(width: Letra.pt(110), alignment: .trailing)
                         Text(Money.fmt(f.gastos)).frame(width: Letra.pt(110), alignment: .trailing)
-                        Text(Money.fmt(f.balance))
+                        Text(Money.saldo(f.balance))
                             .fontWeight(.semibold)
                             .foregroundStyle(f.balance >= 0 ? Paleta.brand : Paleta.negativo)
                             .frame(width: Letra.pt(110), alignment: .trailing)
@@ -646,7 +646,7 @@ struct PantallaReportes: View {
             h.cifras([
                 (L.t("Ingresos", "Income"), Money.fmt(a.totalIngresos)),
                 (L.t("Gastos", "Expenses"), Money.fmt(a.totalGastos)),
-                (L.t("Balance", "Balance"), Money.fmt(a.balance)),
+                (L.t("Balance", "Balance"), Money.saldo(a.balance)),
             ])
             if a.pendientes > 0 {
                 h.aviso(a.pendientes == 1
@@ -679,10 +679,10 @@ struct PantallaReportes: View {
             // pocas categorías salía en dos hojas, la segunda casi en blanco
             // (QA, 12-oct).
             h.cifras([
-                (L.t("Saldo anterior", "Opening balance"), Money.fmt(e.saldoAnterior)),
+                (L.t("Saldo anterior", "Opening balance"), Money.saldo(e.saldoAnterior)),
                 (L.t("Ingresos", "Income"), Money.fmt(e.ingresosMes)),
                 (L.t("Gastos", "Expenses"), Money.fmt(e.gastosMes)),
-                (L.t("Saldo al cierre", "Ending balance"), Money.fmt(e.saldoFinal)),
+                (L.t("Saldo al cierre", "Ending balance"), Money.saldo(e.saldoFinal)),
             ])
             if e.pendientes > 0 {
                 h.aviso(e.pendientes == 1

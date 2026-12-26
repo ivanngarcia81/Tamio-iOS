@@ -1688,7 +1688,7 @@ struct ReportesView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).celdaDinero(ancho)
                     Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).celdaDinero(ancho)
-                    Text(Money.fmt(f.balance)).fontWeight(.semibold).celdaDinero(ancho)
+                    Text(Money.saldo(f.balance)).fontWeight(.semibold).celdaDinero(ancho)
                 }
                 .font(pequena ? .caption : .subheadline).monospacedDigit()
                 .padding(.vertical, 9)
@@ -1702,7 +1702,7 @@ struct ReportesView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(Money.fmt(a.totalIngresos)).foregroundStyle(Paleta.brand).celdaDinero(ancho)
                 Text(Money.fmt(a.totalGastos)).foregroundStyle(Paleta.negativo).celdaDinero(ancho)
-                Text(Money.fmt(a.balance)).fontWeight(.semibold).celdaDinero(ancho)
+                Text(Money.saldo(a.balance)).fontWeight(.semibold).celdaDinero(ancho)
             }
             .font(pequena ? .caption.weight(.semibold) : .subheadline.weight(.semibold)).monospacedDigit()
             .padding(.vertical, 9)
@@ -1760,7 +1760,7 @@ struct ReportesView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).celdaDinero(ancho)
                     Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).celdaDinero(ancho)
-                    Text(Money.fmt(f.balance)).fontWeight(.semibold).celdaDinero(ancho)
+                    Text(Money.saldo(f.balance)).fontWeight(.semibold).celdaDinero(ancho)
                     if variacion {
                         Group { if let d = f.delta { DeltaBadge(pct: d).fixedSize() } else { Text("") } }
                             .frame(width: anchoVariacion, alignment: .trailing)

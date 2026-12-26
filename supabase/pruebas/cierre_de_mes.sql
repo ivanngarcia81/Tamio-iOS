@@ -577,6 +577,17 @@ select pg_temp.deshaz('L07 cerrar otra vez después de reabrir es otro suceso',
     select pg_temp.como('tesorero', format('select public.cerrar_mes(%L, %L)', pg_temp.k('2026-11', 2), pg_temp.calc('2026-11', 2) ->> 'huella'))$$,
   $$select r.tipo || ' ' || (r.datos::jsonb ->> 'total') from public.registro r where r.church_id = (select id from _ch)
      and r.datos::jsonb ->> 'periodo' = '2026-11' and r.datos::jsonb ->> 'version' = '2'$$, 'mesVueltoACerrar 1417425');
+-- El Registro dice el saldo en libros, como la ficha, y no la suma de las cuentas:
+-- con $5.00 de más en la apertura, los libros van $5.00 por encima de las cuentas.
+select pg_temp.deshaz('L08 con algo sin explicar, el Registro dice el saldo en libros',
+  $$update public.transactions set deleted = true where uid like 'probe-ci-fee%';
+    update public.banco_movimientos set deleted = true, emparejado_tipo = null, emparejado_uid = null where monto = -4500 or plaid_transaction_id = 'pl-tarde';
+    update public.iglesias set saldo_inicial = saldo_inicial + 500 where id = (select id from _ch);
+    update public.cierres set sin_explicar_motivo = 'De antes de usar Tamio.' where uid = pg_temp.k('2026-11', 2);
+    select pg_temp.como('tesorero', format('select public.cerrar_mes(%L, %L)', pg_temp.k('2026-11', 2), pg_temp.calc('2026-11', 2) ->> 'huella'))$$,
+  $$select (r.datos::jsonb ->> 'total') || ' ' || (c.resumen ->> 'total') || ' ' || (c.resumen -> 'libros' ->> 'fin')
+      from public.registro r join public.cierres c on c.uid = pg_temp.k('2026-11', 2) where r.church_id = (select id from _ch)
+     and r.datos::jsonb ->> 'periodo' = '2026-11' and r.datos::jsonb ->> 'version' = '2'$$, '1417925 1417425 1417925');
 
 -- ─── N · Empezar por otro mes (C20c y d) ────────────────────────────────────
 -- Todavía no hay nada cerrado: octubre se está preparando, con su efectivo, una

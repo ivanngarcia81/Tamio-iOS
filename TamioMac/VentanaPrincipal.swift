@@ -373,12 +373,12 @@ struct VentanaPrincipal: View {
             guard let d = inicio.data else { return .nada }
             return .resumen(.init(
                 antetitulo: L.t("PERIODO", "PERIOD"),
-                titulo: Money.fmt(d.saldoCaja),
+                titulo: Money.saldo(d.saldoCaja),
                 subtitulo: L.t("en caja hoy", "cash on hand today"),
                 campos: [
                     (L.t("Ingresos", "Income"), Money.fmt(d.ingresos)),
                     (L.t("Gastos", "Expenses"), Money.fmt(d.gastos)),
-                    (L.t("Balance", "Balance"), Money.fmt(d.balance)),
+                    (L.t("Balance", "Balance"), Money.saldo(d.balance)),
                     (L.t("Sin depositar", "Not deposited"), "\(d.sinDepositarCount)"),
                     (L.t("Por revisar", "To review"), "\(d.pendientes)"),
                 ]))

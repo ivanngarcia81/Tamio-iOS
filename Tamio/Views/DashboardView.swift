@@ -85,7 +85,7 @@ struct DashboardView: View {
                 // en la cápsula sigue a la vista todo el rato.
                 HStack(spacing: 6) {
                     Text(L.t("Caja", "Cash")).foregroundStyle(.secondary)
-                    Text(Money.fmt(d.saldoCaja)).fontWeight(.semibold)
+                    Text(Money.saldo(d.saldoCaja)).fontWeight(.semibold)
                 }
                 .font(.footnote).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.5)

@@ -205,7 +205,7 @@ struct PantallaInicio: View {
     private var tarjetas: some View {
         HStack(spacing: 14) {
             TarjetaKPI(rotulo: L.t("Saldo en caja", "Cash on hand"),
-                       valor: Money.fmt(d?.saldoCaja ?? 0),
+                       valor: Money.saldo(d?.saldoCaja ?? 0),
                        delta: d?.deltaSaldo, contra: vm.periodoAnteriorLegible,
                        nota: d.map { L.t("\($0.sinDepositarCount) sin depositar",
                                          "\($0.sinDepositarCount) not deposited") })

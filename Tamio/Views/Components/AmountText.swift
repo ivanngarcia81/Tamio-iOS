@@ -16,9 +16,10 @@ struct AmountText: View {
     var ingreso: Bool? = nil
 
     var body: some View {
-        let texto = ingreso.map { Money.firmado(cents, ingreso: $0) } ?? Money.fmt(cents)
+        let texto = ingreso.map { Money.firmado(cents, ingreso: $0) } ?? Money.saldo(cents)
         let color = ingreso.map { Money.color(ingreso: $0) } ?? self.color
-        // Money.fmt siempre trae dos decimales tras un punto.
+        // `saldo` y no `fmt`: un saldo en rojo se lee «−$750.00», no «$-750.00».
+        // Siempre trae dos decimales tras un punto.
         let partes = texto.split(separator: ".", maxSplits: 1).map(String.init)
         let entero = partes.first ?? texto
         let centavos = partes.count > 1 ? partes[1] : nil

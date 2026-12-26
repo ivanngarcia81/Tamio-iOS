@@ -228,7 +228,7 @@ struct ReporteHojaPDF: HojaPaginadaPDF {
                     Text(f.mes).frame(maxWidth: .infinity, alignment: .leading)
                     Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
                     Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
-                    Text(Money.fmt(f.balance)).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
+                    Text(Money.saldo(f.balance)).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
                 }
                 .font(.subheadline).monospacedDigit()
                 .padding(.vertical, 7)
@@ -291,7 +291,7 @@ struct ReporteHojaPDF: HojaPaginadaPDF {
         HStack {
             Text(label).font(negrita ? .body.weight(.semibold) : .body)
             Spacer()
-            Text(Money.fmt(monto))
+            Text(Money.saldo(monto))
                 .font((negrita ? Font.title3 : Font.body).weight(negrita ? .semibold : .regular))
                 .monospacedDigit().foregroundStyle(color)
         }
@@ -303,7 +303,7 @@ struct ReporteHojaPDF: HojaPaginadaPDF {
         HStack {
             Text(label).font(negrita ? .body.weight(.semibold) : .body)
             Spacer()
-            Text(Money.fmt(monto))
+            Text(Money.saldo(monto))
                 .font((negrita ? Font.title3 : Font.body).weight(.semibold))
                 .monospacedDigit().foregroundStyle(color)
         }
@@ -482,7 +482,7 @@ struct ReporteAnualHojaPDF: HojaPaginadaPDF {
                     Text(f.mes).frame(maxWidth: .infinity, alignment: .leading)
                     Text(Money.fmt(f.ingresos)).foregroundStyle(Paleta.brand).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
                     Text(Money.fmt(f.gastos)).foregroundStyle(Paleta.negativo).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
-                    Text(Money.fmt(f.balance)).cifraDeColumna().frame(width: 130, alignment: .trailing)
+                    Text(Money.saldo(f.balance)).cifraDeColumna().frame(width: 130, alignment: .trailing)
                 }
                 .font(.subheadline).monospacedDigit()
                 .padding(.vertical, 7)
@@ -494,7 +494,7 @@ struct ReporteAnualHojaPDF: HojaPaginadaPDF {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(Money.fmt(a.totalIngresos)).foregroundStyle(Paleta.brand).fontWeight(.semibold).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
             Text(Money.fmt(a.totalGastos)).foregroundStyle(Paleta.negativo).fontWeight(.semibold).cifraDeColumna().frame(width: anchoMovimiento, alignment: .trailing)
-            Text(Money.fmt(a.balance)).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
+            Text(Money.saldo(a.balance)).fontWeight(.semibold).cifraDeColumna().frame(width: 130, alignment: .trailing)
         }
         .font(.subheadline.weight(.semibold)).monospacedDigit()
         .padding(.vertical, 8), margen: 0, tabla: "meses")

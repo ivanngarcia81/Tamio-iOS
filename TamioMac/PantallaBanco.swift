@@ -1935,13 +1935,13 @@ struct TarjetaBancoYLibrosMac: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 rotulo(L.t("EN EL BANCO", "AT THE BANK"))
-                Text(Money.fmt(c.saldoBanco)).font(.sistema(size: 22, weight: .bold)).monospacedDigit()
+                Text(Money.saldo(c.saldoBanco)).font(.sistema(size: 22, weight: .bold)).monospacedDigit()
                 Text("\(BancoTextos.nombre(c.cuenta)) · \(BancoTextos.hace(c.conexion?.sincronizadaEn))")
                     .font(.sistema(size: 11.5)).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 2) {
                 rotulo(L.t("EN LOS LIBROS", "IN THE BOOKS"))
-                Text(Money.fmt(c.segunTamio)).font(.sistema(size: 22, weight: .bold)).monospacedDigit()
+                Text(Money.saldo(c.segunTamio)).font(.sistema(size: 22, weight: .bold)).monospacedDigit()
                 Text(L.t("Según Tamio", "Per Tamio")).font(.sistema(size: 11.5)).foregroundStyle(.secondary)
             }
             if c.diferencia == 0 {
