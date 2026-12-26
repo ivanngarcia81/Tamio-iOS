@@ -90,7 +90,9 @@ struct ArmadoInforme {
                 }
             }
             Spacer(minLength: 0)
-            Text(Date().formatted(.dateTime.day().month(.abbreviated).year()))
+            // En el idioma de la app: sin decirlo, sale en el del sistema y el
+            // informe en español llevaba «Dec 25, 2026» en un Mac en inglés.
+            Text(Date().formatted(.dateTime.day().month(.abbreviated).year().locale(L.locale)))
                 .font(.system(size: 11))
                 .foregroundStyle(gris)
         }

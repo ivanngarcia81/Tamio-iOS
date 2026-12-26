@@ -286,9 +286,9 @@ struct SeccionBanco: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(c.saldoActual.map { Money.fmt($0) } ?? "—").font(.subheadline.weight(.semibold)).monospacedDigit()
+                Text(c.saldoActual.map { Money.saldo($0) } ?? "—").font(.subheadline.weight(.semibold)).monospacedDigit()
                 if let d = c.saldoDisponible {
-                    Text(L.t("Disp. \(Money.fmt(d))", "Avail. \(Money.fmt(d))")).font(.caption).foregroundStyle(.secondary)
+                    Text(L.t("Disp. \(Money.saldo(d))", "Avail. \(Money.saldo(d))")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .frame(minWidth: 110, alignment: .trailing)
@@ -308,13 +308,13 @@ struct SeccionBanco: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(L.t("Debe \(Money.fmt(debe))", "Owes \(Money.fmt(debe))"))
+                Text(L.t("Debe \(Money.saldo(debe))", "Owes \(Money.saldo(debe))"))
                     .font(.subheadline.weight(.semibold)).monospacedDigit()
                 // «Crédito libre» = límite − lo que se debe (fase 3). Sin
                 // «corte», «pago mínimo» ni «vence»: son de otro producto de
                 // Plaid que no se contrató (decidido por Iván el 28-sep).
                 if let limite = c.saldoLimite {
-                    Text(L.t("Crédito libre \(Money.fmt(limite - debe))", "Available credit \(Money.fmt(limite - debe))"))
+                    Text(L.t("Crédito libre \(Money.saldo(limite - debe))", "Available credit \(Money.saldo(limite - debe))"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -585,8 +585,8 @@ struct SeccionBanco: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(BancoTextos.nombre(c)).font(.subheadline.weight(.semibold))
                 Spacer(minLength: 8)
-                Text(c.esTarjeta ? L.t("Debe \(Money.fmt(c.saldoActual ?? 0))", "Owes \(Money.fmt(c.saldoActual ?? 0))")
-                                 : Money.fmt(c.saldoActual ?? 0))
+                Text(c.esTarjeta ? L.t("Debe \(Money.saldo(c.saldoActual ?? 0))", "Owes \(Money.saldo(c.saldoActual ?? 0))")
+                                 : Money.saldo(c.saldoActual ?? 0))
                     .font(.subheadline.weight(.semibold)).monospacedDigit()
             }
             if !apagada {
@@ -594,11 +594,11 @@ struct SeccionBanco: View {
                     Text(tipoCuenta(c)).font(.caption).foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     if c.esTarjeta, let limite = c.saldoLimite {
-                        Text(L.t("Crédito libre \(Money.fmt(limite - (c.saldoActual ?? 0)))",
-                                 "Available credit \(Money.fmt(limite - (c.saldoActual ?? 0)))"))
+                        Text(L.t("Crédito libre \(Money.saldo(limite - (c.saldoActual ?? 0)))",
+                                 "Available credit \(Money.saldo(limite - (c.saldoActual ?? 0)))"))
                             .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     } else if let d = c.saldoDisponible {
-                        Text(L.t("Disponible \(Money.fmt(d))", "Available \(Money.fmt(d))"))
+                        Text(L.t("Disponible \(Money.saldo(d))", "Available \(Money.saldo(d))"))
                             .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
                 }

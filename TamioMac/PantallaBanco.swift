@@ -314,9 +314,9 @@ struct SeccionBancoMac: View {
     private func filaCuenta(_ c: BancoCuentaFila) -> some View {
         HStack(spacing: 12) {
             nombreCuenta(c, tipo: c.subtipo == "savings" ? L.t("Ahorro", "Savings") : L.t("Cheques", "Checking"))
-            Text(Money.fmt(c.saldoActual ?? 0)).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
+            Text(Money.saldo(c.saldoActual ?? 0)).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
                 .frame(width: Letra.pt(92), alignment: .trailing)
-            Text(c.saldoDisponible.map(Money.fmt) ?? "—").font(.sistema(size: 13)).monospacedDigit()
+            Text(c.saldoDisponible.map(Money.saldo) ?? "—").font(.sistema(size: 13)).monospacedDigit()
                 .foregroundStyle(.secondary)
                 .frame(width: Letra.pt(96), alignment: .trailing)
             asignacion(c).frame(width: Letra.pt(176), alignment: .leading)
@@ -328,11 +328,11 @@ struct SeccionBancoMac: View {
         let debe = c.saldoActual ?? 0
         return HStack(spacing: 12) {
             nombreCuenta(c, tipo: L.t("Crédito", "Credit"))
-            Text(Money.fmt(debe)).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
+            Text(Money.saldo(debe)).font(.sistema(size: 13, weight: .semibold)).monospacedDigit()
                 .frame(width: Letra.pt(92), alignment: .trailing)
             // Sin «corte», «pago mínimo» ni «vence»: son de un producto de Plaid
             // que no se contrató (decidido por Iván el 28-sep).
-            Text(c.saldoLimite.map { Money.fmt($0 - debe) } ?? "—").font(.sistema(size: 13)).monospacedDigit()
+            Text(c.saldoLimite.map { Money.saldo($0 - debe) } ?? "—").font(.sistema(size: 13)).monospacedDigit()
                 .foregroundStyle(.secondary)
                 .frame(width: Letra.pt(96), alignment: .trailing)
             asignacionTarjeta(c).frame(width: Letra.pt(176), alignment: .leading)
