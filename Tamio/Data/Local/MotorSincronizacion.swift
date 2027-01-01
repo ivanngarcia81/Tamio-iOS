@@ -126,10 +126,21 @@ final class MotorSincronizacion {
     /// Se guardó algo y aún no ha salido: se manda en cuanto haya red.
     @ObservationIgnored private var porSubir = false
 
+    /// La app vio la red caída. `porSubir` vive en memoria: cerrarla sin
+    /// conexión y volver a abrirla lo olvidaba, y lo guardado se quedaba en la
+    /// cola aunque volviera la red, hasta salir de la app y entrar otra vez
+    /// (1-ene, en un iPhone de verdad). `subirPronto` mira si queda algo.
+    @ObservationIgnored private var sinRed = false
+
     private init() {
         red.pathUpdateHandler = { [weak self] camino in
-            guard camino.status == .satisfied else { return }
-            Task { @MainActor in if self?.porSubir == true { self?.subirPronto() } }
+            let hay = camino.status == .satisfied
+            Task { @MainActor in
+                guard let self else { return }
+                let vuelve = hay && self.sinRed
+                self.sinRed = !hay
+                if hay, vuelve || self.porSubir { self.subirPronto() }
+            }
         }
         red.start(queue: .global(qos: .utility))
     }
@@ -2390,7 +2401,8 @@ final class MotorSincronizacion {
 
         // **Solo los campos que este aparato cambió** (`CamposIglesia`): los
         // demás pueden haberlos cambiado otros mientras tanto, y subirlos
-        // enteros los deshacía. Sin base —filas de antes del 24-sep— sube todo.
+        // enteros los deshacía. Sin base —filas de antes del 24-sep— sube
+        // lo que no esté como de fábrica.
         let parche = CamposIglesia.parche(fila.configuracion, base: fila.base)
         // Nada distinto de lo que tiene el servidor: no hay nada que subir, y
         // la operación se da por hecha.
