@@ -566,8 +566,10 @@ struct PantallaReportes: View {
                 Chart(e.saldoSerie) { m in
                     BarMark(x: .value("Mes", m.mes),
                             y: .value("Saldo", Double(m.monto) / 100))
-                        .foregroundStyle(m.mes == e.saldoSerie.last?.mes
-                                         ? Paleta.brand : Paleta.brandMuted)
+                        // Un mes en negativo va en rojo, como su cifra de arriba.
+                        .foregroundStyle(m.monto < 0
+                                         ? Paleta.negativo.opacity(m.mes == e.saldoSerie.last?.mes ? 1 : 0.4)
+                                         : m.mes == e.saldoSerie.last?.mes ? Paleta.brand : Paleta.brandMuted)
                         .cornerRadius(3)
                 }
                 .chartYAxis(.hidden)
