@@ -43,21 +43,24 @@ sigamos».
 > - La migración `20261224_el_cierre_de_mes.sql` está **APLICADA** en Supabase desde el 25-dic.
 > - Probado en Mac, iPhone y iPad de simulador contra la «Iglesia de prueba»; 39 pruebas unitarias y 31 de
 >   pantalla del cierre, sin fallos.
-> - **Falta para cerrarla:** la suite completa del repo; en un iPhone de verdad, guardar en modo avión y que suba
->   al volver la red; que un mes lo firme otra persona desde su aparato; juntar la rama con `mac-target` y `main`
->   (antes de tocar `main`, la suite en el iPhone); builds a TestFlight; manual, capturas y novedades; y la sección
->   de `CONTEXTO.md` (la última es §0.-69).
+> - **Falta para cerrarla:** en un iPhone de verdad, guardar en modo avión y que suba al volver la red; que un mes lo
+>   firme otra persona desde su aparato; juntar la rama con `mac-target` y `main` (antes de tocar `main`, la suite en
+>   el iPhone); builds a TestFlight; manual y capturas. Las novedades están en borrador en
+>   `~/Desktop/Tamio-1.4.0-textos/`, y `CONTEXTO.md` ya lo cuenta (§0.-71).
 > - **Fuera por decisión:** preparar el mes entero sin conexión. No construirlo.
+> - **Arreglado el 1-ene:** el folio largo del Registro del Mac, las comillas de los textos en inglés, la barra roja
+>   de Reportes con el mes en negativo, la sugerencia larga de Banco en el Mac, el aviso de la suscripción en «Borrar
+>   mi cuenta», Purchase History en `PrivacyInfo.xcprivacy`, y los años anteriores en el detalle de un fondo del
+>   iPhone y el iPad.
 > - **Detalles vistos y sin tocar:** no se puede reabrir mientras falta la segunda firma; lo no guardado solo se ve
->   en el aparato donde se anotó; una sugerencia larga roza el importe en Banco; folio largo cortado en el Registro
->   del Mac; barra verde con el mes en negativo; «Septiembre 2026» en dos líneas; comillas «» en textos ingleses
->   antiguos; «Borrar mi cuenta» no avisa de que la suscripción de Apple se cancela aparte; y
->   `PrivacyInfo.xcprivacy` no lista Purchase History.
+>   en el aparato donde se anotó; «Septiembre 2026» en dos líneas (buscado el 1-ene y no encontrado).
+> - **El KeyBank de la «Iglesia de prueba» está DESCONECTADO** desde el 1-ene: lo soltó `testDesconectarIPhone` al
+>   correr la suite entera. Solo Iván puede volver a conectarlo. Las pruebas del banco del iPhone ahora piden
+>   `TEST_RUNNER_BANCO_SANDBOX=1`, como ya hacían las del iPad.
 > - **Rastro de las pruebas en la «Iglesia de prueba»:** noviembre quedó en `preparando` y el gasto 207 ($7.77) sigue.
 >
 > **4. En este Mac.** Los simuladores «Tamio Cierre» y «Tamio Cierre iPad» tienen la sesión de Iván: no borrarlos.
-> En `$TMPDIR` quedan copias de compilación que se pueden rehacer (`tamio-aparato`, `dd-repo`, `dd-repo-ios`,
-> `dd-pruebas`; unos 11 GB): Iván no ha dicho si se borran.
+> Las copias de compilación viejas y `build/` se borraron el 1-ene, con permiso de Iván.
 >
 > Los recuadros de abajo son historia: si dicen otra cosa, manda este.
 
