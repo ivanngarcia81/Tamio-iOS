@@ -892,7 +892,7 @@ struct HojaTraspasoIOS: View {
             error = L.t("Falta el monto.", "The amount is missing."); enfocado = .monto; return
         }
         guard de != a else {
-            error = L.t("«De» y «A» son el mismo fondo.", "«From» and «To» are the same fund."); return
+            error = L.t("«De» y «A» son el mismo fondo.", "“From” and “To” are the same fund."); return
         }
         guardando = true
         defer { guardando = false }

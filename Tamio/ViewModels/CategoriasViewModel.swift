@@ -367,7 +367,7 @@ enum CalculadoraFondos {
                 let quien = ultimo.map { $0.nota.flatMap { $0.isEmpty ? nil : $0 } ?? $0.titular }
                 let porque = ultimo.map { m in
                     L.t("Lo dejó así «\(quien ?? "")», \(Money.fmt(m.monto)), el \(dia). ",
-                        "It got here with «\(quien ?? "")», \(Money.fmt(m.monto)), on \(dia). ")
+                        "It got here with “\(quien ?? "")”, \(Money.fmt(m.monto)), on \(dia). ")
                 } ?? ""
                 return Revision(
                     id: "f-\(f.id)-negativo", tipo: .fondoNegativo,

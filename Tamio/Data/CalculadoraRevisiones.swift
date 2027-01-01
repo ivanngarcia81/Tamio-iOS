@@ -239,7 +239,7 @@ extension CalculadoraRevisiones {
     static func vistoBueno(_ m: Movimiento) -> Revision {
         base(m, tipo: .vistoBueno,
              descripcion: L.t("«\(m.titular)» por \(Money.fmt(m.monto)) se registró el \(fecha(m)) y quedó en espera de tu visto bueno. Hasta que se apruebe no cuenta en los totales del mes ni sale en el estado financiero.",
-                              "«\(m.titular)» for \(Money.fmt(m.monto)) was recorded on \(fecha(m)) and is awaiting your approval. Until approved it doesn't count in monthly totals or appear in the financial statement."),
+                              "“\(m.titular)” for \(Money.fmt(m.monto)) was recorded on \(fecha(m)) and is awaiting your approval. Until approved it doesn't count in monthly totals or appear in the financial statement."),
              acciones: [aprobar, editar("Editar", "Edit", prominente: false), devolver],
              toast: L.t("Aprobado.", "Approved."))
     }

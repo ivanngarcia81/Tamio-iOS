@@ -130,7 +130,7 @@ struct RevisarView: View {
         .overlay(alignment: .bottom) { toastView }
         .animation(.snappy, value: vm.toast?.id)
         .navigationDestination(item: $cierreAbierto) { DetalleAvisoCierre(asunto: $0) }
-        .confirmationDialog(L.t("¿Descartar «\(descartando?.concepto ?? "")»?", "Discard «\(descartando?.concepto ?? "")»?"),
+        .confirmationDialog(L.t("¿Descartar «\(descartando?.concepto ?? "")»?", "Discard “\(descartando?.concepto ?? "")”?"),
                             isPresented: Binding(get: { descartando != nil }, set: { if !$0 { descartando = nil } }),
                             titleVisibility: .visible, presenting: descartando) { a in
             Button(L.t("Descartar", "Discard"), role: .destructive) { Task { await vm.resolver(a, kind: .descartar); await subir() } }

@@ -639,7 +639,7 @@ enum ImportadorMovimientos {
         let textoTipo = doc.valor(fila, "tipo")
         if !textoTipo.isEmpty {
             guard let t = tipo(deTexto: textoTipo) else {
-                return .fallo(L.t("No se entiende el tipo «\(textoTipo)»", "Can’t tell what type «\(textoTipo)» is"))
+                return .fallo(L.t("No se entiende el tipo «\(textoTipo)»", "Can’t tell what type “\(textoTipo)” is"))
             }
             return .ok(centavos, t)
         }

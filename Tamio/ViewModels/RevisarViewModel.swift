@@ -113,7 +113,7 @@ final class RevisarViewModel {
         await repo.adjuntarComprobante(id: r.id, ruta: ruta)
         await cargar()
         if seleccionId == r.id || seleccion == nil { seleccionId = sig ?? visibles.first?.id }
-        mostrarToast(L.t("Comprobante adjuntado a «\(r.concepto)».", "Receipt attached to «\(r.concepto)»."),
+        mostrarToast(L.t("Comprobante adjuntado a «\(r.concepto)».", "Receipt attached to “\(r.concepto)”."),
                      deshacible: false)
     }
 
@@ -194,21 +194,21 @@ final class RevisarViewModel {
         switch kind {
         case .aprobar:
             return L.t("«\(r.concepto)» quedó aprobado: ya cuenta en los totales del mes.",
-                       "«\(r.concepto)» was approved: it now counts in monthly totals.")
+                       "“\(r.concepto)” was approved: it now counts in monthly totals.")
         case .devolver:
             // Dice lo que de verdad pasa: no es "revisado", es que sale de los
             // totales del mes hasta que alguien lo arregle.
             return L.t("«\(r.concepto)» se devolvió al tesorero y deja de contar en el mes.",
-                       "«\(r.concepto)» was returned to the treasurer and no longer counts this month.")
+                       "“\(r.concepto)” was returned to the treasurer and no longer counts this month.")
         case .restaurar:
-            return L.t("«\(r.concepto)» volvió al padrón.", "«\(r.concepto)» is back in the directory.")
+            return L.t("«\(r.concepto)» volvió al padrón.", "“\(r.concepto)” is back in the directory.")
         case .enterado:
             return L.t("Aviso archivado.", "Notice archived.")
         case .usarDiaAbierto:
             let dia = CandadoDeMeses.compartido.diaAbiertoLegible
-            return L.t("«\(r.concepto)» entró con fecha del \(dia).", "«\(r.concepto)» went in dated \(dia).")
+            return L.t("«\(r.concepto)» entró con fecha del \(dia).", "“\(r.concepto)” went in dated \(dia).")
         case .descartar:
-            return L.t("Se descartó «\(r.concepto)». Queda en el Registro.", "«\(r.concepto)» was discarded. It stays in the Log.")
+            return L.t("Se descartó «\(r.concepto)». Queda en el Registro.", "“\(r.concepto)” was discarded. It stays in the Log.")
         case .editar, .irAlCorte, .adjuntar, .traspaso, .cambiarFondo, .verPresupuesto, .verCierre:
             return ""
         }

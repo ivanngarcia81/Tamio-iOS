@@ -193,16 +193,16 @@ extension Apunte {
         func d(_ k: String) -> String { (datos[k] ?? "").isEmpty ? "—" : datos[k]! }
         switch tipo {
         case .movEliminado:
-            return L.t("Se eliminó «\(d("concepto"))»", "«\(d("concepto"))» was deleted")
+            return L.t("Se eliminó «\(d("concepto"))»", "“\(d("concepto"))” was deleted")
         case .corteEntregado:
             let n = d("movimientos")
             return n == "1"
                 ? L.t("El corte «\(d("corte"))» salió de caja con 1 movimiento",
-                      "The «\(d("corte"))» batch left the cash box with 1 transaction")
+                      "The “\(d("corte"))” batch left the cash box with 1 transaction")
                 : L.t("El corte «\(d("corte"))» salió de caja con \(n) movimientos",
-                      "The «\(d("corte"))» batch left the cash box with \(n) transactions")
+                      "The “\(d("corte"))” batch left the cash box with \(n) transactions")
         case .segundaFirma:
-            return L.t("Segunda firma del corte «\(d("corte"))»", "Second signature of the «\(d("corte"))» batch")
+            return L.t("Segunda firma del corte «\(d("corte"))»", "Second signature of the “\(d("corte"))” batch")
         default:
             return texto
         }

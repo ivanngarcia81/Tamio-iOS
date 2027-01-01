@@ -180,7 +180,7 @@ struct Apunte: Identifiable, Hashable {
         switch tipo {
         case .movEliminado:
             return L.t("Se eliminó el movimiento «\(d("concepto"))» de \(d("monto")) (folio \(d("folio")))",
-                       "Transaction «\(d("concepto"))» for \(d("monto")) was deleted (folio \(d("folio")))")
+                       "Transaction “\(d("concepto"))” for \(d("monto")) was deleted (folio \(d("folio")))")
         case .traspasoEliminado:
             return L.t("Se eliminó el traspaso de \(d("monto")) de \(d("de")) a \(d("a")); el dinero volvió a \(d("de"))",
                        "The \(d("monto")) transfer from \(d("de")) to \(d("a")) was deleted; the money went back to \(d("de"))")
@@ -218,18 +218,18 @@ struct Apunte: Identifiable, Hashable {
             let n = d("movimientos")
             return n == "1"
                 ? L.t("Salió de la caja el corte «\(d("corte"))», con 1 movimiento",
-                      "The «\(d("corte"))» batch left the cash box, with 1 transaction")
+                      "The “\(d("corte"))” batch left the cash box, with 1 transaction")
                 : L.t("Salió de la caja el corte «\(d("corte"))», con \(n) movimientos",
-                      "The «\(d("corte"))» batch left the cash box, with \(n) transactions")
+                      "The “\(d("corte"))” batch left the cash box, with \(n) transactions")
         case .corteDepositado:
             return L.t("El corte «\(d("corte"))» llegó al banco",
-                       "The «\(d("corte"))» batch reached the bank")
+                       "The “\(d("corte"))” batch reached the bank")
         case .segundaFirma:
             return L.t("\(d("firmante", "quien")) dio la segunda firma del corte «\(d("corte"))»\(modoEntreParentesis)",
-                       "\(d("firmante", "quien")) gave the second signature of the «\(d("corte"))» batch\(modoEntreParentesis)")
+                       "\(d("firmante", "quien")) gave the second signature of the “\(d("corte"))” batch\(modoEntreParentesis)")
         case .descuadre:
             return L.t("El corte «\(d("corte"))» NO cuadró: se contaron \(d("contado")) y no coincide con lo registrado",
-                       "The «\(d("corte"))» batch did NOT match: \(d("contado")) counted, which differs from what was recorded")
+                       "The “\(d("corte"))” batch did NOT match: \(d("contado")) counted, which differs from what was recorded")
         case .estadoMiembro:
             let de = Self.estadoLeido(d("de")), a = Self.estadoLeido(d("a"))
             return L.t("\(d("nombre")) pasó de \(de) a \(a)",
