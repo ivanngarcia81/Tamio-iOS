@@ -48,6 +48,11 @@ sigamos».
 >   el iPhone); builds a TestFlight; manual y capturas. Las novedades están en borrador en
 >   `~/Desktop/Tamio-1.4.0-textos/`, y `CONTEXTO.md` ya lo cuenta (§0.-71).
 > - **Fuera por decisión:** preparar el mes entero sin conexión. No construirlo.
+> - **Suite completa en simuladores, 1-ene:** el cierre, 23 de 23 en el iPhone, y sus pruebas del iPad también. Las
+>   unitarias pasan todas; cuatro piden un simulador con sesión. Solo lectura, 3 de 3 en los dos. Siguen rojas unas 50
+>   de pantalla; en las revisadas la causa es de la prueba: la barra lateral del iPad es más larga y hay que deslizar
+>   para llegar a Ajustes, Agenda e Informes; datos de ejemplo de 2026; y datos que ya no están en la «Iglesia de
+>   prueba». No se han revisado todas una a una.
 > - **Arreglado el 1-ene:** el folio largo del Registro del Mac, las comillas de los textos en inglés, la barra roja
 >   de Reportes con el mes en negativo, la sugerencia larga de Banco en el Mac, el aviso de la suscripción en «Borrar
 >   mi cuenta», Purchase History en `PrivacyInfo.xcprivacy`, y los años anteriores en el detalle de un fondo del
@@ -55,7 +60,8 @@ sigamos».
 > - **Detalles vistos y sin tocar:** no se puede reabrir mientras falta la segunda firma; lo no guardado solo se ve
 >   en el aparato donde se anotó; «Septiembre 2026» en dos líneas (buscado el 1-ene y no encontrado).
 > - **El KeyBank de la «Iglesia de prueba» está DESCONECTADO** desde el 1-ene: lo soltó `testDesconectarIPhone` al
->   correr la suite entera. Solo Iván puede volver a conectarlo. Las pruebas del banco del iPhone ahora piden
+>   correr la suite entera. Iván lo reconectó ese día, pero en «Mi Iglesia» (`97bb045b…`), con las dos cuentas sin
+>   asignar; en la «Iglesia de prueba» sigue desconectado. Las pruebas del banco del iPhone ahora piden
 >   `TEST_RUNNER_BANCO_SANDBOX=1`, como ya hacían las del iPad.
 > - **Rastro de las pruebas en la «Iglesia de prueba»:** noviembre quedó en `preparando` y el gasto 207 ($7.77) sigue.
 >
