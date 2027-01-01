@@ -137,6 +137,18 @@
 			<array><string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string></array>
 		</dict>
 
+		<!-- La suscripción comprada en la App Store (1.2.0): la transacción de
+		     Apple viaja a `apple-suscripcion` y queda ligada a la iglesia. Es lo
+		     mismo que dice el cuestionario de App Store Connect («Purchases»). -->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePurchaseHistory</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key><true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key><false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array><string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string></array>
+		</dict>
+
 		<!-- Las fotos del recibo del banco, que suben al bucket de
 		     comprobantes (`ComprobantesStorage`), y el logo de la iglesia. -->
 		<dict>

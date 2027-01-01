@@ -1471,17 +1471,24 @@ enum BorradoDeCuenta {
     /// en la nube"— sin la condición, así que exagera cuando quedan otros
     /// miembros. Apuntado para el otro repo.
     static var aviso: String {
-        L.t("Tu cuenta se elimina para siempre. Si eres la única persona con acceso a tu iglesia, se borran TAMBIÉN todos sus datos en la nube: movimientos, miembros, actas y cartas. Si hay más personas, la iglesia sigue y solo se va tu acceso.\n\nPuedes volver a registrarte con el mismo correo, pero eso crea una iglesia NUEVA y vacía: no recuperas nada. Para volver a esta tendría que invitarte un administrador.",
-            "Your account is permanently deleted. If you are the only person with access to your church, ALL of its cloud data goes too: transactions, members, minutes and letters. If there are other people, the church stays and only your access is removed.\n\nYou can sign up again with the same email, but that creates a NEW, empty church: nothing comes back. To return to this one, an administrator would have to invite you.")
+        L.t("Tu cuenta se elimina para siempre. Si eres la única persona con acceso a tu iglesia, se borran TAMBIÉN todos sus datos en la nube: movimientos, miembros, actas y cartas. Si hay más personas, la iglesia sigue y solo se va tu acceso.\n\nPuedes volver a registrarte con el mismo correo, pero eso crea una iglesia NUEVA y vacía: no recuperas nada. Para volver a esta tendría que invitarte un administrador.\n\nSi te suscribiste en la App Store, cancela antes la suscripción: borrar la cuenta no la cancela y Apple seguiría cobrando.",
+            "Your account is permanently deleted. If you are the only person with access to your church, ALL of its cloud data goes too: transactions, members, minutes and letters. If there are other people, the church stays and only your access is removed.\n\nYou can sign up again with the same email, but that creates a NEW, empty church: nothing comes back. To return to this one, an administrator would have to invite you.\n\nIf you subscribed on the App Store, cancel the subscription first: deleting your account doesn’t cancel it, and Apple would keep charging.")
     }
 
     /// **El diálogo dice menos que el pie, a propósito.** El pie está siempre a
     /// la vista y puede explicarse; el diálogo es la última pregunta antes de
     /// una acción sin vuelta, y cuatro frases ahí se leen en diagonal. Aquí van
     /// solo las dos que cambian la decisión.
+    ///
+    /// Con una suscripción de Apple al día hay una tercera: Tamio no la puede
+    /// cancelar, y sin decirlo el cobro seguiría sin cuenta a la que aplicarse.
+    @MainActor
     static var avisoCorto: String {
-        L.t("Se elimina para siempre y no se puede deshacer. Si eres la única persona con acceso, se van también todos los datos de tu iglesia.",
-            "This is permanent and cannot be undone. If you are the only person with access, all of your church's data goes too.")
+        let base = L.t("Se elimina para siempre y no se puede deshacer. Si eres la única persona con acceso, se van también todos los datos de tu iglesia.",
+                       "This is permanent and cannot be undone. If you are the only person with access, all of your church's data goes too.")
+        guard ConfiguracionIglesiaViewModel.compartido.config.compraEnLaApp() == .gestionar else { return base }
+        return base + " " + L.t("La suscripción de la App Store no se cancela sola: cancélala antes en «Gestionar suscripción».",
+                                "The App Store subscription isn’t canceled automatically: cancel it first under “Manage subscription.”")
     }
 
     /// Los tres pasos, y **el orden no es intercambiable**: el aparato se
