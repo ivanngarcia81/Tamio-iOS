@@ -561,6 +561,15 @@ final class BancoIPhoneUITests: XCTestCase {
         app.launch()
     }
 
+    /// Con el banco en producción, lo que hay conectado es una cuenta DE VERDAD:
+    /// el 1-ene-2027 la suite entera corrió `testDesconectarIPhone` y soltó el
+    /// KeyBank de la Iglesia de prueba, que solo se recupera volviendo a entrar
+    /// en el banco. Y las demás buscan líneas de sandbox que ya no existen.
+    private func pideSandbox() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["BANCO_SANDBOX"] == "1",
+                          "el banco está en producción: pide sandbox (TEST_RUNNER_BANCO_SANDBOX=1)")
+    }
+
     private func parada(_ nombre: String, segundos: Double = 3) {
         print("MARCA: \(nombre)")
         fflush(stdout)
@@ -623,7 +632,8 @@ final class BancoIPhoneUITests: XCTestCase {
     /// deshace deslizando. Lo deja como estaba.
     /// Solo mira: la etiqueta de la cuenta en «Pagos a la tarjeta» va en un
     /// renglón y cede el título (se partía en dos y se montaba encima).
-    func testPagoTarjetaIPhone() {
+    func testPagoTarjetaIPhone() throws {
+        try pideSandbox()
         tesoreria()
         let banco = boton("Banco")
         XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
@@ -637,7 +647,8 @@ final class BancoIPhoneUITests: XCTestCase {
     }
 
     /// El engranaje de la bandeja abre Ajustes › Banco encima. Solo mira.
-    func testAjustesDesdeLaBandejaIPhone() {
+    func testAjustesDesdeLaBandejaIPhone() throws {
+        try pideSandbox()
         tesoreria()
         let banco = boton("Banco")
         XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
@@ -654,7 +665,8 @@ final class BancoIPhoneUITests: XCTestCase {
 
     /// Los montos de las tres listas: rojo lo que sale, verde lo que entra
     /// (1-oct). Solo mira.
-    func testColoresBandejaIPhone() {
+    func testColoresBandejaIPhone() throws {
+        try pideSandbox()
         tesoreria()
         let banco = boton("Banco")
         XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
@@ -672,7 +684,8 @@ final class BancoIPhoneUITests: XCTestCase {
         parada("colores-emparejados")
     }
 
-    func testBandejaIPhone() {
+    func testBandejaIPhone() throws {
+        try pideSandbox()
         tesoreria()
         let banco = boton("Banco")
         XCTAssertTrue(banco.waitForExistence(timeout: 20), "no está el mosaico Banco")
@@ -731,7 +744,8 @@ final class BancoIPhoneUITests: XCTestCase {
     /// **6a y 6b en el iPhone**, con el interruptor de DEBUG `-banco.simular`:
     /// tirar hacia abajo pide al banco y falla como sin internet o como un
     /// banco que no contesta. Sin internet, una línea se abre solo para mirar.
-    func testEstadosIPhone() {
+    func testEstadosIPhone() throws {
+        try pideSandbox()
         for (modo, nombre) in [("sinInternet", "6b-sin-internet"), ("fallo", "6b-fallo")] {
             app.terminate()
             app.launchArguments += ["-banco.simular", modo]
@@ -759,7 +773,8 @@ final class BancoIPhoneUITests: XCTestCase {
 
     /// **Ajustes › Banco en el iPhone** (1b o 1d, según esté el banco, y 1c).
     /// Solo mira. El banco se conecta antes con la función (`conectar-prueba`).
-    func testAjustesBancoIPhone() {
+    func testAjustesBancoIPhone() throws {
+        try pideSandbox()
         let tab = app.tabBars.buttons["Ajustes"]
         XCTAssertTrue(tab.waitForExistence(timeout: 40))
         tab.tap()
@@ -837,7 +852,8 @@ final class BancoIPhoneUITests: XCTestCase {
 
     /// **6c: el iPhone en oscuro y en inglés.** Recorre la bandeja, una línea y
     /// Settings › Bank con `-prefs.tema oscuro` y `-prefs.idioma ingles`. Solo mira.
-    func testOscuroEnInglesIPhone() {
+    func testOscuroEnInglesIPhone() throws {
+        try pideSandbox()
         app.terminate()
         app.launchArguments = ["-prefs.bienvenidaVista", "1", "-bloqueo.biometrico", "NO",
                                "-prefs.iglesiaConfigurada", "YES", "-prefs.traerDatosOfrecido", "YES",
@@ -888,7 +904,8 @@ final class BancoIPhoneUITests: XCTestCase {
 
     /// 1e en el iPhone: «Desconectar banco» pide confirmar y desconecta.
     /// **Escribe**: desconecta el banco de la iglesia del simulador.
-    func testDesconectarIPhone() {
+    func testDesconectarIPhone() throws {
+        try pideSandbox()
         let tab = app.tabBars.buttons["Ajustes"]
         XCTAssertTrue(tab.waitForExistence(timeout: 40))
         tab.tap()
@@ -913,7 +930,8 @@ final class BancoIPhoneUITests: XCTestCase {
         parada("1e-desconectado")
     }
 
-    func testBancoEnElIPhone() {
+    func testBancoEnElIPhone() throws {
+        try pideSandbox()
         // 4b y 4a en Depósitos.
         tesoreria()
         let depositos = boton("Depósitos")
