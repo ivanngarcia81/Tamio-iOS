@@ -52,8 +52,7 @@ final class SegundaFirmaSeAlcanza: XCTestCase {
         app.tabBars.buttons["Treasury"].tap(); sleep(2)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Deposits'")).firstMatch.tap()
         sleep(3)
-        let fila = app.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH 'Wednesday, September 2 offerings'")).firstMatch
+        let fila = app.staticTexts["Wednesday, September 2 offerings"].firstMatch
         XCTAssertTrue(fila.waitForExistence(timeout: 6), "no encuentro el corte")
         fila.tap(); sleep(3)
     }

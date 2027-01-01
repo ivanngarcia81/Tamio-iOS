@@ -41,7 +41,7 @@ final class RevisarRedibujo: XCTestCase {
     func parada(_ n: String) { print("MARCA:\(n)"); fflush(stdout); Thread.sleep(forTimeInterval: 3.2) }
 
     func abrirElAsunto() {
-        let fila = app.staticTexts["Missions · La Esperanza Mission Church"]
+        let fila = app.staticTexts["La Esperanza Mission Church"].firstMatch
         XCTAssertTrue(fila.waitForExistence(timeout: 8), "no encuentro la fila")
         fila.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap(); sleep(3)
     }

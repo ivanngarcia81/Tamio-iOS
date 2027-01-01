@@ -51,7 +51,8 @@ final class AnioDeUnAporteTests: XCTestCase {
 
     func testLosAniosOfrecidosSonLosDeVerdad() {
         let a = aportante(["2026-01-01T05:00:00Z", "2025-12-31T17:00:00Z"])
-        XCTAssertEqual(a.aniosConAportes.prefix(2).sorted(by: >), [2026, 2025],
+        // La lista añade siempre el año en curso: en enero de 2027 pasó a traer tres.
+        XCTAssertEqual(a.aniosConAportes, Set([2026, 2025, Fechas.anio(de: Date())]).sorted(by: >),
                        "un año que no existe en la lista es una constancia en blanco")
     }
 

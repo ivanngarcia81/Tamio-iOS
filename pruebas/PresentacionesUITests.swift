@@ -128,7 +128,7 @@ final class Presentaciones: XCTestCase {
     /// Membresía: cuatro `.sheet` sobre el mismo cuerpo.
     func testMembresia() {
         pestana("Secretary")
-        XCTAssertTrue(abrirFila("Membership,"), "no entré en Membresía")
+        XCTAssertTrue(abrirFila("Membership"), "no entré en Membresía")
         volcarBotones("Membresía")
         for etiqueta in ["Filters", "New", "Add"] {
             let b = app.buttons[etiqueta]

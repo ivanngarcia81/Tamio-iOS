@@ -97,7 +97,7 @@ final class SoloLecturaEnAparato: XCTestCase {
         let titulo = app.textFields["Title"].firstMatch
         guard titulo.waitForExistence(timeout: 5) else { XCTFail("no se abrió la hoja"); return false }
         titulo.tap(); titulo.typeText("Prueba solo lectura"); sleep(1)
-        app.buttons["Save activity"].firstMatch.tap(); sleep(1)
+        app.buttons["Save"].firstMatch.tap(); sleep(1)
         foto("\(pref)-agenda-tras-guardar")
         let aviso = app.alerts["Tamio is read-only"]
         let salio = aviso.waitForExistence(timeout: 8)

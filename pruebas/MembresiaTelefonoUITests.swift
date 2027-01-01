@@ -25,7 +25,7 @@ final class MembresiaTelefono: XCTestCase {
         app.launchArguments += ["-bloqueo.biometrico", "NO"]
         app.launch(); sleep(3)
         app.tabBars.buttons["Secretary"].tap(); sleep(2)
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Membership,'")).firstMatch.tap(); sleep(3)
+        app.buttons.matching(NSPredicate(format: "label == 'Membership' OR label BEGINSWITH 'Membership,'")).firstMatch.tap(); sleep(3)
         let p = app.staticTexts["Transfer in progress"].firstMatch
         print("### pastilla en el teléfono \(p.frame)")
         print("MARCA:MT-lista"); fflush(stdout); Thread.sleep(forTimeInterval: 3)

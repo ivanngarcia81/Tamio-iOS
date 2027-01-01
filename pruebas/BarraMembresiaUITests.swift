@@ -18,7 +18,7 @@ final class BarraMembresiaUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Secretary"].waitForExistence(timeout: 20))
         app.buttons["Secretary"].tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Membership,'"))
+        app.buttons.matching(NSPredicate(format: "label == 'Membership' OR label BEGINSWITH 'Membership,'"))
             .firstMatch.tap()
         sleep(3)
 

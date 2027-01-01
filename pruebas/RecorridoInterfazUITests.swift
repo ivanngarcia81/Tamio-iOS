@@ -130,7 +130,7 @@ final class RecorridoInterfaz: XCTestCase {
         if abrirFila("Deposits")     { parada("p4-depositos");   volver() }
         pestana("To review"); parada("p5-revisar")
         pestana("Secretary"); parada("p6-hub-secretaria")
-        if abrirFila("Membership,")  { parada("p7-membresia"); volver() }
+        if abrirFila("Membership")  { parada("p7-membresia"); volver() }
         if abrirFila("Calendar")     { parada("p8-agenda");    volver() }
         if abrirFila("Log,")         { parada("p9-registro");  volver() }
         pestana("Settings");  parada("p10-ajustes")
@@ -196,12 +196,12 @@ final class RecorridoInterfaz: XCTestCase {
     // MARK: - Secretaría
 
     func testMembresia() {
-        pestana("Secretary"); abrirFila("Membership,")
+        pestana("Secretary"); abrirFila("Membership")
         volcado("membresía"); parada("20-membresia"); bajar(2, "20-membresia")
     }
 
     func testFichaDeMiembro() {
-        pestana("Secretary"); abrirFila("Membership,")
+        pestana("Secretary"); abrirFila("Membership")
         guard tocarTexto("María Hernández Ríos") else { return }
         volcado("ficha de miembro"); parada("21-miembro"); bajar(3, "21-miembro")
     }

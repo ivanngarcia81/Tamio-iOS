@@ -43,10 +43,23 @@ final class SeccionesDeAjustesTests: XCTestCase {
 
     // MARK: - Lo que no se toca
 
+    /// Con el banco encendido y en dólares: sin eso no lo ve nadie (`veBanco`).
     func testElAdministradorLasVeTodas() {
-        let p = permisos(.administrador)
+        var iglesia = ConfiguracionIglesia()
+        iglesia.bancoHabilitado = true
+        iglesia.moneda = "USD"
+        let p = Permisos(rol: .administrador, iglesia: iglesia)
         for s in SeccionAjustes.allCases {
             XCTAssertTrue(p.veAjuste(s), "\(s.rawValue) le falta al administrador")
+        }
+    }
+
+    func testSinElInterruptorOSinDolaresNoHayBanco() {
+        for (encendido, moneda) in [(false, "USD"), (true, "MXN")] {
+            var iglesia = ConfiguracionIglesia()
+            iglesia.bancoHabilitado = encendido
+            iglesia.moneda = moneda
+            XCTAssertFalse(Permisos(rol: .administrador, iglesia: iglesia).veAjuste(.banco), "\(encendido) \(moneda)")
         }
     }
 

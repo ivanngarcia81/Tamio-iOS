@@ -73,11 +73,16 @@ final class CapsulasDeBarra: XCTestCase {
             volver()
         }
         if abrirFila("Deposits") {
-            barra("Depósitos", esperados: ["Sort", "New", "Pending", "Deposited"])
+            barra("Depósitos", esperados: ["Sort", "New"])
+            // Desde el handoff 8 el segmentado va sobre la lista, no en la barra.
+            for e in ["Pending", "Deposited"] {
+                XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", e)).firstMatch.exists,
+                              "Depósitos: falta «\(e)» sobre la lista")
+            }
             volver()
         }
         pestana("Secretary")
-        if abrirFila("Membership,") {
+        if abrirFila("Membership") {
             barra("Membresía", esperados: ["Members", "More filters", "New"])
             volver()
         }

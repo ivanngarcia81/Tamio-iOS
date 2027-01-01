@@ -80,6 +80,15 @@ final class CierreDeMesUITests: XCTestCase {
         if !libre(e) { foto("FALLO") }
         XCTAssertTrue(libre(e), "no se alcanza \(e)")
     }
+    /// Entran por la barra de pestañas o por «Seguir con octubre», que en el iPad
+    /// no existen: el mes ya está abierto a la derecha. Allí esos mismos pasos los
+    /// recorren las `testP…`.
+    private func soloIPhone() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "en el iPad, testP1 a testP6")
+    }
+    private func soloIPad() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "solo iPad")
+    }
     private func toca(_ id: String) { let b = app.buttons[id].firstMatch; hasta(b); b.tap() }
 
     private func foto(_ nombre: String) {
@@ -129,7 +138,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C1, C2, C3 de la tarjeta, C6 y C2 sin lo que falta.
-    func test1Preparar() {
+    func test1Preparar() throws {
+        try soloIPhone()
         abrir("medias")
         hay(t("Toca cerrar", "Next to close")); foto("C1-lista")
         toca("seguirCierre")
@@ -169,7 +179,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C3 que no cuadra, C5 y su hoja.
-    func test2NoCuadra() {
+    func test2NoCuadra() throws {
+        try soloIPhone()
         abrir("nocuadra")
         toca("seguirCierre"); toca("cuenta-cheques")
         hay(t("No cuadra: faltan", "Off by")); foto("C3b-no-cuadra")
@@ -184,7 +195,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C3 con diferencias anotadas y C4.
-    func test3Partidas() {
+    func test3Partidas() throws {
+        try soloIPhone()
         abrir("anotada")
         toca("seguirCierre"); toca("cuenta-cheques")
         hay(t("Conciliada", "Reconciled")); foto("C3d-conciliada")
@@ -194,7 +206,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C2 listo, C7, C8, y la espera de la segunda firma.
-    func test4Cerrar() {
+    func test4Cerrar() throws {
+        try soloIPhone()
         abrir("listo", rol: "tesorero")
         toca("seguirCierre")
         hay(t("Todo listo para cerrar", "Everything’s ready to close")); foto("C2b-listo")
@@ -208,7 +221,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C9, C9b, firmar, C10 y C11.
-    func test5FirmarYReabrir() {
+    func test5FirmarYReabrir() throws {
+        try soloIPhone()
         abrir("porfirmar")
         toca("seguirCierre"); toca("darSegundaFirma"); foto("C9-segunda-firma")
         app.buttons[t("Devolver", "Send back")].tap(); foto("C9b-devolver")
@@ -241,7 +255,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C20 y C20b, hasta C2.
-    func test7PrimeraVez() {
+    func test7PrimeraVez() throws {
+        try soloIPhone()
         abrir("primeravez")
         hay(t("Cierra cada mes", "Close every month")); foto("C20-primera-vez")
         toca("otroMes"); app.buttons[t("Agosto 2026", "August 2026")].tap()
@@ -268,7 +283,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C21 y C21b.
-    func test8SinBanco() {
+    func test8SinBanco() throws {
+        try soloIPhone()
         abrir("sinbanco")
         toca("seguirCierre")
         hay(t("Aquí no hay banco conectado", "There’s no bank connected here"))
@@ -283,7 +299,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C22: trayendo, pide volver a entrar y el historial a medias, con sus dos salidas.
-    func test9BancoNoListo() {
+    func test9BancoNoListo() throws {
+        try soloIPhone()
         abrir("trayendo")
         toca("seguirCierre"); foto("C22-en-C2"); toca("cuenta-cheques")
         hay(t("Trayendo movimientos", "Bringing in transactions")); foto("C22a-trayendo")
@@ -315,7 +332,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C23: Ruth lo cierra mientras aquí se escribe el saldo.
-    func testADosPersonas() {
+    func testADosPersonas() throws {
+        try soloIPhone()
         abrir("dos")
         toca("seguirCierre"); toca("cuenta-visa")
         escribir(app.textFields["saldoFinal"], "548.10")
@@ -339,11 +357,12 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C12a, b y g: los movimientos de octubre, con octubre cerrado.
-    func testCMovimientoCerrado() {
+    func testCMovimientoCerrado() throws {
+        try soloIPhone()
         lanzar("cerrado")
         entrar(t("Movimientos", "Transactions")); foto("C12b-antes")
         app.navigationBars.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", t("filtr", "filter"))).firstMatch.tap(); foto("C12b-filtros")
-        app.buttons.matching(NSPredicate(format: "label == %@", t("Octubre", "October"))).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label IN %@", [t("Octubre", "October"), t("Octubre 2026", "October 2026")])).firstMatch.tap()
         if app.buttons[t("Listo", "Done")].exists { app.buttons[t("Listo", "Done")].tap() }
         hay(t("Mes cerrado", "Month closed")); foto("C12b-lista")
         let cifras = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "$"))
@@ -355,7 +374,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C13a: el aviso sale al elegir la fecha, y «Usar el 1 de noviembre».
-    func testDFechaCerrada() {
+    func testDFechaCerrada() throws {
+        try soloIPhone()
         lanzar("cerrado")
         entrar(t("Movimientos", "Transactions"))
         app.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Nuevo", "New", "Add", "Agregar", "Nuevo ingreso", "New income"])).firstMatch.tap()
@@ -384,17 +404,23 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C12e: un traspaso de octubre, y otro en noviembre.
-    func testETraspaso() {
+    func testETraspaso() throws {
+        try soloIPhone()
         lanzar("cerrado")
         entrar(t("Fondos", "Funds")); foto("C12e-fondos")
         entrar(t("Misiones", "Missions")); foto("C12e-fondo")
-        boton("2026").tap(); app.swipeUp(); foto("C12e-anio")
+        // El traspaso de la maqueta es de 2026: en otro año, se elige debajo.
+        let hoy = Calendar.current.component(.year, from: Date())
+        boton(String(hoy)).tap()
+        if hoy != 2026 { boton("2026").tap(); foto("C12e-otro-anio") }
+        app.swipeUp(); foto("C12e-anio")
         boton("$300.00").tap()
         hay(t("Octubre está cerrado", "October is closed")); foto("C12e-traspaso")
     }
 
     /// C17 y C14: los avisos, lo que no entró, y ponerle fecha.
-    func testFPorRevisar() {
+    func testFPorRevisar() throws {
+        try soloIPhone()
         lanzar("porfirmar")
         app.tabBars.buttons[t("Por revisar", "To review")].tap()
         hay(t("Cierre de octubre", "October close")); hay(t("Ruth Garza cerró octubre", "Ruth Garza closed October")); foto("C17-avisos")
@@ -412,7 +438,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C14b, c y d: un depósito, un traspaso y un cambio.
-    func testMLoQueNoEntro() {
+    func testMLoQueNoEntro() throws {
+        try soloIPhone()
         lanzar("fuera")
         app.tabBars.buttons[t("Por revisar", "To review")].tap()
         let avisos = app.buttons.matching(identifier: "aviso-noEntro")
@@ -457,7 +484,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C15 desde Por revisar; y quien cerró no ve el aviso de firma.
-    func testGAvisos() {
+    func testGAvisos() throws {
+        try soloIPhone()
         lanzar("cambio")
         app.tabBars.buttons[t("Por revisar", "To review")].tap()
         hay(t("El banco cambió 1 línea", "The bank changed 1 line")); foto("C17-banco")
@@ -471,7 +499,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C17i y C17r.
-    func testHInicio() {
+    func testHInicio() throws {
+        try soloIPhone()
         lanzar("medias")
         app.tabBars.buttons[t("Inicio", "Home")].tap()
         hay(t("Octubre está por cerrar", "October is due to close")); foto("C17i-por-cerrar")
@@ -490,7 +519,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C16.
-    func testIReportes() {
+    func testIReportes() throws {
+        try soloIPhone()
         lanzar("cerrado")
         entrar(t("Reportes", "Reports"))
         hay(t("Provisional", "Provisional")); foto("C16-noviembre")
@@ -501,7 +531,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C19, y la secretaria no lo ve.
-    func testJRegistro() {
+    func testJRegistro() throws {
+        try soloIPhone()
         lanzar("cerrado")
         entrar(t("Registro", "Log"))
         boton(t("Cierres de mes", "Month-end closes")).tap()
@@ -510,7 +541,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C18: el PDF desde el mes, desde la segunda firma y desde Reportes.
-    func testLPDF() {
+    func testLPDF() throws {
+        try soloIPhone()
         lanzar("cerrado")
         entrar(t("Reportes", "Reports"))
         boton(t("nov 2026", "Nov 2026")).tap(); boton(t("ctubre", "ctober")).tap()
@@ -528,7 +560,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C12f: el saldo de apertura.
-    func testKApertura() {
+    func testKApertura() throws {
+        try soloIPhone()
         lanzar("cerrado")
         app.tabBars.buttons[t("Ajustes", "Settings")].tap(); foto("C12f-ajustes")
         entrar(t("Iglesia", "Church")); app.swipeUp(); foto("C12f-iglesia")
@@ -548,7 +581,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C1 con C2 a la derecha, C3 a dos columnas y C6.
-    func testP1Preparar() {
+    func testP1Preparar() throws {
+        try soloIPad()
         tableta("medias")
         hay(t("Toca cerrar", "Next to close")); hay(t("Faltan 3 cosas para cerrar", "3 things left before closing")); foto("C1-ipad")
         XCTAssertFalse(app.buttons["revisarYCerrar"].isEnabled)
@@ -566,7 +600,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C3b con C5 al lado, C3c y C3f con C4 al lado.
-    func testP2Cuentas() {
+    func testP2Cuentas() throws {
+        try soloIPad()
         tableta("nocuadra")
         toca("cuenta-cheques")
         // Con la letra al máximo la cuenta va en una columna, como en el iPhone.
@@ -584,7 +619,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C2 listo, C7, C8, C9, C10 y C11.
-    func testP3Cerrar() {
+    func testP3Cerrar() throws {
+        try soloIPad()
         tableta("listo", rol: "tesorero")
         hay(t("Todo listo para cerrar", "Everything’s ready to close"))
         toca("pasoIglesia"); foto("C7-ipad"); atras()
@@ -604,7 +640,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C20, C21, C22, C23 y C15.
-    func testP4Casos() {
+    func testP4Casos() throws {
+        try soloIPad()
         tableta("primeravez"); hay(t("Cierra cada mes", "Close every month")); foto("C20-ipad")
         toca("empezarCierre"); hay(t("Con cuánto empezó", "Starting balances")); foto("C20b-ipad")
         toca("prepararMes"); hay(t("Faltan 4 cosas para cerrar", "4 things left before closing")); foto("C20-ipad-ya")
@@ -625,7 +662,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C14b y C20d en el iPad.
-    func testP6Nuevos() {
+    func testP6Nuevos() throws {
+        try soloIPad()
         tableta("fuera", ("Por revisar", "To review"))
         app.buttons.matching(identifier: "aviso-noEntro").element(boundBy: 2).tap()
         hay(t("Lo que se quiso cambiar", "What was going to change")); foto("C14d-ipad")
@@ -637,7 +675,8 @@ final class CierreDeMesUITests: XCTestCase {
     }
 
     /// C12, C16, C17 y C19 en sus pantallas.
-    func testP5Resto() {
+    func testP5Resto() throws {
+        try soloIPad()
         tableta("listo", ("Inicio", "Home")); foto("C17i-ipad")
         app.terminate()
         tableta("porfirmar", ("Por revisar", "To review")); foto("C17-ipad")

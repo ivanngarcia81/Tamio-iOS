@@ -23,7 +23,7 @@ class Constancia: XCTestCase {
     ///   38 pt) que en el teléfono (escala ~0.55, 20 pt). Un solo renglón mide
     ///   la mitad en cada caso.
     func comprobarFrase(_ marca: String, minimo: CGFloat) {
-        let frase = "This certifies that the person named above made the following voluntary contributions during 2026."
+        let frase = "This certifies that the person named above made the following voluntary contributions during \(Calendar.current.component(.year, from: Date()))."
         let e = app.rotulo(frase)
         print("MARCA:\(marca)"); fflush(stdout); Thread.sleep(forTimeInterval: 3.0)
         XCTAssertTrue(e.exists, "### la frase de la constancia sale recortada")

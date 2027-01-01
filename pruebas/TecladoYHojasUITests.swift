@@ -54,7 +54,7 @@ final class TecladoYHojas: XCTestCase {
     /// Membresía: filtros, alta, edición y seguimiento, una a una.
     func testLasCuatroHojasDeMembresia() {
         app.tabBars.buttons["Secretary"].tap(); sleep(2)
-        let p = NSPredicate(format: "label BEGINSWITH 'Membership,'")
+        let p = NSPredicate(format: "label == 'Membership' OR label BEGINSWITH 'Membership,'")
         for _ in 0..<6 {
             let e = app.buttons.matching(p).firstMatch
             if e.exists && e.isHittable { e.tap(); break }

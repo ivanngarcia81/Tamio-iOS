@@ -44,7 +44,8 @@ final class PlantillaDeRespaldoTests: XCTestCase {
     func testSinNingunaEnLaBaseSeEnsenanLosTiposGenericos() async {
         let c = await PlantillasConRespaldo(base: BaseVaciaSinBajar()).catalogo()
         XCTAssertFalse(c.lista.isEmpty, "el carrusel de Cartas se abre vacío")
-        XCTAssertEqual(c.lista.count, TipoPlantilla.allCases.count)
+        let maqueta = await MockPlantillasRepository().catalogo()
+        XCTAssertEqual(c.lista.map(\.id), maqueta.lista.map(\.id))
         XCTAssertTrue(c.deRespaldo,
                       "la pantalla las enseñaría como si fueran las de la iglesia")
     }
@@ -79,15 +80,15 @@ final class PlantillaDeRespaldoTests: XCTestCase {
         XCTAssertNil(c.motivo)
     }
 
-    /// El respaldo no trae texto: por eso la pantalla tiene que avisar y no
-    /// limitarse a enseñarlas. Si algún día lo trajera, el aviso sobra y esta
-    /// prueba es la que lo recuerda.
-    ///
-    /// La del salario es la excepción: su texto lo trae la app.
-    func testElRespaldoNoTraeTextoQueRedactar() async {
+    /// **El respaldo trae texto desde el 3-oct** (`df961bd`): son las once que
+    /// siembra el servidor y la del salario, no los tipos del `enum` a secas.
+    /// Elegir una ya no abre una carta en blanco. El aviso se queda, porque
+    /// siguen sin ser las de la iglesia.
+    func testElRespaldoTraeTextoYSigueAvisando() async {
         let c = await PlantillasConRespaldo(base: BaseVaciaSinBajar()).catalogo()
-        XCTAssertTrue(c.lista.filter { $0.tipo != .salarioPastoral }
-                        .allSatisfy { $0.asunto.isEmpty && $0.cuerpoHtml.isEmpty })
-        XCTAssertFalse(c.lista.first { $0.tipo == .salarioPastoral }?.cuerpoHtml.isEmpty ?? true)
+        for p in c.lista {
+            XCTAssertFalse(p.cuerpoHtml.isEmpty, "\(p.tipo.rawValue) abriría una carta en blanco")
+        }
+        XCTAssertTrue(c.deRespaldo)
     }
 }

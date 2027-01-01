@@ -92,6 +92,7 @@ fi
 rsync -a --delete \
       --exclude .git --exclude Tamio.xcodeproj --exclude 'DerivedData*' \
       --exclude 'Tamio.xcodeproj/' --exclude '.build/' --exclude '*.xcresult' \
+      --exclude '/build/' \
       --exclude 'prueba.log' \
       "$REPO/" "$COPIA/"
 

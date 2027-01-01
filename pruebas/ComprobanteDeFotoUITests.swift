@@ -45,7 +45,13 @@ final class ComprobanteDeFotoUITests: XCTestCase {
     func testAdjuntarDesdeFotos() {
         abrirGastoNuevo()
         let adjuntar = app.buttons["Adjuntar comprobante"]
-        for _ in 0..<4 where !(adjuntar.exists && adjuntar.isHittable) { app.swipeUp(); sleep(1) }
+        // Por encima del teclado, que sale solo al abrir el alta: `swipeUp` lo
+        // arrastra a él y la hoja no se mueve.
+        for _ in 0..<8 where !(adjuntar.exists && adjuntar.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.22)))
+            sleep(1)
+        }
         XCTAssertTrue(adjuntar.waitForExistence(timeout: 5), "### no hay «Adjuntar comprobante»")
         adjuntar.tap()
         sleep(1)

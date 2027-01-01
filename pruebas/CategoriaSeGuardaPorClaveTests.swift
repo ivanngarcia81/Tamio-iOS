@@ -43,8 +43,10 @@ final class CategoriaSeGuardaPorClaveTests: XCTestCase {
             Las claves y las etiquetas coinciden, así que esta prueba no \
             distingue nada: mirar si el catálogo cambió de forma.
             """)
-        // Todas las claves resuelven a sí mismas.
-        for c in claves {
+        // Todas las claves resuelven a sí mismas. Las que creó la iglesia no tienen
+        // clave y van por su nombre: con sesión aparecen aquí («Building fund»).
+        let deLaIglesia = Set(Catalogos.personalizadas.map(\.nombre))
+        for c in claves.subtracting(deLaIglesia) {
             XCTAssertEqual(Catalogos.clave(deEtiqueta: c)?.rawValue, c,
                            "la clave «\(c)» no se resuelve a sí misma")
         }
