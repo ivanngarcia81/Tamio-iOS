@@ -37,6 +37,15 @@ final class SoloLecturaEnAparato: XCTestCase {
         print("MARCA:\(nombre)"); fflush(stdout)
     }
 
+    /// En el iPad el teclado de números es una ventanita, y el primer toque
+    /// fuera solo la cierra: hace falta otro para llegar a «Save».
+    func guardar() {
+        app.buttons["Save"].firstMatch.tap(); sleep(1)
+        if UIDevice.current.userInterfaceIdiom == .pad, !app.alerts.firstMatch.exists {
+            app.buttons["Save"].firstMatch.tap(); sleep(1)
+        }
+    }
+
     func testGuardarUnIngresoDaElAvisoYNoSeGuarda() {
         foto("1-inicio")
         let nuevo = app.buttons["New"].firstMatch
@@ -53,7 +62,7 @@ final class SoloLecturaEnAparato: XCTestCase {
         campo.typeText("1.23"); sleep(1)
         foto("2-hoja-llena")
 
-        app.buttons["Save"].firstMatch.tap(); sleep(2)
+        guardar(); sleep(1)
         foto("3-tras-guardar")
 
         // Inicio atrapa el error y lo enseña en su «Couldn't save», con el
@@ -93,7 +102,9 @@ final class SoloLecturaEnAparato: XCTestCase {
             XCTFail("no encuentro Calendar"); return false
         }
         fila.tap(); sleep(3)
-        app.navigationBars.buttons["New"].firstMatch.tap(); sleep(3)
+        let nuevo = app.navigationBars.buttons["New"].firstMatch
+        // Con el calendario grande del iPad no va en la barra y dice «New event».
+        (nuevo.exists ? nuevo : app.buttons["New event"].firstMatch).tap(); sleep(3)
         let titulo = app.textFields["Title"].firstMatch
         guard titulo.waitForExistence(timeout: 5) else { XCTFail("no se abrió la hoja"); return false }
         titulo.tap(); titulo.typeText("Prueba solo lectura"); sleep(1)
@@ -118,7 +129,7 @@ final class SoloLecturaEnAparato: XCTestCase {
         let campo = app.textFields.element(boundBy: 0)
         guard campo.waitForExistence(timeout: 5) else { return XCTFail("no se abrió la hoja") }
         campo.tap(); campo.typeText("1.23"); sleep(1)
-        app.buttons["Save"].firstMatch.tap(); sleep(3)
+        guardar(); sleep(2)
         print("INICIO-ALERTAS:" + app.alerts.allElementsBoundByIndex.map(\.label).joined(separator: "|"))
         if app.alerts.firstMatch.exists { app.alerts.firstMatch.buttons.firstMatch.tap(); sleep(4) }
         XCTAssertTrue(altaEnAgenda("B"), "tras Inicio, la Agenda no avisó")
