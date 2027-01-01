@@ -155,6 +155,9 @@ struct PildoraMac: View {
     let tono: TonoMac
     /// La de las tarjetas de la columna maestra, un punto más chica (8h).
     var chica = false
+    /// En una columna de ancho fijo, el texto largo se corta con «…» en vez de
+    /// montarse en la columna de al lado.
+    var cede = false
 
     var body: some View {
         Text(texto)
@@ -164,7 +167,7 @@ struct PildoraMac: View {
             .padding(.horizontal, chica ? 8 : 9).padding(.vertical, chica ? 2 : 3)
             .background(tono.relleno, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .sueloEnFilaElegida(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .fixedSize()
+            .fixedSize(horizontal: !cede, vertical: true)
     }
 }
 

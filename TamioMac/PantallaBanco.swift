@@ -899,7 +899,7 @@ struct PantallaBanco: View {
                 TableColumn(L.t("Cuenta", "Account")) { l in etiquetaCuenta(l) }
                     .anchoTamio(min: 60, ideal: 70, max: 120)
                 TableColumn(L.t("Tamio sugiere", "Tamio suggests")) { l in
-                    if let s = sugerencias[l.id] { PildoraMac(texto: s.texto, tono: s.tono) }
+                    if let s = sugerencias[l.id] { PildoraMac(texto: s.texto, tono: s.tono, cede: true).help(s.texto) }
                     else { Text("—").foregroundStyle(.tertiary) }
                 }
                 .anchoTamio(min: 110, ideal: 170, max: 240)

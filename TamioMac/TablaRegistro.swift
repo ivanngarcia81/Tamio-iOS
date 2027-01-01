@@ -38,6 +38,14 @@ struct TablaRegistro: View {
         }
     }
 
+    /// Con la ventana estrecha, «CAR-2026-0031» va en dos renglones y se parte
+    /// por el último guion: solo, el sistema lo partía por «CAR-2026-0».
+    private func folioPartido(_ folio: String?, _ estrecha: Bool) -> String {
+        guard let folio else { return "—" }
+        guard estrecha, folio.count > 8, let guion = folio.lastIndex(of: "-") else { return folio }
+        return folio[...guion] + "\n" + folio[folio.index(after: guion)...]
+    }
+
     var body: some View {
         // **El `Table` va dentro de un contenedor, y no suelto**: con la hoja
         // de nota colgada directamente del `Table`, abrirla creaba una ventana
@@ -102,13 +110,16 @@ struct TablaRegistro: View {
             }
             // `Table` no baja del ancho ideal: con 260, a 1280 el Monto se salía
             // por la derecha. Lo que sobre se lo queda esta columna igual.
-            .anchoTamio(min: 180, ideal: estrecha ? 180 : 300)
+            .anchoTamio(min: 160, ideal: estrecha ? 164 : 300)
 
             TableColumn(L.t("Folio", "Folio")) { a in
-                Text(a.folio ?? "—").monospacedDigit()
+                Text(folioPartido(a.folio, estrecha)).monospacedDigit()
                     .foregroundStyle(a.folio == nil ? .secondary : .primary)
+                    .font(.sistema(size: (a.folio?.count ?? 0) > 8 ? 12 : 13))
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .help(a.folio ?? "")
             }
-            .anchoTamio(min: 40, ideal: 50, max: 70)
+            .anchoTamio(min: 40, ideal: estrecha ? 66 : 100, max: 120)
 
             TableColumn(L.t("Monto", "Amount")) { a in
                 Text(a.montoCorto ?? "—").monospacedDigit()
