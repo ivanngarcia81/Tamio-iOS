@@ -14,12 +14,12 @@ sigamos».
 
 ## Dónde está todo
 
-> **1-ene-2027 · EMPEZAR POR AQUÍ: la 1.3.0 se está enviando y el cierre de mes espera en su rama.**
+> **1-ene-2027 · EMPEZAR POR AQUÍ: la 1.3.0 está en revisión y el cierre de mes espera en su rama.**
 >
 > **Orden decidido por Iván:** 1.3.0 primero, 1.4 = cierre de mes sobre las pantallas actuales, 2.0 = rediseño.
 >
-> **1. La 1.3.0 (crear cuenta desde la app).** Iván está rellenando la ficha en App Store Connect; el envío lo
-> hace él, y iOS y Mac son dos envíos. En la tienda sigue la 1.2.0.
+> **1. La 1.3.0 (crear cuenta desde la app).** ENVIADA a revisión por Iván el 1-ene-2027, iOS y Mac («Waiting for
+> Review» las dos). En la tienda sigue la 1.2.0 hasta que la aprueben.
 > - **Builds:** iPhone y iPad **2026122302** (de `bc8fdaf`); Mac **2026122601** (de `17d2826`: lleva además
 >   Depósitos y la fila elegida). Ninguno lleva el cierre de mes. **Siguiente build > 2026122601.**
 > - **Textos** en `~/Desktop/Tamio-1.3.0-textos/`: novedades y descripción (ES y EN), nota al revisor, y
@@ -32,10 +32,11 @@ sigamos».
 >   permiso de Iván, cortesía para siempre: `cortesias.hasta` null; `iglesias` `sub_estado` 'cortesia',
 >   `sub_vence` null, `sub_origen` 'cortesia'.
 >
-> **2. El precio: hoy tocaba subirlo.** La web sigue con $23.99/$239.99 «hasta el 31 de diciembre de 2026»
-> (mirado el 1-ene). Falta subir a **$39.99/$399.99** en Lemon Squeezy, solo para los nuevos, y quitar el aviso de
-> `index.html` y `es.html` (Tamio-app, rama `pages`). En la tienda de Apple el precio es otro a propósito,
-> $29.99/$299.99, y **el de 2027 está sin decidir** (propuesta: $45.99/$459.99; ver `COMPRA-EN-LA-APP.md`).
+> **2. El precio de la web: se alarga un mes (Iván, 1-ene-2027).** $23.99/$239.99 hasta el **31-ene-2027**. El
+> **1-feb**: subir a **$39.99/$399.99** en Lemon Squeezy, solo para los nuevos y sin crear otro producto (los
+> botones apuntan a los de ahora), y quitar el aviso de `index.html` y `es.html` (Tamio-app, rama `pages`). En la
+> tienda de Apple el precio es otro a propósito, $29.99/$299.99, y **el de 2027 está sin decidir** (propuesta:
+> $45.99/$459.99; ver `COMPRA-EN-LA-APP.md`).
 >
 > **3. La 1.4, el cierre de mes: construido en los tres aparatos, sin publicar.** Rama **`cierre-de-mes`**,
 > EMPUJADA en `2fc1c53` (sale de `mac-target`, que está en `9d55742`; `main` sigue en `725811c`).
