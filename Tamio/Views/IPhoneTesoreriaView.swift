@@ -241,13 +241,16 @@ struct IPhoneTesoreriaView: View {
 
 /// El periodo del detalle de un fondo (F5 nota 1): el mes en curso o el año.
 enum PeriodoFondo: Hashable {
-    case mes, anio
+    /// El mes en curso, o un año entero.
+    case mes, anio(Int)
 
-    /// `[desde, hasta)` de hoy.
+    /// `[desde, hasta)`.
     var rango: (desde: Date, hasta: Date) {
         let cal = Calendar.current
-        let comp: Set<Calendar.Component> = self == .mes ? [.year, .month] : [.year]
-        let desde = cal.date(from: cal.dateComponents(comp, from: Date())) ?? Date()
+        let partes: DateComponents
+        if case .anio(let a) = self { partes = DateComponents(year: a) }
+        else { partes = cal.dateComponents([.year, .month], from: Date()) }
+        let desde = cal.date(from: partes) ?? Date()
         let hasta = cal.date(byAdding: self == .mes ? .month : .year, value: 1, to: desde) ?? Date()
         return (desde, hasta)
     }
@@ -510,7 +513,18 @@ struct DetalleFondoIOS: View {
         let r = periodo.rango
         return vm.renglones(fondo: fondoId, desde: r.desde, hasta: r.hasta)
     }
-    private var anio: Int { Calendar.current.component(.year, from: Date()) }
+    /// El que se mira: el elegido, o el de hoy.
+    private var anio: Int { Calendar.current.component(.year, from: periodo.rango.desde) }
+    /// El último año elegido: se conserva al ir y volver del mes.
+    @State private var anioElegido = Calendar.current.component(.year, from: Date())
+    /// Los años en que algo movió este fondo, y el de hoy. Sin esto, cada 1 de
+    /// enero dejaba de llegarse a los traspasos del año que acababa.
+    private var anios: [Int] {
+        let hoy = Calendar.current.component(.year, from: Date())
+        let con = vm.renglones(fondo: fondoId, desde: .distantPast, hasta: PeriodoFondo.anio(hoy).rango.hasta)
+            .map { Calendar.current.component(.year, from: $0.fecha) }
+        return Set(con + [hoy]).sorted()
+    }
 
     var body: some View {
         List {
@@ -525,10 +539,17 @@ struct DetalleFondoIOS: View {
                     AmountText(cents: vm.saldo(fondoId)?.final ?? 0, size: 34)
                     Picker(L.t("Periodo", "Period"), selection: $periodo) {
                         Text(L.mesSuelto(Date()).capitalized).tag(PeriodoFondo.mes)
-                        Text(String(anio)).tag(PeriodoFondo.anio)
+                        Text(String(anioElegido)).tag(PeriodoFondo.anio(anioElegido))
                     }
                     .pickerStyle(.segmented)
                     .padding(.top, 4)
+                    // El mismo selector de años que la lista del cierre.
+                    if periodo != .mes, anios.count > 1 {
+                        Picker(L.t("Año", "Year"), selection: Binding(get: { anioElegido }, set: { anioElegido = $0; periodo = .anio($0) })) {
+                            ForEach(anios, id: \.self) { Text(String($0)).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
                 }
                 .padding(.vertical, 4)
             }
