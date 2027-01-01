@@ -61,7 +61,9 @@ final class ComprobanteDeFotoUITests: XCTestCase {
         let fotos = app.buttons["Elegir de Fotos"]
         XCTAssertTrue(fotos.exists, "### falta Fotos")
         fotos.tap()
-        sleep(3)
+        // La primera vez el carrete se queda unos segundos en «Loading…».
+        _ = app.buttons["Collections"].waitForExistence(timeout: 30)
+        sleep(2)
         foto("comprobante-2-carrete")
 
         // El carrete corre fuera de la app y `app.images.firstMatch` cae en el
