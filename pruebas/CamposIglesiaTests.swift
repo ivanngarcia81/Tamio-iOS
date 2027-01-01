@@ -23,11 +23,51 @@ final class CamposIglesiaTests: XCTestCase {
         return c
     }
 
-    /// Sin base —las filas de antes del 24-sep— sube todo, como antes.
-    func testSinBaseSubeTodo() {
+    /// Sin base —las filas de antes del 24-sep— sube lo que tiene algo, y lo
+    /// que sigue de fábrica no: no se sabe si el servidor lo tiene lleno.
+    func testSinBaseNoSubeLoVacio() {
         let parche = CamposIglesia.parche(ficha(), base: nil)
-        XCTAssertEqual(parche.count, CamposIglesia.de(ficha()).count)
-        XCTAssertEqual(parche["nombre"], .texto("Iglesia de prueba"))
+        XCTAssertEqual(parche, ["nombre": .texto("Iglesia de prueba"),
+                                "ciudad": .texto("Saltillo"),
+                                "pastor_cargo": .texto("Pastor")])
+    }
+
+    /// **Una ficha en blanco no vacía la del servidor** (1-ene-2027).
+    func testLaFichaEnBlancoSinBaseNoSubeNada() {
+        XCTAssertTrue(CamposIglesia.parche(ConfiguracionIglesia(), base: nil).isEmpty)
+    }
+
+    /// La pantalla seguía con la ficha vieja y mientras tanto bajó otra: solo
+    /// cuenta lo que se tocó aquí.
+    func testMezclarConservaLoQueBajoMientrasTanto() {
+        let leida = ficha()
+        var c = leida
+        c.telefono = "(844) 555-0142"
+        var actual = leida
+        actual.nombre = "Iglesia renombrada"
+        actual.plan = "completo"
+        let r = CamposIglesia.mezclar(c, leida: leida, sobre: actual)
+        XCTAssertEqual(r.telefono, "(844) 555-0142")
+        XCTAssertEqual(r.nombre, "Iglesia renombrada")
+        XCTAssertEqual(r.plan, "completo")
+    }
+
+    /// Todo lo que sube se puede mezclar: un campo nuevo en `de` que se olvide
+    /// en `mezclar` no se guardaría nunca.
+    func testMezclarLlevaTodosLosCamposQueSuben() {
+        var c = ConfiguracionIglesia()
+        c.nombre = "1"; c.direccion = "2"; c.ciudad = "3"; c.estado = "4"; c.pais = "5"
+        c.codigoPostal = "6"; c.idFiscal = "7"; c.telefono = "8"; c.correo = "9"
+        c.moneda = "MXN"; c.pieInstitucional = "10"; c.logoPath = "11"; c.saldoInicial = 12
+        c.pastorNombre = "13"; c.pastorCargo = "14"; c.pastorCorreo = "15"; c.pastorTelefono = "16"
+        c.tesoreroNombre = "17"; c.tesoreroCargo = "18"; c.tesoreroCorreo = "19"; c.tesoreroTelefono = "20"
+        c.secretarioNombre = "21"; c.secretarioCargo = "22"
+        c.imprimirFirmas = false; c.qbSepararFondos = false
+        let fabrica = ConfiguracionIglesia()
+        let r = CamposIglesia.mezclar(c, leida: fabrica, sobre: fabrica)
+        XCTAssertEqual(CamposIglesia.de(r), CamposIglesia.de(c))
+        XCTAssertEqual(CamposIglesia.parche(c, base: nil).count, CamposIglesia.de(c).count,
+                       "### hay un campo que sube y esta prueba no toca")
     }
 
     /// Con la base igual a la ficha no hay nada que subir.

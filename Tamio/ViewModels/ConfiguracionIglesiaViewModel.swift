@@ -35,8 +35,21 @@ final class ConfiguracionIglesiaViewModel {
     /// 23-sep la iglesia del revisor de Apple amaneció con el nombre, la
     /// ciudad, la moneda y los cargos vacíos de la iglesia de prueba.
     private var iglesiaLeida: String?
-    /// Solo se guarda una ficha en la iglesia de la que se leyó.
-    private var puedeGuardar: Bool { iglesiaLeida == churchIdActivo }
+    /// **La ficha tal como se leyó**, o `nil` si en este aparato no hay ninguna
+    /// todavía. Recién entrado, la base está vacía y aquí hay una ficha de
+    /// fábrica; salir de Ajustes antes de que bajara la buena la guardaba, y
+    /// subía entera: el 1-ene-2027 la Iglesia de prueba se quedó sin nombre ni
+    /// ciudad en el servidor. También dice si hay algo que guardar.
+    private var leida: ConfiguracionIglesia?
+    /// Cuántas veces se ha leído: si cambia durante un guardado, la memoria ya
+    /// no es la que se guardó.
+    private var lecturas = 0
+    /// Solo se guarda una ficha en la iglesia de la que se leyó, y solo si se
+    /// leyó de verdad.
+    private var puedeGuardar: Bool { leida != nil && iglesiaLeida == churchIdActivo }
+    /// Hay ficha de esta iglesia en el aparato. Si no, lo que se escriba no se
+    /// puede guardar todavía.
+    var hayFicha: Bool { puedeGuardar }
 
     private let repo = repositorioConfiguracionIglesia()
     private var tareaGuardado: Task<Void, Never>?
@@ -47,7 +60,8 @@ final class ConfiguracionIglesiaViewModel {
     func cargar() async {
         guard !cargada else { return }
         await releer()
-        cargada = true
+        // Sin ficha en el aparato no está cargada: la siguiente vuelve a mirar.
+        cargada = leida != nil
     }
 
     /// Vuelve a leer aunque ya estuviera cargada. Se usa después de
@@ -70,6 +84,8 @@ final class ConfiguracionIglesiaViewModel {
         cargando = false
         cargada = false
         iglesiaLeida = nil
+        leida = nil
+        lecturas += 1
     }
 
     @MainActor
@@ -78,10 +94,12 @@ final class ConfiguracionIglesiaViewModel {
         guard let c = try? await repo.cargar() else { return }
         // Si entre tanto cambió la iglesia, esto ya no es de nadie.
         guard iglesia == churchIdActivo else { return }
+        lecturas += 1
         cargando = true
         config = c
         cargando = false
         iglesiaLeida = iglesia
+        leida = c
 
         // El logo va aparte porque lo que se guarda aquí es su RUTA, no la
         // imagen. Sin red, `sincronizar` no hace nada y se sigue viendo la que
@@ -95,9 +113,10 @@ final class ConfiguracionIglesiaViewModel {
     /// membrete de los documentos se queda a medias sin que nadie sepa por qué.
     private func programarGuardado() {
         tareaGuardado?.cancel()
-        guard puedeGuardar, let iglesia = iglesiaLeida else { return }
+        guard puedeGuardar, let iglesia = iglesiaLeida, let leida else { return }
         let aGuardar = config
-        tareaGuardado = Task { [repo] in
+        let lectura = lecturas
+        tareaGuardado = Task {
             try? await Task.sleep(nanoseconds: 800_000_000)
             guard !Task.isCancelled, iglesia == churchIdActivo else { return }
             // En solo lectura no se guardaría (la cola lo niega), pero el campo
@@ -108,8 +127,21 @@ final class ConfiguracionIglesiaViewModel {
                 await self.recargar()
                 return
             }
-            try? await repo.guardar(aGuardar)
+            await self.guardar(aGuardar, leida: leida, lectura: lectura)
         }
+    }
+
+    @MainActor
+    private func guardar(_ c: ConfiguracionIglesia, leida alEditar: ConfiguracionIglesia, lectura: Int) async {
+        // Un guardado anterior de esta misma lectura ya movió el punto de
+        // partida: sin esto, volver un campo a como estaba no se guardaba.
+        let antes = lectura == lecturas ? (leida ?? alEditar) : alEditar
+        // Nada tocado: no hay nada que guardar. Salir de Ajustes sin cambiar
+        // nada también pasa por aquí.
+        guard c != antes else { return }
+        do { try await repo.guardar(c, leida: antes) } catch { return }
+        // Si se releyó mientras tanto, la memoria es la de antes de guardar.
+        if lectura == lecturas { leida = c } else { await releer() }
     }
 
     /// Cambia los dos permisos del rol Tesorería. Devuelve el motivo si el
@@ -134,6 +166,8 @@ final class ConfiguracionIglesiaViewModel {
         config.tesoreroVePadron = vePadron
         config.tesoreroPuedeEliminar = puedeEliminar
         cargando = false
+        leida?.tesoreroVePadron = vePadron
+        leida?.tesoreroPuedeEliminar = puedeEliminar
         return nil
     }
 
@@ -156,7 +190,7 @@ final class ConfiguracionIglesiaViewModel {
     @MainActor
     func guardarYa() async {
         tareaGuardado?.cancel()
-        guard puedeGuardar else { return }
-        try? await repo.guardar(config)
+        guard puedeGuardar, let leida else { return }
+        await guardar(config, leida: leida, lectura: lecturas)
     }
 }

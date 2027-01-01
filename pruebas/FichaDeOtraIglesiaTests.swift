@@ -64,11 +64,72 @@ final class FichaDeOtraIglesiaTests: XCTestCase {
     /// Y lo que sí tiene que seguir funcionando: en su propia iglesia, guarda.
     func testEnSuPropiaIglesiaSiGuarda() async throws {
         let vm = ConfiguracionIglesiaViewModel.compartido
+        try await bajaLaFicha(nombre: "Iglesia bajada")
         vm.olvidar()
         churchIdActivo = otra
-        await vm.recargar()                 // lee la de `otra` (vacía): es suya
+        await vm.recargar()
+        vm.config.ciudad = "Saltillo"
         await vm.guardarYa()
+        let (nombre, ciudad, cola) = try await comoQuedo()
+        XCTAssertEqual(nombre, "Iglesia bajada")
+        XCTAssertEqual(ciudad, "Saltillo", "### una ficha leída de su iglesia ya no se guarda")
+        XCTAssertEqual(cola, 1)
+    }
+
+    /// **Recién entrado, la ficha aún no ha bajado.** Salir de Ajustes en ese
+    /// momento guardaba la de fábrica y la subía entera: el 1-ene-2027 dejó en
+    /// blanco la ficha de la Iglesia de prueba en el servidor.
+    func testSinFichaBajadaNoSeGuardaLaDeFabrica() async throws {
+        let vm = ConfiguracionIglesiaViewModel.compartido
+        vm.olvidar()
+        churchIdActivo = otra
+        await vm.cargar()
+        await vm.guardarYa()                // salir de Ajustes
         let escrito = try await escritoPara(otra)
-        XCTAssertTrue(escrito, "### una ficha leída de su iglesia ya no se guarda")
+        XCTAssertFalse(escrito, "### se guardó una ficha en blanco que nadie leyó")
+    }
+
+    /// Y si baja mientras la pantalla sigue con la de fábrica, tampoco la pisa;
+    /// al releer, se ve.
+    func testLaFichaQueBajaDespuesNoLaPisaLaDeFabrica() async throws {
+        let vm = ConfiguracionIglesiaViewModel.compartido
+        vm.olvidar()
+        churchIdActivo = otra
+        await vm.cargar()
+        try await bajaLaFicha(nombre: "Iglesia bajada")
+        await vm.guardarYa()
+        let (nombre, _, cola) = try await comoQuedo()
+        XCTAssertEqual(nombre, "Iglesia bajada")
+        XCTAssertEqual(cola, 0)
+        await vm.cargar()
+        XCTAssertEqual(vm.config.nombre, "Iglesia bajada")
+    }
+
+    /// Salir de Ajustes sin tocar nada no encola una subida.
+    func testSalirSinTocarNadaNoEncola() async throws {
+        let vm = ConfiguracionIglesiaViewModel.compartido
+        try await bajaLaFicha(nombre: "Iglesia bajada")
+        vm.olvidar()
+        churchIdActivo = otra
+        await vm.recargar()
+        await vm.guardarYa()
+        let (_, _, cola) = try await comoQuedo()
+        XCTAssertEqual(cola, 0)
+    }
+
+    private func bajaLaFicha(nombre: String) async throws {
+        var c = ConfiguracionIglesia()
+        c.nombre = nombre
+        let fila = IglesiaFila(id: otra, c, base: CamposIglesia.escribir(CamposIglesia.de(c)))
+        try await BaseLocal.compartida.cola.write { db in try fila.save(db) }
+    }
+
+    private func comoQuedo() async throws -> (String?, String?, Int) {
+        try await BaseLocal.compartida.cola.read { [otra] db in
+            let f = try IglesiaFila.fetchOne(db, key: otra)
+            let n = try Int.fetchOne(db, sql: "select count(*) from outbox where entidad = 'iglesia' and registroId = ?",
+                                     arguments: [otra]) ?? 0
+            return (f?.nombre, f?.ciudad, n)
+        }
     }
 }

@@ -2389,10 +2389,18 @@ struct ConfiguracionInicialView: View {
         }
         Task {
             // **Sobre la ficha recién releída, no sobre la de memoria.**
-            // `guardarYa()` sube la iglesia ENTERA; si lo que hay en memoria
-            // es la ficha de fábrica, lo que no se teclea aquí —pastor,
-            // dirección, logo— se vaciaría en el servidor.
+            // Si todavía no ha bajado ninguna, no hay sobre qué escribir: se
+            // dice, en vez de cerrar la hoja sin haber guardado nada.
             await cfg.recargar()
+            if !cfg.hayFicha {
+                await SesionSupabase.sincronizarYEsperar()
+                await cfg.recargar()
+            }
+            guard cfg.hayFicha else {
+                guardando = false
+                error = SesionSupabase.textoSinConexion
+                return
+            }
             cfg.config.nombre = nombre.trimmingCharacters(in: .whitespaces)
             cfg.config.ciudad = ciudad.trimmingCharacters(in: .whitespaces)
             cfg.config.moneda = moneda

@@ -42,7 +42,7 @@ struct IglesiaFila: Codable, FetchableRecord, PersistableRecord {
     /// **La ficha tal como la tiene el servidor**, en JSON: la última que bajó o
     /// que se subió bien. Contra ella se ve qué campos cambió este aparato, y
     /// solo esos suben (ver `CamposIglesia`). Nula en las filas de antes del
-    /// 24-sep: esas suben enteras, como siempre.
+    /// 24-sep: de esas sube todo lo que no esté como de fábrica.
     var base: String? = nil
 
     init(id: String, _ c: ConfiguracionIglesia, actualizadoEn: String? = nil, base: String? = nil) {
@@ -171,10 +171,34 @@ enum CamposIglesia {
         ]
     }
 
-    /// Lo que hay que subir: todo si no hay base, y si la hay, solo lo distinto.
+    private static let textos: [WritableKeyPath<ConfiguracionIglesia, String>] = [
+        \.nombre, \.direccion, \.ciudad, \.estado, \.pais, \.codigoPostal, \.idFiscal,
+        \.telefono, \.correo, \.moneda, \.pieInstitucional, \.logoPath,
+        \.pastorNombre, \.pastorCargo, \.pastorCorreo, \.pastorTelefono,
+        \.tesoreroNombre, \.tesoreroCargo, \.tesoreroCorreo, \.tesoreroTelefono,
+        \.secretarioNombre, \.secretarioCargo,
+    ]
+
+    /// **Lo que se cambió en pantalla (`c` frente a `leida`), puesto sobre la
+    /// ficha que hay ahora.** Lo demás sale de `actual`: el plan y los permisos
+    /// los manda el servidor, y un campo que nadie tocó aquí pudo bajar nuevo
+    /// mientras la pantalla seguía con el viejo.
+    static func mezclar(_ c: ConfiguracionIglesia, leida: ConfiguracionIglesia,
+                        sobre actual: ConfiguracionIglesia) -> ConfiguracionIglesia {
+        var r = actual
+        for k in textos where c[keyPath: k] != leida[keyPath: k] { r[keyPath: k] = c[keyPath: k] }
+        if c.saldoInicial != leida.saldoInicial { r.saldoInicial = c.saldoInicial }
+        if c.imprimirFirmas != leida.imprimirFirmas { r.imprimirFirmas = c.imprimirFirmas }
+        if c.qbSepararFondos != leida.qbSepararFondos { r.qbSepararFondos = c.qbSepararFondos }
+        return r
+    }
+
+    /// Lo que hay que subir: con base, solo lo distinto. Sin base no se sabe
+    /// qué tiene el servidor, así que **lo que sigue como de fábrica no viaja**:
+    /// una ficha en blanco no puede vaciar la de una iglesia ya montada.
     static func parche(_ c: ConfiguracionIglesia, base: String?) -> [String: Valor] {
         let ahora = de(c)
-        guard let b = leer(base) else { return ahora }
+        let b = leer(base) ?? de(ConfiguracionIglesia())
         return ahora.filter { b[$0.key] != $0.value }
     }
 

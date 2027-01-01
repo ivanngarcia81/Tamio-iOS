@@ -4,8 +4,12 @@ import Supabase
 
 /// Frontera de datos de la configuración institucional.
 protocol ConfiguracionIglesiaRepository {
-    func cargar() async throws -> ConfiguracionIglesia
-    func guardar(_ c: ConfiguracionIglesia) async throws
+    /// `nil` si la ficha todavía no ha bajado a este aparato. **No es una
+    /// ficha vacía**: confundirlas vació la Iglesia de prueba el 1-ene-2027.
+    func cargar() async throws -> ConfiguracionIglesia?
+    /// `leida` es la ficha de la que se partió: se guarda solo lo que cambió
+    /// respecto a ella, sobre lo que haya ahora en la base.
+    func guardar(_ c: ConfiguracionIglesia, leida: ConfiguracionIglesia) async throws
     /// Los dos permisos del rol Tesorería. **No pasa por la cola de subida.**
     ///
     /// Es la excepción al "escribe local y ya sale cuando haya señal", y a
@@ -23,11 +27,11 @@ struct OfflineConfiguracionIglesiaRepository: ConfiguracionIglesiaRepository {
 
     private var cola: DatabaseQueue { BaseLocal.compartida.cola }
 
-    func cargar() async throws -> ConfiguracionIglesia {
+    func cargar() async throws -> ConfiguracionIglesia? {
         let fila = try await cola.read { db in
             try IglesiaFila.fetchOne(db, key: churchIdActivo)
         }
-        return fila?.configuracion ?? ConfiguracionIglesia()
+        return fila?.configuracion
     }
 
     func fijarPermisos(vePadron: Bool, puedeEliminar: Bool) async throws {
@@ -56,14 +60,19 @@ struct OfflineConfiguracionIglesiaRepository: ConfiguracionIglesiaRepository {
         }
     }
 
-    func guardar(_ c: ConfiguracionIglesia) async throws {
+    func guardar(_ c: ConfiguracionIglesia, leida: ConfiguracionIglesia) async throws {
         try await cola.write { db in
+            // Sin fila no hay ficha que corregir: aún no ha bajado, y escribir
+            // una aquí la subiría entera encima de la del servidor.
+            guard let fila = try IglesiaFila.fetchOne(db, key: churchIdActivo) else { return }
+            // Lo cambiado aquí, sobre lo que hay AHORA: entre la lectura y este
+            // guardado pudo bajar una ficha más nueva que la de la memoria.
+            let final = CamposIglesia.mezclar(c, leida: leida, sobre: fila.configuracion)
+            guard final != fila.configuracion else { return }
             // La base se conserva: es lo que se sabe del servidor, y editar
             // la ficha no lo cambia. Sin ella, la subida no sabría qué campos
             // se tocaron aquí y los mandaría todos.
-            let base = try String.fetchOne(db, sql: "select base from iglesia where id = ?",
-                                           arguments: [churchIdActivo])
-            try IglesiaFila(id: churchIdActivo, c, base: base).save(db)
+            try IglesiaFila(id: churchIdActivo, final, base: fila.base).save(db)
             // Una sola operación pendiente por iglesia: al servidor solo le
             // importa cómo quedó, no por cuántas ediciones pasó.
             let previa = try OperacionPendiente
@@ -118,8 +127,8 @@ struct MockConfiguracionIglesiaRepository: ConfiguracionIglesiaRepository {
         secretarioNombre: "Lucía Márquez"
     )
 
-    func cargar() async throws -> ConfiguracionIglesia { Self.almacen }
-    func guardar(_ c: ConfiguracionIglesia) async throws { Self.almacen = c }
+    func cargar() async throws -> ConfiguracionIglesia? { Self.almacen }
+    func guardar(_ c: ConfiguracionIglesia, leida: ConfiguracionIglesia) async throws { Self.almacen = c }
 
     func fijarPermisos(vePadron: Bool, puedeEliminar: Bool) async throws {
         Self.almacen.tesoreroVePadron = vePadron
