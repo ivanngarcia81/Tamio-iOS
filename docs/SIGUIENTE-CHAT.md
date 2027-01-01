@@ -16,7 +16,8 @@ sigamos».
 
 > **1-ene-2027 · EMPEZAR POR AQUÍ: la 1.3.0 está en revisión y el cierre de mes espera en su rama.**
 >
-> **Orden decidido por Iván:** 1.3.0 primero, 1.4 = cierre de mes sobre las pantallas actuales, 2.0 = rediseño.
+> **Orden decidido por Iván:** 1.3.0 primero, 1.4 = cierre de mes sobre las pantallas actuales, 2.0 = rediseño
+> (en iPhone, iPad y Mac a la vez, al terminar la 1.4).
 >
 > **1. La 1.3.0 (crear cuenta desde la app).** ENVIADA a revisión por Iván el 1-ene-2027, iOS y Mac («Waiting for
 > Review» las dos). En la tienda sigue la 1.2.0 hasta que la aprueben.
@@ -39,11 +40,11 @@ sigamos».
 > $45.99/$459.99; ver `COMPRA-EN-LA-APP.md`).
 >
 > **3. La 1.4, el cierre de mes: construido en los tres aparatos, sin publicar.** Rama **`cierre-de-mes`**,
-> EMPUJADA en `2fc1c53` (sale de `mac-target`, que está en `9d55742`; `main` sigue en `725811c`).
+> EMPUJADA al 1-ene, con los dos arreglos de abajo (sale de `mac-target`, que está en `9d55742`; `main` sigue en `725811c`).
 > - La migración `20261224_el_cierre_de_mes.sql` está **APLICADA** en Supabase desde el 25-dic.
 > - Probado en Mac, iPhone y iPad de simulador contra la «Iglesia de prueba»; 39 pruebas unitarias y 31 de
 >   pantalla del cierre, sin fallos.
-> - **Falta para cerrarla:** en un iPhone de verdad, guardar en modo avión y que suba al volver la red; que un mes lo
+> - **Falta para cerrarla:** que un mes lo
 >   firme otra persona desde su aparato; juntar la rama con `mac-target` y `main` (antes de tocar `main`, la suite en
 >   el iPhone); builds a TestFlight; manual y capturas. Las novedades están en borrador en
 >   `~/Desktop/Tamio-1.4.0-textos/`, y `CONTEXTO.md` ya lo cuenta (§0.-71).
@@ -57,11 +58,19 @@ sigamos».
 >   de Reportes con el mes en negativo, la sugerencia larga de Banco en el Mac, el aviso de la suscripción en «Borrar
 >   mi cuenta», Purchase History en `PrivacyInfo.xcprivacy`, y los años anteriores en el detalle de un fondo del
 >   iPhone y el iPad.
+> - **Dos fallos que salieron al probar el modo avión en el iPhone de Iván, arreglados el 1-ene:**
+>   - **Una ficha en blanco vaciaba la de la iglesia en el servidor.** Recién entrada otra cuenta, la ficha aún no ha
+>     bajado y en memoria hay una de fábrica; salir de Ajustes la guardaba y subía entera. Dejó la «Iglesia de prueba»
+>     sin nombre ni ciudad (ya devueltos). Está también en la versión publicada y en la 1.3.0. Ahora no se guarda una
+>     ficha que no se haya leído, y solo viaja lo que se cambió.
+>   - **Lo guardado sin conexión no subía al volver la red** si se había cerrado la app del todo: lo pendiente se
+>     recordaba en memoria. Ahora `MotorSincronizacion` lo intenta cuando vuelve la red.
+>   - **La prueba del modo avión está hecha:** un gasto guardado sin red subió una sola vez y tomó el folio 216.
 > - **Detalles vistos y sin tocar:** no se puede reabrir mientras falta la segunda firma; lo no guardado solo se ve
 >   en el aparato donde se anotó; «Septiembre 2026» en dos líneas (buscado el 1-ene y no encontrado).
-> - **El KeyBank de la «Iglesia de prueba» está DESCONECTADO** desde el 1-ene: lo soltó `testDesconectarIPhone` al
->   correr la suite entera. Iván lo reconectó ese día, pero en «Mi Iglesia» (`97bb045b…`), con las dos cuentas sin
->   asignar; en la «Iglesia de prueba» sigue desconectado. Las pruebas del banco del iPhone ahora piden
+> - **El KeyBank de la «Iglesia de prueba» se desconectó el 1-ene:** lo soltó `testDesconectarIPhone` al
+>   correr la suite entera. Iván lo reconectó ese día (también en «Mi Iglesia», `97bb045b…`, donde sobra) y
+>   falta asignar las cuentas 3610 y 8564. Las pruebas del banco del iPhone ahora piden
 >   `TEST_RUNNER_BANCO_SANDBOX=1`, como ya hacían las del iPad.
 > - **Rastro de las pruebas en la «Iglesia de prueba»:** noviembre quedó en `preparando` y el gasto 207 ($7.77) sigue.
 >
