@@ -55,6 +55,8 @@ final class CapturasTienda: XCTestCase {
         // Candado apagado por argumento: un bloqueo guardado en el aparato
         // la dejaría tapada (ver LEEME.md, «El candado y las corridas»).
         app.launchArguments += ["-bloqueo.biometrico", "NO"]
+        // Octubre, listo para cerrar: es lo que enseñan Inicio y el cierre.
+        app.launchArguments += ["-modoRevision.cierre", "listo"]
         app.launch()
         sleep(3)
     }
@@ -169,7 +171,7 @@ final class CapturasTienda: XCTestCase {
         if abrirFila(t("Movimientos", "Transactions")) {
             parada("02-movimientos")
 
-            // 3 · La ficha de un movimiento con su historial. Es lo que
+            // 4 · La ficha de un movimiento con su historial. Es lo que
             // distingue esto de una hoja de cálculo: cada peso lleva quién lo
             // capturó y cuándo.
             //
@@ -184,37 +186,47 @@ final class CapturasTienda: XCTestCase {
             // renglones: se toca el nombre. La primera «María Hernández» de la
             // lista es el folio 1043.
             if tocarTexto("María Hernández") {
-                parada("03-detalle-movimiento")
+                parada("04-detalle-movimiento")
                 volver()
             }
             volver()
         }
 
-        // 4 · Un corte por dentro, no la lista. La lista son tres filas y
+        // 5 · Un corte por dentro, no la lista. La lista son tres filas y
         // media pantalla vacía; el corte enseña de qué dinero está hecho, que
         // es lo que hay que contar.
         if abrirFila(t("Depósitos", "Deposits")) {
-            if tocarTexto(t("Culto domingo 6 de septiembre", "Sunday, September 6 service")) { parada("04-deposito"); volver() }
+            if tocarTexto(t("Culto domingo 6 de septiembre", "Sunday, September 6 service")) { parada("05-deposito"); volver() }
             volver()
         }
 
-        // 5 · Reportes · estado financiero.
+        // 6 · Reportes · estado financiero.
         if abrirFila(t("Reportes", "Reports")) {
-            if tocarTexto(t("Estado financiero", "Financial statement")) { parada("05-estado-financiero"); volver() }
+            if tocarTexto(t("Estado financiero", "Financial statement")) { parada("06-estado-financiero"); volver() }
             volver()
         }
 
-        // 6 · Por revisar. La aprobación por rol, que es la razón de que esto
+        // 3 · El cierre de mes (1.4). Va entre las tres que se ven en la búsqueda
+        // y antes de las fichas: es lo que no tiene una hoja de cálculo. La tienda
+        // admite diez, así que salió la ficha del miembro: el padrón ya la cuenta.
+        // Se saca la última de Tesorería porque está abajo y `abrirFila` solo sabe
+        // bajar; el número la pone tercera.
+        if abrirFila(t("Cierre de mes", "Month-end close")) {
+            let seguir = app.buttons["seguirCierre"].firstMatch
+            if seguir.waitForExistence(timeout: 6) { seguir.tap(); sleep(2); parada("03-cierre-de-mes"); volver() }
+            else { volcado("cierre sin seguirCierre") }
+            volver()
+        }
+
+        // 7 · Por revisar. La aprobación por rol, que es la razón de que esto
         // no sea la app de un solo aparato.
         pestana(t("Por revisar", "To review"))
-        parada("06-por-revisar")
+        parada("07-por-revisar")
 
-        // 7 · Membresía · el padrón.
+        // 8 · Membresía · el padrón.
         pestana(t("Secretaría", "Secretary"))
         if abrirFila(t("Membresía", "Membership")) {
-            parada("07-membresia")
-            // 8 · La ficha de un miembro.
-            if tocarTexto("María Hernández Ríos") { parada("08-ficha-miembro"); volver() }
+            parada("08-membresia")
             volver()
         }
 
@@ -253,14 +265,15 @@ final class CapturasTienda: XCTestCase {
         let recorrido: [(String, String)] = [
             ("01-inicio",            t("Inicio", "Home")),
             ("02-ingresos",          t("Ingresos", "Income")),
-            ("03-depositos",         t("Depósitos", "Deposits")),
-            ("04-reportes",          t("Reportes", "Reports")),
-            ("05-por-revisar",       t("Por revisar", "To review")),
-            ("06-membresia",         t("Membresía", "Membership")),
-            ("07-actas",             t("Actas", "Minutes")),
-            ("08-cartas",            t("Cartas y traslados", "Letters & transfers")),
-            ("09-agenda",            t("Agenda", "Calendar")),
-            ("10-registro",          t("Registro", "Log")),
+            // Con el cierre (1.4) salió el Registro: la tienda admite diez.
+            ("03-cierre-de-mes",     t("Cierre de mes", "Month-end close")),
+            ("04-depositos",         t("Depósitos", "Deposits")),
+            ("05-reportes",          t("Reportes", "Reports")),
+            ("06-por-revisar",       t("Por revisar", "To review")),
+            ("07-membresia",         t("Membresía", "Membership")),
+            ("08-actas",             t("Actas", "Minutes")),
+            ("09-cartas",            t("Cartas y traslados", "Letters & transfers")),
+            ("10-agenda",            t("Agenda", "Calendar")),
         ]
 
         for (marca, seccion) in recorrido {

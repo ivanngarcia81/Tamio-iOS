@@ -107,6 +107,34 @@ parchar("Tamio/Views/RootView.swift",
         '        if ModoRevision.sinLogin {\n            Text(L.t("MODO REVISIÓN',
         '        if false {  // capturas-tienda.sh\n            Text(L.t("MODO REVISIÓN',
         "aviso naranja apagado")
+
+# El nombre de Iván no sale en la ficha, como en el manual: «Abel Ramos».
+for f in (copia / "Tamio/Data").glob("*.swift"):
+    s = f.read_text()
+    if "Iván García" in s: f.write_text(s.replace("Iván García", "Abel Ramos"))
+parchar("Tamio/Support/SesionSupabase.swift",
+        'Perfil(nombre: "Iván García", correo: "ig07644@gmail.com",',
+        'Perfil(nombre: "Abel Ramos", correo: "pastor@newlifechurch.org",',
+        "perfil de ejemplo")
+
+# **La maqueta tiene sus movimientos en octubre y noviembre de 2026.** Sacadas
+# en enero, Inicio sale en $0.00 y las actas con fecha de agosto que viene. En
+# la copia, «hoy» es el viernes 6 de noviembre de 2026 por la mañana.
+import re
+for f in (copia / "Tamio").rglob("*.swift"):
+    s = f.read_text(); n = re.sub(r"\bDate\(\)", "Date.deMuestra", s)
+    n = re.sub(r"isDateInToday\(([^()]*)\)", r"isDate(\1, inSameDayAs: .deMuestra)", n)
+    n = re.sub(r"isDateInYesterday\(([^()]*)\)", r"isDate(\1, inSameDayAs: Date.deMuestra.addingTimeInterval(-86400))", n)
+    if n != s: f.write_text(n)
+f = copia / "Tamio/Support/ModoRevision.swift"
+f.write_text(f.read_text() + """
+extension Date {
+    private static let arranque = Date(timeIntervalSinceNow: 0)
+    private static let muestra = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 6, hour: 9, minute: 41))!
+    static var deMuestra: Date { muestra.addingTimeInterval(Date(timeIntervalSinceNow: 0).timeIntervalSince(arranque)) }
+}
+""")
+print("    parchado en la copia: hoy es 6 de noviembre de 2026")
 PY
 
 python3 "$REPO/pruebas/aparato_yaml.py" "$COPIA/project.yml"
@@ -118,10 +146,19 @@ xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || true
 # La barra de estado de fábrica enseña la hora real y la batería del Mac. No es
 # motivo de rechazo, pero una ficha con "3:47 · 23%" se ve a la primera.
-xcrun simctl status_bar "$UDID" override \
-  --time "9:41" --batteryState charged --batteryLevel 100 \
-  --cellularMode active --cellularBars 4 --wifiMode active --wifiBars 3 \
-  --dataNetwork wifi 2>/dev/null || true
+# El iPad enseña también el día: el mismo viernes 6 de noviembre de la copia. Dos
+# rarezas del simulador (iOS 27): solo acepta la hora en UTC con milésimas, y la
+# primera fecha que se fija sale con el día de la semana cambiado («Mon Nov 6»);
+# la segunda ya no. Con 2020, que también cayó en viernes, sale bien.
+for DIA in 2020-11-03 2020-11-06; do
+  HORA=$(date -u -r "$(date -j -f '%Y-%m-%d %H:%M:%S' "$DIA 09:41:00" +%s)" +%Y-%m-%dT%H:%M:%S.000Z)
+  [[ "$QUE" == telefono ]] && HORA="9:41"
+  xcrun simctl status_bar "$UDID" override \
+    --time "$HORA" --batteryState charged --batteryLevel 100 \
+    --cellularMode active --cellularBars 4 --wifiMode active --wifiBars 3 \
+    --dataNetwork wifi || echo "!! la barra de estado no se pudo fijar" >&2
+  sleep 2
+done
 xcrun simctl ui "$UDID" appearance light 2>/dev/null || true
 
 # ── La corrida ──────────────────────────────────────────────────────────────
