@@ -40,13 +40,17 @@ sigamos».
 > $45.99/$459.99; ver `COMPRA-EN-LA-APP.md`).
 >
 > **3. La 1.4, el cierre de mes: construido en los tres aparatos, sin publicar.** Rama **`cierre-de-mes`**,
-> EMPUJADA al 1-ene, con los dos arreglos de abajo (sale de `mac-target`, que está en `9d55742`; `main` sigue en `725811c`).
+> EMPUJADA al 1-ene, con los dos arreglos de abajo. `mac-target` ya la tiene entera (`e654c83`, también empujada);
+> `main` sigue en `725811c`.
+> - **Builds 1.4.0 (2027010103)** de iPhone/iPad y de Mac, desde `e654c83`, hechas el 1-ene para TestFlight.
+>   Paquetes en `~/Desktop/Tamio-ipa/testflight-2027010103` y `~/Desktop/Tamio-mac/testflight-2027010103`.
+>   Siguiente build > 2027010103.
 > - La migración `20261224_el_cierre_de_mes.sql` está **APLICADA** en Supabase desde el 25-dic.
 > - Probado en Mac, iPhone y iPad de simulador contra la «Iglesia de prueba»; 39 pruebas unitarias y 31 de
 >   pantalla del cierre, sin fallos.
 > - **Falta para cerrarla:** que un mes lo
->   firme otra persona desde su aparato; juntar la rama con `mac-target` y `main` (antes de tocar `main`, la suite en
->   el iPhone); builds a TestFlight; manual y capturas. Las novedades están en borrador en
+>   firme otra persona desde su aparato; juntar con `main` (antes, la suite en
+>   el iPhone); que Iván la pruebe en TestFlight; manual y capturas. Las novedades están en borrador en
 >   `~/Desktop/Tamio-1.4.0-textos/`, y `CONTEXTO.md` ya lo cuenta (§0.-71).
 > - **Fuera por decisión:** preparar el mes entero sin conexión. No construirlo.
 > - **Suite completa en simuladores, 1-ene:** el cierre, 23 de 23 en el iPhone, y sus pruebas del iPad también. Las
