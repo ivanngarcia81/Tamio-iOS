@@ -107,35 +107,10 @@ parchar("Tamio/Views/RootView.swift",
         '        if ModoRevision.sinLogin {\n            Text(L.t("MODO REVISIÓN',
         '        if false {  // capturas-tienda.sh\n            Text(L.t("MODO REVISIÓN',
         "aviso naranja apagado")
-
-# El nombre de Iván no sale en la ficha, como en el manual: «Abel Ramos».
-for f in (copia / "Tamio/Data").glob("*.swift"):
-    s = f.read_text()
-    if "Iván García" in s: f.write_text(s.replace("Iván García", "Abel Ramos"))
-parchar("Tamio/Support/SesionSupabase.swift",
-        'Perfil(nombre: "Iván García", correo: "ig07644@gmail.com",',
-        'Perfil(nombre: "Abel Ramos", correo: "pastor@newlifechurch.org",',
-        "perfil de ejemplo")
-
-# **La maqueta tiene sus movimientos en octubre y noviembre de 2026.** Sacadas
-# en enero, Inicio sale en $0.00 y las actas con fecha de agosto que viene. En
-# la copia, «hoy» es el viernes 6 de noviembre de 2026 por la mañana.
-import re
-for f in (copia / "Tamio").rglob("*.swift"):
-    s = f.read_text(); n = re.sub(r"\bDate\(\)", "Date.deMuestra", s)
-    n = re.sub(r"isDateInToday\(([^()]*)\)", r"isDate(\1, inSameDayAs: .deMuestra)", n)
-    n = re.sub(r"isDateInYesterday\(([^()]*)\)", r"isDate(\1, inSameDayAs: Date.deMuestra.addingTimeInterval(-86400))", n)
-    if n != s: f.write_text(n)
-f = copia / "Tamio/Support/ModoRevision.swift"
-f.write_text(f.read_text() + """
-extension Date {
-    private static let arranque = Date(timeIntervalSinceNow: 0)
-    private static let muestra = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 6, hour: 9, minute: 41))!
-    static var deMuestra: Date { muestra.addingTimeInterval(Date(timeIntervalSinceNow: 0).timeIntervalSince(arranque)) }
-}
-""")
-print("    parchado en la copia: hoy es 6 de noviembre de 2026")
 PY
+
+# La fecha y el nombre de ejemplo, los mismos que en el Mac.
+python3 "$REPO/pruebas/muestra.py" "$COPIA"
 
 python3 "$REPO/pruebas/aparato_yaml.py" "$COPIA/project.yml"
 cd "$COPIA"
