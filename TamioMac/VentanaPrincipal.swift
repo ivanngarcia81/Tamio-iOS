@@ -143,7 +143,10 @@ struct VentanaPrincipal: View {
         // a una pantalla que sí lo alimenta vuelve a salir—.
         .inspector(isPresented: Binding(
             get: { estado.inspectorAbierto && seccionAlimentaElInspector },
-            set: { estado.inspectorAbierto = $0 }
+            // macOS avisa de que la columna se fue también cuando la quita la
+            // sección, no la persona. Guardarlo cerraba el inspector para
+            // siempre con solo pasar por Reportes o por Cierre de mes.
+            set: { if seccionAlimentaElInspector { estado.inspectorAbierto = $0 } }
         )) {
             InspectorTamio(seccion: estado.seccion, ficha: ficha)
         }
