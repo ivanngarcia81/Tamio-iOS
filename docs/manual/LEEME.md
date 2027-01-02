@@ -1,8 +1,8 @@
 # El manual de uso
 
 Los PDF publicados viven en **Tamio-app**, rama `pages`, `docs/manual/`, y se sirven en
-`tamio.church/manual/` (`Tamio-Manual-de-uso.pdf` y `Tamio-User-Guide.pdf`, 35 páginas
-cada uno). La app los abre desde `ManualDeUso.url` (`Tamio/Support/VersionApp.swift`).
+`tamio.church/manual/` (`Tamio-Manual-de-uso.pdf` y `Tamio-User-Guide.pdf`; 41 páginas
+cada uno los publicados, 44 con el capítulo de la 1.4). La app los abre desde `ManualDeUso.url` (`Tamio/Support/VersionApp.swift`).
 
 ## Las fuentes originales se perdieron
 
@@ -59,13 +59,26 @@ mueve. Pasos:
 3. Comparar el texto de las páginas 1–34 con el publicado (solo cambian la 2 y la 12), mirar
    las páginas renderizadas y publicar como arriba.
 
-Para un capítulo nuevo más, lo mismo: una página HTML más en `paginas_es`/`paginas_en`.
+Para un capítulo nuevo más, lo mismo: una página HTML más en `paginas_es`/`paginas_en` y su
+fila en `indice`. El número de Preguntas frecuentes sale solo.
+
+### Cierre de mes (21), para la 1.4 (1-ene-2027)
+
+- Capturas: `capturar.sh telefono testManualCierre es` (y `en`). Las de los capítulos 18–20 no
+  hace falta repetirlas: `capitulos_nuevos.py --sacar <PDF publicado> <capturas> es|en` las saca
+  tal cual del publicado.
+- Preguntas frecuentes pasa a ser la 22 y el índice va a 22 filas.
+- `CORRECCIONES`, en el mismo guion, cambia lo que dejó de ser verdad en las páginas 3, 31 y la
+  última: ya hay «Crear cuenta» en la app (1.3.0) y el administrador se suscribe en ella (1.2.0).
+- Comprobado contra el de 41 páginas: de la 1 a la 40 solo cambian la 2, la 3 y la 31.
+- **Se publica cuando la 1.4 esté en la tienda**, no antes: el manual es uno para todas las
+  versiones, y quien tenga la 1.3 buscaría una pantalla que no está.
 
 ## Reglas del manual
 
 - **No dice dónde se paga** (3.1.3(f), `docs/APP-STORE.md`): la app lo abre, y cuenta como
-  dicho por ella. Usa las frases de la ficha: «Tamio se contrata por iglesia, y la cuenta se
-  crea desde tamio.church» y «Aquí el plan solo se consulta».
+  dicho por ella. Sí puede decir lo que se hace dentro de ella: «Crear cuenta»,
+  «Suscribirse…» y «Gestionar suscripción».
 - Ni el nombre ni el correo de Iván en ninguna captura: el perfil de ejemplo es «Abel
   Ramos» (`capturar.sh` lo parcha en la copia).
 - En inglés la iglesia es «New Life Church», la maqueta en inglés.

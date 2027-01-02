@@ -23,7 +23,8 @@ case "$QUE" in
   ipad)     SIM="iPad Pro 13-inch (M5)" ;;
   *) echo "!! primer argumento: telefono o ipad" >&2; exit 2 ;;
 esac
-UDID=$(xcrun simctl list devices available | grep -F "$SIM (" | head -1 | sed -E 's/.*\(([-0-9A-F]{36})\).*/\1/')
+# `TAMIO_SIM_UDID` elige uno concreto, como en `capturas-tienda.sh`.
+UDID=${TAMIO_SIM_UDID:-$(xcrun simctl list devices available | grep -F "$SIM (" | head -1 | sed -E 's/.*\(([-0-9A-F]{36})\).*/\1/')}
 [[ -n "$UDID" ]] || { echo "!! no hay simulador «$SIM»" >&2; exit 1; }
 echo "--- simulador: $SIM  $UDID"
 
@@ -49,6 +50,10 @@ parchar("Tamio/Support/SesionSupabase.swift",
 # papeles (el comprobante de donativo entregado, 3-nov): otro nombre en la copia.
 parchar("Tamio/Data/ConfiguracionIglesiaRepository.swift",
         'tesoreroNombre: "Iván García",', 'tesoreroNombre: "Samuel Ortiz",')
+# Y en el resto de la maqueta (quién capturó, quién firma el cierre) es «Abel Ramos».
+for f in (c / "Tamio/Data").glob("*.swift"):
+    s = f.read_text()
+    if '"Iván García"' in s or "· Iván García" in s: f.write_text(s.replace("Iván García", "Abel Ramos"))
 # Las pruebas del manual, pegadas al final de CapturasTienda (cierran su llave).
 extra = pathlib.Path(sys.argv[2]).read_text()
 extra = extra[extra.index("    // MARK: - Manual"):]

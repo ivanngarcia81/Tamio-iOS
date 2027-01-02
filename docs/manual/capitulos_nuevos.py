@@ -1,25 +1,30 @@
-"""Los capítulos 18–20 del manual (Fondos, Presupuesto, QuickBooks) y el donativo
-del capítulo 5 · 3-nov-2026.
+"""Los capítulos 18–21 del manual (Fondos, Presupuesto, QuickBooks y Cierre de mes)
+y el donativo del capítulo 5 · 3-nov-2026, y 1-ene-2027 el 21.
 
 **Estas sí son fuentes.** Las del manual original se perdieron (LEEME.md); los
 capítulos nuevos se escriben aquí en HTML, Chrome sin interfaz los imprime con la
 misma maqueta que el resto (medida sobre el PDF publicado: Helvetica Neue, los
 mismos tamaños, colores, márgenes y marcos de las capturas) y se pegan al PDF
-publicado antes de «Preguntas frecuentes», que pasa a ser el capítulo 21. Así
+publicado antes de «Preguntas frecuentes», que pasa a ser el capítulo 22. Así
 no se mueve ninguna página de las que ya existen. Además:
 
-  · página 2 (índice): las filas 18–20 nuevas y la 21;
+  · página 2 (índice): las filas 18–21 nuevas y la 22;
+  · páginas 3 y 31 y la última: lo que dejó de ser verdad al llegar «Crear cuenta» (1.3.0)
+    y la suscripción dentro de la app (1.2.0), en `CORRECCIONES`;
   · página 12 (capítulo 5): «Lo que la iglesia dona», al pie, donde había sitio;
-  · la última página: «CAPÍTULO 18» → 21 y su número de página.
+  · la última página: «CAPÍTULO 18» → 22 y su número de página.
 
 Uso (PyMuPDF en un entorno aparte, Chrome instalado):
     python capitulos_nuevos.py <fuentes HN> <capturas> <entrada.pdf> <salida.pdf> es|en
 <fuentes HN> tiene HN.ttf y HN-Bold.ttf (de /System/Library/Fonts/HelveticaNeue.ttc);
-<capturas> los PNG de `capturar.sh telefono testManualCapitulosNuevos es|en`.
+<capturas> los JPEG de `capturar.sh telefono testManualCapitulosNuevos es|en` (m-…) y de
+`testManualCierre` (c-…). Las que no cambian se sacan del PDF ya publicado:
+    python capitulos_nuevos.py --sacar <publicado.pdf> <capturas> es|en
 """
 import html
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -218,6 +223,67 @@ emparejan solas. Los traspasos entre fondos van contra la cuenta {b('Transfers B
 Tamio apunta cada exportación en {ui('Ajustes › QuickBooks')} y te avisa si un mes ya se exportó o si
 algo cambió después.</p></div>
 """,
+        # 21 · Cierre de mes (1)
+        f"""
+<p class="cap">CAPÍTULO 21</p>
+<h1>Cierre de mes</h1>
+<p class="lead">Al terminar el mes, compara Tamio con el estado de cuenta del banco, déjalo firmado por dos
+personas y bloquea las cifras. Es lo que pide una junta o un auditor.</p>
+<div class="figuras">{fig(c('c-lista'), 'Tesorería › Cierre de mes')}{fig(c('c-preparar'), 'Lo que falta para cerrar')}</div>
+<p><b>Dónde está:</b> iPhone, {ui('Tesorería › Cierre de mes')}. iPad y Mac, {ui('Cierre de mes')} en la barra
+lateral. Lo ven el administrador y el tesorero. No es obligatorio: si no cierras ningún mes, Tamio
+funciona igual que siempre.</p>
+<div class="seccion"><h2>Preparar el mes</h2>
+<ol>
+<li>La primera vez, Tamio propone empezar por el último mes que terminó. Después los meses van en orden,
+y cada uno se puede cerrar desde el día 1 del siguiente.</li>
+<li>Abre el mes y repasa la lista: en naranja está lo que falta; en verde, lo que ya quedó.</li>
+<li>Resuelve lo que espera visto bueno en {ui('Por revisar')}, compara cada cuenta y tarjeta con su estado
+de cuenta, y cuenta el {b('Efectivo en caja')}.</li>
+</ol>
+<p>Lo que avanzas se guarda solo: otra persona puede seguir desde su aparato.</p></div>
+<div class="nota"><b class="t">Solo avisa</b><p>Un gasto sin comprobante o un cheque de hace más de 90 días
+no impiden cerrar. Salen escritos en el PDF.</p></div>
+""",
+        # 21 · Cierre de mes (2)
+        f"""
+<div class="figuras">{fig(c('c-no-cuadra'), 'Una cuenta que no cuadra')}{fig(c('c-diferencia'), 'Tamio busca la diferencia')}</div>
+<h2>Comparar una cuenta con el banco</h2>
+<ol>
+<li>Con el estado de cuenta en la mano, abre la cuenta y escribe el {b('Saldo final')} y la {b('Fecha de corte')}.</li>
+<li>Tamio parte del saldo inicial, suma lo que entró y lo que salió del banco, y te dice si coincide.</li>
+<li>En {b('Falta por resolver')} están las líneas del banco que no están en Tamio. Toca una para apuntarla o
+emparejarla (capítulo 9).</li>
+<li>Si no cuadra, toca {ui('Encontrar la diferencia')}: Tamio busca un movimiento por ese monto, uno con el
+signo al revés o unas líneas que lo sumen, y te dice qué es lo más probable.</li>
+</ol>
+<p>No hay un botón para «ajustar» la diferencia: con una cuenta que no cuadra, el mes no se cierra.</p>
+<div class="seccion"><h2>El efectivo y la iglesia entera</h2>
+<p>En {b('Efectivo en caja')} escribes lo que contaste hoy. Al final, {b('La iglesia entera')} compara lo que
+hay en todas las cuentas con los libros. Si queda algo {b('Sin explicar')}, puedes cerrar si escribes el
+motivo, que sale en el PDF.</p></div>
+<div class="nota"><b class="t">Sin banco conectado</b><p>También se puede cerrar. El saldo de cada cuenta se
+escribe a mano, con el estado de cuenta delante, y el PDF lo dice: «Sin conciliar con el banco».</p></div>
+""",
+        # 21 · Cierre de mes (3)
+        f"""
+<div class="figuras tres">{fig(c('c-firmar'), 'Antes de cerrar')}{fig(c('c-segunda-firma'), 'La segunda firma')}{fig(c('c-cerrado'), 'El mes cerrado')}</div>
+<h2>Cerrar y firmar</h2>
+<p>Con todo listo, toca {ui('Revisar y cerrar')} y después {ui('Cerrar y firmar')}. A la otra persona con acceso
+a Tesorería le sale en {ui('Por revisar')}: mira las cifras y toca {ui('Firmar')}, o {ui('Devolver')} con una
+nota. Quien cierra no puede dar la segunda firma. Si nadie más tiene acceso a Tesorería, basta con una.</p>
+<div class="seccion"><h2>Qué queda bloqueado</h2>
+<p>Las cifras de ese mes y de todos los anteriores, en todos los aparatos. Un comprobante o una nota sí se
+pueden agregar. El {b('PDF del cierre')}, con las cuentas, las firmas y los avisos, se comparte desde el mes o
+en {ui('Reportes › Cierre de mes')}; mientras falta la segunda firma, sale como provisional.</p></div>
+<div class="seccion"><h2>Reabrir un mes</h2>
+<p>Solo el administrador puede, empezando por el último mes cerrado, y tiene que escribir el motivo, que
+queda en el {b('Registro')}. Las firmas se anulan y hay que cerrar y firmar de nuevo; la versión anterior
+se guarda.</p></div>
+<div class="nota calida"><b class="t">Sin internet</b><p>Cerrar, firmar y reabrir necesitan conexión. Si alguien
+anotó algo sin señal en un mes que ya estaba cerrado, no entra en las cifras: sale en {ui('Por revisar')}
+como «No entró: mes cerrado», para que decidas qué hacer con él.</p></div>
+""",
     ]
 
 
@@ -339,6 +405,66 @@ adds up.</p></div>
 records each export in {ui('Settings › QuickBooks')} and warns you if a month was already exported or if
 something changed afterward.</p></div>
 """,
+        f"""
+<p class="cap">CHAPTER 21</p>
+<h1>Month-end close</h1>
+<p class="lead">When the month ends, compare Tamio with the bank statement, have two people sign it and lock
+the figures. It’s what a board or an auditor asks for.</p>
+<div class="figuras">{fig(c('c-lista'), 'Treasury › Month-end close')}{fig(c('c-preparar'), 'What’s left before closing')}</div>
+<p><b>Where it is:</b> iPhone, {ui('Treasury › Month-end close')}. iPad and Mac, {ui('Month-end close')} in the
+sidebar. The administrator and the treasurer see it. It’s optional: if you never close a month, Tamio works
+just as before.</p>
+<div class="seccion"><h2>Prepare the month</h2>
+<ol>
+<li>The first time, Tamio suggests starting with the last month that ended. After that, months go in order,
+and each one can be closed from the 1st of the next.</li>
+<li>Open the month and go through the list: what’s missing is in orange; what’s done is in green.</li>
+<li>Resolve what’s awaiting approval in {ui('To review')}, compare each account and card with its statement,
+and count the {b('Cash on hand')}.</li>
+</ol>
+<p>Your progress saves on its own: someone else can continue from their device.</p></div>
+<div class="nota"><b class="t">Just a heads-up</b><p>An expense without a receipt or a check over 90 days old
+doesn’t block closing. It’s written in the PDF.</p></div>
+""",
+        f"""
+<div class="figuras">{fig(c('c-no-cuadra'), 'An account that’s off')}{fig(c('c-diferencia'), 'Tamio looks for the difference')}</div>
+<h2>Compare an account with the bank</h2>
+<ol>
+<li>With the statement in hand, open the account and enter the {b('Ending balance')} and the
+{b('Statement date')}.</li>
+<li>Tamio takes the starting balance, adds what came in and out of the bank, and tells you whether it matches.</li>
+<li>{b('Left to resolve')} lists the bank lines that aren’t in Tamio. Tap one to record it or match it
+(chapter 9).</li>
+<li>If it’s off, tap {ui('Find the difference')}: Tamio looks for a transaction for that amount, one with the
+wrong sign or lines that add up to it, and tells you what’s most likely.</li>
+</ol>
+<p>There’s no button to “adjust” the difference: if an account is off, the month can’t be closed.</p>
+<div class="seccion"><h2>Cash and the whole church</h2>
+<p>In {b('Cash on hand')} you enter what you counted today. At the end, {b('The whole church')} compares what’s
+in all the accounts with the books. If something is left {b('Unexplained')}, you can close if you write the
+reason, which goes in the PDF.</p></div>
+<div class="nota"><b class="t">Without a connected bank</b><p>You can close too. Each account’s balance is typed
+in by hand, with the statement in front of you, and the PDF says so: “Not reconciled with the bank.”</p></div>
+""",
+        f"""
+<div class="figuras tres">{fig(c('c-firmar'), 'Before closing')}{fig(c('c-segunda-firma'), 'The second signature')}{fig(c('c-cerrado'), 'The closed month')}</div>
+<h2>Close and sign</h2>
+<p>When everything’s ready, tap {ui('Review and close')} and then {ui('Close and sign')}. The other person with
+access to Treasury sees it in {ui('To review')}: they check the figures and tap {ui('Sign')}, or
+{ui('Send back')} with a note. Whoever closes can’t give the second signature. If no one else has access to
+Treasury, one is enough.</p>
+<div class="seccion"><h2>What gets locked</h2>
+<p>The figures for that month and every month before it, on every device. You can still add a receipt or a
+note. The {b('close PDF')}, with the accounts, the signatures and the notices, can be shared from the month or
+in {ui('Reports › Month-end close')}; while the second signature is missing, it comes out as provisional.</p></div>
+<div class="seccion"><h2>Reopen a month</h2>
+<p>Only the administrator can, starting with the last closed month, and they have to write the reason, which
+stays in the {b('Log')}. The signatures are voided and the month has to be closed and signed again; the
+previous version is kept.</p></div>
+<div class="nota calida"><b class="t">Without internet</b><p>Closing, signing and reopening need a connection.
+If someone recorded something offline in a month that was already closed, it doesn’t go into the figures: it
+shows in {ui('To review')} as “Didn’t go in: month closed,” so you can decide what to do with it.</p></div>
+""",
     ]
 
 
@@ -353,7 +479,8 @@ TEXTOS = {
         "capitulo": "CAPÍTULO",
         "indice": [("Fondos", "Apartar dinero, traspasos y saldos por fondo"),
                    ("Presupuesto", "El plan del año y lo real contra él"),
-                   ("Exportar a QuickBooks", "El mapeo y el archivo de asientos")],
+                   ("Exportar a QuickBooks", "El mapeo y el archivo de asientos"),
+                   ("Cierre de mes", "Comparar con el banco, dos firmas y bloquear")],
         "faq": "Preguntas frecuentes y ayuda",
         "dona_ancla": "Si importas el mismo archivo dos veces, no se duplica nadie.",
         "dona_titulo": "Lo que la iglesia dona",
@@ -371,7 +498,8 @@ TEXTOS = {
         "capitulo": "CHAPTER",
         "indice": [("Funds", "Setting money aside, transfers and fund balances"),
                    ("Budget", "The year’s plan and the actual against it"),
-                   ("Export to QuickBooks", "The mapping and the journal-entry file")],
+                   ("Export to QuickBooks", "The mapping and the journal-entry file"),
+                   ("Month-end close", "Compare with the bank, two signatures and lock")],
         "faq": "FAQ and help",
         "dona_ancla": None,
         "dona_titulo": "What the church gives",
@@ -383,6 +511,38 @@ TEXTOS = {
              "goods or services were provided in exchange, as the IRS requires.", 0),
         ],
     },
+}
+
+
+# Lo que dejó de ser verdad en las páginas viejas: (página, cómo empieza cada renglón que
+# se quita, lo que va en su sitio). El primer renglón da la x, la línea base y el tamaño; el
+# texto nuevo no puede ocupar más renglones que el que quita, así que nada se mueve.
+# Página -1: la última. Estilos: 0 normal, 1 rótulo de la app, 2 negrita.
+CORRECCIONES = {
+    "es": [
+        (3, ["La app no tiene botón"], [("Hay dos formas de entrar por primera vez:", 0)]),
+        (3, ["Tamio se contrata por iglesia", "correo de invitación. Al abrirlo", "iglesia nueva."],
+         [("Si tu iglesia es nueva en Tamio,", 2), (" toca ", 0), ("Crear cuenta", 1),
+          (" en la pantalla de acceso. Escribes tu nombre, tu iglesia, tu correo y una contraseña, y "
+           "confirmas con el código que te llega. Se crea tu iglesia y tú quedas como su ", 0),
+          ("Administrador", 2), (".", 0)]),
+        (31, ["suscripción. Aquí el plan solo se consulta"],
+         [("suscripción. Ahí mismo, el administrador puede ", 0), ("Suscribirse…", 1), (" o ", 0),
+          ("Gestionar suscripción", 1), (".", 0)]),
+        (-1, ["¿Tamio mueve dinero o se cobra algo"], [("¿Tamio mueve el dinero de la iglesia?", 2)]),
+    ],
+    "en": [
+        (3, ["The app has no “Create account”"], [("There are two ways in the first time:", 0)]),
+        (3, ["Tamio is licensed per church", "account gets an invitation", "Administrator of a new church."],
+         [("If your church is new to Tamio,", 2), (" tap ", 0), ("Create an account", 1),
+          (" on the sign-in screen. Enter your name, your church, your email and a password, and confirm "
+           "with the code you receive. Your church is created and you become its ", 0),
+          ("Administrator", 2), (".", 0)]),
+        (31, ["subscription status. The plan is read-only"],
+         [("subscription status. Right there, the administrator can ", 0), ("Subscribe…", 1), (" or ", 0),
+          ("Manage subscription", 1), (".", 0)]),
+        (-1, ["Does Tamio move money or charge"], [("Does Tamio move the church’s money?", 2)]),
+    ],
 }
 
 
@@ -451,6 +611,43 @@ def pie_de_pagina(pagina, rotulo, numero):
     pagina.insert_text((558 - w, 768), str(numero), fontname="helv", fontsize=tam, color=PIE)
 
 
+def corregir(doc, idioma, normal, negrita):
+    for num, empiezan, nuevo in CORRECCIONES[idioma]:
+        p = doc[num - 1 if num > 0 else num]
+        viejas = []
+        for e in empiezan:
+            hay = [l for l in lineas(p) if texto(l).startswith(e)]
+            assert len(hay) == 1, f"página {num}: «{e}» sale {len(hay)} veces"
+            viejas.append(hay[0])
+        s0 = viejas[0]["spans"][0]
+        x, tam = s0["origin"][0], s0["size"]
+        bases = [l["spans"][0]["origin"][1] for l in viejas]
+        renglones = partir(nuevo, 558 - x, normal, negrita, tam)
+        assert len(renglones) <= len(viejas), f"página {num}: {len(renglones)} renglones donde había {len(viejas)}"
+        # Solo el cuerpo de la letra: la caja entera roza el renglón de al lado.
+        for l, y in zip(viejas, bases):
+            borrar(p, pymupdf.Rect(l["bbox"][0] - 0.5, y - tam * 0.6, l["bbox"][2] + 0.5, y + tam * 0.15))
+        for r, y in zip(renglones, bases):
+            escribir(p, r, x, y, normal, negrita, tam, {0: TINTA, 1: TEAL, 2: TINTA})
+
+
+def sacar(publicado, capturas, idioma):
+    """Las capturas de los capítulos ya publicados, tal cual van en el PDF."""
+    doc = pymupdf.open(publicado)
+    capturas = pathlib.Path(capturas)
+    for i, pagina in enumerate(TEXTOS[idioma]["paginas"](lambda nombre: f"@{nombre}@")):
+        nombres = re.findall(r'src="@(.+?)@"', pagina)
+        if 34 + i >= doc.page_count - 1:
+            break
+        fotos = sorted(doc[34 + i].get_image_info(xrefs=True), key=lambda f: f["bbox"][0])
+        assert len(fotos) == len(nombres), (35 + i, nombres, len(fotos))
+        for nombre, foto in zip(nombres, fotos):
+            im = doc.extract_image(foto["xref"])
+            assert im["ext"] in ("jpeg", "jpg"), im["ext"]
+            (capturas / f"{nombre}.jpg").write_bytes(im["image"])
+            print(nombre)
+
+
 def imprimir(html_txt, salida):
     with tempfile.TemporaryDirectory() as d:
         f = pathlib.Path(d) / "capitulos.html"
@@ -461,6 +658,8 @@ def imprimir(html_txt, salida):
 
 
 def main():
+    if sys.argv[1] == "--sacar":
+        return sacar(*sys.argv[2:5])
     fuentes, capturas, entrada, salida, idioma = sys.argv[1:6]
     t = TEXTOS[idioma]
     normal = pymupdf.Font(fontfile=f"{fuentes}/HN.ttf")
@@ -481,6 +680,7 @@ def main():
     assert nuevos.page_count == len(paginas), f"{nuevos.page_count} páginas impresas, esperaba {len(paginas)}: algo no cupo"
 
     doc = pymupdf.open(entrada)
+    num_faq = str(18 + len(t["indice"]))
     faq = doc.page_count - 1          # índice 0 de la última página (Preguntas frecuentes)
     primera_nueva = faq + 1           # número de página de la primera nueva (1-based)
     # Las páginas de inicio de cada capítulo nuevo (1-based), para el índice.
@@ -495,7 +695,7 @@ def main():
     for i in range(len(paginas)):
         pie_de_pagina(doc[faq + i], t["pie"], primera_nueva + i)
 
-    # 2. La última: «CAPÍTULO 18» → 21 y su número de página.
+    # 2. La última: «CAPÍTULO 18» → 22 y su número de página.
     p = doc[doc.page_count - 1]
     chars = []
     for bl in p.get_text("rawdict")["blocks"]:
@@ -512,15 +712,15 @@ def main():
     paso = dig[1][0]["origin"][0] - dig[0][0]["origin"][0]
     x0, y0 = dig[0][0]["origin"]
     borrar(p, pymupdf.Rect(dig[0][0]["bbox"]) | pymupdf.Rect(dig[1][0]["bbox"]))
-    for k, d in enumerate("21"):
+    for k, d in enumerate(num_faq):
         escribir(p, [(d, 1)], x0 + k * paso, y0, normal, negrita, s0["size"], {1: TEAL_VIVO})
     pie = next(l for l in lineas(p) if texto(l).strip() == str(doc.page_count - len(paginas)))
     borrar(p, pymupdf.Rect(pie["bbox"]))
     w = pymupdf.get_text_length(str(pag_faq), fontname="helv", fontsize=7.995)
     p.insert_text((558 - w, 768), str(pag_faq), fontname="helv", fontsize=7.995, color=PIE)
 
-    # 3. El índice, rehecho entero: 21 filas no caben al paso de 18 (32,25 pt;
-    # la 21 caía sobre el pie), así que todas van a 30,5 con la misma letra,
+    # 3. El índice, rehecho entero: 22 filas no caben al paso de 18 (32,25 pt;
+    # las últimas caían sobre el pie), así que todas van a 29 con la misma letra,
     # los mismos colores y las mismas rayas.
     p = doc[1]
     todas = list(lineas(p))
@@ -544,8 +744,8 @@ def main():
     filas = [[texto(m) for m in f] for f in filas_viejas]
     faq_desc = filas[-1][2]
     filas = filas[:-1] + [[str(18 + k), tit, desc, str(inicios[k])] for k, (tit, desc) in enumerate(t["indice"])]
-    filas.append(["21", t["faq"], faq_desc, str(pag_faq)])
-    paso_fila = 30.5
+    filas.append([num_faq, t["faq"], faq_desc, str(pag_faq)])
+    paso_fila = 29
     color = lambda s: tuple(((s["color"] >> sh) & 255) / 255 for sh in (16, 8, 0))
     fuente = lambda s: negrita if "Bold" in s["font"] else normal
     relleno = raya["fill"] or raya["color"]
@@ -577,6 +777,9 @@ def main():
         escribir(p, r, 54, y, normal, negrita, 10.5, {0: TINTA, 1: TEAL})
         y += 16.5
     assert y - 16.5 < 750, f"el donativo no cabe en la página 12: termina en {y - 16.5}"
+
+    # 5. Lo que ya no era verdad.
+    corregir(doc, idioma, normal, negrita)
 
     doc.subset_fonts()
     doc.save(salida, garbage=4, deflate=True)

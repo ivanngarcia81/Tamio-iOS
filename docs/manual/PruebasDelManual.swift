@@ -188,4 +188,40 @@
         app.segmentedControls.firstMatch.buttons.element(boundBy: 1).tap(); sleep(2)
         parada("m-pres-va")
     }
+
+    // MARK: - Manual · capítulo 21 (Cierre de mes)
+
+    /// El cierre desde Tesorería, con octubre en el punto que se pida
+    /// (`MockCierreRepository`). Cada caso es un arranque: la maqueta vive en memoria.
+    private func cierre(_ caso: String, rol: String = "administrador", entrar: Bool = true) {
+        app.terminate()
+        if let i = app.launchArguments.firstIndex(of: "-modoRevision.cierre") { app.launchArguments[i + 1] = caso }
+        if let i = app.launchArguments.firstIndex(of: "-modoRevision.rol") { app.launchArguments[i + 1] = rol }
+        else { app.launchArguments += ["-modoRevision.rol", rol] }
+        app.launch(); sleep(3)
+        pestana(t("Tesorería", "Treasury"))
+        abrirFila(t("Cierre de mes", "Month-end close"))
+        if entrar { toca("seguirCierre") }
+    }
+
+    private func toca(_ id: String) {
+        let b = app.buttons[id].firstMatch
+        _ = b.waitForExistence(timeout: 5)
+        bajarA(b)
+        guard b.exists else { volcado("sin \(id)"); return }
+        b.tap(); sleep(2)
+    }
+
+    func testManualCierre() {
+        cierre("primeravez", entrar: false); parada("c-primera-vez")
+        cierre("medias", entrar: false); parada("c-lista")
+        toca("seguirCierre"); parada("c-preparar")
+        cierre("nocuadra"); toca("cuenta-cheques"); parada("c-no-cuadra")
+        toca("encontrarDiferencia"); parada("c-diferencia")
+        cierre("listo", rol: "tesorero"); parada("c-listo")
+        toca("revisarYCerrar"); parada("c-firmar")
+        cierre("porfirmar"); toca("darSegundaFirma"); parada("c-segunda-firma")
+        app.buttons["accionHoja"].firstMatch.tap(); sleep(3); parada("c-cerrado")
+        toca("verPDF"); sleep(2); parada("c-pdf")
+    }
 }
