@@ -1,4 +1,4 @@
-# Para el siguiente chat · al día el 1 de enero de 2027
+# Para el siguiente chat · al día el 2 de enero de 2027
 
 El mapa para entrar. Lo que pasó está en `CONTEXTO.md`: **§0.-67 (3-nov, noche: Reportes del iPhone con el estante de hojas, «C · Paper shelf»)**, **§0.-66 (3-nov: el manual de 41 páginas y Reportes del iPhone que no cabía)**, **§0.-65 (2-nov, más noche: las versiones 1.1.0)**, **§0.-64 (1 y 2-nov, noche: tres agentes — el presupuesto contra el servidor, copiar/deshacer y el Mac —)**, **§0.-63 (1-nov, tarde: las hojas con el tamaño de letra de Tamio)**, **§0.-61 al final (1-nov, noche: el sandbox de QuickBooks)**, **§0.-62 (1-nov: el presupuesto en pantalla, P1–P8 en los tres aparatos, y su repaso con oscuro, letra grande, reabrir y roles)**, **§0.-61 (31-oct, más noche: exportar a QuickBooks, Q1–Q5 en los tres aparatos)**, **§0.-60 (31-oct, noche: los fondos de la base a Reportes, F1–F12 en los tres aparatos)**, **§0.-59 (31-oct: las tres preguntas de importar vistas en el Mac; deshacer devuelve el saldo de apertura, el Mac que perdía el ajuste y el orden de las categorías nuevas)**, **§0.-58 (27-oct: importar ingresos y gastos desde un CSV en los tres aparatos, «Deshacer», el comprobante desde la cámara y Fotos, y el manual)**, **§0.-57 (26-oct, noche: el historial de cada movimiento con las ediciones, iOS 1.0.9 y Mac 1.0.8)**, **§0.-56 (26-oct: el interruptor del banco por iglesia en tamio.church/admin y «Acts» en la maqueta)**, **§0.-55 (25-oct, noche: el banco encendido, las iglesias en dólares, Mac 1.0.7, iOS 1.0.8 y el DMG)**, **§0.-54 (25-oct: el manual de uso en PDF, publicado en tamio.church/manual y enlazado desde la app)**, **§0.-53 (23-oct: la segunda firma a pantalla entera, todo instalado y el IPA 1.0.7)**, **§0.-52 (22-oct, noche: el panel de administración, tamio.church/admin, para dar y quitar cortesías desde el teléfono)**, **§0.-51 (22-oct: la segunda firma del corte que el iPhone no enseñaba tras depositar, los campos vaciados que nunca subían, Hecha y Desmarcar en la Agenda del iPhone y la letra de accesibilidad)**, **§0.-50 (18-oct, más noche: «Completar datos…» en los borradores de carta con huecos, quien predica como un solo dato y «Desmarcar» en el iPad)**, **§0.-49 (18-oct, noche: los seis detalles de «Queda» de §0.-48 y la Agenda del Mac que no se repintaba)**, **§0.-48 (17-oct, más noche, y 18-oct: las escrituras del Mac contra Supabase, el folio que emitir pisaba, las actas firmadas con nombres en los tres aparatos y el logo de Plaid en el Mac)**, **§0.-47 (17-oct, noche: el Mac rediseñado con el handoff 9, las 13 pantallas)**, **§0.-46 (17-oct, tarde: la Agenda del iPad con el calendario grande, 4t)**, **§0.-45 (17-oct: las pantallas del iPhone, la letra grande de la app y el recorrido del iPad)**, **§0.-44 (16-oct: Diezmo y Donativo con iconos de dinero, todo empujado e instalado)**, **§0.-43 (16-oct: lo pendiente del handoff 8, el iPad en horizontal y el inspector del Mac)**, **§0.-42 (15-oct, de madrugada: el handoff 9 en el iPad — Actas, Registro de servicios y Cartas —)**, **§0.-41 (15-oct, más noche: el iPad en vertical y estrecho sin fichas apretadas, y el handoff 8 en el teléfono)**, **§0.-40 (15-oct, tarde y noche: el handoff 7 en el iPad — Aportantes, Ingresos y Gastos, Registro y Por revisar —, los logos de Plaid, su QA y los aportes en Eastern)**, **§0.-39 (15-oct: el handoff 6 en el iPad, Depósitos, Reportes e Informes de membresía)**, **§0.-38 (14-oct, noche: el Banco del iPad con la ficha del handoff 4 y «Crear gasto» de un toque; el handoff 5, la línea emparejada del iPhone)**, **§0.-37 (14-oct, tarde: los chips del Banco en el iPad, los ⋯ de las tarjetas y el Banco en Split View)**, **§0.-36 (13 y 14-oct: las tarjetas del iPhone, las filas de vuelos del iPad, el azul y el Banco en tarjetas)**, **§0.-35 (5 al 8-oct: Plaid en producción, el segundo factor, el primer banco real y el IPA del iPhone 1.0.4)**, **§0.-33 (30-sep, noche: la carta del salario del pastor, las plantillas que siembra el servidor y la 1.0.2)**, **§0.-32 (29 y 30-sep: la 1.0.1 publicada, el paquete y las capturas del Mac, seis arreglos visuales, Tamio-iOS privado y el precio con Plaid)**, **§0.-31 (29-sep, tarde: Tamio Church publicada, las firmas por iglesia probadas, la 1.0.1 enviada y la Tauri con cuentas abandonada)**, **§0.-30 (28 y 29-sep, noche: cerrar sesión solo cierra ese aparato, probado con el Mac y el iPad, y el Mac sincroniza cada tres minutos)**, **§0.-29 (28-sep: los mosaicos del iPhone,
 el solo lectura también en el servidor, `invitar-usuario` y cerrar sesión probado en el Mac)**,
@@ -40,17 +40,24 @@ sigamos».
 > $45.99/$459.99; ver `COMPRA-EN-LA-APP.md`).
 >
 > **3. La 1.4, el cierre de mes: construido en los tres aparatos, sin publicar.** Rama **`cierre-de-mes`**,
-> EMPUJADA al 1-ene, con los dos arreglos de abajo. `mac-target` ya la tiene entera (`e654c83`, también empujada);
+> EMPUJADA al 2-ene, con los dos arreglos de abajo. `mac-target` va a la par (también empujada);
 > `main` sigue en `725811c`.
-> - **Builds 1.4.0 (2027010103)** de iPhone/iPad y de Mac, desde `e654c83`, hechas el 1-ene para TestFlight.
->   Paquetes en `~/Desktop/Tamio-ipa/testflight-2027010103` y `~/Desktop/Tamio-mac/testflight-2027010103`.
->   Siguiente build > 2027010103.
+> - **Builds 1.4.0 en TestFlight:** iPhone y iPad **2027010103** (de `e654c83`); Mac **2027010201** (de `8d80bb1`,
+>   subida el 2-ene; sustituye a la 2027010103 del Mac). Paquetes en `~/Desktop/Tamio-ipa/testflight-2027010103` y
+>   `~/Desktop/Tamio-mac/testflight-2027010201`. **Siguiente build > 2027010201.**
+> - **Lo que añade la del Mac:** la columna de detalle ya no se cierra sola al pasar por Reportes o Cierre de mes, y
+>   los importes con color se leen en la fila elegida. Visto en Ingresos, Depósitos y Membresía; **sin ver** en
+>   Gastos, Recurrentes, Fondos, Presupuesto y Banco.
+> - **Manual y capturas de la 1.4: hechos, sin publicar.** Manual de 44 páginas, ES y EN, en
+>   `~/Desktop/Tamio-1.4.0-textos/manual/`; se publica en Tamio-app (`pages`) cuando la 1.4 esté en la tienda, con
+>   permiso de Iván. Las 60 capturas, en `~/Desktop/Tamio-capturas-1.4.0/`. Los guiones compilan una copia con fecha
+>   de muestra (`pruebas/muestra.py`).
 > - La migración `20261224_el_cierre_de_mes.sql` está **APLICADA** en Supabase desde el 25-dic.
 > - Probado en Mac, iPhone y iPad de simulador contra la «Iglesia de prueba»; 39 pruebas unitarias y 31 de
 >   pantalla del cierre, sin fallos.
 > - **Falta para cerrarla:** que un mes lo
 >   firme otra persona desde su aparato; juntar con `main` (antes, la suite en
->   el iPhone); que Iván la pruebe en TestFlight; manual y capturas. Las novedades están en borrador en
+>   el iPhone); que Iván la pruebe en TestFlight. Las novedades están en borrador en
 >   `~/Desktop/Tamio-1.4.0-textos/`, y `CONTEXTO.md` ya lo cuenta (§0.-71).
 > - **Fuera por decisión:** preparar el mes entero sin conexión. No construirlo.
 > - **Suite completa en simuladores, 1-ene:** el cierre, 23 de 23 en el iPhone, y sus pruebas del iPad también. Las
