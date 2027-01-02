@@ -334,7 +334,7 @@ struct PantallaMembresia: View {
                 Text(m.asistenciaResumen == nil ? "—" : "\(m.asistenciaPct)%")
                     .font(.sistema(size: 13, weight: m.asistenciaResumen == nil ? .regular : .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(m.asistenciaResumen == nil ? Color.secondary : m.tintaDeAsistencia)
+                    .modifier(TintaEnFila(tinta: m.asistenciaResumen == nil ? Color.secondary : m.tintaDeAsistencia))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .anchoTamio(min: 70, ideal: 90, max: 110)

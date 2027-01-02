@@ -218,7 +218,7 @@ struct TablaMovimientos: View {
                 Text(Money.firmado(m.monto, ingreso: m.esIngreso))
                     .font(.sistema(size: 14, weight: .bold))
                     .monospacedDigit()
-                    .foregroundStyle(Money.color(ingreso: m.esIngreso))
+                    .modifier(TintaEnFila(tinta: Money.color(ingreso: m.esIngreso)))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .anchoTamio(min: 100, ideal: estrecha ? 112 : 120, max: 180)
@@ -522,7 +522,7 @@ private struct RecurrentesMac: View {
                         .anchoTamio(min: 80, ideal: 110, max: 170)
                     TableColumn(L.t("Al mes", "Per month")) { r in
                         Text(Money.firmado(r.monto, ingreso: r.tipo == .ingreso)).font(.sistema(size: 14, weight: .bold)).monospacedDigit()
-                            .foregroundStyle(Money.color(ingreso: r.tipo == .ingreso)).frame(maxWidth: .infinity, alignment: .trailing)
+                            .modifier(TintaEnFila(tinta: Money.color(ingreso: r.tipo == .ingreso))).frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .anchoTamio(min: 96, ideal: 112, max: 180)
                 }
@@ -893,7 +893,7 @@ struct PantallaFondosMac: View {
             }
             TableColumn(L.t("Saldo", "Balance")) { s in
                 Text(Money.saldo(s.final)).font(.sistema(size: 13, weight: .bold)).monospacedDigit()
-                    .foregroundStyle(s.final < 0 ? Paleta.negativo : .primary)
+                    .modifier(TintaEnFila(tinta: s.final < 0 ? Paleta.negativo : .primary))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .anchoTamio(min: 90, ideal: 120)
@@ -1039,7 +1039,7 @@ struct DetalleFondoMac: View {
                 let t = (r.monto > 0 ? "+" : "−") + Money.fmt(abs(r.monto))
                 Group {
                     if case .movimiento(let m) = r, m.tipo == .ingreso {
-                        Text(t).foregroundStyle(Paleta.brand)
+                        Text(t).modifier(TintaEnFila(tinta: Paleta.brand))
                     } else {
                         Text(t)
                     }
@@ -1547,7 +1547,7 @@ struct PantallaPresupuestoMac: View {
     private func celda(_ t: String, negrita: Bool = false, gris: Bool = false, color: Color? = nil) -> some View {
         Text(t).monospacedDigit()
             .font(.sistema(size: 13, weight: negrita ? .bold : .regular))
-            .foregroundStyle(color ?? (gris && !negrita ? .secondary : .primary))
+            .modifier(TintaEnFila(tinta: color ?? (gris && !negrita ? .secondary : .primary)))
             .frame(maxWidth: .infinity, alignment: .trailing)
     }
 

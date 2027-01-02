@@ -513,3 +513,15 @@ extension View {
         }
     }
 }
+
+/// **Un texto con color propio dentro de una tabla.** La fila elegida se pinta
+/// de verde, y un importe verde encima no se lee: ahí va en blanco, como hace
+/// solo el texto que no lleva color.
+struct TintaEnFila: ViewModifier {
+    let tinta: Color
+    @Environment(\.backgroundProminence) private var prominencia
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(prominencia == .increased ? Color.white : tinta)
+    }
+}

@@ -946,7 +946,7 @@ struct PantallaBanco: View {
                     .anchoTamio(min: 150, ideal: 240)
                 TableColumn(L.t("Sigue sin llegar", "Still not in bank")) { a in
                     let dias = Calendar.current.dateComponents([.day], from: a.dia, to: Date()).day ?? 0
-                    Text(L.t("Hace \(dias) días", "\(dias) days ago")).foregroundStyle(Paleta.aviso)
+                    Text(L.t("Hace \(dias) días", "\(dias) days ago")).modifier(TintaEnFila(tinta: Paleta.aviso))
                 }
                 .anchoTamio(min: 100, ideal: 140)
                 TableColumn(L.t("Detalle", "Detail")) { a in Text(a.detalle).foregroundStyle(.secondary).lineLimit(1) }
@@ -963,7 +963,7 @@ struct PantallaBanco: View {
             Table(emparejadosFiltrados, selection: seleccionUna) {
                 TableColumn("") { l in
                     Image(systemName: l.emparejadoPor == "auto" ? "circle.fill" : "circle")
-                        .font(.sistema(size: 7)).foregroundStyle(Paleta.brand)
+                        .font(.sistema(size: 7)).modifier(TintaEnFila(tinta: Paleta.brand))
                         .frame(height: ventana.altoDeFila)
                 }
                 .anchoTamio(16)
